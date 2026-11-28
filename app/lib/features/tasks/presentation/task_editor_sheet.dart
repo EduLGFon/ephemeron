@@ -2,6 +2,7 @@
 // Unsaved input autosaves (debounced) and restores after restart.
 import 'package:material_ui/material_ui.dart';
 import 'package:ephemeron/core/time/device_date_format.dart';
+import 'package:ephemeron/core/ui/app_feedback.dart';
 import 'package:ephemeron/core/ui/app_sheet.dart';
 import 'package:ephemeron/core/ui/sheet_padding.dart';
 import 'package:ephemeron/core/ui/escape_to_close.dart';
@@ -23,6 +24,7 @@ import '../../settings/application/settings_providers.dart';
 import '../../settings/data/settings_repository.dart';
 import '../application/tasks_providers.dart';
 import 'task_source_picker.dart';
+import 'tasks_strings.dart';
 
 part 'task_editor_sheet/lifecycle.dart';
 part 'task_editor_sheet/save.dart';

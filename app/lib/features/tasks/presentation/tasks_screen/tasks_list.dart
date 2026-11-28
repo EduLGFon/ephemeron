@@ -112,6 +112,7 @@ class _TasksEmpty extends StatelessWidget {
   const _TasksEmpty({
     required this.filter,
     required this.smart,
+    required this.inbox,
     required this.onAddTask,
     required this.onManageLists,
     required this.onEditSmart,
@@ -119,6 +120,7 @@ class _TasksEmpty extends StatelessWidget {
 
   final _TaskFilter filter;
   final SmartList? smart;
+  final bool inbox;
   final VoidCallback onAddTask;
   final VoidCallback onManageLists;
   final VoidCallback onEditSmart;
@@ -133,6 +135,22 @@ class _TasksEmpty extends StatelessWidget {
         message: strings.noMatchesMessage(smart!.name),
         actionLabel: strings.editSmartList,
         onAction: onEditSmart,
+      );
+    }
+    if (inbox && filter == _TaskFilter.completed) {
+      return AppEmptyState(
+        icon: Icons.check_circle_outline,
+        title: strings.inboxCompletedEmptyTitle,
+        message: strings.inboxCompletedEmptyMessage,
+      );
+    }
+    if (inbox) {
+      return AppEmptyState(
+        icon: Icons.inbox_outlined,
+        title: strings.inboxEmptyTitle,
+        message: strings.inboxEmptyMessage,
+        actionLabel: strings.addTask,
+        onAction: onAddTask,
       );
     }
     return switch (filter) {

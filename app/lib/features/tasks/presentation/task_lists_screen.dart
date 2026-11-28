@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ui/app_feedback.dart';
 import '../../../core/ui/empty_state.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../domain/sources/source_label.dart';
@@ -12,6 +13,7 @@ import '../../../domain/tasks/task_sort.dart';
 import '../application/task_sorting.dart';
 import '../application/tasks_providers.dart';
 import 'task_list_dialogs.dart';
+import 'tasks_strings.dart';
 
 class TaskListsScreen extends ConsumerWidget {
   const TaskListsScreen({super.key});
@@ -106,6 +108,7 @@ class TaskListsScreen extends ConsumerWidget {
               list.microsoftAccount == null,
         ) ??
         list.name;
+    final strings = TasksStrings.of(context);
     return ListTile(
       leading: TaskListColorDot(list: list, size: 18),
       title: Text(list.name),
@@ -120,9 +123,13 @@ class TaskListsScreen extends ConsumerWidget {
       trailing: PopupMenuButton<_ListAction>(
         tooltip: 'List actions',
         onSelected: (action) => _onAction(context, ref, list, action),
-        itemBuilder: (_) => const [
+        itemBuilder: (_) => [
           PopupMenuItem(value: _ListAction.rename, child: Text('Rename')),
           PopupMenuItem(value: _ListAction.color, child: Text('Change color')),
+          PopupMenuItem(
+            value: _ListAction.duplicate,
+            child: Text(strings.duplicateList),
+          ),
           PopupMenuItem(value: _ListAction.delete, child: Text('Delete list')),
         ],
       ),
@@ -139,11 +146,31 @@ class TaskListsScreen extends ConsumerWidget {
       case _ListAction.rename:
       case _ListAction.color:
         await showEditTaskListSheet(context, ref, list);
+      case _ListAction.duplicate:
+        await _duplicateList(context, ref, list);
       case _ListAction.delete:
         await showDeleteTaskListDialog(context, ref, list);
         if (ref.read(selectedTaskListProvider) == list.id) {
           ref.read(selectedTaskListProvider.notifier).select(null);
         }
+    }
+  }
+
+  Future<void> _duplicateList(
+    BuildContext context,
+    WidgetRef ref,
+    TaskList list,
+  ) async {
+    final strings = TasksStrings.of(context);
+    try {
+      await ref.read(taskRepositoryProvider).duplicateList(list.id);
+      ref.read(occurrenceDirtyProvider.notifier).markDirty();
+      AppFeedback.success();
+      if (!context.mounted) return;
+      showAppSnackBar(context, strings.listDuplicated(list.name));
+    } catch (_) {
+      if (!context.mounted) return;
+      showErrorSnackBar(context, strings.couldNotDuplicateList);
     }
   }
 }
@@ -214,4 +241,4 @@ class _ReorderableListsState extends ConsumerState<_ReorderableLists> {
   }
 }
 
-enum _ListAction { rename, color, delete }
+enum _ListAction { rename, color, duplicate, delete }

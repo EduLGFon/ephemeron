@@ -11,6 +11,7 @@ enum _TaskRowAction {
   rescheduleTomorrow,
   rescheduleNextWeek,
   moveToList,
+  duplicate,
   more,
   delete,
 }

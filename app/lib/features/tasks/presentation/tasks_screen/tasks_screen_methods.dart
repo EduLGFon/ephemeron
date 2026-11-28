@@ -21,6 +21,7 @@ extension on TasksScreen {
   }
 
   Future<void> _select(WidgetRef ref, String? id) async {
+    ref.read(inboxSelectedProvider.notifier).clear();
     ref.read(selectedTaskListProvider.notifier).select(id);
     ref.read(selectedSmartListProvider.notifier).select(null);
     try {
@@ -32,8 +33,21 @@ extension on TasksScreen {
   }
 
   Future<void> _selectSmart(WidgetRef ref, String id) async {
+    ref.read(inboxSelectedProvider.notifier).clear();
     ref.read(selectedSmartListProvider.notifier).select(id);
     ref.read(selectedTaskListProvider.notifier).select(null);
+    try {
+      final repo = await ref.read(settingsRepositoryProvider.future);
+      await repo.setSelectedTaskListId(null);
+    } catch (_) {
+      // Persistence is best effort: the in-memory selection stays valid.
+    }
+  }
+
+  Future<void> _selectInbox(WidgetRef ref) async {
+    ref.read(inboxSelectedProvider.notifier).select();
+    ref.read(selectedTaskListProvider.notifier).select(null);
+    ref.read(selectedSmartListProvider.notifier).select(null);
     try {
       final repo = await ref.read(settingsRepositoryProvider.future);
       await repo.setSelectedTaskListId(null);

@@ -59,9 +59,25 @@ mixin _QuickAddSave on _QuickAddSheetStateBase {
 
   Future<String> _createTask(QuickAddParsed parsed) async {
     final repo = ref.read(taskRepositoryProvider);
-    final listId = await _resolveTaskList(parsed);
     final due = _effectiveDue;
-    final id = await repo.createTask(
+    final String id;
+    if (widget.forceNoList) {
+      // Inbox add must bypass the default/list-selection fallback entirely.
+      id = await repo.createInboxTask(
+        title: parsed.title,
+        priority: parsed.priority,
+        dueDate: due == null ? null : formatYmd(due),
+        dueTime: due == null || (due.hour == 0 && due.minute == 0)
+            ? null
+            : due.hour * 60 + due.minute,
+        rrule: parsed.rrule,
+        tags: parsed.tags,
+      );
+      ref.read(occurrenceDirtyProvider.notifier).markDirty();
+      return id;
+    }
+    final listId = await _resolveTaskList(parsed);
+    id = await repo.createTask(
       title: parsed.title,
       listId: listId,
       priority: parsed.priority,

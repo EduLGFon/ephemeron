@@ -67,7 +67,9 @@ class _TaskListStrip extends StatelessWidget {
     required this.smartLists,
     required this.selectedListId,
     required this.selectedSmartId,
+    required this.inboxSelected,
     required this.onSelectList,
+    required this.onSelectInbox,
     required this.onSelectSmart,
     required this.onManageLists,
     required this.onCreateList,
@@ -79,7 +81,9 @@ class _TaskListStrip extends StatelessWidget {
   final List<SmartList> smartLists;
   final String? selectedListId;
   final String? selectedSmartId;
+  final bool inboxSelected;
   final ValueChanged<String?> onSelectList;
+  final VoidCallback onSelectInbox;
   final ValueChanged<String> onSelectSmart;
   final VoidCallback onManageLists;
   final VoidCallback onCreateList;
@@ -98,8 +102,16 @@ class _TaskListStrip extends StatelessWidget {
           AppChip(
             key: const ValueKey('task-list-all'),
             label: strings.allLists,
-            selected: selectedListId == null && !smartMode,
+            selected: selectedListId == null && !smartMode && !inboxSelected,
             onTap: () => onSelectList(null),
+          ),
+          const SizedBox(width: DsSpace.x8),
+          AppChip(
+            key: const ValueKey('task-list-inbox'),
+            label: strings.inbox,
+            icon: Icons.inbox_outlined,
+            selected: inboxSelected,
+            onTap: onSelectInbox,
           ),
           for (final list in lists) ...[
             const SizedBox(width: DsSpace.x8),
@@ -112,7 +124,8 @@ class _TaskListStrip extends StatelessWidget {
                 key: ValueKey('task-list-${list.id}'),
                 label: list.name,
                 color: taskListColor(list),
-                selected: !smartMode && selectedListId == list.id,
+                selected:
+                    !smartMode && !inboxSelected && selectedListId == list.id,
                 onTap: () => onSelectList(list.id),
                 onLongPress: onManageLists,
               ),

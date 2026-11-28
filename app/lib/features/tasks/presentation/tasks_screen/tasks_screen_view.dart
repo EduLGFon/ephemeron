@@ -14,6 +14,7 @@ class TasksScreen extends ConsumerWidget {
         ? null
         : smartLists.where((s) => s.id == selectedSmartId).firstOrNull;
     final filter = ref.watch(_taskFilterProvider);
+    final inbox = ref.watch(inboxSelectedProvider);
     final listsAsync = ref.watch(taskListsProvider);
     final listsById = ref.watch(taskListsByIdProvider);
     final taskSort = ref.watch(taskSortProvider).value ?? TaskSort.due;
@@ -27,7 +28,12 @@ class TasksScreen extends ConsumerWidget {
     if (smart != null) {
       source = ref.watch(smartListTasksProvider(smart));
     } else if (filter == _TaskFilter.completed) {
-      source = ref.watch(completedProvider(listId));
+      // Completion wins so unlisted completed tasks stay reachable.
+      source = inbox
+          ? ref.watch(completedInboxTasksProvider)
+          : ref.watch(completedProvider(listId));
+    } else if (inbox) {
+      source = ref.watch(inboxTasksProvider);
     } else {
       source = ref.watch(openTasksProvider(listId));
     }
@@ -40,6 +46,7 @@ class TasksScreen extends ConsumerWidget {
         : null;
     final reorder =
         smart == null &&
+        !inbox &&
         filter == _TaskFilter.all &&
         taskSort == TaskSort.custom;
 
@@ -56,7 +63,9 @@ class TasksScreen extends ConsumerWidget {
             smartLists: smartLists,
             selectedListId: listId,
             selectedSmartId: smart?.id,
+            inboxSelected: inbox,
             onSelectList: (id) => _select(ref, id),
+            onSelectInbox: () => _selectInbox(ref),
             onSelectSmart: (id) => _selectSmart(ref, id),
             onManageLists: () => _openLists(context),
             onCreateList: () => showCreateTaskListDialog(context, ref),
@@ -76,7 +85,7 @@ class TasksScreen extends ConsumerWidget {
               error: (_, _) => AppErrorState(
                 title: strings.errorTitle,
                 message: strings.errorMessage,
-                onRetry: () => _retryTasks(ref, smart, listId, filter),
+                onRetry: () => _retryTasks(ref, smart, listId, filter, inbox),
               ),
               data: (tasks) {
                 final visible = _visibleTasks(
@@ -89,7 +98,8 @@ class TasksScreen extends ConsumerWidget {
                   return _TasksEmpty(
                     filter: filter,
                     smart: smart,
-                    onAddTask: () => showQuickAdd(context),
+                    inbox: inbox,
+                    onAddTask: () => showQuickAdd(context, forceNoList: true),
                     onManageLists: () => _openLists(context),
                     onEditSmart: () =>
                         showSmartListEditor(context, smartList: smart),
@@ -100,6 +110,7 @@ class TasksScreen extends ConsumerWidget {
                 }
                 final overdue =
                     smart == null &&
+                        !inbox &&
                         filter == _TaskFilter.all &&
                         sortForView != TaskSort.custom
                     ? visible
@@ -128,11 +139,18 @@ void _retryTasks(
   SmartList? smart,
   String? listId,
   _TaskFilter filter,
+  bool inbox,
 ) {
   if (smart != null) {
     ref.invalidate(smartListTasksProvider(smart));
   } else if (filter == _TaskFilter.completed) {
-    ref.invalidate(completedProvider(listId));
+    if (inbox) {
+      ref.invalidate(completedInboxTasksProvider);
+    } else {
+      ref.invalidate(completedProvider(listId));
+    }
+  } else if (inbox) {
+    ref.invalidate(inboxTasksProvider);
   } else {
     ref.invalidate(openTasksProvider(listId));
   }
