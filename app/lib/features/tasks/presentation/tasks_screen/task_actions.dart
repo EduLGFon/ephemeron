@@ -83,6 +83,12 @@ mixin _TaskRowActions on ConsumerWidget {
                 Navigator.of(sheetContext).pop(_TaskRowAction.moveToList),
           ),
           ListTile(
+            leading: const Icon(Icons.copy_outlined),
+            title: Text(strings.duplicateTask),
+            onTap: () =>
+                Navigator.of(sheetContext).pop(_TaskRowAction.duplicate),
+          ),
+          ListTile(
             leading: const Icon(Icons.more_horiz),
             title: Text(strings.taskActions),
             onTap: () => Navigator.of(sheetContext).pop(_TaskRowAction.more),
@@ -112,6 +118,8 @@ mixin _TaskRowActions on ConsumerWidget {
           taskId: task.id,
           currentListId: task.listId,
         );
+      case _TaskRowAction.duplicate:
+        await _duplicateTask(context, ref);
       case _TaskRowAction.more:
         await _showActionSheet(context, ref);
       case _TaskRowAction.delete:
@@ -199,6 +207,19 @@ mixin _TaskRowActions on ConsumerWidget {
       strings.taskRescheduled(task.title, dateLabel),
       onUndo: onUndo,
     );
+  }
+
+  Future<void> _duplicateTask(BuildContext context, WidgetRef ref) async {
+    final strings = TasksStrings.of(context);
+    try {
+      await ref.read(taskRepositoryProvider).duplicateTask(task.id);
+      AppFeedback.success();
+      if (!context.mounted) return;
+      showAppSnackBar(context, strings.taskDuplicated(task.title));
+    } catch (_) {
+      if (!context.mounted) return;
+      showErrorSnackBar(context, strings.couldNotDuplicateTask);
+    }
   }
 
   Future<void> _deleteTask(BuildContext context, WidgetRef ref) async {

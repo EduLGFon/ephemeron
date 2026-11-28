@@ -7,6 +7,7 @@ class _SubtaskSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final strings = TasksStrings.of(context);
     final listsById = ref.watch(taskListsByIdProvider);
     final parentMs = isMicrosoftTask(
       taskMicrosoftAccount: task.microsoftAccount,
@@ -46,6 +47,14 @@ class _SubtaskSection extends ConsumerWidget {
                     title: Text(s.title),
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
+                    secondary: IconButton(
+                      key: ValueKey('duplicate-subtask-${s.id}'),
+                      icon: const Icon(Icons.copy_outlined),
+                      tooltip: strings.duplicateSubtask,
+                      onPressed: readOnly
+                          ? null
+                          : () => _duplicateSubtask(context, ref, s),
+                    ),
                   );
                 },
               ),
@@ -60,5 +69,24 @@ class _SubtaskSection extends ConsumerWidget {
       },
       orElse: () => const SizedBox.shrink(),
     );
+  }
+
+  Future<void> _duplicateSubtask(
+    BuildContext context,
+    WidgetRef ref,
+    Task subtask,
+  ) async {
+    final strings = TasksStrings.of(context);
+    try {
+      await ref
+          .read(taskRepositoryProvider)
+          .duplicateTask(subtask.id, includeSubtasks: false);
+      AppFeedback.success();
+      if (!context.mounted) return;
+      showAppSnackBar(context, strings.taskDuplicated(subtask.title));
+    } catch (_) {
+      if (!context.mounted) return;
+      showErrorSnackBar(context, strings.couldNotDuplicateTask);
+    }
   }
 }

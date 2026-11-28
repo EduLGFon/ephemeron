@@ -22,6 +22,7 @@ class TasksStrings {
   String get trash => 'Trash';
 
   String get allLists => 'All';
+  String get inbox => 'Inbox';
   String get newList => 'New list';
   String get newSmartList => 'New smart list';
   String get syncedList => 'Synced list';
@@ -54,6 +55,9 @@ class TasksStrings {
   String get upcomingEmptyMessage => 'Tasks with a future date show up here.';
   String get completedEmptyTitle => 'Nothing completed yet';
   String get completedEmptyMessage => 'Completed tasks appear here.';
+  String get inboxEmptyTitle => 'Inbox is empty';
+  String get inboxEmptyMessage =>
+      'Tasks without a list show up here. Assign a list to keep them out.';
 
   String get errorTitle => 'Could not load tasks';
   String get errorMessage => 'Check your data and try again.';
@@ -71,6 +75,9 @@ class TasksStrings {
   String get rescheduleNextWeek => 'Next week';
   String get moveToList => 'Move to list';
   String get taskActions => 'More actions';
+  String get duplicateTask => 'Duplicate task';
+  String get duplicateSubtask => 'Duplicate subtask';
+  String get duplicateList => 'Duplicate list';
   String get deleteTask => 'Delete task';
 
   String taskCompleted(String title) => 'Completed "$title"';
@@ -81,6 +88,10 @@ class TasksStrings {
   String rescheduledCount(int count) =>
       count == 1 ? 'Rescheduled 1 task' : 'Rescheduled $count tasks';
   String get couldNotUpdateTask => 'Could not update task';
+  String taskDuplicated(String title) => 'Duplicated "$title"';
+  String listDuplicated(String name) => 'Duplicated list "$name"';
+  String get couldNotDuplicateTask => 'Could not duplicate task';
+  String get couldNotDuplicateList => 'Could not duplicate list';
 
   String get editSmartListAction => 'Edit smart list';
   String get deleteSmartListAction => 'Delete smart list';

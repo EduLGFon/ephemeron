@@ -48,6 +48,32 @@ final openTasksProvider = StreamProvider.family<List<Task>, String?>((
   return ref.watch(taskRepositoryProvider).watchOpen(listId: listId);
 });
 
+/// Open tasks with no list. Pure so the Inbox filter can be tested without a
+/// widget tree; [inboxTasksProvider] reuses the global open stream so the view
+/// stays reactive without a second Drift query.
+List<Task> inboxTasks(Iterable<Task> openTasks) =>
+    openTasks.where((task) => task.listId == null).toList(growable: false);
+
+final inboxTasksProvider = StreamProvider<List<Task>>((ref) {
+  return ref.watch(taskRepositoryProvider).watchOpen().map(inboxTasks);
+});
+
+/// True while the Tasks screen shows the Inbox (tasks with no list). Kept
+/// separate from [selectedTaskListProvider] so persisting a real list never
+/// persists a synthetic id.
+final inboxSelectedProvider = NotifierProvider<InboxSelected, bool>(
+  InboxSelected.new,
+);
+
+class InboxSelected extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void select() => state = true;
+
+  void clear() => state = false;
+}
+
 final trashProvider = StreamProvider<List<Task>>((ref) {
   return ref.watch(taskRepositoryProvider).watchTrash();
 });

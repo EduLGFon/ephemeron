@@ -26,6 +26,7 @@ part 'task_repository/move.dart';
 part 'task_repository/tags.dart';
 part 'task_repository/smart_lists.dart';
 part 'task_repository/trash.dart';
+part 'task_repository/duplicate.dart';
 
 class _TaskRepositoryBase {
   _TaskRepositoryBase(this._db);
@@ -238,6 +239,7 @@ class TaskRepository extends _TaskRepositoryBase
         _TaskMoveOps,
         _TaskTagOps,
         _TaskSmartListOps,
-        _TaskTrashOps {
+        _TaskTrashOps,
+        _TaskDuplicateOps {
   TaskRepository(super._db);
 }

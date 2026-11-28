@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ui/app_feedback.dart';
 import '../../../core/ui/empty_state.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../domain/sources/source_label.dart';
@@ -123,6 +124,10 @@ class TaskListsScreen extends ConsumerWidget {
         itemBuilder: (_) => const [
           PopupMenuItem(value: _ListAction.rename, child: Text('Rename')),
           PopupMenuItem(value: _ListAction.color, child: Text('Change color')),
+          PopupMenuItem(
+            value: _ListAction.duplicate,
+            child: Text('Duplicate list'),
+          ),
           PopupMenuItem(value: _ListAction.delete, child: Text('Delete list')),
         ],
       ),
@@ -139,11 +144,29 @@ class TaskListsScreen extends ConsumerWidget {
       case _ListAction.rename:
       case _ListAction.color:
         await showEditTaskListSheet(context, ref, list);
+      case _ListAction.duplicate:
+        await _duplicateList(context, ref, list);
       case _ListAction.delete:
         await showDeleteTaskListDialog(context, ref, list);
         if (ref.read(selectedTaskListProvider) == list.id) {
           ref.read(selectedTaskListProvider.notifier).select(null);
         }
+    }
+  }
+
+  Future<void> _duplicateList(
+    BuildContext context,
+    WidgetRef ref,
+    TaskList list,
+  ) async {
+    try {
+      await ref.read(taskRepositoryProvider).duplicateList(list.id);
+      AppFeedback.success();
+      if (!context.mounted) return;
+      showAppSnackBar(context, 'Duplicated list "${list.name}"');
+    } catch (_) {
+      if (!context.mounted) return;
+      showErrorSnackBar(context, 'Could not duplicate list');
     }
   }
 }
@@ -214,4 +237,4 @@ class _ReorderableListsState extends ConsumerState<_ReorderableLists> {
   }
 }
 
-enum _ListAction { rename, color, delete }
+enum _ListAction { rename, color, duplicate, delete }
