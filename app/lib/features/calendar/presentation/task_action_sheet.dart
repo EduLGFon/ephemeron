@@ -12,6 +12,9 @@ import '../../../data/repositories/task_repository.dart';
 import '../../../domain/sources/microsoft_source.dart';
 import '../../tasks/application/tasks_providers.dart';
 import '../../tasks/presentation/task_editor_sheet.dart';
+import '../../today/application/today_plan.dart';
+import '../../calendar/application/calendar_cache_coordinator.dart';
+import '../../calendar/application/calendar_state.dart';
 
 part 'task_action_sheet/sheet.dart';
 part 'task_action_sheet/actions.dart';

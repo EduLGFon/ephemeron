@@ -123,6 +123,97 @@ mixin _TaskActionSheetView
                   wontDo: wontDo,
                   previousCompletedAt: previousCompletedAt,
                 ),
+              if (!isMs &&
+                  !done &&
+                  !wontDo &&
+                  (task.plannedStart == null || task.plannedStart!.isEmpty) &&
+                  (task.plannedEnd == null || task.plannedEnd!.isEmpty) &&
+                  (task.plannedDate == null || task.plannedDate!.isEmpty))
+                ListTile(
+                  leading: const Icon(Icons.schedule_outlined),
+                  title: const Text('Schedule next free slot'),
+                  onTap: () async {
+                    final navigator = Navigator.of(context);
+                    final messenger = ScaffoldMessenger.maybeOf(context);
+                    navigator.pop();
+                    try {
+                      final parts = occurrenceDate.split('-');
+                      final day = DateTime(
+                        int.parse(parts[0]),
+                        int.parse(parts[1]),
+                        int.parse(parts[2]),
+                      );
+                      final range = CalendarRange(
+                        fromUtc: DateTime(day.year, day.month, day.day).toUtc(),
+                        toUtc: DateTime(
+                          day.year,
+                          day.month,
+                          day.day + 1,
+                        ).toUtc(),
+                      );
+                      final occurrences = await ref.read(
+                        calendarRangeOccurrencesProvider(range).future,
+                      );
+                      final openTasks = await ref.read(
+                        openTasksProvider(null).future,
+                      );
+                      final slot = suggestNextFreeSlot(
+                        occurrences: occurrences,
+                        tasks: openTasks,
+                        task: task,
+                        day: day,
+                      );
+                      if (slot == null) {
+                        if (messenger != null && navigator.mounted) {
+                          showAppSnackBar(
+                            navigator.context,
+                            'No free slots in the working window.',
+                          );
+                        }
+                        return;
+                      }
+                      final dayKey =
+                          '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+                      String iso(int minute) {
+                        final dt = DateTime(
+                          day.year,
+                          day.month,
+                          day.day,
+                          minute ~/ 60,
+                          minute % 60,
+                        );
+                        final y = dt.year.toString().padLeft(4, '0');
+                        final m = dt.month.toString().padLeft(2, '0');
+                        final d = dt.day.toString().padLeft(2, '0');
+                        final h = dt.hour.toString().padLeft(2, '0');
+                        final min = dt.minute.toString().padLeft(2, '0');
+                        return '$y-$m-${d}T$h:$min';
+                      }
+
+                      await repo.updateTask(
+                        taskId,
+                        plannedDate: () => dayKey,
+                        plannedStart: () => iso(slot.startMinute),
+                        plannedEnd: () => iso(slot.endMinute),
+                      );
+                      ref.read(occurrenceDirtyProvider.notifier).markDirty();
+                      AppFeedback.success();
+                      if (messenger != null && navigator.mounted) {
+                        showAppSnackBar(
+                          navigator.context,
+                          'Scheduled in next free slot',
+                        );
+                      }
+                    } catch (_) {
+                      if (messenger != null && navigator.mounted) {
+                        showErrorSnackBar(
+                          navigator.context,
+                          'Could not schedule task.',
+                        );
+                      }
+                    }
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.open_in_new_rounded),
                 title: const Text('Open tasks'),
