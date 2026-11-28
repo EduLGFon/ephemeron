@@ -9,8 +9,22 @@ String noteToMarkdown({required String title, String? body}) {
   return '# $heading\n\n$text';
 }
 
-/// A filesystem-safe `.md` name for an exported note.
+/// A filesystem-safe `.md` name for an exported note. Control characters are
+/// removed and Windows reserved device names are prefixed so the export works
+/// on every supported platform.
 String markdownFileName(String title) {
-  final base = title.trim().isEmpty ? 'note' : title.trim();
-  return '${base.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')}.md';
+  var safe = title.trim();
+  if (safe.isEmpty) safe = 'note';
+  safe = safe
+      .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_')
+      .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '_')
+      .trim();
+  if (safe.isEmpty) safe = 'note';
+  // Windows treats NAME.ext as the device NAME as well, so check the stem.
+  final stem = safe.split('.').first.toUpperCase();
+  final reserved =
+      const {'CON', 'PRN', 'AUX', 'NUL'}.contains(stem) ||
+      RegExp(r'^(COM|LPT)[1-9]$').hasMatch(stem);
+  if (reserved) safe = '_$safe';
+  return '$safe.md';
 }

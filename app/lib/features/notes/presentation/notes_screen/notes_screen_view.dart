@@ -285,7 +285,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         ),
       );
       if (confirmed != true) return;
-      final removed = await repo.deleteOrphanAttachments();
+      // Without a store path the repository only removes orphan rows.
+      final store = await ref.read(attachmentStoreProvider.future);
+      final removed = await repo.deleteOrphanAttachments(storeDir: store);
       if (mounted) {
         showAppSnackBar(
           context,

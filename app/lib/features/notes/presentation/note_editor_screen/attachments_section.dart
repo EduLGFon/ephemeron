@@ -1,8 +1,9 @@
 part of '../note_editor_screen.dart';
 
 // Note attachments: native file picking, a horizontal strip of image
-// thumbnails and file rows, preview/copy-path dialogs and confirmed removal.
-// All file I/O lives in the repository; the UI only hands it paths and bytes.
+// thumbnails and file rows, a preview dialog and confirmed removal.
+// All file I/O lives in the repository; the UI only hands it a store path.
+// Full local paths are never shown or copied.
 
 mixin _EditorAttachmentOps on ConsumerState<NoteEditorScreen> {
   Future<void> _chooseAttachment() async {
@@ -40,14 +41,14 @@ mixin _EditorAttachmentOps on ConsumerState<NoteEditorScreen> {
         _attachMessage('Could not read the selected file.');
         return;
       }
-      final docs = await getApplicationDocumentsDirectory();
+      final store = await ref.read(attachmentStoreProvider.future);
       final id = await ref
           .read(noteRepositoryProvider)
           .addAttachment(
             ownerId: widget.noteId,
             sourcePath: path,
             mime: _mimeFor(file.extension),
-            destinationDir: '${docs.path}/notes_attachments',
+            destinationDir: store,
           );
       if (id == null && mounted) {
         _attachMessage('Could not attach ${file.name}.');
@@ -129,7 +130,10 @@ class _AttachmentsSection extends ConsumerWidget {
               scrollDirection: Axis.horizontal,
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (ctx, i) => _AttachmentTile(attachment: items[i]),
+              itemBuilder: (ctx, i) => _AttachmentTile(
+                key: ValueKey(items[i].id),
+                attachment: items[i],
+              ),
             ),
           ),
         ],
@@ -139,7 +143,7 @@ class _AttachmentsSection extends ConsumerWidget {
 }
 
 class _AttachmentTile extends ConsumerStatefulWidget {
-  const _AttachmentTile({required this.attachment});
+  const _AttachmentTile({super.key, required this.attachment});
 
   final Attachment attachment;
 
@@ -153,12 +157,17 @@ class _AttachmentTileState extends ConsumerState<_AttachmentTile> {
   @override
   void initState() {
     super.initState();
-    final isImage = (widget.attachment.mime ?? '').startsWith('image/');
-    _bytes = (kIsWeb || !isImage)
-        ? Future<Uint8List?>.value()
-        : ref
-              .read(noteRepositoryProvider)
-              .readAttachmentBytes(widget.attachment.id);
+    _bytes = _loadBytes();
+  }
+
+  Future<Uint8List?> _loadBytes() async {
+    if (kIsWeb || !(widget.attachment.mime ?? '').startsWith('image/')) {
+      return null;
+    }
+    final store = await ref.read(attachmentStoreProvider.future);
+    return ref
+        .read(noteRepositoryProvider)
+        .readAttachmentBytes(widget.attachment.id, storeDir: store);
   }
 
   @override
@@ -173,12 +182,14 @@ class _AttachmentTileState extends ConsumerState<_AttachmentTile> {
           right: 0,
           top: 0,
           child: SizedBox(
-            width: 24,
-            height: 24,
+            width: 48,
+            height: 48,
             child: IconButton(
               key: ValueKey('remove-${a.id}'),
-              icon: const Icon(Icons.close, size: 14),
+              icon: const Icon(Icons.close, size: 18),
+              iconSize: 18,
               padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
               tooltip: 'Remove attachment',
               onPressed: () => _confirmRemove(context),
             ),
@@ -286,33 +297,16 @@ class _AttachmentTileState extends ConsumerState<_AttachmentTile> {
   }
 
   void _showDetails(BuildContext context) {
-    final path = widget.attachment.path;
+    final a = widget.attachment;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(_attachmentName(path)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Local path'),
-            const SizedBox(height: 4),
-            SelectableText(path),
-            const SizedBox(height: 8),
-            Text('Size: ${_formatSize(widget.attachment.size)}'),
-          ],
-        ),
+        title: Text(_attachmentName(a.path)),
+        content: Text('Size: ${_formatSize(a.size)}'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Close'),
-          ),
-          TextButton(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: path));
-              if (ctx.mounted) Navigator.of(ctx).pop();
-            },
-            child: const Text('Copy path'),
           ),
         ],
       ),
@@ -340,7 +334,10 @@ class _AttachmentTileState extends ConsumerState<_AttachmentTile> {
     );
     if (confirmed != true) return;
     try {
-      await ref.read(noteRepositoryProvider).deleteAttachment(a.id);
+      final store = await ref.read(attachmentStoreProvider.future);
+      await ref
+          .read(noteRepositoryProvider)
+          .deleteAttachment(a.id, storeDir: store);
       ref.invalidate(noteAttachmentsProvider(a.ownerId));
     } catch (e) {
       if (context.mounted) {

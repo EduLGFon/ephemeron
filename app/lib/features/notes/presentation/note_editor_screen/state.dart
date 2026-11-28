@@ -18,6 +18,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
   dynamic _settings;
 
   @override
+  String get editorTitle => _titleCtl.text;
+
+  @override
+  String get editorBody => _bodyCtl.text;
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Track the open editor so a kill while writing restores it.

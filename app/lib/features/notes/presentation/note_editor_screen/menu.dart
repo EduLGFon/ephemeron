@@ -7,6 +7,11 @@ part of '../note_editor_screen.dart';
 mixin _EditorMenuOps on ConsumerState<NoteEditorScreen> {
   bool _moveConfirmed = false;
 
+  /// Live controller text: Markdown actions must not copy a stale, debounced
+  /// database snapshot while the user is still typing.
+  String get editorTitle;
+  String get editorBody;
+
   Future<void> _menu(String action, Note note) async {
     final repo = ref.read(noteRepositoryProvider);
     switch (action) {
@@ -28,9 +33,9 @@ mixin _EditorMenuOps on ConsumerState<NoteEditorScreen> {
           await repo.updateNote(note.id, folderId: () => folderId);
         }
       case 'copy_markdown':
-        await _copyMarkdown(note);
+        await _copyMarkdown();
       case 'export_md':
-        await _exportMarkdown(note);
+        await _exportMarkdown();
       case 'delete':
         final pending = ref.read(pendingOperationsProvider);
         final opId = await pending.scheduleNoteTrash(note.id);
@@ -51,8 +56,8 @@ mixin _EditorMenuOps on ConsumerState<NoteEditorScreen> {
     }
   }
 
-  Future<void> _copyMarkdown(Note note) async {
-    final markdown = noteToMarkdown(title: note.title, body: note.body);
+  Future<void> _copyMarkdown() async {
+    final markdown = noteToMarkdown(title: editorTitle, body: editorBody);
     try {
       await Clipboard.setData(ClipboardData(text: markdown));
       if (mounted) {
@@ -69,15 +74,15 @@ mixin _EditorMenuOps on ConsumerState<NoteEditorScreen> {
     }
   }
 
-  Future<void> _exportMarkdown(Note note) async {
+  Future<void> _exportMarkdown() async {
     // File export is native-only; the menu item is hidden on web.
     if (kIsWeb) return;
     try {
       final bytes = utf8.encode(
-        noteToMarkdown(title: note.title, body: note.body),
+        noteToMarkdown(title: editorTitle, body: editorBody),
       );
       final uri = await FilePicker.saveFile(
-        fileName: markdownFileName(note.title),
+        fileName: markdownFileName(editorTitle),
         bytes: bytes,
         mimeType: 'text/markdown',
         dialogTitle: 'Export note as Markdown',
