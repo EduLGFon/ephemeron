@@ -37,6 +37,8 @@ import '../../habits/application/habits_providers.dart';
 import '../../settings/application/settings_providers.dart';
 import '../../sync/application/pending_operations.dart';
 import '../application/focus_providers.dart';
+import 'focus_goals.dart';
+import 'focus_routine_sheet.dart';
 import 'focus_stats_screen.dart';
 import 'focus_strings.dart';
 

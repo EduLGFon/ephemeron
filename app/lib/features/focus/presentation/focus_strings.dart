@@ -92,4 +92,36 @@ class FocusStrings {
   String get startBreakLabel => 'Start break';
   String get statsTitle => 'Monthly stats';
   String get pausedSemantics => 'Paused focus session';
+
+  String get goalsTitle => 'Focus goals';
+  String get editGoals => 'Edit focus goals';
+  String get goalsOff => 'Goals are off. Set a daily or weekly target.';
+  String get dailyGoal => 'Daily goal';
+  String get weeklyGoal => 'Weekly goal';
+  String get rollingWeek => 'Last 7 days';
+  String get goalOff => 'Off';
+  String goalProgress(int completed, int target) => '$completed / $target min';
+  String goalPercent(int percent) => '$percent%';
+  String get goalsLoadError => 'Could not load focus goals.';
+  String get goalEditorTitle => 'Daily and weekly goals';
+  String get goalEditorSubtitle => 'Use 0 minutes to turn a goal off.';
+  String get dailyGoalInput => 'Daily goal (minutes)';
+  String get weeklyGoalInput => 'Weekly goal (minutes)';
+  String get goalSaveError => 'Could not save focus goals.';
+  String get goalWholeMinutesError => 'Enter whole minutes.';
+  String goalRangeError(int maxMinutes) => 'Enter 0-$maxMinutes minutes.';
+  String get turnOffGoals => 'Turn off goals';
+  String get save => 'Save';
+
+  String get openRoutine => 'Open routine';
+  String get routineTitle => 'Habit routine';
+  String get routineSubtitle =>
+      'Choose a section and check off today\'s habits.';
+  String get habitSection => 'Habit section';
+  String get noRoutineSections => 'No active habit sections.';
+  String get noRoutineSectionsDetail =>
+      'Add an active habit to a section in Habits, then return here.';
+  String get routineLoadError => 'Could not load the routine.';
+  String get routineLogLoadError => 'Could not load today\'s completion.';
+  String get routineSaveError => 'Could not update this habit.';
 }

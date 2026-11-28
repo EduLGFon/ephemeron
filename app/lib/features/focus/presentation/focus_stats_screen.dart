@@ -9,6 +9,7 @@ import '../../../core/platform/system_launcher.dart';
 import '../../../core/ui/empty_state.dart';
 import '../../settings/application/settings_providers.dart';
 import '../application/focus_providers.dart';
+import 'focus_goals.dart';
 
 class FocusStatsScreen extends ConsumerStatefulWidget {
   const FocusStatsScreen({super.key});
@@ -47,6 +48,8 @@ class _FocusStatsScreenState extends ConsumerState<FocusStatsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const FocusGoalCard(),
+          const SizedBox(height: 16),
           Text(
             DeviceDateFormat.yMMM(context).format(_month),
             style: Theme.of(context).textTheme.titleMedium,
