@@ -48,7 +48,6 @@
 - [ ] Isolate platform-channel/stream state so first combined test run is green (habits_timer 320dp, l10n search screen, todo_coverage drag).
 - [ ] Delete dead code `app/lib/app/shell/app_sections.dart` in a unit that owns the file.
 - [ ] Web cold-boot hash deep links (`/#/tasks`) overridden by router initialLocation and session restore; follow up only if bookmarks must survive reload.
-- [ ] Add tracked `manifest.json`/`favicon.png` under `app/web` or drop tags (release web 404s).
 - [ ] Three plugins still apply Kotlin Gradle Plugin (flutter_web_auth_2, home_widget, workmanager_android); upstream.
 - [ ] Generated l10n header ignore for deprecated_member_use; revisit when generator migrates.
 - [ ] Release build warns CupertinoIcons font absent; no app code uses it.
