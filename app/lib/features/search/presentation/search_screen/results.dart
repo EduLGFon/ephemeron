@@ -31,6 +31,8 @@ class _Results extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Highlight only the free-text part; operator tokens are not note content.
+    final highlight = parseSearchQuery(query).text;
     final listsById = ref.watch(taskListsByIdProvider);
     final calendars = ref.watch(calendarsProvider).value ?? const <Calendar>[];
     final calendarsById = {for (final c in calendars) c.id: c};
@@ -203,7 +205,7 @@ class _Results extends ConsumerWidget {
           row: (h) => _ResultRow(
             icon: Icons.note_outlined,
             title: h.note.title.isEmpty ? strings.noTitle : h.note.title,
-            subtitle: _SnippetLine(snippet: h.snippet, query: query),
+            subtitle: _SnippetLine(snippet: h.snippet, query: highlight),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => NoteEditorScreen(noteId: h.note.id),

@@ -10,6 +10,8 @@ import '../../../data/repositories/habit_repository.dart';
 import '../../../data/repositories/note_repository.dart';
 import '../../../data/repositories/occurrence_repository.dart';
 import '../../../data/repositories/task_repository.dart';
+import '../../../domain/search/search_query.dart';
+import '../data/note_search.dart';
 
 enum SearchScope { all, tasks, events, notes, habits, countdowns, tags }
 
@@ -91,10 +93,35 @@ final _countdownRepositoryProvider = Provider<CountdownRepository>((ref) {
   return CountdownRepository(ref.watch(appDatabaseProvider));
 });
 
+/// Parsed operators for the current query. Plain queries keep their text.
+final parsedSearchQueryProvider = Provider<SearchQueryFilter>((ref) {
+  return parseSearchQuery(ref.watch(searchQueryProvider));
+});
+
 final searchTasksProvider = FutureProvider<List<Task>>((ref) async {
   final q = ref.watch(searchQueryProvider).trim();
   if (q.isEmpty) return [];
-  return ref.watch(_taskRepositoryProvider).searchTasks(q);
+  final filter = ref.watch(parsedSearchQueryProvider);
+  if (filter.isEmpty) return [];
+  if (!filter.hasOperators) {
+    return ref.watch(_taskRepositoryProvider).searchTasks(q);
+  }
+  final range = filter.due?.range();
+  return ref
+      .watch(_taskRepositoryProvider)
+      .searchTasksFiltered(
+        text: filter.text,
+        tagNames: filter.tags,
+        listNames: filter.lists,
+        dueFrom: range?.from,
+        dueTo: range?.to,
+        completed: switch (filter.status) {
+          SearchTaskStatus.done => true,
+          SearchTaskStatus.open => false,
+          null => null,
+        },
+        hasAttachment: filter.hasAttachment,
+      );
 });
 
 final searchEventsProvider = FutureProvider<List<Event>>((ref) async {
@@ -106,7 +133,16 @@ final searchEventsProvider = FutureProvider<List<Event>>((ref) async {
 final searchNotesProvider = FutureProvider<List<NoteSearchHit>>((ref) async {
   final q = ref.watch(searchQueryProvider).trim();
   if (q.isEmpty) return [];
-  final hits = await ref.watch(_noteRepositoryProvider).searchNotes(q);
+  final filter = ref.watch(parsedSearchQueryProvider);
+  if (filter.isEmpty) return [];
+  if (!filter.hasOperators) {
+    final hits = await ref.watch(_noteRepositoryProvider).searchNotes(q);
+    return hits.take(20).toList();
+  }
+  final hits = await searchNotesWithFilter(
+    ref.watch(appDatabaseProvider),
+    filter,
+  );
   return hits.take(20).toList();
 });
 
