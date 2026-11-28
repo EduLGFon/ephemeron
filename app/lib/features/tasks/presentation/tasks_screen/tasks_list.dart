@@ -137,6 +137,13 @@ class _TasksEmpty extends StatelessWidget {
         onAction: onEditSmart,
       );
     }
+    if (inbox && filter == _TaskFilter.completed) {
+      return AppEmptyState(
+        icon: Icons.check_circle_outline,
+        title: strings.inboxCompletedEmptyTitle,
+        message: strings.inboxCompletedEmptyMessage,
+      );
+    }
     if (inbox) {
       return AppEmptyState(
         icon: Icons.inbox_outlined,

@@ -63,6 +63,7 @@ Future<void> showQuickAdd(
   BuildContext context, {
   String? initialText,
   Map<String, dynamic>? restoredDraft,
+  bool forceNoList = false,
 }) {
   if (MediaQuery.sizeOf(context).width >= DsBreakpoints.compact) {
     return showAppDialog<void>(
@@ -72,6 +73,7 @@ Future<void> showQuickAdd(
           child: _QuickAddSheet(
             initialText: initialText,
             restoredDraft: restoredDraft,
+            forceNoList: forceNoList,
             isDialog: true,
           ),
         ),
@@ -84,6 +86,7 @@ Future<void> showQuickAdd(
       child: _QuickAddSheet(
         initialText: initialText,
         restoredDraft: restoredDraft,
+        forceNoList: forceNoList,
       ),
     ),
   );
@@ -95,11 +98,13 @@ class _QuickAddSheet extends ConsumerStatefulWidget {
   const _QuickAddSheet({
     this.initialText,
     this.restoredDraft,
+    this.forceNoList = false,
     this.isDialog = false,
   });
 
   final String? initialText;
   final Map<String, dynamic>? restoredDraft;
+  final bool forceNoList;
   final bool isDialog;
 
   @override

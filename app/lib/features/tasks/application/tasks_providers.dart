@@ -58,6 +58,12 @@ final inboxTasksProvider = StreamProvider<List<Task>>((ref) {
   return ref.watch(taskRepositoryProvider).watchOpen().map(inboxTasks);
 });
 
+/// Completed unlisted tasks. Reuses the global completed stream so the Inbox
+/// Completed filter stays reachable without a second Drift query.
+final completedInboxTasksProvider = StreamProvider<List<Task>>((ref) {
+  return ref.watch(taskRepositoryProvider).watchCompleted().map(inboxTasks);
+});
+
 /// True while the Tasks screen shows the Inbox (tasks with no list). Kept
 /// separate from [selectedTaskListProvider] so persisting a real list never
 /// persists a synthetic id.

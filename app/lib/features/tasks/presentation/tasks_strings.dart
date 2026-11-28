@@ -58,6 +58,9 @@ class TasksStrings {
   String get inboxEmptyTitle => 'Inbox is empty';
   String get inboxEmptyMessage =>
       'Tasks without a list show up here. Assign a list to keep them out.';
+  String get inboxCompletedEmptyTitle => 'Nothing completed in Inbox';
+  String get inboxCompletedEmptyMessage =>
+      'Completed tasks without a list show up here.';
 
   String get errorTitle => 'Could not load tasks';
   String get errorMessage => 'Check your data and try again.';

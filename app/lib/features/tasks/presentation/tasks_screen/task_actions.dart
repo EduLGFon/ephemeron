@@ -213,6 +213,7 @@ mixin _TaskRowActions on ConsumerWidget {
     final strings = TasksStrings.of(context);
     try {
       await ref.read(taskRepositoryProvider).duplicateTask(task.id);
+      ref.read(occurrenceDirtyProvider.notifier).markDirty();
       AppFeedback.success();
       if (!context.mounted) return;
       showAppSnackBar(context, strings.taskDuplicated(task.title));

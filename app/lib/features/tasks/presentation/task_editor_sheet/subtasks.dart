@@ -81,6 +81,7 @@ class _SubtaskSection extends ConsumerWidget {
       await ref
           .read(taskRepositoryProvider)
           .duplicateTask(subtask.id, includeSubtasks: false);
+      ref.read(occurrenceDirtyProvider.notifier).markDirty();
       AppFeedback.success();
       if (!context.mounted) return;
       showAppSnackBar(context, strings.taskDuplicated(subtask.title));

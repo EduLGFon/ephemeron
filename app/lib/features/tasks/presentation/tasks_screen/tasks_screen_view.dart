@@ -27,10 +27,13 @@ class TasksScreen extends ConsumerWidget {
     final AsyncValue<List<Task>> source;
     if (smart != null) {
       source = ref.watch(smartListTasksProvider(smart));
+    } else if (filter == _TaskFilter.completed) {
+      // Completion wins so unlisted completed tasks stay reachable.
+      source = inbox
+          ? ref.watch(completedInboxTasksProvider)
+          : ref.watch(completedProvider(listId));
     } else if (inbox) {
       source = ref.watch(inboxTasksProvider);
-    } else if (filter == _TaskFilter.completed) {
-      source = ref.watch(completedProvider(listId));
     } else {
       source = ref.watch(openTasksProvider(listId));
     }
@@ -96,7 +99,7 @@ class TasksScreen extends ConsumerWidget {
                     filter: filter,
                     smart: smart,
                     inbox: inbox,
-                    onAddTask: () => showQuickAdd(context),
+                    onAddTask: () => showQuickAdd(context, forceNoList: true),
                     onManageLists: () => _openLists(context),
                     onEditSmart: () =>
                         showSmartListEditor(context, smartList: smart),
@@ -140,10 +143,14 @@ void _retryTasks(
 ) {
   if (smart != null) {
     ref.invalidate(smartListTasksProvider(smart));
+  } else if (filter == _TaskFilter.completed) {
+    if (inbox) {
+      ref.invalidate(completedInboxTasksProvider);
+    } else {
+      ref.invalidate(completedProvider(listId));
+    }
   } else if (inbox) {
     ref.invalidate(inboxTasksProvider);
-  } else if (filter == _TaskFilter.completed) {
-    ref.invalidate(completedProvider(listId));
   } else {
     ref.invalidate(openTasksProvider(listId));
   }

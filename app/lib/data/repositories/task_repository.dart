@@ -242,4 +242,43 @@ class TaskRepository extends _TaskRepositoryBase
         _TaskTrashOps,
         _TaskDuplicateOps {
   TaskRepository(super._db);
+
+  /// Creates a task in the Inbox without the default-list fallback used by
+  /// [createTask]. Local-only: no list means no cloud account ownership.
+  Future<String> createInboxTask({
+    required String title,
+    int priority = 0,
+    String? dueDate,
+    int? dueTime,
+    String? rrule,
+    List<String> tags = const [],
+  }) async {
+    final id = newId();
+    final now = nowMs();
+    await _db.transaction(() async {
+      await _db
+          .into(_db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: id,
+              title: Value(title),
+              listId: const Value(null),
+              priority: Value(priority),
+              dueDate: Value(dueDate),
+              dueTime: Value(dueTime),
+              seriesId: Value(rrule != null && rrule.isNotEmpty ? id : null),
+              recurrenceKey: Value(
+                rrule != null && rrule.isNotEmpty ? dueDate : null,
+              ),
+              rrule: Value(rrule),
+              dirty: const Value(true),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      if (tags.isNotEmpty) await setTaskTags(id, tags);
+      await _enqueue('task', id, 'create');
+    });
+    return id;
+  }
 }
