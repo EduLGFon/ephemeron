@@ -1,0 +1,71 @@
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
+import 'backup_file_store.dart';
+
+BackupFileStore? createBackupFileStore() => NativeBackupFileStore();
+
+class NativeBackupFileStore implements BackupFileStore {
+  NativeBackupFileStore({this.directory});
+
+  final Directory? directory;
+
+  Future<Directory> _backupDirectory() async {
+    final docs = directory ?? await getApplicationDocumentsDirectory();
+    final dir = Directory('${docs.path}/backups');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
+  @override
+  Future<BackupFile> write({
+    required String prefix,
+    required String raw,
+    required DateTime at,
+  }) async {
+    final dir = await _backupDirectory();
+    final name = backupFileName(prefix, at);
+    var file = File('${dir.path}/$name');
+    // Preserve every backup even when a clock has not advanced between writes.
+    for (var suffix = 1; await file.exists(); suffix++) {
+      file = File(
+        '${dir.path}/${name.substring(0, name.length - 5)}-$suffix.json',
+      );
+    }
+    final temporary = File('${file.path}.tmp');
+    await temporary.writeAsString(raw, flush: true);
+    await temporary.rename(file.path);
+    return _describe(file);
+  }
+
+  @override
+  Future<List<BackupFile>> listJson() async {
+    final dir = await _backupDirectory();
+    final files = <BackupFile>[];
+    await for (final entity in dir.list(followLinks: false)) {
+      if (entity is! File || !entity.path.endsWith('.json')) continue;
+      files.add(await _describe(entity));
+    }
+    files.sort((a, b) {
+      final byTime = b.modifiedAt.compareTo(a.modifiedAt);
+      return byTime != 0 ? byTime : b.path.compareTo(a.path);
+    });
+    return files;
+  }
+
+  @override
+  Future<String> read(BackupFile file) => File(file.path).readAsString();
+
+  @override
+  Future<void> delete(BackupFile file) => File(file.path).delete();
+
+  Future<BackupFile> _describe(File file) async {
+    final stat = await file.stat();
+    return BackupFile(
+      path: file.path,
+      name: file.uri.pathSegments.last,
+      modifiedAt: stat.modified,
+    );
+  }
+}
