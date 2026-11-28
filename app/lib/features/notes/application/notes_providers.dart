@@ -1,5 +1,7 @@
 // Riverpod providers for notes. UI reads only from Drift streams.
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/db/db_provider.dart';
@@ -26,6 +28,26 @@ final folderNotesProvider = StreamProvider.family<List<Note>, String?>((
 
 final noteTrashProvider = StreamProvider<List<Note>>((ref) {
   return ref.watch(noteRepositoryProvider).watchTrash();
+});
+
+/// Attachment rows for one note; the editor section rebuilds when a file is
+/// added or removed without reloading the note itself.
+final noteAttachmentsProvider = StreamProvider.family<List<Attachment>, String>(
+  (ref, noteId) {
+    return ref.watch(noteRepositoryProvider).watchAttachments(noteId);
+  },
+);
+
+/// Native attachment store path. Null on web or when the platform directory
+/// is unavailable. Overridable in tests to avoid platform I/O.
+final attachmentStoreProvider = FutureProvider<String?>((ref) async {
+  if (kIsWeb) return null;
+  try {
+    final docs = await getApplicationDocumentsDirectory();
+    return '${docs.path}/notes_attachments';
+  } catch (_) {
+    return null;
+  }
 });
 
 /// Notes linked to one event; reactive so event details update after the

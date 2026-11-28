@@ -4,7 +4,7 @@ part of '../note_editor_screen.dart';
 // Read/Edit body rendering and controller-side Markdown actions.
 
 class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
-    with _EditorMenuOps {
+    with _EditorMenuOps, _EditorAttachmentOps {
   final _titleCtl = TextEditingController();
   final _bodyCtl = MarkdownEditingController();
   Timer? _saveTimer;
@@ -16,6 +16,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
   bool _loaded = false;
   NoteRepository? _repo;
   dynamic _settings;
+
+  @override
+  String get editorTitle => _titleCtl.text;
+
+  @override
+  String get editorBody => _bodyCtl.text;
 
   @override
   void didChangeDependencies() {
@@ -223,23 +229,40 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
                     tooltip: editing ? 'Read' : 'Edit',
                     onPressed: _toggleMode,
                   ),
+                  if (!kIsWeb)
+                    IconButton(
+                      icon: const Icon(Icons.attach_file),
+                      tooltip: 'Attach',
+                      onPressed: _chooseAttachment,
+                    ),
                   PopupMenuButton<String>(
                     onSelected: (v) => _menu(v, note),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'pin', child: Text('Pin / unpin')),
-                      PopupMenuItem(
+                    itemBuilder: (_) => <PopupMenuEntry<String>>[
+                      const PopupMenuItem(
+                        value: 'pin',
+                        child: Text('Pin / unpin'),
+                      ),
+                      const PopupMenuItem(
                         value: 'duplicate',
                         child: Text('Duplicate'),
                       ),
-                      PopupMenuItem(
+                      const PopupMenuItem(
                         value: 'move',
                         child: Text('Move to folder'),
                       ),
-                      PopupMenuItem(
-                        value: 'share',
-                        child: Text('Share as Markdown'),
+                      const PopupMenuItem(
+                        value: 'copy_markdown',
+                        child: Text('Copy Markdown'),
                       ),
-                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                      if (!kIsWeb)
+                        const PopupMenuItem(
+                          value: 'export_md',
+                          child: Text('Export .md'),
+                        ),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Delete'),
+                      ),
                     ],
                   ),
                 ],
@@ -300,6 +323,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen>
                     onRetry: _flush,
                   ),
                   _LinksSection(noteId: widget.noteId),
+                  _AttachmentsSection(noteId: widget.noteId),
                 ],
               ), // Column
             ), // Scaffold
