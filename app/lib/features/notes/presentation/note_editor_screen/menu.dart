@@ -1,8 +1,8 @@
 part of '../note_editor_screen.dart';
 
-// App bar menu actions (pin, duplicate, move, share stub, delete with undo)
-// and the folder picker dialog, mixed into the editor state so the methods
-// keep plain `mounted`, `setState` and `ref` access.
+// App bar menu actions (pin, duplicate, move, Markdown copy/export, delete
+// with undo) and the folder picker dialog, mixed into the editor state so the
+// methods keep plain `mounted`, `setState` and `ref` access.
 
 mixin _EditorMenuOps on ConsumerState<NoteEditorScreen> {
   bool _moveConfirmed = false;
@@ -27,14 +27,10 @@ mixin _EditorMenuOps on ConsumerState<NoteEditorScreen> {
         if (folderId != null || _moveConfirmed) {
           await repo.updateNote(note.id, folderId: () => folderId);
         }
-      case 'share':
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Share sheet not wired on this build.'),
-            ),
-          );
-        }
+      case 'copy_markdown':
+        await _copyMarkdown(note);
+      case 'export_md':
+        await _exportMarkdown(note);
       case 'delete':
         final pending = ref.read(pendingOperationsProvider);
         final opId = await pending.scheduleNoteTrash(note.id);
@@ -52,6 +48,52 @@ mixin _EditorMenuOps on ConsumerState<NoteEditorScreen> {
             ),
           );
         }
+    }
+  }
+
+  Future<void> _copyMarkdown(Note note) async {
+    final markdown = noteToMarkdown(title: note.title, body: note.body);
+    try {
+      await Clipboard.setData(ClipboardData(text: markdown));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Markdown copied to clipboard')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not copy Markdown: $e')));
+      }
+    }
+  }
+
+  Future<void> _exportMarkdown(Note note) async {
+    // File export is native-only; the menu item is hidden on web.
+    if (kIsWeb) return;
+    try {
+      final bytes = utf8.encode(
+        noteToMarkdown(title: note.title, body: note.body),
+      );
+      final uri = await FilePicker.saveFile(
+        fileName: markdownFileName(note.title),
+        bytes: bytes,
+        mimeType: 'text/markdown',
+        dialogTitle: 'Export note as Markdown',
+      );
+      if (uri != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Exported ${uri.pathSegments.lastOrNull ?? uri}'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Export failed: $e')));
+      }
     }
   }
 

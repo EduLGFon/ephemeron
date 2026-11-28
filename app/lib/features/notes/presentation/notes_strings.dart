@@ -56,4 +56,14 @@ class NotesStrings {
   String exportedTo(String path) => 'Exported to $path';
   String importFailed(String error) => 'Import failed: $error';
   String exportFailed(String error) => 'Export failed: $error';
+  String get cleanupAttachments => 'Clean up attachments';
+  String get noOrphanAttachments => 'No orphan attachments to remove';
+  String orphanConfirm(int count) => count == 1
+      ? 'Remove 1 orphan attachment and its file?'
+      : 'Remove $count orphan attachments and their files?';
+  String get cleanupCancel => 'Cancel';
+  String get cleanupRemove => 'Remove';
+  String cleanedAttachments(int count) =>
+      count == 1 ? 'Removed 1 attachment' : 'Removed $count attachments';
+  String cleanupFailed(String error) => 'Cleanup failed: $error';
 }

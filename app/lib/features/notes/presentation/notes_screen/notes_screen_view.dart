@@ -102,11 +102,17 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                   _exportZip();
                 case 'import':
                   _importFiles();
+                case 'cleanup':
+                  _cleanupAttachments();
               }
             },
             itemBuilder: (_) => <PopupMenuEntry<String>>[
               PopupMenuItem(value: 'export', child: Text(strings.exportZip)),
               PopupMenuItem(value: 'import', child: Text(strings.importFiles)),
+              PopupMenuItem(
+                value: 'cleanup',
+                child: Text(strings.cleanupAttachments),
+              ),
             ],
           ),
         ],
@@ -245,6 +251,51 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     } catch (e) {
       if (mounted) {
         showErrorSnackBar(context, strings.importFailed('$e'));
+      }
+    }
+  }
+
+  Future<void> _cleanupAttachments() async {
+    final strings = NotesStrings.of(context);
+    final repo = ref.read(noteRepositoryProvider);
+    try {
+      final count = await repo.orphanAttachmentCount();
+      if (count == 0) {
+        if (mounted) {
+          showAppSnackBar(context, strings.noOrphanAttachments);
+        }
+        return;
+      }
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(strings.cleanupAttachments),
+          content: Text(strings.orphanConfirm(count)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(strings.cleanupCancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(strings.cleanupRemove),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      final removed = await repo.deleteOrphanAttachments();
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          strings.cleanedAttachments(removed),
+          icon: Icons.cleaning_services_outlined,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        showErrorSnackBar(context, strings.cleanupFailed('$e'));
       }
     }
   }

@@ -8,13 +8,25 @@ mixin _NoteAttachmentOps on _NoteRepositoryBase {
     String? linkedEventId,
   });
 
+  /// Copies [sourcePath] into the attachment store and records one row owned
+  /// by [ownerId]. [destinationDir] lets callers that cannot hand a `Directory`
+  /// to the constructor (the UI, on native platforms) supply the store path;
+  /// the directory is created when missing.
   Future<String?> addAttachment({
     required String ownerId,
     required String sourcePath,
     String? mime,
+    String? destinationDir,
   }) async {
-    final dir = _attachmentDir;
+    Directory? dir = destinationDir != null
+        ? Directory(destinationDir)
+        : _attachmentDir;
     if (dir == null) return null;
+    try {
+      if (!await dir.exists()) await dir.create(recursive: true);
+    } catch (_) {
+      return null;
+    }
     final src = File(sourcePath);
     if (!await src.exists()) return null;
     var bytes = await src.readAsBytes();
@@ -56,6 +68,56 @@ mixin _NoteAttachmentOps on _NoteRepositoryBase {
     return id;
   }
 
+  /// Rows attached to [ownerId], newest first.
+  Future<List<Attachment>> attachmentsFor(String ownerId) {
+    return (_db.select(_db.attachments)
+          ..where((t) => t.ownerType.equals('note') & t.ownerId.equals(ownerId))
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+        .get();
+  }
+
+  /// Reactive variant of [attachmentsFor] for the editor attachment section.
+  Stream<List<Attachment>> watchAttachments(String ownerId) {
+    return (_db.select(_db.attachments)
+          ..where((t) => t.ownerType.equals('note') & t.ownerId.equals(ownerId))
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+        .watch();
+  }
+
+  /// Reads one attachment's bytes for an inline image preview. Returns null
+  /// when the row is gone or the backing file cannot be read.
+  Future<Uint8List?> readAttachmentBytes(String id) async {
+    final query = _db.select(_db.attachments)..where((t) => t.id.equals(id));
+    final rows = await query.get();
+    if (rows.isEmpty) return null;
+    try {
+      return await File(rows.first.path).readAsBytes();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Deletes one row. Files are hash-addressed and may be shared, so the
+  /// backing file is removed only when no other row points at the same path.
+  /// Returns the number of files physically removed (0 or 1).
+  Future<int> deleteAttachment(String id) async {
+    final query = _db.select(_db.attachments)..where((t) => t.id.equals(id));
+    final rows = await query.get();
+    if (rows.isEmpty) return 0;
+    final row = rows.first;
+    await (_db.delete(_db.attachments)..where((t) => t.id.equals(id))).go();
+    final inUse = _db.select(_db.attachments)
+      ..where((t) => t.path.equals(row.path));
+    final stillUsed = await inUse.get();
+    if (stillUsed.isNotEmpty) return 0;
+    try {
+      await File(row.path).delete();
+      return 1;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// Imports a .md or .txt file as a note. The file name (without
   /// extension) becomes the title; the whole content becomes the body.
   Future<String> importMarkdownFile(String path, {String? folderId}) async {
@@ -68,12 +130,29 @@ mixin _NoteAttachmentOps on _NoteRepositoryBase {
     return createNote(title: title, body: body, folderId: folderId);
   }
 
-  Future<void> deleteOrphanAttachments() async {
+  /// Number of attachment rows whose note no longer exists. Used to confirm
+  /// cleanup with the user before deleting anything.
+  Future<int> orphanAttachmentCount() async {
+    final ownerIds = <String>{};
+    for (final n in await _db.select(_db.notes).get()) {
+      ownerIds.add(n.id);
+    }
+    var count = 0;
+    for (final a in await _db.select(_db.attachments).get()) {
+      if (!ownerIds.contains(a.ownerId)) count++;
+    }
+    return count;
+  }
+
+  /// Removes attachment rows orphaned by a deleted note and their files.
+  /// Returns the number of rows removed.
+  Future<int> deleteOrphanAttachments() async {
     final all = await _db.select(_db.attachments).get();
     final ownerIds = <String>{};
     for (final n in await _db.select(_db.notes).get()) {
       ownerIds.add(n.id);
     }
+    var removed = 0;
     for (final a in all) {
       if (!ownerIds.contains(a.ownerId)) {
         await (_db.delete(
@@ -82,8 +161,10 @@ mixin _NoteAttachmentOps on _NoteRepositoryBase {
         try {
           await File(a.path).delete();
         } catch (_) {}
+        removed++;
       }
     }
+    return removed;
   }
 }
 

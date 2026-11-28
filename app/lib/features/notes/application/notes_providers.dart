@@ -28,6 +28,14 @@ final noteTrashProvider = StreamProvider<List<Note>>((ref) {
   return ref.watch(noteRepositoryProvider).watchTrash();
 });
 
+/// Attachment rows for one note; the editor section rebuilds when a file is
+/// added or removed without reloading the note itself.
+final noteAttachmentsProvider = StreamProvider.family<List<Attachment>, String>(
+  (ref, noteId) {
+    return ref.watch(noteRepositoryProvider).watchAttachments(noteId);
+  },
+);
+
 /// Notes linked to one event; reactive so event details update after the
 /// note editor closes.
 final eventNotesProvider = StreamProvider.family<List<Note>, String>((
