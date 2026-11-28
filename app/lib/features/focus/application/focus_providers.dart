@@ -8,10 +8,43 @@ import '../../../data/drift/app_database.dart';
 import '../../../data/repositories/focus_repository.dart';
 import '../../../data/repositories/habit_repository.dart';
 import '../../../data/repositories/task_repository.dart';
+import '../../settings/application/settings_providers.dart';
+import '../data/focus_goal_store.dart';
+import '../domain/focus_goal.dart';
 
 final focusRepositoryProvider = Provider<FocusRepository>((ref) {
   return FocusRepository(ref.watch(appDatabaseProvider));
 });
+
+final focusGoalStoreProvider = FutureProvider<FocusGoalStore>((ref) async {
+  final prefs = await ref.watch(sharedPreferencesProvider.future);
+  return FocusGoalStore(prefs);
+});
+
+final focusGoalsProvider =
+    AsyncNotifierProvider<FocusGoalsNotifier, FocusGoals>(
+      FocusGoalsNotifier.new,
+    );
+
+class FocusGoalsNotifier extends AsyncNotifier<FocusGoals> {
+  @override
+  Future<FocusGoals> build() async {
+    final store = await ref.watch(focusGoalStoreProvider.future);
+    return store.read();
+  }
+
+  Future<void> save(FocusGoals goals) async {
+    final previous = state.value ?? const FocusGoals();
+    state = AsyncData(goals);
+    try {
+      final store = await ref.read(focusGoalStoreProvider.future);
+      await store.write(goals);
+    } catch (_) {
+      state = AsyncData(previous);
+      rethrow;
+    }
+  }
+}
 
 final currentFocusSessionProvider = FutureProvider<FocusSession?>((ref) {
   return ref.watch(focusRepositoryProvider).currentSession();
@@ -55,6 +88,12 @@ final focusWeekMinutesProvider = FutureProvider<List<int>>((ref) async {
     out.add(await repo.totalFocusMinutes(start, start + msPerDay));
   }
   return out;
+});
+
+/// Weekly goals use the same rolling seven-day window as the Focus chart.
+final focusWeekTotalMinutesProvider = FutureProvider<int>((ref) async {
+  final days = await ref.watch(focusWeekMinutesProvider.future);
+  return days.fold<int>(0, (total, minutes) => total + minutes);
 });
 
 /// Break minutes per day for the last 7 days, oldest first.

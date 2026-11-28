@@ -157,6 +157,8 @@ class _StartViewState extends ConsumerState<_StartView> {
           ),
           const SizedBox(height: DsSpace.x12),
         ],
+        const FocusGoalCard(),
+        const SizedBox(height: DsSpace.x16),
         Center(
           child: FocusTimeFace(
             now: _previewNow,
@@ -259,6 +261,14 @@ class _StartViewState extends ConsumerState<_StartView> {
           ),
         ],
         const SizedBox(height: DsSpace.x16),
+        AppButton(
+          label: strings.openRoutine,
+          icon: Icons.checklist_outlined,
+          variant: AppButtonVariant.secondary,
+          expand: true,
+          onPressed: () => showFocusRoutineSheet(context),
+        ),
+        const SizedBox(height: DsSpace.x8),
         AppButton(
           label: _startLabel(strings),
           icon: Icons.play_arrow,
