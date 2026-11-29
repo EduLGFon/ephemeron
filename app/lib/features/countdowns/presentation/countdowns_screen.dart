@@ -4,7 +4,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/design/components/app_buttons.dart';
 import '../../../core/design/components/app_headers.dart';
 import '../../../core/design/components/app_page.dart';
 import '../../../core/design/components/app_states.dart';
@@ -34,6 +36,15 @@ class CountdownsScreen extends ConsumerWidget {
     return AppPage(
       header: AppPageHeader(
         title: Text(strings.title),
+        actions: [
+          AppIconButton(
+            key: const ValueKey<String>('countdowns-search'),
+            icon: Icons.search,
+            tooltip: 'Search',
+            semanticLabel: 'Search',
+            onPressed: () => context.push('/search'),
+          ),
+        ],
         subtitle: countdownsAsync.maybeWhen(
           data: (items) =>
               items.isEmpty ? null : Text(strings.count(items.length)),

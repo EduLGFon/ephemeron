@@ -48,6 +48,7 @@ import 'cases/stream_slipped_keyboard_case.dart' as stream_slipped_keyboard;
 import 'cases/stream_slipped_school_case.dart' as stream_slipped_school;
 import 'cases/stream_slipped_sheet_case.dart' as stream_slipped_sheet;
 import 'cases/stream_slipped_trail_case.dart' as stream_slipped_trail;
+import 'cases/stream_slipped_trail_host_case.dart' as stream_slipped_trail_host;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -135,6 +136,7 @@ const _allCases = <String>{
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
   'recurrence_case.dart',
+  'search_actions_case.dart',
   'search_case.dart',
   'search_operators_case.dart',
   'session_restore_case.dart',
@@ -328,6 +330,7 @@ void main() {
   group('stream_slipped_school', stream_slipped_school.main);
   group('stream_slipped_sheet', stream_slipped_sheet.main);
   group('stream_slipped_trail', stream_slipped_trail.main);
+  group('stream_slipped_trail_host', stream_slipped_trail_host.main);
 }
 
 Set<String> _caseFilesOnDisk() {

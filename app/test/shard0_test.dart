@@ -159,6 +159,7 @@ const _allCases = <String>{
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
   'recurrence_case.dart',
+  'search_actions_case.dart',
   'search_case.dart',
   'search_operators_case.dart',
   'session_restore_case.dart',

@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/layout.dart';
+import '../../core/design/components/app_buttons.dart';
 import '../../core/design/tokens.dart';
 import '../../core/ui/app_motion.dart';
 import '../../core/time/device_date_format.dart';
@@ -20,6 +21,7 @@ class AdaptiveShell extends StatelessWidget {
     required this.onDestinationSelected,
     required this.onMore,
     required this.onSettings,
+    this.onSearch,
   });
 
   final int currentIndex;
@@ -33,6 +35,7 @@ class AdaptiveShell extends StatelessWidget {
   final ValueChanged<int> onDestinationSelected;
   final VoidCallback onMore;
   final VoidCallback onSettings;
+  final VoidCallback? onSearch;
 
   int get _primarySlot => primary.indexOf(currentIndex);
 
@@ -165,6 +168,7 @@ class AdaptiveShell extends StatelessWidget {
               secondary: secondary,
               onDestinationSelected: onDestinationSelected,
               onSettings: onSettings,
+              onSearch: onSearch,
             ),
           ),
           const VerticalDivider(width: 1),
@@ -184,6 +188,7 @@ class _Sidebar extends StatelessWidget {
     required this.secondary,
     required this.onDestinationSelected,
     required this.onSettings,
+    this.onSearch,
   });
 
   final int currentIndex;
@@ -191,6 +196,7 @@ class _Sidebar extends StatelessWidget {
   final List<int> secondary;
   final ValueChanged<int> onDestinationSelected;
   final VoidCallback onSettings;
+  final VoidCallback? onSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -208,27 +214,41 @@ class _Sidebar extends StatelessWidget {
               DsSpace.x16,
               DsSpace.x8,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: <Widget>[
-                Text(
-                  'Ephemeron',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w600,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'Ephemeron',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: DsSpace.x4),
+                      Text(
+                        DeviceDateFormat.date(context, DateTime.now()),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: DsSpace.x4),
-                Text(
-                  DeviceDateFormat.date(context, DateTime.now()),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+                if (onSearch != null)
+                  AppIconButton(
+                    key: const ValueKey<String>('shell-search'),
+                    icon: Icons.search,
+                    tooltip: 'Search',
+                    semanticLabel: 'Search',
+                    onPressed: onSearch,
                   ),
-                ),
               ],
             ),
           ),

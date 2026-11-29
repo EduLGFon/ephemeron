@@ -7,7 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/stream_slipped_trail_host_case.dart' as stream_slipped_trail_host;
 import 'cases/stream_slipped_triage_case.dart' as stream_slipped_triage;
 import 'cases/stream_states_case.dart' as stream_states;
 import 'cases/stream_surface_dock_case.dart' as stream_surface_dock;
@@ -167,6 +166,7 @@ const _allCases = <String>{
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
   'recurrence_case.dart',
+  'search_actions_case.dart',
   'search_case.dart',
   'search_operators_case.dart',
   'session_restore_case.dart',
@@ -320,7 +320,6 @@ void main() {
     );
   });
 
-  group('stream_slipped_trail_host', stream_slipped_trail_host.main);
   group('stream_slipped_triage', stream_slipped_triage.main);
   group('stream_states', stream_states.main);
   group('stream_surface_dock', stream_surface_dock.main);

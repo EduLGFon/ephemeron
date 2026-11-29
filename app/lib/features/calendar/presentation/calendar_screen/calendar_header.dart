@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/design/components/app_buttons.dart';
 import '../../../../core/design/components/app_headers.dart';
@@ -48,6 +49,13 @@ class CalendarHeader extends ConsumerWidget {
         ),
       ),
       actions: <Widget>[
+        AppIconButton(
+          key: const ValueKey<String>('calendar-search'),
+          icon: Icons.search,
+          tooltip: 'Search',
+          semanticLabel: 'Search',
+          onPressed: () => context.push('/search'),
+        ),
         AppIconButton(
           icon: Icons.today_outlined,
           tooltip: strings.today,
