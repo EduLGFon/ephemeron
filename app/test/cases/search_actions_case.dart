@@ -6,6 +6,7 @@ import 'package:ephemeron/features/calendar/application/calendar_providers.dart'
 import 'package:ephemeron/features/calendar/application/calendar_state.dart';
 import 'package:ephemeron/features/calendar/presentation/calendar_screen/calendar_header.dart';
 import 'package:ephemeron/features/countdowns/presentation/countdowns_screen.dart';
+import 'package:ephemeron/features/habits/presentation/habits_screen.dart';
 import 'package:ephemeron/features/focus/presentation/focus_screen.dart';
 import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/features/sync/data/sync_engine.dart';
@@ -258,4 +259,28 @@ void main() {
     await _dispose(tester);
     await settle(tester);
   });
+
+  testWidgets(
+    'Habits screen exposes habits-search at compact and medium widths',
+    (WidgetTester tester) async {
+      for (final size in const <Size>[Size(500, 900), Size(800, 900)]) {
+        _setSize(tester, size);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [appDatabaseProvider.overrideWithValue(db)],
+            child: const MaterialApp(home: HabitsScreen()),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        final key = const ValueKey<String>('habits-search');
+        expect(find.byKey(key), findsOneWidget);
+        final button = tester.widget<AppIconButton>(find.byKey(key));
+        expect(button.semanticLabel, 'Search');
+        expect(button.tooltip, 'Search');
+        await _dispose(tester);
+        await settle(tester);
+      }
+    },
+  );
 }
