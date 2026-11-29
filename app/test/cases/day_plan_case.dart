@@ -1,9 +1,11 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/domain/planning/day_planner.dart';
 import 'package:ephemeron/features/calendar/application/calendar_cache_coordinator.dart';
+import 'package:ephemeron/features/calendar/presentation/task_action_sheet.dart';
 import 'package:ephemeron/features/today/application/today_plan.dart';
 import 'package:ephemeron/features/today/application/today_providers.dart';
 import 'package:ephemeron/features/today/presentation/today_screen.dart';
@@ -214,6 +216,50 @@ void main() {
         expect(suggestions, isEmpty);
       },
     );
+
+    test('all-day task occurrence with msPerDay-1 duration does not block', () {
+      final day = DateTime(2026, 11, 18);
+      final dayStartUtc = DateTime(2026, 11, 18).toUtc().millisecondsSinceEpoch;
+      final occurrences = [
+        OccurrenceCacheData(
+          id: 'task-occ-1',
+          eventId: 'task-1',
+          title: 'Due task',
+          startUtc: dayStartUtc,
+          endUtc: dayStartUtc + msPerDay - 1,
+          dayKey: '2026-11-18',
+          sourceType: 'task',
+        ),
+      ];
+      final snapshot = buildTodayPlanSnapshot(
+        occurrences: occurrences,
+        tasks: [
+          _task(
+            id: 'todo',
+            title: 'Todo',
+            dueDate: '2026-11-18',
+            durationMin: 30,
+          ),
+        ],
+        day: day,
+      );
+      expect(snapshot.freeMinutes, greaterThan(0));
+
+      final suggestions = suggestTodayPlan(
+        occurrences: occurrences,
+        tasks: [
+          _task(
+            id: 'todo',
+            title: 'Todo',
+            dueDate: '2026-11-18',
+            durationMin: 30,
+          ),
+        ],
+        day: day,
+      );
+      expect(suggestions, isNotEmpty);
+      expect(suggestions.single.startMinute, 9 * 60);
+    });
   });
 
   group('TodayScreen plan day', () {
@@ -241,9 +287,9 @@ void main() {
           overrides: [
             appDatabaseProvider.overrideWithValue(db),
             deviceNowProvider.overrideWithValue(() => now),
-            calendarRangeOccurrencesProvider.overrideWith(
-              (ref, range) => Stream<List<OccurrenceCacheData>>.value(const []),
-            ),
+            calendarRangeOccurrencesProvider.overrideWith((ref, range) async* {
+              yield const <OccurrenceCacheData>[];
+            }),
           ],
           child: MaterialApp(
             localizationsDelegates: const [
@@ -287,6 +333,127 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
+    });
+  });
+
+  group('TaskActionSheet schedule next free slot', () {
+    late AppDatabase sheetDb;
+    setUpAll(() => sheetDb = newTestDb());
+    setUp(() => resetTestDb(sheetDb));
+    tearDownAll(() => sheetDb.close());
+
+    Future<void> seedTask({
+      String id = 't1',
+      String title = 'Task',
+      String? dueDate,
+      String? rrule,
+      String? seriesId,
+      String? recurrenceKey,
+    }) async {
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await sheetDb
+          .into(sheetDb.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: id,
+              title: Value(title),
+              dueDate: Value(dueDate),
+              rrule: Value(rrule),
+              seriesId: Value(seriesId),
+              recurrenceKey: Value(recurrenceKey),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+    }
+
+    Future<void> pumpSheet(
+      WidgetTester tester, {
+      required String taskId,
+      required String occurrenceDate,
+    }) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(sheetDb),
+            calendarRangeOccurrencesProvider.overrideWith((ref, range) async* {
+              yield const <OccurrenceCacheData>[];
+            }),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => TextButton(
+                  onPressed: () => showTaskActionSheet(
+                    ctx,
+                    taskId: taskId,
+                    occurrenceDate: occurrenceDate,
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+    }
+
+    Future<void> tearDownSheet(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 7));
+    }
+
+    testWidgets('normal task schedules next free slot', (tester) async {
+      try {
+        await seedTask(dueDate: '2026-11-18', title: 'Write report');
+        await pumpSheet(tester, taskId: 't1', occurrenceDate: '2026-11-18');
+        expect(find.text('Schedule next free slot'), findsOneWidget);
+
+        await tester.tap(find.text('Schedule next free slot'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final row = await (sheetDb.select(
+          sheetDb.tasks,
+        )..where((t) => t.id.equals('t1'))).getSingle();
+        expect(row.plannedDate, '2026-11-18');
+        expect(row.plannedStart, '2026-11-18T09:00');
+        expect(row.plannedEnd, '2026-11-18T09:30');
+        expect(row.dueDate, '2026-11-18');
+      } finally {
+        await tearDownSheet(tester);
+      }
+    });
+
+    testWidgets('projected recurring occurrence hides schedule action', (
+      tester,
+    ) async {
+      try {
+        await seedTask(
+          id: 't1',
+          title: 'Recur',
+          dueDate: '2020-01-01',
+          rrule: 'FREQ=DAILY',
+          seriesId: 's1',
+          recurrenceKey: '2020-01-01',
+        );
+        await pumpSheet(tester, taskId: 't1', occurrenceDate: '2020-01-02');
+        expect(find.text('Schedule next free slot'), findsNothing);
+      } finally {
+        await tearDownSheet(tester);
+      }
     });
   });
 }

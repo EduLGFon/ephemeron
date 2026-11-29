@@ -126,16 +126,18 @@ mixin _TaskActionSheetView
               if (!isMs &&
                   !done &&
                   !wontDo &&
+                  !isProjectedOccurrence &&
                   (task.plannedStart == null || task.plannedStart!.isEmpty) &&
                   (task.plannedEnd == null || task.plannedEnd!.isEmpty) &&
                   (task.plannedDate == null || task.plannedDate!.isEmpty))
                 ListTile(
                   leading: const Icon(Icons.schedule_outlined),
-                  title: const Text('Schedule next free slot'),
+                  title: Text(TodayStrings.of(context).scheduleNextFreeSlot),
                   onTap: () async {
                     final navigator = Navigator.of(context);
                     final messenger = ScaffoldMessenger.maybeOf(context);
-                    navigator.pop();
+                    final container = ProviderScope.containerOf(context);
+                    var popped = false;
                     try {
                       final parts = occurrenceDate.split('-');
                       final day = DateTime(
@@ -151,23 +153,47 @@ mixin _TaskActionSheetView
                           day.day + 1,
                         ).toUtc(),
                       );
-                      final occurrences = await ref.read(
-                        calendarRangeOccurrencesProvider(range).future,
+                      final coordinator = ref.read(
+                        calendarCacheCoordinatorProvider,
                       );
-                      final openTasks = await ref.read(
-                        openTasksProvider(null).future,
-                      );
+                      await coordinator
+                          .ensureRange(range)
+                          .timeout(const Duration(seconds: 5));
+                      final fromMs = range.fromUtc.millisecondsSinceEpoch;
+                      final toMs = range.toUtc.millisecondsSinceEpoch;
+                      final occurrences =
+                          await (db.select(db.occurrenceCache)
+                                ..where(
+                                  (c) =>
+                                      c.startUtc.isSmallerOrEqualValue(toMs) &
+                                      c.endUtc.isBiggerOrEqualValue(fromMs),
+                                )
+                                ..orderBy([
+                                  (c) => OrderingTerm.asc(c.startUtc),
+                                ]))
+                              .get();
+                      final openTasks =
+                          await (db.select(db.tasks)..where(
+                                (t) =>
+                                    t.deletedAt.isNull() &
+                                    t.completedAt.isNull() &
+                                    t.wontDo.equals(false) &
+                                    t.parentId.isNull(),
+                              ))
+                              .get();
                       final slot = suggestNextFreeSlot(
                         occurrences: occurrences,
                         tasks: openTasks,
                         task: task,
                         day: day,
                       );
+                      navigator.pop();
+                      popped = true;
                       if (slot == null) {
                         if (messenger != null && navigator.mounted) {
                           showAppSnackBar(
                             navigator.context,
-                            'No free slots in the working window.',
+                            TodayStrings.of(navigator.context).noFreeSlots,
                           );
                         }
                         return;
@@ -196,19 +222,26 @@ mixin _TaskActionSheetView
                         plannedStart: () => iso(slot.startMinute),
                         plannedEnd: () => iso(slot.endMinute),
                       );
-                      ref.read(occurrenceDirtyProvider.notifier).markDirty();
+                      container
+                          .read(occurrenceDirtyProvider.notifier)
+                          .markDirty();
                       AppFeedback.success();
                       if (messenger != null && navigator.mounted) {
                         showAppSnackBar(
                           navigator.context,
-                          'Scheduled in next free slot',
+                          TodayStrings.of(navigator.context)
+                              .scheduledNextFreeSlot,
                         );
                       }
                     } catch (_) {
+                      if (!popped && navigator.mounted) {
+                        navigator.pop();
+                      }
                       if (messenger != null && navigator.mounted) {
                         showErrorSnackBar(
                           navigator.context,
-                          'Could not schedule task.',
+                          TodayStrings.of(navigator.context)
+                              .couldNotScheduleNextSlot,
                         );
                       }
                     }

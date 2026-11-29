@@ -33,7 +33,7 @@ TodayPlanSnapshot buildTodayPlanSnapshot({
   DayPlanWindow window = todayPlanWindow,
 }) {
   final busy = busyIntervalsFromOccurrences(occurrences, day);
-  final merged = _mergeBusy(busy, window);
+  final merged = mergeBusyIntervals(busy, window);
   final busyMinutes = merged.fold<int>(0, (sum, i) => sum + i.$2 - i.$1);
   final plannedTaskMinutes = _plannedTaskMinutes(tasks, day, window);
   final freeMinutes = window.durationMinutes - busyMinutes;
@@ -121,8 +121,13 @@ List<BusyInterval> busyIntervalsFromOccurrences(
     final start = DateTime.fromMillisecondsSinceEpoch(occ.startUtc).toLocal();
     final end = DateTime.fromMillisecondsSinceEpoch(occ.endUtc).toLocal();
     if (!end.isAfter(dayStart) || !start.isBefore(dayEnd)) continue;
-    if (occ.endUtc - occ.startUtc >= msPerDay) {
-      intervals.add(const BusyInterval(startMinute: 0, endMinute: 24 * 60));
+    final isAllDay = occ.endUtc - occ.startUtc >= msPerDay - 1;
+    if (isAllDay) {
+      // All-day calendar events block the working window. All-day task
+      // occurrences (due/planned-date projections) are not busy blocks.
+      if (occ.sourceType != 'task') {
+        intervals.add(const BusyInterval(startMinute: 0, endMinute: 24 * 60));
+      }
       continue;
     }
     final startMinute = start.hour * 60 + start.minute;
@@ -174,31 +179,11 @@ List<BusyInterval> busyIntervalsFromPlannedTasks(
 }
 
 int _plannedTaskMinutes(List<Task> tasks, DateTime day, DayPlanWindow window) {
-  final merged = _mergeBusy(busyIntervalsFromPlannedTasks(tasks, day), window);
+  final merged = mergeBusyIntervals(
+    busyIntervalsFromPlannedTasks(tasks, day),
+    window,
+  );
   return merged.fold<int>(0, (sum, i) => sum + i.$2 - i.$1);
-}
-
-List<(int, int)> _mergeBusy(List<BusyInterval> busy, DayPlanWindow window) {
-  final clipped = <(int, int)>[];
-  for (final interval in busy) {
-    final start = interval.startMinute.clamp(
-      window.startMinute,
-      window.endMinute,
-    );
-    final end = interval.endMinute.clamp(window.startMinute, window.endMinute);
-    if (end > start) clipped.add((start, end));
-  }
-  clipped.sort((a, b) => a.$1.compareTo(b.$1));
-  final merged = <(int, int)>[];
-  for (final interval in clipped) {
-    if (merged.isEmpty || interval.$1 > merged.last.$2) {
-      merged.add(interval);
-    } else {
-      final last = merged.removeLast();
-      merged.add((last.$1, interval.$2 > last.$2 ? interval.$2 : last.$2));
-    }
-  }
-  return merged;
 }
 
 int _comparePlanCandidates(Task a, Task b) {

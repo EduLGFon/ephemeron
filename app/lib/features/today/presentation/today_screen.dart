@@ -444,7 +444,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       day: now,
     );
     if (suggestions.isEmpty) {
-      if (mounted) showAppSnackBar(context, strings.noTasksToPlan);
+      if (mounted) showAppSnackBar(context, strings.noFreeSlots);
       return;
     }
     final confirmed = await showAppSheet<bool>(
@@ -464,6 +464,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final repo = ref.read(taskRepositoryProvider);
     final dayKey =
         '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    var applied = 0;
+    Object? failure;
     try {
       for (final suggestion in suggestions) {
         final start = _planMinuteToIso(now, suggestion.startMinute);
@@ -474,12 +476,29 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           plannedStart: () => start,
           plannedEnd: () => end,
         );
+        applied++;
       }
+    } catch (e) {
+      failure = e;
+    } finally {
+      if (applied > 0) {
+        ref.read(occurrenceDirtyProvider.notifier).markDirty();
+      }
+    }
+    if (!mounted) return;
+    if (failure == null) {
       AppFeedback.success();
-      ref.read(occurrenceDirtyProvider.notifier).markDirty();
-      if (mounted) showAppSnackBar(context, strings.planApplied);
-    } catch (_) {
-      if (mounted) showErrorSnackBar(context, strings.couldNotApplyPlan);
+      showAppSnackBar(context, strings.planApplied);
+      return;
+    }
+    if (applied > 0) {
+      AppFeedback.warning();
+      showErrorSnackBar(
+        context,
+        strings.planApplyPartial(applied, suggestions.length),
+      );
+    } else {
+      showErrorSnackBar(context, strings.couldNotApplyPlan);
     }
   }
 

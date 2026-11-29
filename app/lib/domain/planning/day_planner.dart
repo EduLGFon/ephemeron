@@ -62,7 +62,7 @@ class DayPlanner {
     required List<PlanTask> tasks,
     DayPlanWindow window = const DayPlanWindow(),
   }) {
-    final merged = _mergeBusy(busyIntervals, window);
+    final merged = mergeBusyIntervals(busyIntervals, window);
     final freeSlots = _freeSlots(merged, window);
     final freeMinutes = freeSlots.fold<int>(
       0,
@@ -100,32 +100,6 @@ class DayPlanner {
     );
   }
 
-  List<(int, int)> _mergeBusy(List<BusyInterval> busy, DayPlanWindow window) {
-    final clipped = <(int, int)>[];
-    for (final interval in busy) {
-      final start = interval.startMinute.clamp(
-        window.startMinute,
-        window.endMinute,
-      );
-      final end = interval.endMinute.clamp(
-        window.startMinute,
-        window.endMinute,
-      );
-      if (end > start) clipped.add((start, end));
-    }
-    clipped.sort((a, b) => a.$1.compareTo(b.$1));
-    final merged = <(int, int)>[];
-    for (final interval in clipped) {
-      if (merged.isEmpty || interval.$1 > merged.last.$2) {
-        merged.add(interval);
-      } else {
-        final last = merged.removeLast();
-        merged.add((last.$1, interval.$2 > last.$2 ? interval.$2 : last.$2));
-      }
-    }
-    return merged;
-  }
-
   List<(int, int)> _freeSlots(
     List<(int, int)> mergedBusy,
     DayPlanWindow window,
@@ -144,4 +118,30 @@ class DayPlanner {
     }
     return slots;
   }
+}
+
+List<(int, int)> mergeBusyIntervals(
+  List<BusyInterval> busy,
+  DayPlanWindow window,
+) {
+  final clipped = <(int, int)>[];
+  for (final interval in busy) {
+    final start = interval.startMinute.clamp(
+      window.startMinute,
+      window.endMinute,
+    );
+    final end = interval.endMinute.clamp(window.startMinute, window.endMinute);
+    if (end > start) clipped.add((start, end));
+  }
+  clipped.sort((a, b) => a.$1.compareTo(b.$1));
+  final merged = <(int, int)>[];
+  for (final interval in clipped) {
+    if (merged.isEmpty || interval.$1 > merged.last.$2) {
+      merged.add(interval);
+    } else {
+      final last = merged.removeLast();
+      merged.add((last.$1, interval.$2 > last.$2 ? interval.$2 : last.$2));
+    }
+  }
+  return merged;
 }

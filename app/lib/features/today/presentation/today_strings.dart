@@ -47,11 +47,12 @@ class TodayStrings {
   String get planDayTooltip => 'Plan day';
   String get dayLoad => 'Day load';
   String get noFreeSlots => 'No free slots in the working window.';
-  String get noTasksToPlan => 'No tasks to plan.';
   String get planPreviewTitle => 'Plan day';
   String get applyPlan => 'Apply plan';
   String get planApplied => 'Plan applied';
   String get couldNotApplyPlan => 'Could not apply plan.';
+  String planApplyPartial(int applied, int total) =>
+      'Applied $applied of $total placements.';
   String get scheduleNextFreeSlot => 'Schedule next free slot';
   String get scheduledNextFreeSlot => 'Scheduled in next free slot';
   String get couldNotScheduleNextSlot => 'Could not schedule task.';
