@@ -726,6 +726,42 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('MotionEnter(index: 3) caps the composed entrance', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(
+          const Scaffold(
+            body: Center(child: MotionEnter(index: 3, child: Text('Row'))),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(_motionOpacity(tester), greaterThan(0));
+      expect(_motionOpacity(tester), lessThan(1));
+      await tester.pump(const Duration(milliseconds: 130));
+      expect(_motionOpacity(tester), 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('MotionEnter(index: 100) caps the composed entrance', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(
+          const Scaffold(
+            body: Center(child: MotionEnter(index: 100, child: Text('Row'))),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_motionOpacity(tester), greaterThan(0));
+      expect(_motionOpacity(tester), lessThan(1));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(_motionOpacity(tester), 1);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('AppMotion.stagger caps the delay and collapses when reduced', (
       tester,
     ) async {

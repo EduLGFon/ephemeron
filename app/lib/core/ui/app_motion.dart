@@ -107,7 +107,13 @@ class MotionEnter extends StatelessWidget {
     final wait = reduced
         ? Duration.zero
         : delay ?? AppMotion.stagger(context, index);
-    final total = wait + AppMotion.duration(context, duration);
+    final baseFade = AppMotion.duration(context, duration);
+    var total = wait + baseFade;
+    // Keep the stagger delay intact, but cap the whole entrance (delay plus
+    // fade) at DsMotion.slow so late items never exceed the 250 ms budget.
+    if (!reduced && total > DsMotion.slow) {
+      total = DsMotion.slow;
+    }
     final delayFraction = total == Duration.zero
         ? 0.0
         : wait.inMicroseconds / total.inMicroseconds;
