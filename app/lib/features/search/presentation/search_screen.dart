@@ -23,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
+import 'package:ephemeron/domain/search/search_query.dart';
 import 'package:ephemeron/domain/sources/source_label.dart';
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/calendar/presentation/event_details_sheet.dart';
@@ -144,6 +145,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final l = AppLocalizations.of(context);
     final strings = SearchStrings.of(context);
     final trimmed = query.trim();
+    final filter = parseSearchQuery(query);
     final canPop = Navigator.of(context).canPop();
     return Shortcuts(
       shortcuts: const {
@@ -198,6 +200,26 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.only(top: DsSpace.x4),
+                child: Text(
+                  strings.operatorHint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              if (filter.hasOperators)
+                Padding(
+                  padding: const EdgeInsets.only(top: DsSpace.x4),
+                  child: Wrap(
+                    spacing: DsSpace.x8,
+                    children: [
+                      for (final op in filter.operators)
+                        AppChip(label: op, dense: true),
+                    ],
+                  ),
+                ),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(vertical: DsSpace.x8),

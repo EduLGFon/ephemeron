@@ -15,6 +15,9 @@ class SearchStrings {
 
   String get examplesIntro => 'Try one of these searches:';
 
+  String get operatorHint =>
+      'Filters: tag: list: due:today is:done has:attachment';
+
   List<String> get examples => const ['milk', 'meeting', 'gym'];
 
   String get searchFailedTitle => 'Search failed';

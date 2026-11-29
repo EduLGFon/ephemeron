@@ -54,6 +54,82 @@ mixin _TaskQueryOps on _TaskRepositoryBase {
         .get();
   }
 
+  /// Global-search hits with structured operator constraints.
+  ///
+  /// [text] keeps the free-text behavior of [searchTasks]. Tag and list values
+  /// are names, resolved to ids here. [completed] is null for any status.
+  /// Tasks have no attachments, so [hasAttachment] always yields no hits.
+  /// No constraints means no rows, matching the empty-query rule.
+  Future<List<Task>> searchTasksFiltered({
+    String text = '',
+    List<String> tagNames = const [],
+    List<String> listNames = const [],
+    String? dueFrom,
+    String? dueTo,
+    bool? completed,
+    bool hasAttachment = false,
+    int limit = 20,
+  }) async {
+    final freeText = sanitizeSearch(text);
+    if (hasAttachment ||
+        (freeText.isEmpty &&
+            tagNames.isEmpty &&
+            listNames.isEmpty &&
+            dueFrom == null &&
+            dueTo == null &&
+            completed == null)) {
+      return [];
+    }
+    final q = _db.select(_db.tasks)
+      ..where(
+        (t) =>
+            t.deletedAt.isNull() &
+            t.id.isNotInQuery(
+              pendingIdsQuery(_db, entity: 'task', ops: const {'delete'}),
+            ),
+      );
+    if (freeText.isNotEmpty) {
+      final like = '%$freeText%';
+      q.where((t) => t.title.like(like) | t.notes.like(like));
+    }
+    if (listNames.isNotEmpty) {
+      final names = [for (final n in listNames) n.toLowerCase()];
+      final rows = await (_db.select(
+        _db.taskLists,
+      )..where((l) => l.name.lower().isIn(names) & l.deletedAt.isNull())).get();
+      final ids = rows.map((l) => l.id).toList();
+      if (ids.isEmpty) return [];
+      q.where((t) => t.listId.isIn(ids));
+    }
+    if (tagNames.isNotEmpty) {
+      final names = [for (final n in tagNames) n.toLowerCase()];
+      final rows = await (_db.select(
+        _db.tags,
+      )..where((g) => g.name.lower().isIn(names))).get();
+      final ids = rows.map((g) => g.id).toList();
+      if (ids.isEmpty) return [];
+      final tagged = _db.selectOnly(_db.taskTags)
+        ..addColumns([_db.taskTags.taskId])
+        ..where(_db.taskTags.tagId.isIn(ids));
+      q.where((t) => t.id.isInQuery(tagged));
+    }
+    if (dueFrom != null) {
+      q.where((t) => t.dueDate.isBiggerOrEqualValue(dueFrom));
+    }
+    if (dueTo != null) {
+      q.where((t) => t.dueDate.isSmallerOrEqualValue(dueTo));
+    }
+    if (completed != null) {
+      q.where(
+        (t) => completed ? t.completedAt.isNotNull() : t.completedAt.isNull(),
+      );
+    }
+    q
+      ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])
+      ..limit(limit);
+    return q.get();
+  }
+
   /// Open, non-deleted tasks carrying [tagId], newest first.
   Future<List<Task>> searchTasksForTag(
     String tagId, {
