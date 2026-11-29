@@ -46,6 +46,19 @@ class TodayHeader extends StatelessWidget {
     final strings = TodayStrings.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final greeting = _greeting(strings);
+    final dateLabel =
+        '${DeviceDateFormat.weekdayFull(context, now)}, '
+        '${DeviceDateFormat.monthDay(context, now)}';
+    final planLabel = plannedTaskMinutes != null && freeMinutes != null
+        ? '${strings.plannedMinutes(plannedTaskMinutes!)} · ${strings.freeMinutesLabel(freeMinutes!)}'
+        : null;
+    // Key on the visible strings, not just the date, so a same-day plan or
+    // greeting change also cross-fades while identical rebuilds stay static.
+    final headerKey = ValueKey<String>(
+      'today-header-${now.year}-${now.month}-${now.day}|'
+      '$greeting|$dateLabel|${planLabel ?? ''}',
+    );
     return AppPageHeader(
       padding: EdgeInsets.fromLTRB(
         DsSpace.x16,
@@ -55,14 +68,12 @@ class TodayHeader extends StatelessWidget {
       ),
       title: AppAnimatedSwitcher(
         child: Column(
-          key: ValueKey<String>(
-            'today-header-${now.year}-${now.month}-${now.day}',
-          ),
+          key: headerKey,
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
-              _greeting(strings),
+              greeting,
               style: theme.textTheme.labelMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
                 letterSpacing: 0.4,
@@ -70,8 +81,7 @@ class TodayHeader extends StatelessWidget {
             ),
             const SizedBox(height: DsSpace.x4),
             Text(
-              '${DeviceDateFormat.weekdayFull(context, now)}, '
-              '${DeviceDateFormat.monthDay(context, now)}',
+              dateLabel,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: DsType.numeric(
@@ -82,10 +92,10 @@ class TodayHeader extends StatelessWidget {
                 ),
               ),
             ),
-            if (plannedTaskMinutes != null && freeMinutes != null) ...<Widget>[
+            if (planLabel != null) ...<Widget>[
               const SizedBox(height: DsSpace.x4),
               Text(
-                '${strings.plannedMinutes(plannedTaskMinutes!)} · ${strings.freeMinutesLabel(freeMinutes!)}',
+                planLabel,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelMedium?.copyWith(

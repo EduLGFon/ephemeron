@@ -537,6 +537,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('same-day plan change cross-fades the header', (tester) async {
+    _setSize(tester, const Size(400, 800));
+    final now = DateTime(2026, 1, 1, 9, 30);
+
+    Widget wrap({required int planned, required int free}) {
+      return MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: TodayHeader(
+            now: now,
+            syncState: AppSyncState.synced,
+            onSettings: () {},
+            onSearch: () {},
+            onOpenDestination: (_) {},
+            plannedTaskMinutes: planned,
+            freeMinutes: free,
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(wrap(planned: 30, free: 60));
+    await tester.pumpAndSettle();
+    final switcher = find.byType(AppAnimatedSwitcher);
+    expect(switcher, findsOneWidget);
+    final initialKey = tester.widget<AppAnimatedSwitcher>(switcher).child.key;
+
+    // An identical rebuild must keep the key and replay no animation.
+    await tester.pumpWidget(wrap(planned: 30, free: 60));
+    await tester.pump();
+    expect(tester.widget<AppAnimatedSwitcher>(switcher).child.key, initialKey);
+    expect(tester.binding.transientCallbackCount, 0);
+
+    // The plan strings are part of the key, so a same-day change cross-fades.
+    await tester.pumpWidget(wrap(planned: 45, free: 45));
+    await tester.pump();
+    final changedKey = tester.widget<AppAnimatedSwitcher>(switcher).child.key;
+    expect(changedKey, isNot(initialKey));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    await tester.pumpAndSettle();
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('reduced motion leaves no pending frames', (tester) async {
     _setSize(tester, const Size(400, 800));
     final fixture = _fixture(db);
@@ -595,14 +644,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     router!.push('/search');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    // The page duration stays at 180 ms, but reduced motion bypasses the
+    // transition widgets, so the destination is visible within a few frames.
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      if (find.byType(SearchScreen).evaluate().isNotEmpty) break;
+    }
     expect(find.byType(SearchScreen), findsOneWidget);
+    await tester.pumpAndSettle();
     expect(tester.binding.transientCallbackCount, 0);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
   });
 }
