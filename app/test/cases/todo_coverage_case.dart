@@ -28,6 +28,7 @@ Future<void> _pumpTasks(WidgetTester tester, AppDatabase db) async {
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 Future<void> _dispose(WidgetTester tester) async {
@@ -192,7 +193,11 @@ void main() {
       expect(handle, findsOneWidget);
       final gesture = await tester.startGesture(tester.getCenter(handle));
       await tester.pump(const Duration(milliseconds: 50));
-      await gesture.moveBy(const Offset(0, 140));
+      await gesture.moveBy(const Offset(0, 50));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 50));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 40));
       await tester.pump();
       await gesture.up();
       await settle(tester);
@@ -229,12 +234,17 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 300));
 
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Alpha list')),
       );
       await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
-      await gesture.moveBy(const Offset(0, 90));
+      await gesture.moveBy(const Offset(0, 30));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 30));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, 30));
       await tester.pump();
       await gesture.up();
       await settle(tester);
