@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/domain/planning/day_planner.dart';
 import 'package:ephemeron/features/calendar/application/calendar_cache_coordinator.dart';
+import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/calendar/presentation/task_action_sheet.dart';
 import 'package:ephemeron/features/today/application/today_plan.dart';
 import 'package:ephemeron/features/today/application/today_providers.dart';
 import 'package:ephemeron/features/today/presentation/today_screen.dart';
+import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -65,6 +70,68 @@ OccurrenceCacheData _occurrence({
     dayKey: dateKey(start),
     sourceType: sourceType,
   );
+}
+
+class _DelayedOccurrenceRepository extends OccurrenceRepository {
+  _DelayedOccurrenceRepository(super.db, this._completer);
+
+  final Completer<List<OccurrenceCacheData>> _completer;
+
+  @override
+  Future<List<OccurrenceCacheData>> occurrencesForDay(String dayKey) {
+    return _completer.future;
+  }
+}
+
+class _FailingAfterFirstUpdateTaskRepository extends TaskRepository {
+  _FailingAfterFirstUpdateTaskRepository(super.db);
+
+  int updateCalls = 0;
+
+  @override
+  Future<void> updateTask(
+    String id, {
+    String? title,
+    String? notes,
+    int? priority,
+    String? Function()? dueDate,
+    String? Function()? plannedDate,
+    String? Function()? plannedStart,
+    String? Function()? plannedEnd,
+    int? Function()? dueTime,
+    int? Function()? durationMin,
+    String? Function()? rrule,
+    String? listId,
+    bool? pinned,
+    bool? wontDo,
+    int? sortOrder,
+    String? Function()? alarmPreset,
+    String? Function()? reminders,
+  }) async {
+    updateCalls++;
+    if (updateCalls > 1) {
+      throw Exception('boom');
+    }
+    return super.updateTask(
+      id,
+      title: title,
+      notes: notes,
+      priority: priority,
+      dueDate: dueDate,
+      plannedDate: plannedDate,
+      plannedStart: plannedStart,
+      plannedEnd: plannedEnd,
+      dueTime: dueTime,
+      durationMin: durationMin,
+      rrule: rrule,
+      listId: listId,
+      pinned: pinned,
+      wontDo: wontDo,
+      sortOrder: sortOrder,
+      alarmPreset: alarmPreset,
+      reminders: reminders,
+    );
+  }
 }
 
 void main() {
@@ -217,16 +284,102 @@ void main() {
       },
     );
 
-    test('all-day task occurrence with msPerDay-1 duration does not block', () {
+    test(
+      'due-date-only task occurrence does not block and yields exact free slot',
+      () async {
+        final db = newTestDb();
+        addTearDown(db.close);
+        final taskRepo = TaskRepository(db);
+        await taskRepo.createTask(title: 'Due only', dueDate: '2026-11-18');
+
+        final occRepo = OccurrenceRepository(db);
+        final windowStart = DateTime(2026, 11, 18).toUtc();
+        final windowEnd = DateTime(2026, 11, 19).toUtc();
+        await occRepo.rebuildWindow(
+          windowStartUtc: windowStart,
+          windowEndUtc: windowEnd,
+        );
+
+        final rows = await (db.select(
+          db.occurrenceCache,
+        )..where((c) => c.sourceType.equals('task'))).get();
+        expect(rows, hasLength(1));
+        expect(rows.single.endUtc - rows.single.startUtc, msPerDay - 1);
+
+        final day = DateTime(2026, 11, 18);
+        final snapshot = buildTodayPlanSnapshot(
+          occurrences: rows,
+          tasks: [
+            _task(
+              id: 'todo',
+              title: 'Todo',
+              dueDate: '2026-11-18',
+              durationMin: 30,
+            ),
+          ],
+          day: day,
+        );
+        expect(snapshot.freeMinutes, 540);
+
+        final suggestions = suggestTodayPlan(
+          occurrences: rows,
+          tasks: [
+            _task(
+              id: 'todo',
+              title: 'Todo',
+              dueDate: '2026-11-18',
+              durationMin: 30,
+            ),
+          ],
+          day: day,
+        );
+        expect(suggestions, hasLength(1));
+        expect(suggestions.single.startMinute, 9 * 60);
+        expect(suggestions.single.endMinute, 9 * 60 + 30);
+      },
+    );
+
+    test('cross-midnight busy interval clips to day bounds', () {
+      final day = DateTime(2026, 11, 18);
+      final intervals = busyIntervalsFromOccurrences([
+        _occurrence(
+          id: 'cross',
+          start: DateTime(2026, 11, 17, 22, 0),
+          end: DateTime(2026, 11, 18, 10, 0),
+        ),
+      ], day);
+
+      expect(intervals, hasLength(1));
+      expect(intervals.single.startMinute, 0);
+      expect(intervals.single.endMinute, 10 * 60);
+
+      final slot = suggestNextFreeSlot(
+        occurrences: [
+          _occurrence(
+            id: 'cross',
+            start: DateTime(2026, 11, 17, 22, 0),
+            end: DateTime(2026, 11, 18, 10, 0),
+          ),
+        ],
+        task: _task(id: 't1', title: 'T', durationMin: 30),
+        day: day,
+      );
+      expect(slot, isNotNull);
+      expect(slot!.startMinute, 10 * 60);
+      expect(slot.endMinute, 10 * 60 + 30);
+    });
+
+    test('all-day task occurrence with 23h-1ms duration does not block', () {
       final day = DateTime(2026, 11, 18);
       final dayStartUtc = DateTime(2026, 11, 18).toUtc().millisecondsSinceEpoch;
+      final duration = const Duration(hours: 23).inMilliseconds - 1;
       final occurrences = [
         OccurrenceCacheData(
-          id: 'task-occ-1',
-          eventId: 'task-1',
-          title: 'Due task',
+          id: 'task-occ-dst',
+          eventId: 'task-dst',
+          title: 'DST all-day task',
           startUtc: dayStartUtc,
-          endUtc: dayStartUtc + msPerDay - 1,
+          endUtc: dayStartUtc + duration,
           dayKey: '2026-11-18',
           sourceType: 'task',
         ),
@@ -243,22 +396,15 @@ void main() {
         ],
         day: day,
       );
-      expect(snapshot.freeMinutes, greaterThan(0));
+      expect(snapshot.freeMinutes, 540);
 
-      final suggestions = suggestTodayPlan(
+      final slot = suggestNextFreeSlot(
         occurrences: occurrences,
-        tasks: [
-          _task(
-            id: 'todo',
-            title: 'Todo',
-            dueDate: '2026-11-18',
-            durationMin: 30,
-          ),
-        ],
+        task: _task(id: 'todo', title: 'Todo', durationMin: 30),
         day: day,
       );
-      expect(suggestions, isNotEmpty);
-      expect(suggestions.single.startMinute, 9 * 60);
+      expect(slot, isNotNull);
+      expect(slot!.startMinute, 9 * 60);
     });
   });
 
@@ -328,6 +474,80 @@ void main() {
       expect(task.plannedEnd, '2026-11-18T10:00');
       expect(task.dueDate, '2026-11-18');
       expect(task.dueTime, isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+    });
+
+    testWidgets('partial failure keeps first placement and marks dirty', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(500, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final now = DateTime(2026, 11, 18, 8, 0);
+      final repo = TaskRepository(db);
+      await repo.createTask(
+        title: 'First',
+        dueDate: '2026-11-18',
+        durationMin: 60,
+        priority: 2,
+      );
+      await repo.createTask(
+        title: 'Second',
+        dueDate: '2026-11-18',
+        durationMin: 60,
+        priority: 1,
+      );
+
+      final failingRepo = _FailingAfterFirstUpdateTaskRepository(db);
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          deviceNowProvider.overrideWithValue(() => now),
+          taskRepositoryProvider.overrideWithValue(failingRepo),
+          calendarRangeOccurrencesProvider.overrideWith((ref, range) async* {
+            yield const <OccurrenceCacheData>[];
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: TodayScreen(now: now),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.byKey(const ValueKey<String>('today-plan-day')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('today-plan-apply')));
+      await tester.pumpAndSettle();
+
+      final tasks = await db.select(db.tasks).get();
+      final first = tasks.singleWhere((t) => t.title == 'First');
+      final second = tasks.singleWhere((t) => t.title == 'Second');
+      expect(first.plannedDate, '2026-11-18');
+      expect(first.plannedStart, '2026-11-18T09:00');
+      expect(second.plannedStart, isNull);
+
+      expect(find.text('Applied 1 of 2 placements.'), findsOneWidget);
+      expect(container.read(occurrenceDirtyProvider), isTrue);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
@@ -421,9 +641,10 @@ void main() {
 
         await tester.tap(find.text('Schedule next free slot'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        });
+        await tester.pumpAndSettle(const Duration(milliseconds: 200));
 
         final row = await (sheetDb.select(
           sheetDb.tasks,
@@ -451,6 +672,61 @@ void main() {
         );
         await pumpSheet(tester, taskId: 't1', occurrenceDate: '2020-01-02');
         expect(find.text('Schedule next free slot'), findsNothing);
+      } finally {
+        await tearDownSheet(tester);
+      }
+    });
+
+    testWidgets('dismissing sheet while scheduling does not pop route', (
+      tester,
+    ) async {
+      final completer = Completer<List<OccurrenceCacheData>>();
+      addTearDown(() {
+        if (!completer.isCompleted) completer.complete(const []);
+      });
+      try {
+        await seedTask(dueDate: '2026-11-18', title: 'Write report');
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(sheetDb),
+              occurrenceRepositoryProvider.overrideWithValue(
+                _DelayedOccurrenceRepository(sheetDb, completer),
+              ),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: Builder(
+                  builder: (ctx) => TextButton(
+                    onPressed: () => showTaskActionSheet(
+                      ctx,
+                      taskId: 't1',
+                      occurrenceDate: '2026-11-18',
+                    ),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await tester.tap(find.text('Schedule next free slot'));
+        await tester.pump();
+
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('open'), findsOneWidget);
+
+        completer.complete(const <OccurrenceCacheData>[]);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('open'), findsOneWidget);
       } finally {
         await tearDownSheet(tester);
       }

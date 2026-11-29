@@ -76,7 +76,6 @@ List<TodayPlanSuggestion> suggestTodayPlan({
 
 PlannedSlot? suggestNextFreeSlot({
   required List<OccurrenceCacheData> occurrences,
-  required List<Task> tasks,
   required Task task,
   required DateTime day,
   DayPlanWindow window = todayPlanWindow,
@@ -110,6 +109,20 @@ int planDurationMinutes(Task task) {
   return value;
 }
 
+String planDayKey(DateTime day) {
+  final y = day.year.toString().padLeft(4, '0');
+  final m = day.month.toString().padLeft(2, '0');
+  final d = day.day.toString().padLeft(2, '0');
+  return '$y-$m-$d';
+}
+
+String planMinuteToIso(DateTime day, int minute) {
+  final dt = DateTime(day.year, day.month, day.day, minute ~/ 60, minute % 60);
+  final h = dt.hour.toString().padLeft(2, '0');
+  final min = dt.minute.toString().padLeft(2, '0');
+  return '${planDayKey(dt)}T$h:$min';
+}
+
 List<BusyInterval> busyIntervalsFromOccurrences(
   List<OccurrenceCacheData> occurrences,
   DateTime day,
@@ -121,7 +134,10 @@ List<BusyInterval> busyIntervalsFromOccurrences(
     final start = DateTime.fromMillisecondsSinceEpoch(occ.startUtc).toLocal();
     final end = DateTime.fromMillisecondsSinceEpoch(occ.endUtc).toLocal();
     if (!end.isAfter(dayStart) || !start.isBefore(dayEnd)) continue;
-    final isAllDay = occ.endUtc - occ.startUtc >= msPerDay - 1;
+
+    final duration = occ.endUtc - occ.startUtc;
+    final isAllDay =
+        duration >= msPerDay - const Duration(hours: 2).inMilliseconds;
     if (isAllDay) {
       // All-day calendar events block the working window. All-day task
       // occurrences (due/planned-date projections) are not busy blocks.
@@ -130,10 +146,12 @@ List<BusyInterval> busyIntervalsFromOccurrences(
       }
       continue;
     }
-    final startMinute = start.hour * 60 + start.minute;
-    var endMinute = end.hour * 60 + end.minute;
-    if (end.isAfter(dayEnd) ||
-        (endMinute <= startMinute && end.isAfter(start))) {
+
+    final clampedStart = start.isBefore(dayStart) ? dayStart : start;
+    final clampedEnd = end.isAfter(dayEnd) ? dayEnd : end;
+    final startMinute = clampedStart.hour * 60 + clampedStart.minute;
+    var endMinute = clampedEnd.hour * 60 + clampedEnd.minute;
+    if (!clampedEnd.isBefore(dayEnd)) {
       endMinute = 24 * 60;
     }
     if (endMinute > startMinute) {

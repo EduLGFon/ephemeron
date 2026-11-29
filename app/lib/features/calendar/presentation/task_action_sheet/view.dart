@@ -138,6 +138,12 @@ mixin _TaskActionSheetView
                     final messenger = ScaffoldMessenger.maybeOf(context);
                     final container = ProviderScope.containerOf(context);
                     var popped = false;
+                    void popIfOpen() {
+                      if (popped || !context.mounted) return;
+                      navigator.pop();
+                      popped = true;
+                    }
+
                     try {
                       final parts = occurrenceDate.split('-');
                       final day = DateTime(
@@ -145,51 +151,30 @@ mixin _TaskActionSheetView
                         int.parse(parts[1]),
                         int.parse(parts[2]),
                       );
-                      final range = CalendarRange(
-                        fromUtc: DateTime(day.year, day.month, day.day).toUtc(),
-                        toUtc: DateTime(
-                          day.year,
-                          day.month,
-                          day.day + 1,
-                        ).toUtc(),
+                      final dayKey = planDayKey(day);
+                      final previousDayKey = planDayKey(
+                        day.subtract(const Duration(days: 1)),
                       );
-                      final coordinator = ref.read(
-                        calendarCacheCoordinatorProvider,
+                      final repoOcc = container.read(
+                        occurrenceRepositoryProvider,
                       );
-                      await coordinator
-                          .ensureRange(range)
-                          .timeout(const Duration(seconds: 5));
-                      final fromMs = range.fromUtc.millisecondsSinceEpoch;
-                      final toMs = range.toUtc.millisecondsSinceEpoch;
-                      final occurrences =
-                          await (db.select(db.occurrenceCache)
-                                ..where(
-                                  (c) =>
-                                      c.startUtc.isSmallerOrEqualValue(toMs) &
-                                      c.endUtc.isBiggerOrEqualValue(fromMs),
-                                )
-                                ..orderBy([
-                                  (c) => OrderingTerm.asc(c.startUtc),
-                                ]))
-                              .get();
-                      final openTasks =
-                          await (db.select(db.tasks)..where(
-                                (t) =>
-                                    t.deletedAt.isNull() &
-                                    t.completedAt.isNull() &
-                                    t.wontDo.equals(false) &
-                                    t.parentId.isNull(),
-                              ))
-                              .get();
+                      final results =
+                          await Future.wait<List<OccurrenceCacheData>>([
+                            repoOcc.occurrencesForDay(previousDayKey),
+                            repoOcc.occurrencesForDay(dayKey),
+                          ]);
+                      final byId = <String, OccurrenceCacheData>{
+                        for (final occ in results[0]) occ.id: occ,
+                        for (final occ in results[1]) occ.id: occ,
+                      };
+                      final occurrences = byId.values.toList(growable: false);
                       final slot = suggestNextFreeSlot(
                         occurrences: occurrences,
-                        tasks: openTasks,
                         task: task,
                         day: day,
                       );
-                      navigator.pop();
-                      popped = true;
                       if (slot == null) {
+                        popIfOpen();
                         if (messenger != null && navigator.mounted) {
                           showAppSnackBar(
                             navigator.context,
@@ -198,34 +183,19 @@ mixin _TaskActionSheetView
                         }
                         return;
                       }
-                      final dayKey =
-                          '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-                      String iso(int minute) {
-                        final dt = DateTime(
-                          day.year,
-                          day.month,
-                          day.day,
-                          minute ~/ 60,
-                          minute % 60,
-                        );
-                        final y = dt.year.toString().padLeft(4, '0');
-                        final m = dt.month.toString().padLeft(2, '0');
-                        final d = dt.day.toString().padLeft(2, '0');
-                        final h = dt.hour.toString().padLeft(2, '0');
-                        final min = dt.minute.toString().padLeft(2, '0');
-                        return '$y-$m-${d}T$h:$min';
-                      }
-
                       await repo.updateTask(
                         taskId,
                         plannedDate: () => dayKey,
-                        plannedStart: () => iso(slot.startMinute),
-                        plannedEnd: () => iso(slot.endMinute),
+                        plannedStart: () =>
+                            planMinuteToIso(day, slot.startMinute),
+                        plannedEnd: () => planMinuteToIso(day, slot.endMinute),
                       );
                       container
                           .read(occurrenceDirtyProvider.notifier)
                           .markDirty();
                       AppFeedback.success();
+                      if (!context.mounted) return;
+                      popIfOpen();
                       if (messenger != null && navigator.mounted) {
                         showAppSnackBar(
                           navigator.context,
@@ -233,10 +203,16 @@ mixin _TaskActionSheetView
                               .scheduledNextFreeSlot,
                         );
                       }
-                    } catch (_) {
-                      if (!popped && navigator.mounted) {
-                        navigator.pop();
+                    } on TimeoutException {
+                      if (messenger != null && navigator.mounted) {
+                        showErrorSnackBar(
+                          navigator.context,
+                          TodayStrings.of(navigator.context)
+                              .couldNotScheduleNextSlot,
+                        );
                       }
+                    } catch (_) {
+                      popIfOpen();
                       if (messenger != null && navigator.mounted) {
                         showErrorSnackBar(
                           navigator.context,

@@ -38,20 +38,13 @@ class PlannedSlot {
   final String taskId;
   final int startMinute;
   final int endMinute;
-
-  int get durationMinutes => endMinute - startMinute;
 }
 
 class DayPlanResult {
-  const DayPlanResult({
-    required this.placements,
-    required this.freeMinutes,
-    required this.plannedMinutes,
-  });
+  const DayPlanResult({required this.placements, required this.freeMinutes});
 
   final List<PlannedSlot> placements;
   final int freeMinutes;
-  final int plannedMinutes;
 }
 
 class DayPlanner {
@@ -69,7 +62,6 @@ class DayPlanner {
       (sum, slot) => sum + slot.$2 - slot.$1,
     );
     final placements = <PlannedSlot>[];
-    var plannedMinutes = 0;
 
     // Mutable copy of free slots as [start, end].
     final slots = freeSlots.map((slot) => [slot.$1, slot.$2]).toList();
@@ -86,7 +78,6 @@ class DayPlanner {
       placements.add(
         PlannedSlot(taskId: task.id, startMinute: start, endMinute: end),
       );
-      plannedMinutes += duration;
       slot[0] = end;
       if (slot[1] - slot[0] <= 0) {
         slots.removeAt(slotIndex);
@@ -96,7 +87,6 @@ class DayPlanner {
     return DayPlanResult(
       placements: List<PlannedSlot>.unmodifiable(placements),
       freeMinutes: freeMinutes,
-      plannedMinutes: plannedMinutes,
     );
   }
 

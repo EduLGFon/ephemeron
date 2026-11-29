@@ -462,14 +462,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   ) async {
     final strings = TodayStrings.of(context);
     final repo = ref.read(taskRepositoryProvider);
-    final dayKey =
-        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final dayKey = planDayKey(now);
     var applied = 0;
     Object? failure;
     try {
       for (final suggestion in suggestions) {
-        final start = _planMinuteToIso(now, suggestion.startMinute);
-        final end = _planMinuteToIso(now, suggestion.endMinute);
+        final start = planMinuteToIso(now, suggestion.startMinute);
+        final end = planMinuteToIso(now, suggestion.endMinute);
         await repo.updateTask(
           suggestion.task.id,
           plannedDate: () => dayKey,
@@ -500,22 +499,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     } else {
       showErrorSnackBar(context, strings.couldNotApplyPlan);
     }
-  }
-
-  String _planMinuteToIso(DateTime day, int minute) {
-    final dt = DateTime(
-      day.year,
-      day.month,
-      day.day,
-      minute ~/ 60,
-      minute % 60,
-    );
-    final y = dt.year.toString().padLeft(4, '0');
-    final m = dt.month.toString().padLeft(2, '0');
-    final d = dt.day.toString().padLeft(2, '0');
-    final h = dt.hour.toString().padLeft(2, '0');
-    final min = dt.minute.toString().padLeft(2, '0');
-    return '$y-$m-${d}T$h:$min';
   }
 }
 
