@@ -31,6 +31,7 @@ import 'cases/pwa_manifest_case.dart' as pwa_manifest;
 import 'cases/quick_add_case.dart' as quick_add;
 import 'cases/quick_add_sheet_case.dart' as quick_add_sheet;
 import 'cases/recurrence_case.dart' as recurrence;
+import 'cases/search_actions_case.dart' as search_actions;
 import 'cases/search_case.dart' as search;
 import 'cases/search_operators_case.dart' as search_operators;
 import 'cases/session_restore_case.dart' as session_restore;
@@ -150,6 +151,7 @@ const _allCases = <String>{
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
   'recurrence_case.dart',
+  'search_actions_case.dart',
   'search_case.dart',
   'search_operators_case.dart',
   'session_restore_case.dart',
@@ -326,6 +328,7 @@ void main() {
   group('quick_add', quick_add.main);
   group('quick_add_sheet', quick_add_sheet.main);
   group('recurrence', recurrence.main);
+  group('search_actions', search_actions.main);
   group('search', search.main);
   group('search_operators', search_operators.main);
   group('session_restore', session_restore.main);
