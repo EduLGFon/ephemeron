@@ -38,6 +38,7 @@ class BackupService {
     this.preferences,
     BackupFileStore? fileStore,
     DateTime Function()? now,
+    this.writeLastBackupAt,
   }) : _files = fileStore ?? createBackupFileStore(),
        _now = now ?? DateTime.now;
 
@@ -45,6 +46,7 @@ class BackupService {
   final SharedPreferences? preferences;
   final BackupFileStore? _files;
   final DateTime Function() _now;
+  final Future<void> Function(String timestamp)? writeLastBackupAt;
   bool _automaticBackupRunning = false;
 
   static const int version = 1;
@@ -59,9 +61,20 @@ class BackupService {
     return raw == null ? null : DateTime.tryParse(raw)?.toUtc();
   }
 
+  /// Metadata must never turn a saved backup or committed restore into a
+  /// reported failure. The next backup attempt can retry this timestamp.
   Future<void> recordSuccessfulBackup() async {
-    final at = _now().toUtc().toIso8601String();
-    await (await _prefs()).setString(lastBackupAtKey, at);
+    try {
+      final at = _now().toUtc().toIso8601String();
+      final write = writeLastBackupAt;
+      if (write != null) {
+        await write(at);
+      } else {
+        await (await _prefs()).setString(lastBackupAtKey, at);
+      }
+    } catch (_) {
+      // Best-effort status metadata; user data is already safe.
+    }
   }
 
   /// All user tables as JSON-ready maps.
@@ -111,6 +124,13 @@ class BackupService {
       throw BackupFormatException('Top level must be an object.');
     }
     return parsed;
+  }
+
+  Map<String, dynamic> decodeBytes(Uint8List? bytes) {
+    if (bytes == null) {
+      throw BackupFormatException('The selected backup could not be read.');
+    }
+    return decode(utf8.decode(bytes));
   }
 
   /// Destroys local rows and replaces them with [backup]. Validates first.

@@ -61,6 +61,20 @@ class _FailingSnapshotStore extends NativeBackupFileStore {
   }
 }
 
+class _FailingRotationStore extends NativeBackupFileStore {
+  _FailingRotationStore(Directory directory) : super(directory: directory);
+
+  bool failDeletes = false;
+
+  @override
+  Future<void> delete(BackupFile file) async {
+    if (failDeletes) {
+      throw const FileSystemException('Rotation cleanup is unavailable');
+    }
+    await super.delete(file);
+  }
+}
+
 Future<void> _seed(AppDatabase db) async {
   final habits = HabitRepository(db);
   final sectionId = await habits.createSection('Health');
@@ -295,6 +309,10 @@ void main() {
       throwsA(isA<BackupFormatException>()),
     );
     expect(
+      () => service.decodeBytes(null),
+      throwsA(isA<BackupFormatException>()),
+    );
+    expect(
       () => service.restoreJson({'version': 999, 'tables': {}}),
       throwsA(isA<BackupFormatException>()),
     );
@@ -408,6 +426,10 @@ void main() {
       files.map((file) => file.name),
       containsAll([manual.name, snapshot.name]),
     );
+    // Equal timestamps are non-positive elapsed time and remain due.
+    expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    expect((await store.listJson()).length, files.length);
+    now = now.add(const Duration(seconds: 1));
     expect(await service.runAutomaticBackupIfNeeded(), isFalse);
     expect((await store.listJson()).length, files.length);
   });
@@ -430,6 +452,66 @@ void main() {
     expect(await service.runAutomaticBackupIfNeeded(), isFalse);
     now = now.add(const Duration(seconds: 1));
     expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+  });
+
+  test('future last_backup_at still runs an automatic backup', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final store = NativeBackupFileStore(directory: await _tempDirectory());
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.utc(2026, 1, 1);
+    await prefs.setString(
+      BackupService.lastBackupAtKey,
+      now.add(const Duration(days: 1)).toIso8601String(),
+    );
+    final service = BackupService(
+      db,
+      preferences: prefs,
+      fileStore: store,
+      now: () => now,
+    );
+
+    expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    expect(await service.lastBackupAt, now);
+    expect(await store.listJson(), hasLength(1));
+  });
+
+  test('rotation cleanup failure still records the new backup', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final store = _FailingRotationStore(await _tempDirectory());
+    final prefs = await SharedPreferences.getInstance();
+    var now = DateTime.utc(2026, 1, 1);
+    final service = BackupService(
+      db,
+      preferences: prefs,
+      fileStore: store,
+      now: () => now,
+    );
+
+    expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    for (var i = 0; i < 4; i++) {
+      now = now.add(const Duration(days: 8));
+      expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    }
+    store.failDeletes = true;
+    now = now.add(const Duration(days: 8));
+
+    expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    expect(await service.lastBackupAt, now);
+    final automatic = (await store.listJson())
+        .where((file) => file.name.startsWith('$automaticBackupPrefix-'))
+        .toList();
+    expect(automatic, hasLength(6));
+
+    now = now.add(const Duration(seconds: 1));
+    expect(await service.runAutomaticBackupIfNeeded(), isFalse);
+    expect(
+      (await store.listJson()).where(
+        (file) => file.name.startsWith('$automaticBackupPrefix-'),
+      ),
+      hasLength(6),
+    );
   });
 
   test('successful file export and restore write last_backup_at', () async {
@@ -458,6 +540,41 @@ void main() {
       prefs.getString(BackupService.lastBackupAtKey),
       now.toIso8601String(),
     );
+  });
+
+  test('metadata write failure does not fail a committed restore', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.habits)
+        .insert(
+          HabitsCompanion.insert(
+            id: 'keep',
+            name: 'Keep',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    final prefs = await SharedPreferences.getInstance();
+    var writes = 0;
+    final service = BackupService(
+      db,
+      preferences: prefs,
+      fileStore: NativeBackupFileStore(directory: await _tempDirectory()),
+      writeLastBackupAt: (_) async {
+        writes++;
+        throw const FileSystemException('Metadata storage is unavailable');
+      },
+    );
+
+    await expectLater(
+      service.restoreWithSnapshot(await _habitBackup('Replacement')),
+      completes,
+    );
+
+    expect(writes, 1);
+    expect((await db.select(db.habits).getSingle()).name, 'Replacement');
+    expect(prefs.getString(BackupService.lastBackupAtKey), isNull);
   });
 
   test('pre-restore snapshot captures data before replacement', () async {
@@ -497,6 +614,45 @@ void main() {
     expect(
       ((snapshot['tables'] as Map)['habits'] as List).single['name'],
       'Keep',
+    );
+  });
+
+  test('directory fsync failure does not abort a written snapshot', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.habits)
+        .insert(
+          HabitsCompanion.insert(
+            id: 'keep',
+            name: 'Keep',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    var syncCalls = 0;
+    final store = NativeBackupFileStore(
+      directory: await _tempDirectory(),
+      syncDirectory: (_) async {
+        syncCalls++;
+        throw const FileSystemException('Directory fsync is unavailable');
+      },
+    );
+    final service = BackupService(
+      db,
+      preferences: await SharedPreferences.getInstance(),
+      fileStore: store,
+    );
+
+    await service.restoreWithSnapshot(await _habitBackup('Replacement'));
+
+    expect(syncCalls, 1);
+    expect((await db.select(db.habits).getSingle()).name, 'Replacement');
+    expect(
+      (await store.listJson()).where(
+        (file) => file.name.startsWith('$preRestoreBackupPrefix-'),
+      ),
+      hasLength(1),
     );
   });
 

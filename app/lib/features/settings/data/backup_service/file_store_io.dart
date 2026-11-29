@@ -3,13 +3,18 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import 'backup_file_store.dart';
+import 'directory_fsync_io.dart';
 
 BackupFileStore? createBackupFileStore() => NativeBackupFileStore();
 
 class NativeBackupFileStore implements BackupFileStore {
-  NativeBackupFileStore({this.directory});
+  NativeBackupFileStore({
+    this.directory,
+    Future<void> Function(Directory directory)? syncDirectory,
+  }) : _syncDirectory = syncDirectory ?? fsyncBackupDirectory;
 
   final Directory? directory;
+  final Future<void> Function(Directory directory) _syncDirectory;
 
   Future<Directory> _backupDirectory() async {
     final docs = directory ?? await getApplicationDocumentsDirectory();
@@ -36,6 +41,13 @@ class NativeBackupFileStore implements BackupFileStore {
     final temporary = File('${file.path}.tmp');
     await temporary.writeAsString(raw, flush: true);
     await temporary.rename(file.path);
+    if (prefix == preRestoreBackupPrefix) {
+      try {
+        await _syncDirectory(dir);
+      } catch (_) {
+        // The snapshot file exists; directory fsync is a durability hint.
+      }
+    }
     return _describe(file);
   }
 

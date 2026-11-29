@@ -119,13 +119,22 @@ class _BackupSectionWebState extends ConsumerState<BackupSectionWeb> {
       final service = ref.read(backupServiceProvider);
       final raw = service.encode(await service.exportJson());
       final name = backupFileName(manualBackupPrefix, DateTime.now());
-      // The web implementation returns null after triggering its default
-      // browser download; completion without an exception is the success signal.
-      await FilePicker.saveFile(
+      // A returned URI is a definitive saved path. The default browser
+      // download returns null for both completion and cancellation, so that
+      // case requires explicit user confirmation before advancing metadata.
+      final savedPath = await FilePicker.saveFile(
         fileName: name,
         bytes: Uint8List.fromList(utf8.encode(raw)),
         mimeType: 'application/json',
       );
+      if (savedPath == null) {
+        final confirmed = await _confirmDownload(
+          title: 'Backup download',
+          message: 'A backup download has been triggered. Confirm only after your browser saved it.',
+          confirmLabel: 'Backup saved',
+        );
+        if (!confirmed || !mounted) return;
+      }
       await service.recordSuccessfulBackup();
       ref.invalidate(lastBackupAtProvider);
       if (mounted) {
@@ -157,7 +166,13 @@ class _BackupSectionWebState extends ConsumerState<BackupSectionWeb> {
       );
       if (file == null || !mounted) return;
       final service = ref.read(backupServiceProvider);
-      final backup = service.decode(utf8.decode(await file.readAsBytes()));
+      final Uint8List? bytes;
+      try {
+        bytes = await file.readAsBytes();
+      } on TypeError {
+        throw BackupFormatException('The selected backup could not be read.');
+      }
+      final backup = service.decodeBytes(bytes);
       final preview = BackupPreview.fromBackup(backup);
       if (!mounted) return;
       if (!await showBackupPreviewDialog(context, preview) || !mounted) return;
@@ -190,6 +205,32 @@ class _BackupSectionWebState extends ConsumerState<BackupSectionWeb> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<bool> _confirmDownload({
+    required String title,
+    required String message,
+    required String confirmLabel,
+  }) async {
+    if (!mounted) return false;
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(title),
+            content: Text(message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(AppLocalizations.of(context).backupCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(confirmLabel),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   Future<void> _saveSnapshotAndConfirm(

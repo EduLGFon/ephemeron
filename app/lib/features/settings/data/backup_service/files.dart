@@ -24,19 +24,29 @@ extension BackupServiceFileOperations on BackupService {
     try {
       final now = _now();
       final last = await lastBackupAt;
-      if (last != null &&
-          now.difference(last) <= BackupService.automaticBackupInterval) {
+      final elapsed = last == null ? null : now.difference(last);
+      // A future or equal timestamp means the clock moved backward. Treat it
+      // as due instead of suppressing backups indefinitely.
+      if (elapsed != null &&
+          elapsed > Duration.zero &&
+          elapsed <= BackupService.automaticBackupInterval) {
         return false;
       }
       final raw = encode(await exportJson());
       await files.write(prefix: automaticBackupPrefix, raw: raw, at: now);
-      final automatic = (await files.listJson())
-          .where((file) => file.name.startsWith('$automaticBackupPrefix-'))
-          .toList();
-      for (final old in automatic.skip(automaticBackupRetention)) {
-        await files.delete(old);
-      }
+      // The new backup is already durable. Record it before best-effort
+      // cleanup so a rotation failure cannot trigger repeated backups.
       await recordSuccessfulBackup();
+      try {
+        final automatic = (await files.listJson())
+            .where((file) => file.name.startsWith('$automaticBackupPrefix-'))
+            .toList();
+        for (final old in automatic.skip(automaticBackupRetention)) {
+          await files.delete(old);
+        }
+      } catch (_) {
+        // Retention cleanup is secondary to a successful backup.
+      }
       return true;
     } catch (_) {
       return false;
