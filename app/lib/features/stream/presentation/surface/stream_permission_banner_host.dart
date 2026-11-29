@@ -134,7 +134,9 @@ class _StreamPermissionBannerHostState
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // The user may have changed the permission in system settings.
     if (state == AppLifecycleState.resumed && widget.statusOverride == null) {
-      setState(() => _pending = loadStreamPermissionStatus());
+      setState(() {
+        _pending = loadStreamPermissionStatus();
+      });
     }
   }
 

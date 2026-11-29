@@ -238,4 +238,14 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('resume does not throw async setState assertion', (tester) async {
+    await tester.pumpWidget(_app(status: null));
+    await tester.pump();
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+  });
 }
