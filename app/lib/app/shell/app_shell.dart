@@ -91,33 +91,6 @@ class _AppShellState extends ConsumerState<AppShell>
     });
   }
 
-  Widget _buildSearchStrip(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        child: SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            key: const ValueKey<String>('shell-search'),
-            icon: const Icon(Icons.search),
-            label: const Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Search'),
-            ),
-            style: OutlinedButton.styleFrom(
-              alignment: Alignment.centerLeft,
-              foregroundColor: scheme.onSurfaceVariant,
-              side: BorderSide(color: scheme.outlineVariant),
-            ),
-            onPressed: _openSearch,
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   void initState() {
     super.initState();
@@ -292,7 +265,6 @@ class _AppShellState extends ConsumerState<AppShell>
           child: Column(
             children: [
               const SyncReconnectBanner(),
-              _buildSearchStrip(context),
               Expanded(
                 child: AdaptiveShell(
                   currentIndex: widget.navigationShell.currentIndex,
@@ -302,6 +274,7 @@ class _AppShellState extends ConsumerState<AppShell>
                   onDestinationSelected: _onDestinationSelected,
                   onMore: () => _showMore(context, secondary),
                   onSettings: _openSettings,
+                  onSearch: _openSearch,
                 ),
               ),
             ],

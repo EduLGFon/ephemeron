@@ -107,6 +107,13 @@ class TodayHeader extends StatelessWidget {
         ),
       ),
       actions: <Widget>[
+        AppIconButton(
+          key: const ValueKey<String>('today-search'),
+          icon: Icons.search,
+          tooltip: strings.search,
+          semanticLabel: strings.search,
+          onPressed: onSearch,
+        ),
         if (onPlanDay != null)
           AppIconButton(
             key: const ValueKey<String>('today-plan-day'),
@@ -128,20 +135,9 @@ class TodayHeader extends StatelessWidget {
           tooltip: strings.moreTooltip,
           icon: const Icon(Icons.more_horiz),
           onSelected: (value) {
-            if (value == -1) {
-              onSearch();
-            } else {
-              onOpenDestination(value);
-            }
+            onOpenDestination(value);
           },
           itemBuilder: (context) => <PopupMenuEntry<int>>[
-            PopupMenuItem<int>(
-              value: -1,
-              child: ListTile(
-                leading: const Icon(Icons.search),
-                title: Text(strings.search),
-              ),
-            ),
             for (final id in AppDestination.secondaryIds)
               PopupMenuItem<int>(
                 value: id,

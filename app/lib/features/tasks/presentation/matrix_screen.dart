@@ -2,7 +2,9 @@
 // priority grouping, and hosts the board plus task creation entry point.
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/design/components/app_buttons.dart';
 import '../../../core/design/components/app_headers.dart';
 import '../../../core/design/components/app_wheel.dart';
 import '../../../core/design/components/app_page.dart';
@@ -37,6 +39,13 @@ class MatrixScreen extends ConsumerWidget {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          AppIconButton(
+            key: const ValueKey<String>('matrix-search'),
+            icon: Icons.search,
+            tooltip: 'Search',
+            semanticLabel: 'Search',
+            onPressed: () => context.push('/search'),
+          ),
           Consumer(
             builder: (context, ref, _) {
               final status = ref.watch(combinedSyncStatusProvider);
