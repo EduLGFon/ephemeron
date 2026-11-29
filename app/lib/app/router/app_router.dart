@@ -20,6 +20,7 @@ import '../../features/stream/presentation/stream_screen.dart';
 import '../../features/tasks/presentation/matrix_screen.dart';
 import '../../features/tasks/presentation/tasks_screen.dart';
 import '../../features/today/presentation/today_screen.dart';
+import '../../features/weekly_review/presentation/weekly_review_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   // A verified cold-start ring request must be the very first route; AppShell
@@ -141,6 +142,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/alarm-settings',
         builder: (context, state) => const AlarmSettingsScreen(),
+      ),
+      GoRoute(
+        path: '/weekly-review',
+        builder: (context, state) => const WeeklyReviewScreen(),
       ),
       GoRoute(
         path: '/settings',
