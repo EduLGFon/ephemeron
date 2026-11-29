@@ -7,7 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/stream_slipped_triage_case.dart' as stream_slipped_triage;
 import 'cases/stream_states_case.dart' as stream_states;
 import 'cases/stream_surface_dock_case.dart' as stream_surface_dock;
 import 'cases/stream_theme_case.dart' as stream_theme;
@@ -39,6 +38,7 @@ import 'cases/sync_title_case.dart' as sync_title;
 import 'cases/task_action_sheet_case.dart' as task_action_sheet;
 import 'cases/task_editor_case.dart' as task_editor;
 import 'cases/task_editor_extra_case.dart' as task_editor_extra;
+import 'cases/task_inbox_duplicate_case.dart' as task_inbox_duplicate;
 import 'cases/task_repository_crud_case.dart' as task_repository_crud;
 import 'cases/task_repository_lifecycle_case.dart' as task_repository_lifecycle;
 import 'cases/task_repository_lists_case.dart' as task_repository_lists;
@@ -70,6 +70,7 @@ import 'cases/ux_tasks_case.dart' as ux_tasks;
 import 'cases/ux_wellness_case.dart' as ux_wellness;
 import 'cases/week_calendar_case.dart' as week_calendar;
 import 'cases/week_widget_options_case.dart' as week_widget_options;
+import 'cases/weekly_review_case.dart' as weekly_review;
 import 'cases/wellness_ui_case.dart' as wellness_ui;
 import 'cases/wheel_picker_case.dart' as wheel_picker;
 import 'cases/widget_case.dart' as widget;
@@ -104,6 +105,7 @@ const _allCases = <String>{
   'calendar_week_nav_case.dart',
   'countdown_link_case.dart',
   'countdowns_screen_case.dart',
+  'day_plan_case.dart',
   'db_case.dart',
   'design_components_case.dart',
   'design_data_components_case.dart',
@@ -116,6 +118,7 @@ const _allCases = <String>{
   'event_source_case.dart',
   'fab_wheel_picker_case.dart',
   'focus_breaks_metrics_case.dart',
+  'focus_goal_case.dart',
   'focus_overtime_case.dart',
   'focus_screen_case.dart',
   'focus_stopwatch_case.dart',
@@ -148,6 +151,7 @@ const _allCases = <String>{
   'migration_v4_v5_case.dart',
   'migration_v7_v11_regression_case.dart',
   'month_view_case.dart',
+  'note_attachments_case.dart',
   'note_editor_case.dart',
   'note_repository_case.dart',
   'notes_screen_grid_case.dart',
@@ -156,10 +160,12 @@ const _allCases = <String>{
   'onboarding_screen_case.dart',
   'parser_case.dart',
   'picker_memory_case.dart',
+  'pwa_manifest_case.dart',
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
   'recurrence_case.dart',
   'search_case.dart',
+  'search_operators_case.dart',
   'session_restore_case.dart',
   'settings_case.dart',
   'settings_screen_case.dart',
@@ -261,6 +267,7 @@ const _allCases = <String>{
   'task_action_sheet_case.dart',
   'task_editor_case.dart',
   'task_editor_extra_case.dart',
+  'task_inbox_duplicate_case.dart',
   'task_repository_crud_case.dart',
   'task_repository_lifecycle_case.dart',
   'task_repository_lists_case.dart',
@@ -289,6 +296,7 @@ const _allCases = <String>{
   'ux_wellness_case.dart',
   'week_calendar_case.dart',
   'week_widget_options_case.dart',
+  'weekly_review_case.dart',
   'wellness_ui_case.dart',
   'wheel_picker_case.dart',
   'widget_case.dart',
@@ -309,7 +317,6 @@ void main() {
     );
   });
 
-  group('stream_slipped_triage', stream_slipped_triage.main);
   group('stream_states', stream_states.main);
   group('stream_surface_dock', stream_surface_dock.main);
   group('stream_theme', stream_theme.main);
@@ -339,6 +346,7 @@ void main() {
   group('task_action_sheet', task_action_sheet.main);
   group('task_editor', task_editor.main);
   group('task_editor_extra', task_editor_extra.main);
+  group('task_inbox_duplicate', task_inbox_duplicate.main);
   group('task_repository_crud', task_repository_crud.main);
   group('task_repository_lifecycle', task_repository_lifecycle.main);
   group('task_repository_lists', task_repository_lists.main);
@@ -367,6 +375,7 @@ void main() {
   group('ux_wellness', ux_wellness.main);
   group('week_calendar', week_calendar.main);
   group('week_widget_options', week_widget_options.main);
+  group('weekly_review', weekly_review.main);
   group('wellness_ui', wellness_ui.main);
   group('wheel_picker', wheel_picker.main);
   group('widget', widget.main);
