@@ -242,8 +242,10 @@ mixin _NoteAttachmentOps on _NoteRepositoryBase {
     if (storeDir != null && storeDir.isNotEmpty) roots.add(Directory(storeDir));
     if (roots.isEmpty || path.isEmpty) return null;
     final fileSegments = await _resolvedSegments(File(path));
+    if (fileSegments == null) return null;
     for (final root in roots) {
       final rootSegments = await _resolvedSegments(root);
+      if (rootSegments == null) continue;
       if (_isDirectChild(rootSegments, fileSegments)) return File(path);
     }
     return null;
@@ -272,10 +274,19 @@ List<String> _pathSegments(String path) {
   return out;
 }
 
-Future<List<String>> _resolvedSegments(FileSystemEntity entity) async {
+Future<List<String>?> _resolvedSegments(FileSystemEntity entity) async {
   try {
     return _pathSegments(await entity.resolveSymbolicLinks());
   } on FileSystemException {
+    // A broken or unreadable symlink can throw during resolution; failing
+    // closed prevents path-shape normalization from treating an escaped target
+    // as inside the store. Missing plain files keep the path-shape fallback so
+    // orphaned rows can still be cleaned up.
+    try {
+      if (await FileSystemEntity.isLink(entity.path)) return null;
+    } catch (_) {
+      return null;
+    }
     return _pathSegments(entity.absolute.path);
   }
 }
