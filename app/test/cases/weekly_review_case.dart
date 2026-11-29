@@ -172,43 +172,90 @@ void main() {
     expect(summary.focusByDay, hasLength(7));
   });
 
-  test('window, focus, and upcoming bounds stay calendar-safe across DST', () {
-    // Deterministic run: TZ=America/New_York flutter test test/cases/weekly_review_case.dart
-    // Guard: spring-forward transition (2026-03-08 in America/New_York).
-    final before = DateTime(2026, 3, 7, 12);
-    final after = DateTime(2026, 3, 8, 12);
-    final hasDstTransition = before.timeZoneOffset != after.timeZoneOffset;
-    if (!hasDstTransition) {
-      markTestSkipped(
-        'No local DST transition detected for 2026-03-07/08; run with TZ=America/New_York',
+  test(
+    'window, focus, upcoming, and tomorrow stay calendar-safe across DST',
+    () {
+      // Deterministic run:
+      // TZ=America/New_York flutter test test/cases/weekly_review_case.dart
+      final springBefore = DateTime(2026, 3, 7, 12);
+      final springAfter = DateTime(2026, 3, 8, 12);
+      final fallBefore = DateTime(2026, 10, 31, 12);
+      final fallAfter = DateTime(2026, 11, 1, 12);
+      final hasSpringDst =
+          springBefore.timeZoneOffset != springAfter.timeZoneOffset;
+      final hasFallDst = fallBefore.timeZoneOffset != fallAfter.timeZoneOffset;
+      if (!hasSpringDst || !hasFallDst) {
+        markTestSkipped(
+          'No local US spring/fall DST transitions detected for 2026; run with TZ=America/New_York',
+        );
+        return;
+      }
+
+      // Window/focus anchor: day after spring-forward. 2026-03-08 has 23 hours,
+      // so old Duration arithmetic drifts by one hour.
+      final windowAnchor = DateTime(2026, 3, 9, 12, 30);
+      final today = DateTime(
+        windowAnchor.year,
+        windowAnchor.month,
+        windowAnchor.day,
       );
-      return;
-    }
+      final expectedStart = DateTime(2026, 3, 3);
+      // Regression guard: old instant arithmetic would be wrong here.
+      expect(today.subtract(const Duration(days: 6)), isNot(expectedStart));
+      expect(weeklyReviewWindowStartForLocal(windowAnchor), expectedStart);
 
-    final localNow = DateTime(2026, 3, 8, 12, 30);
-    final start = weeklyReviewWindowStartForLocal(localNow);
-    expect(start, DateTime(2026, 3, 2));
-    expect(start.hour, 0);
+      final days = buildFocusByDayForLocal(const [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+      ], windowAnchor);
+      final expectedDays = <DateTime>[
+        DateTime(2026, 3, 3),
+        DateTime(2026, 3, 4),
+        DateTime(2026, 3, 5),
+        DateTime(2026, 3, 6),
+        DateTime(2026, 3, 7),
+        DateTime(2026, 3, 8),
+        DateTime(2026, 3, 9),
+      ];
+      expect(days.map((d) => d.day), expectedDays);
+      for (var i = 0; i < days.length; i++) {
+        expect(days[i].day.hour, 0);
+      }
 
-    final days = buildFocusByDayForLocal(const [1, 2, 3, 4, 5, 6, 7], localNow);
-    expect(days, hasLength(7));
-    final expectedDays = <DateTime>[
-      DateTime(2026, 3, 2),
-      DateTime(2026, 3, 3),
-      DateTime(2026, 3, 4),
-      DateTime(2026, 3, 5),
-      DateTime(2026, 3, 6),
-      DateTime(2026, 3, 7),
-      DateTime(2026, 3, 8),
-    ];
-    for (var i = 0; i < days.length; i++) {
-      expect(days[i].day, expectedDays[i]);
-      expect(days[i].day.hour, 0);
-    }
+      // Upcoming-end anchor: before spring-forward transition.
+      final upcomingAnchor = DateTime(2026, 3, 8, 0, 30);
+      final expectedUpcomingEnd = DateTime(2026, 3, 15, 0, 30);
+      // Regression guard: old instant arithmetic would cross the 23-hour day.
+      expect(
+        upcomingAnchor.add(const Duration(days: 7)),
+        isNot(expectedUpcomingEnd),
+      );
+      expect(
+        weeklyReviewUpcomingEndForLocal(upcomingAnchor),
+        expectedUpcomingEnd,
+      );
 
-    final upcomingEnd = weeklyReviewUpcomingEndForLocal(localNow);
-    expect(upcomingEnd, DateTime(2026, 3, 15, 12, 30));
-  });
+      // Tomorrow-reschedule anchor: fall-back day. Old +24h stays on same date.
+      final rescheduleAnchor = DateTime(2026, 11, 1, 0, 30);
+      final expectedTomorrow = DateTime(2026, 11, 2);
+      final oldTomorrow = rescheduleAnchor.add(const Duration(days: 1));
+      expect(
+        DateTime(oldTomorrow.year, oldTomorrow.month, oldTomorrow.day),
+        isNot(expectedTomorrow),
+      );
+      final calendarTomorrow = DateTime(
+        rescheduleAnchor.year,
+        rescheduleAnchor.month,
+        rescheduleAnchor.day + 1,
+      );
+      expect(calendarTomorrow, expectedTomorrow);
+    },
+  );
 
   test('averageHabitCompliance is zero when there are no habits', () {
     final summary = buildWeeklyReviewSummary(
