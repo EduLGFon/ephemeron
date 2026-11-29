@@ -184,9 +184,8 @@ void main() {
 
     await tester.tap(find.byKey(Key('month-day-${dateKey(other)}')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 220));
+    await tester.pump(const Duration(milliseconds: 100));
     await _revealAgenda(tester);
-    await tester.pump();
 
     expect(find.byKey(const ValueKey('month-agenda-e2')), findsOneWidget);
     expect(find.byKey(const ValueKey('month-agenda-e1')), findsNothing);
@@ -415,8 +414,7 @@ void main() {
     notifier.setView(CalendarViewKind.month);
     await tester.pump();
     notifier.setView(CalendarViewKind.agenda);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await settle(tester);
     expect(tester.takeException(), null);
     expect(find.text('Standup'), findsOneWidget);
     await _tearDown(tester);
