@@ -1,11 +1,17 @@
 // Search operators: pure parser plus task and note filter application.
 import 'package:drift/drift.dart' show Value;
+import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/domain/search/search_query.dart';
 import 'package:ephemeron/features/search/data/note_search.dart';
+import 'package:ephemeron/features/search/presentation/search_screen.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_fixtures.dart';
 
@@ -63,6 +69,51 @@ void main() {
   setUp(() => resetTestDb(db));
   tearDownAll(() async {
     await db.close();
+  });
+
+  testWidgets('reduced motion shows operator results without pending frames', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await seedTasks(TaskRepository(db));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: const SearchScreen(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('Type to search.'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('search-field')), 'tag:work');
+    await tester.pump();
+    await tester.pump();
+    for (var i = 0; i < 8 && tester.binding.hasScheduledFrame; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    expect(find.text('Type to search.'), findsNothing);
+    expect(find.text('Write report'), findsOneWidget);
+    expect(find.text('Buy milk'), findsNothing);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
   group('parser', () {

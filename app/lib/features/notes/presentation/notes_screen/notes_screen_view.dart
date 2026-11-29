@@ -126,24 +126,40 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           ),
           const SizedBox(height: DsSpace.x8),
           Expanded(
-            child: foldersAsync.when(
-              loading: () => const AppSkeletonList(rows: 5),
-              error: (e, _) => _ErrorState(
-                message: strings.errorFolders,
-                onRetry: () => ref.invalidate(foldersProvider(_folderId)),
-              ),
-              data: (folders) => notesAsync.when(
-                loading: () => const AppSkeletonList(rows: 5),
-                error: (e, _) => _ErrorState(
-                  message: strings.errorNotes,
-                  onRetry: () => ref.invalidate(folderNotesProvider(_folderId)),
+            child: AppAnimatedSwitcher(
+              child: foldersAsync.when(
+                loading: () => KeyedSubtree(
+                  key: ValueKey('notes-folders-loading-${_folderId ?? 'root'}'),
+                  child: const AppSkeletonList(rows: 5),
                 ),
-                data: (notes) => _NotesListBody(
-                  folders: folders,
-                  notes: notes,
-                  onFolderTap: _navigateFolder,
-                  onNoteTap: _openNote,
-                  onNewNote: _newNote,
+                error: (e, _) => KeyedSubtree(
+                  key: ValueKey('notes-folders-error-${_folderId ?? 'root'}'),
+                  child: _ErrorState(
+                    message: strings.errorFolders,
+                    onRetry: () => ref.invalidate(foldersProvider(_folderId)),
+                  ),
+                ),
+                data: (folders) => notesAsync.when(
+                  loading: () => KeyedSubtree(
+                    key: ValueKey('notes-loading-${_folderId ?? 'root'}'),
+                    child: const AppSkeletonList(rows: 5),
+                  ),
+                  error: (e, _) => KeyedSubtree(
+                    key: ValueKey('notes-error-${_folderId ?? 'root'}'),
+                    child: _ErrorState(
+                      message: strings.errorNotes,
+                      onRetry: () =>
+                          ref.invalidate(folderNotesProvider(_folderId)),
+                    ),
+                  ),
+                  data: (notes) => _NotesListBody(
+                    key: ValueKey((folderId: _folderId, viewMode: viewMode)),
+                    folders: folders,
+                    notes: notes,
+                    onFolderTap: _navigateFolder,
+                    onNoteTap: _openNote,
+                    onNewNote: _newNote,
+                  ),
                 ),
               ),
             ),

@@ -16,6 +16,7 @@ import 'package:ephemeron/core/search/limits.dart';
 import 'package:ephemeron/core/search/sanitize.dart';
 import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:ephemeron/core/ui/app_feedback.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/core/ui/app_sheet.dart';
 import 'package:ephemeron/core/ui/escape_to_close.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
@@ -237,15 +238,23 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ),
               ),
               Expanded(
-                child: trimmed.isEmpty
-                    ? _SearchHint(l: l, strings: strings, onExample: _onExample)
-                    : _Results(
-                        scope: scope,
-                        l: l,
-                        strings: strings,
-                        query: trimmed,
-                        onClear: _clearQuery,
-                      ),
+                child: AppAnimatedSwitcher(
+                  child: trimmed.isEmpty
+                      ? _SearchHint(
+                          key: const ValueKey('search-hint'),
+                          l: l,
+                          strings: strings,
+                          onExample: _onExample,
+                        )
+                      : _Results(
+                          key: ValueKey('search-results-$trimmed'),
+                          scope: scope,
+                          l: l,
+                          strings: strings,
+                          query: trimmed,
+                          onClear: _clearQuery,
+                        ),
+                ),
               ),
             ],
           ),
@@ -257,6 +266,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
 class _SearchHint extends StatelessWidget {
   const _SearchHint({
+    super.key,
     required this.l,
     required this.strings,
     required this.onExample,

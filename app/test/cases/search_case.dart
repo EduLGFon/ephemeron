@@ -1,5 +1,6 @@
 // Global search suite: per-repo search hits, empty queries,
 // wildcard safety.
+import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/countdown_repository.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
@@ -7,7 +8,12 @@ import 'package:ephemeron/data/repositories/habit_repository.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
+import 'package:ephemeron/features/search/presentation/search_screen.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_fixtures.dart';
 
@@ -80,6 +86,39 @@ void main() {
           .map((c) => c.title),
       contains('Trip to beach'),
     );
+  });
+
+  testWidgets('search hint cross-fades to results and settles', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await _seed(db);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const SearchScreen(),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('Type to search.'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('search-field')), 'milk');
+    await settle(tester);
+
+    expect(find.text('Type to search.'), findsNothing);
+    expect(find.text('Buy milk'), findsOneWidget);
+    expect(find.text('Shopping'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
   });
 
   test('empty queries and wildcards are safe', () async {

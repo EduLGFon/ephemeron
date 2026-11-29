@@ -3,8 +3,27 @@ part of '../search_screen.dart';
 bool _show(SearchScope scope, SearchScope s) =>
     scope == SearchScope.all || scope == s;
 
+Widget _pressableResultRow({
+  required IconData icon,
+  required String title,
+  Widget? subtitle,
+  Widget? trailing,
+  VoidCallback? onTap,
+}) {
+  return PressableScale(
+    child: _ResultRow(
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+      trailing: trailing,
+      onTap: onTap,
+    ),
+  );
+}
+
 class _Results extends ConsumerWidget {
   const _Results({
+    super.key,
     required this.scope,
     required this.l,
     required this.strings,
@@ -150,7 +169,7 @@ class _Results extends ConsumerWidget {
               if (t.dueDate != null)
                 DeviceDateFormat.dateIso(context, t.dueDate!),
             ].join(' · ');
-            return _ResultRow(
+            return _pressableResultRow(
               icon: Icons.checklist_outlined,
               title: t.title,
               subtitle: meta.isEmpty ? null : Text(meta),
@@ -185,7 +204,7 @@ class _Results extends ConsumerWidget {
                       calendar.source != 'microsoft'),
             );
             final meta = <String>[?source, ?e.location].join(' · ');
-            return _ResultRow(
+            return _pressableResultRow(
               icon: Icons.calendar_month_outlined,
               title: e.title.isEmpty ? strings.noTitle : e.title,
               subtitle: meta.isEmpty ? null : Text(meta),
@@ -202,7 +221,7 @@ class _Results extends ConsumerWidget {
           async: notes,
           strings: strings,
           onRetry: () => ref.invalidate(searchNotesProvider),
-          row: (h) => _ResultRow(
+          row: (h) => _pressableResultRow(
             icon: Icons.note_outlined,
             title: h.note.title.isEmpty ? strings.noTitle : h.note.title,
             subtitle: _SnippetLine(snippet: h.snippet, query: highlight),
@@ -222,7 +241,7 @@ class _Results extends ConsumerWidget {
           async: habits,
           strings: strings,
           onRetry: () => ref.invalidate(searchHabitsProvider),
-          row: (h) => _ResultRow(
+          row: (h) => _pressableResultRow(
             icon: Icons.repeat_outlined,
             title: h.name,
             onTap: () => showHabitEditor(context, habit: h),
@@ -237,7 +256,7 @@ class _Results extends ConsumerWidget {
           async: countdowns,
           strings: strings,
           onRetry: () => ref.invalidate(searchCountdownsProvider),
-          row: (c) => _ResultRow(
+          row: (c) => _pressableResultRow(
             icon: Icons.hourglass_bottom_outlined,
             title: c.title,
             subtitle: c.targetDate == null
@@ -255,7 +274,7 @@ class _Results extends ConsumerWidget {
           async: tags,
           strings: strings,
           onRetry: () => ref.invalidate(searchTagsProvider),
-          row: (t) => _ResultRow(
+          row: (t) => _pressableResultRow(
             icon: Icons.tag,
             title: t.name,
             trailing: const Icon(Icons.chevron_right),

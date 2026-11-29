@@ -13,81 +13,84 @@ abstract final class _NoteTiles {
     final strings = NotesStrings.of(context);
     final title = note.title.isEmpty ? strings.untitled : note.title;
     final subtitle = _subtitle(note, strings);
-    return Dismissible(
+    return PressableScale(
       key: ValueKey('note-${note.id}'),
-      direction: DismissDirection.endToStart,
-      background: _trashBackground(context),
-      confirmDismiss: (_) => _trash(context, ref, note, title, strings),
-      child: AppSurface(
-        onTap: () => onTap(note),
-        tonal: note.pinned,
-        padding: const EdgeInsets.symmetric(
-          horizontal: DsSpace.x12,
-          vertical: DsSpace.x8,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.description_outlined,
-              size: DsIcon.md,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: DsSpace.x12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      if (note.pinned) ...[
-                        Semantics(
-                          label: strings.pinned,
-                          child: Icon(
-                            Icons.push_pin,
-                            size: DsIcon.sm,
-                            color: theme.colorScheme.primary,
+      child: Dismissible(
+        key: ValueKey('dismiss-note-${note.id}'),
+        direction: DismissDirection.endToStart,
+        background: _trashBackground(context),
+        confirmDismiss: (_) => _trash(context, ref, note, title, strings),
+        child: AppSurface(
+          onTap: () => onTap(note),
+          tonal: note.pinned,
+          padding: const EdgeInsets.symmetric(
+            horizontal: DsSpace.x12,
+            vertical: DsSpace.x8,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.description_outlined,
+                size: DsIcon.md,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: DsSpace.x12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        if (note.pinned) ...[
+                          Semantics(
+                            label: strings.pinned,
+                            child: Icon(
+                              Icons.push_pin,
+                              size: DsIcon.sm,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(width: DsSpace.x4),
+                        ],
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall,
                           ),
                         ),
-                        const SizedBox(width: DsSpace.x4),
                       ],
-                      Expanded(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: DsSpace.x4),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
                       ),
                     ],
-                  ),
-                  if (subtitle != null) ...[
                     const SizedBox(height: DsSpace.x4),
                     Text(
-                      subtitle,
+                      _updatedLabel(context, note),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
-                  const SizedBox(height: DsSpace.x4),
-                  Text(
-                    _updatedLabel(context, note),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-            Icon(
-              Icons.chevron_right,
-              size: DsIcon.sm,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ],
+              Icon(
+                Icons.chevron_right,
+                size: DsIcon.sm,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -104,67 +107,70 @@ abstract final class _NoteTiles {
     final title = note.title.isEmpty ? strings.untitled : note.title;
     final body = (note.body ?? '').trim();
     final sliced = body.length > 500 ? body.substring(0, 500) : body;
-    return RepaintBoundary(
-      child: Dismissible(
-        key: ValueKey('card-${note.id}'),
-        direction: DismissDirection.endToStart,
-        background: _trashBackground(context),
-        confirmDismiss: (_) => _trash(context, ref, note, title, strings),
-        child: AppSurface(
-          onTap: () => onTap(note),
-          tonal: note.pinned,
-          padding: const EdgeInsets.all(DsSpace.x12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  if (note.pinned) ...[
-                    Semantics(
-                      label: strings.pinned,
-                      child: Icon(
-                        Icons.push_pin,
-                        size: DsIcon.sm,
-                        color: theme.colorScheme.primary,
+    return PressableScale(
+      key: ValueKey('card-${note.id}'),
+      child: RepaintBoundary(
+        child: Dismissible(
+          key: ValueKey('dismiss-card-${note.id}'),
+          direction: DismissDirection.endToStart,
+          background: _trashBackground(context),
+          confirmDismiss: (_) => _trash(context, ref, note, title, strings),
+          child: AppSurface(
+            onTap: () => onTap(note),
+            tonal: note.pinned,
+            padding: const EdgeInsets.all(DsSpace.x12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (note.pinned) ...[
+                      Semantics(
+                        label: strings.pinned,
+                        child: Icon(
+                          Icons.push_pin,
+                          size: DsIcon.sm,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: DsSpace.x4),
+                    ],
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall,
                       ),
                     ),
-                    const SizedBox(width: DsSpace.x4),
                   ],
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: DsSpace.x4),
-              Expanded(
-                child: ClipRect(
-                  child: IgnorePointer(
-                    child: SingleChildScrollView(
-                      physics: const NeverScrollableScrollPhysics(),
-                      child: MarkdownBody(
-                        body: sliced,
-                        compact: true,
-                        interactive: false,
+                ),
+                const SizedBox(height: DsSpace.x4),
+                Expanded(
+                  child: ClipRect(
+                    child: IgnorePointer(
+                      child: SingleChildScrollView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: MarkdownBody(
+                          body: sliced,
+                          compact: true,
+                          interactive: false,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: DsSpace.x4),
-              Text(
-                _updatedLabel(context, note),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                const SizedBox(height: DsSpace.x4),
+                Text(
+                  _updatedLabel(context, note),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
