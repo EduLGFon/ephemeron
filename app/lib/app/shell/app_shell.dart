@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/design/components/app_headers.dart';
 import '../../core/platform/system_launcher.dart';
 import '../../core/db/db_provider.dart';
 import '../../app/session/session_restore.dart';
@@ -266,15 +267,18 @@ class _AppShellState extends ConsumerState<AppShell>
             children: [
               const SyncReconnectBanner(),
               Expanded(
-                child: AdaptiveShell(
-                  currentIndex: widget.navigationShell.currentIndex,
-                  content: widget.navigationShell,
-                  primary: primary,
-                  secondary: secondary,
-                  onDestinationSelected: _onDestinationSelected,
-                  onMore: () => _showMore(context, secondary),
-                  onSettings: _openSettings,
+                child: SearchActionScope(
                   onSearch: _openSearch,
+                  child: AdaptiveShell(
+                    currentIndex: widget.navigationShell.currentIndex,
+                    content: widget.navigationShell,
+                    primary: primary,
+                    secondary: secondary,
+                    onDestinationSelected: _onDestinationSelected,
+                    onMore: () => _showMore(context, secondary),
+                    onSettings: _openSettings,
+                    onSearch: _openSearch,
+                  ),
                 ),
               ),
             ],

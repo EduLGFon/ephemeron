@@ -504,7 +504,10 @@ void main() {
       routes: [
         GoRoute(
           path: '/settings',
-          builder: (context, state) => const SettingsScreen(),
+          builder: (context, state) => SearchActionScope(
+            onSearch: () => GoRouter.of(context).push('/search'),
+            child: const SettingsScreen(),
+          ),
         ),
         GoRoute(
           path: '/search',
@@ -528,7 +531,7 @@ void main() {
     );
     await settle(tester);
 
-    final searchButton = find.byKey(const ValueKey('settings-search-toggle'));
+    final searchButton = find.byKey(const ValueKey('page-search'));
     expect(
       find.descendant(of: find.byType(AppPageHeader), matching: searchButton),
       findsOneWidget,

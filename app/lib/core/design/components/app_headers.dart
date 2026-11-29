@@ -2,8 +2,23 @@
 // screens so large text scales cannot force a horizontal overflow.
 import 'package:material_ui/material_ui.dart';
 
+import '../layout.dart';
 import '../tokens.dart';
 import '../typography.dart';
+import 'app_buttons.dart';
+
+class SearchActionScope extends InheritedWidget {
+  // ignore: use_key_in_widget_constructors
+  const SearchActionScope({required this.onSearch, required super.child});
+
+  final VoidCallback onSearch;
+
+  static SearchActionScope? maybeOf(BuildContext c) =>
+      c.dependOnInheritedWidgetOfExactType<SearchActionScope>();
+
+  @override
+  bool updateShouldNotify(SearchActionScope old) => old.onSearch != onSearch;
+}
 
 class AppPageHeader extends StatelessWidget {
   const AppPageHeader({
@@ -13,12 +28,17 @@ class AppPageHeader extends StatelessWidget {
     this.leading,
     this.actions = const <Widget>[],
     this.padding,
+    this.showSearch = true,
   });
 
   final Widget title;
   final Widget? subtitle;
   final Widget? leading;
   final List<Widget> actions;
+
+  /// When false, the unified shell search action is not rendered even when a
+  /// [SearchActionScope] is available.
+  final bool showSearch;
 
   /// Overrides the default padding. When null, the top edge includes the
   /// status bar inset so page headers clear the system UI under AppPage, which
@@ -29,6 +49,18 @@ class AppPageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final layout = AppLayoutScope.maybeOf(context) ?? AppLayout.compact;
+    final scope = SearchActionScope.maybeOf(context);
+    final searchButton =
+        (scope != null && showSearch && layout != AppLayout.expanded)
+        ? AppIconButton(
+            key: const ValueKey('page-search'),
+            icon: Icons.search,
+            tooltip: 'Search',
+            semanticLabel: 'Search',
+            onPressed: scope.onSearch,
+          )
+        : null;
     final resolvedPadding =
         padding ??
         EdgeInsets.fromLTRB(
@@ -79,6 +111,10 @@ class AppPageHeader extends StatelessWidget {
                       const SizedBox(width: DsSpace.x12),
                     ],
                     Expanded(child: titleBlock),
+                    if (searchButton != null) ...<Widget>[
+                      const SizedBox(width: DsSpace.x8),
+                      searchButton,
+                    ],
                   ],
                 ),
                 if (actions.isNotEmpty) ...<Widget>[
@@ -103,6 +139,10 @@ class AppPageHeader extends StatelessWidget {
               if (actions.isNotEmpty) ...<Widget>[
                 const SizedBox(width: DsSpace.x8),
                 Row(mainAxisSize: MainAxisSize.min, children: actions),
+              ],
+              if (searchButton != null) ...<Widget>[
+                const SizedBox(width: DsSpace.x8),
+                searchButton,
               ],
             ],
           );

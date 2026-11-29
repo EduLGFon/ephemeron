@@ -114,7 +114,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [appDatabaseProvider.overrideWithValue(db)],
-        child: const MaterialApp(home: NotesScreen()),
+        child: MaterialApp(
+          home: SearchActionScope(onSearch: () {}, child: const NotesScreen()),
+        ),
       ),
     );
     await tester.pump();
@@ -144,7 +146,10 @@ void main() {
       routes: [
         GoRoute(
           path: '/notes',
-          builder: (context, state) => const NotesScreen(),
+          builder: (context, state) => SearchActionScope(
+            onSearch: () => GoRouter.of(context).push('/search'),
+            child: const NotesScreen(),
+          ),
         ),
         GoRoute(
           path: '/search',
@@ -170,7 +175,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
 
-    final searchButton = find.byKey(const ValueKey('notes-search'));
+    final searchButton = find.byKey(const ValueKey('page-search'));
     expect(
       find.descendant(of: find.byType(AppPageHeader), matching: searchButton),
       findsOneWidget,
