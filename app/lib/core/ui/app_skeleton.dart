@@ -131,9 +131,13 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
     if (_reduced == reduced) return;
     _reduced = reduced;
     if (reduced) {
+      // Settle on the final visual value and stop the ticker.
       _controller.value = 1;
-    } else if (!_controller.isCompleted) {
-      _controller.forward();
+    } else {
+      // Replay the one-shot fade whenever reduce motion is turned off.
+      _controller
+        ..value = 0
+        ..forward();
     }
   }
 

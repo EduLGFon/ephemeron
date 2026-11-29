@@ -15,6 +15,7 @@ import 'package:ephemeron/core/design/platform.dart';
 import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/core/ui/app_motion.dart';
+import 'package:ephemeron/core/ui/app_skeleton.dart' as ui_skeleton;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -802,6 +803,109 @@ void main() {
       expect(find.byKey(const ValueKey<String>('first')), findsNothing);
       expect(tester.getSize(find.byType(AppAnimatedSwitcher)).height, 40);
     });
+  });
+
+  group('skeleton reduce-motion cycle', () {
+    // One ThemeData instance keeps AnimatedTheme idle, so transient callbacks
+    // observed here belong to the skeleton fade under test.
+    final theme = _theme();
+
+    Widget skeletonApp(Widget child, {required bool disableAnimations}) {
+      return MaterialApp(
+        theme: theme,
+        builder: (context, appChild) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: disableAnimations),
+          child: appChild ?? const SizedBox.shrink(),
+        ),
+        home: Scaffold(body: child),
+      );
+    }
+
+    double fadeValue(WidgetTester tester, Finder fade) =>
+        tester.widget<FadeTransition>(fade).opacity.value;
+
+    testWidgets('AppSkeletonList replays its fade after each reduce cycle', (
+      tester,
+    ) async {
+      final fade = find
+          .descendant(
+            of: find.byType(AppSkeletonList),
+            matching: find.byType(FadeTransition),
+          )
+          .first;
+
+      await tester.pumpWidget(
+        skeletonApp(const AppSkeletonList(rows: 2), disableAnimations: true),
+      );
+      expect(fadeValue(tester, fade), 1);
+      await tester.pumpAndSettle();
+      expect(tester.binding.transientCallbackCount, 0);
+
+      for (var cycle = 0; cycle < 2; cycle++) {
+        await tester.pumpWidget(
+          skeletonApp(const AppSkeletonList(rows: 2), disableAnimations: false),
+        );
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(
+          fadeValue(tester, fade),
+          inExclusiveRange(0, 1),
+          reason: 'cycle $cycle restarts the one-shot fade',
+        );
+        await tester.pumpAndSettle();
+        expect(fadeValue(tester, fade), 1);
+        expect(tester.binding.transientCallbackCount, 0);
+
+        await tester.pumpWidget(
+          skeletonApp(const AppSkeletonList(rows: 2), disableAnimations: true),
+        );
+        await tester.pump();
+        expect(fadeValue(tester, fade), 1);
+        expect(tester.binding.transientCallbackCount, 0);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'core AppSkeleton.list replays its fade after each reduce cycle',
+      (tester) async {
+        Widget list() => Builder(
+          builder: (context) => ui_skeleton.AppSkeleton.list(context),
+        );
+        final fade = find
+            .ancestor(
+              of: find.byKey(const ValueKey('app-skeleton-list')),
+              matching: find.byType(FadeTransition),
+            )
+            .first;
+
+        await tester.pumpWidget(skeletonApp(list(), disableAnimations: true));
+        expect(fadeValue(tester, fade), 1);
+        await tester.pumpAndSettle();
+        expect(tester.binding.transientCallbackCount, 0);
+
+        for (var cycle = 0; cycle < 2; cycle++) {
+          await tester.pumpWidget(
+            skeletonApp(list(), disableAnimations: false),
+          );
+          await tester.pump(const Duration(milliseconds: 60));
+          expect(
+            fadeValue(tester, fade),
+            inExclusiveRange(0, 1),
+            reason: 'cycle $cycle restarts the one-shot fade',
+          );
+          await tester.pumpAndSettle();
+          expect(fadeValue(tester, fade), 1);
+          expect(tester.binding.transientCallbackCount, 0);
+
+          await tester.pumpWidget(skeletonApp(list(), disableAnimations: true));
+          await tester.pump();
+          expect(fadeValue(tester, fade), 1);
+          expect(tester.binding.transientCallbackCount, 0);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('overlays', () {

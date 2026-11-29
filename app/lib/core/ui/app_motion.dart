@@ -34,9 +34,9 @@ abstract final class AppMotion {
 }
 
 /// Fade plus a small upward slide and scale when the child changes. The
-/// outgoing child stays stacked underneath so the switcher never collapses to
-/// zero height mid-transition. Callers must key [child] so the switcher can
-/// tell updates apart.
+/// default [AnimatedSwitcher] layout stacks the outgoing child underneath, so
+/// the switcher never collapses to zero height mid-transition. Callers must
+/// key [child] so the switcher can tell updates apart.
 class AppAnimatedSwitcher extends StatelessWidget {
   const AppAnimatedSwitcher({
     super.key,
@@ -56,10 +56,6 @@ class AppAnimatedSwitcher extends StatelessWidget {
       duration: resolved,
       switchInCurve: curve,
       switchOutCurve: curve,
-      layoutBuilder: (currentChild, previousChildren) => Stack(
-        alignment: Alignment.center,
-        children: <Widget>[...previousChildren, ?currentChild],
-      ),
       transitionBuilder: (child, animation) {
         final curved = CurvedAnimation(parent: animation, curve: curve);
         return FadeTransition(
