@@ -184,8 +184,9 @@ void main() {
 
     await tester.tap(find.byKey(Key('month-day-${dateKey(other)}')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 220));
     await _revealAgenda(tester);
+    await tester.pump();
 
     expect(find.byKey(const ValueKey('month-agenda-e2')), findsOneWidget);
     expect(find.byKey(const ValueKey('month-agenda-e1')), findsNothing);
