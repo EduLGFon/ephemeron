@@ -1,4 +1,5 @@
 // Search operators: pure parser plus task and note filter application.
+import 'package:drift/drift.dart' show Value;
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
@@ -256,6 +257,50 @@ void main() {
       expect(await search(notes, 'has:attachment'), ['Grocery list']);
       expect(await search(notes, 'milk has:attachment'), ['Grocery list']);
       expect(await search(notes, 'agenda has:attachment'), isEmpty);
+    });
+
+    test('operator-only searches return a neutral snippet', () async {
+      final hits = await searchNotesWithFilter(
+        db,
+        parseSearchQuery('has:attachment'),
+      );
+      expect(hits.single.note.title, 'Grocery list');
+      expect(hits.single.snippet, isEmpty);
+    });
+
+    test('limit caps results after newest-first ordering', () async {
+      await db.batch((batch) {
+        batch.insertAll(db.notes, [
+          NotesCompanion.insert(
+            id: 'oldest-match',
+            title: const Value('Oldest match'),
+            body: const Value('needle'),
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+          NotesCompanion.insert(
+            id: 'middle-match',
+            title: const Value('Middle match'),
+            body: const Value('needle'),
+            createdAt: 2,
+            updatedAt: 2,
+          ),
+          NotesCompanion.insert(
+            id: 'newest-match',
+            title: const Value('Newest match'),
+            body: const Value('needle'),
+            createdAt: 3,
+            updatedAt: 3,
+          ),
+        ]);
+      });
+
+      final hits = await searchNotesWithFilter(
+        db,
+        parseSearchQuery('needle'),
+        limit: 2,
+      );
+      expect(hits.map((h) => h.note.title), ['Newest match', 'Middle match']);
     });
 
     test('text, unknown operators, empty and task-only operators', () async {
