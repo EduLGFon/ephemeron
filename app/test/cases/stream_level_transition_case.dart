@@ -94,7 +94,10 @@ void main() {
         ),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(calls, 0);
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(calls, 1);
     await tester.pump(const Duration(milliseconds: 60));
     expect(calls, 1);
   });

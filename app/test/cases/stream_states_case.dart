@@ -1,9 +1,11 @@
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/features/stream/presentation/states/stream_art.dart';
 import 'package:ephemeron/features/stream/presentation/states/stream_empty_state.dart';
 import 'package:ephemeron/features/stream/presentation/states/stream_error_state.dart';
 import 'package:ephemeron/features/stream/presentation/states/stream_offline_banner.dart';
 import 'package:ephemeron/features/stream/presentation/states/stream_skeleton.dart';
 import 'package:ephemeron/features/stream/presentation/states/stream_status_view.dart';
+import 'package:ephemeron/features/stream/presentation/stream_header.dart';
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -88,7 +90,17 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 40));
+    final opacityFinder = find.descendant(
+      of: find.byType(StreamEmptyState),
+      matching: find.byType(Opacity),
+    );
+    final mid = tester.widget<Opacity>(opacityFinder.first).opacity;
+    expect(mid, lessThan(1.0));
+
+    await tester.pump(const Duration(milliseconds: 260));
+    final settled = tester.widget<Opacity>(opacityFinder.first).opacity;
+    expect(settled, closeTo(1.0, 0.001));
     expect(find.text('Empty title'), findsOneWidget);
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
@@ -311,5 +323,62 @@ void main() {
           : find.byType(StreamSkeleton);
       expect(tester.getSize(finder).width, lessThanOrEqualTo(320.5));
     }
+  });
+
+  testWidgets('header date label cross-fades by date key', (tester) async {
+    Widget build(String date, {bool reduceMotion = false}) {
+      return MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: reduceMotion),
+          child: Scaffold(
+            body: StreamHeader(dateLabel: date, levelLabel: 'Day'),
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(build('2026-11-17'));
+    await tester.pump();
+
+    await tester.pumpWidget(build('2026-11-18'));
+    await tester.pump();
+
+    final switcher = tester.widget<AppAnimatedSwitcher>(
+      find.byType(AppAnimatedSwitcher),
+    );
+    expect(switcher.child.key, const ValueKey<String>('2026-11-18'));
+
+    final fades = tester
+        .widgetList<FadeTransition>(
+          find.descendant(
+            of: find.byType(AppAnimatedSwitcher),
+            matching: find.byType(FadeTransition),
+          ),
+        )
+        .toList();
+    expect(fades.any((f) => f.opacity.value < 1.0), isTrue);
+
+    await tester.pump(const Duration(milliseconds: 250));
+    final settled = tester
+        .widgetList<FadeTransition>(
+          find.descendant(
+            of: find.byType(AppAnimatedSwitcher),
+            matching: find.byType(FadeTransition),
+          ),
+        )
+        .toList();
+    expect(settled.every((f) => f.opacity.value >= 0.999), isTrue);
+
+    await tester.pumpWidget(build('2026-11-19', reduceMotion: true));
+    await tester.pump();
+    final reduced = tester
+        .widgetList<FadeTransition>(
+          find.descendant(
+            of: find.byType(AppAnimatedSwitcher),
+            matching: find.byType(FadeTransition),
+          ),
+        )
+        .toList();
+    expect(reduced.every((f) => f.opacity.value >= 0.999), isTrue);
   });
 }
