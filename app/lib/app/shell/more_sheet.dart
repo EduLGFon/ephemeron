@@ -1,6 +1,7 @@
 // "More" sheet: overflow destinations and settings in one scrollable command
 // center. The first bar slots live in the adaptive navigation; this sheet
 // lists the remaining destinations.
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/components/app_headers.dart';
@@ -15,6 +16,7 @@ class MoreSheet extends StatelessWidget {
     required this.onSelected,
     required this.onReorder,
     required this.onSettings,
+    this.onWeeklyReview,
   });
 
   /// Destination ids in the More overflow (the tail of the reordered nav
@@ -23,6 +25,7 @@ class MoreSheet extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final VoidCallback onReorder;
   final VoidCallback onSettings;
+  final VoidCallback? onWeeklyReview;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +54,17 @@ class MoreSheet extends StatelessWidget {
                   ),
               ],
               const Divider(height: DsSpace.x24),
+              ListTile(
+                key: const ValueKey<String>('more-weekly-review'),
+                leading: const Icon(Icons.insights_outlined),
+                title: const Text('Weekly review'),
+                onTap:
+                    onWeeklyReview ??
+                    () {
+                      Navigator.of(context).pop();
+                      context.push('/weekly-review');
+                    },
+              ),
               ListTile(
                 key: const ValueKey<String>('more-settings'),
                 leading: const Icon(Icons.settings_outlined),
