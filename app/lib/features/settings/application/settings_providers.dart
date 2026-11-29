@@ -21,3 +21,7 @@ final settingsRepositoryProvider = FutureProvider<SettingsRepository>((
 final backupServiceProvider = Provider<BackupService>((ref) {
   return BackupService(ref.watch(appDatabaseProvider));
 });
+
+final lastBackupAtProvider = FutureProvider<DateTime?>((ref) {
+  return ref.watch(backupServiceProvider).lastBackupAt;
+});

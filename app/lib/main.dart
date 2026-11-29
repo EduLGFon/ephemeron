@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:ephemeron/l10n/src/app_localizations.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:home_widget/home_widget.dart';
@@ -19,6 +20,7 @@ import 'data/services/home_widget_callback.dart';
 import 'data/services/home_widget_refresh_service.dart';
 import 'features/alarms/application/alarm_providers.dart';
 import 'features/settings/application/settings_providers.dart';
+import 'features/settings/data/backup_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,10 +42,25 @@ Future<void> main() async {
   // Best-effort: keep home-screen widgets from being blank. Deferred so it
   // does not compete with the first frames of the app.
   WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(_runAutomaticBackup(container));
     Future<void>.delayed(const Duration(seconds: 2), () {
       container.read(homeWidgetRefreshServiceProvider).refreshDefaults();
     });
   });
+}
+
+Future<void> _runAutomaticBackup(ProviderContainer container) async {
+  if (kIsWeb) return;
+  try {
+    final changed = await container
+        .read(backupServiceProvider)
+        .runAutomaticBackupIfNeeded();
+    if (!changed) return;
+    container.invalidate(lastBackupAtProvider);
+    await container.read(homeWidgetRefreshServiceProvider).refreshDefaults();
+  } catch (_) {
+    // Backup safety is best-effort and must never prevent app startup.
+  }
 }
 
 /// Cold-start full-screen intent: consume the pending native ring request

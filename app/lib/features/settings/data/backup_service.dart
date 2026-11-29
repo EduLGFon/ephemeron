@@ -6,12 +6,17 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../data/drift/app_database.dart';
 import '../../../data/repositories/countdown_repository.dart';
+import 'backup_service/backup_file_store.dart';
+import 'backup_service/file_store_factory.dart';
 
 part 'backup_service/readers.dart';
 part 'backup_service/companions.dart';
+part 'backup_service/files.dart';
+part 'backup_service/preview.dart';
 
 class BackupFormatException implements Exception {
   BackupFormatException(this.message);
@@ -20,11 +25,57 @@ class BackupFormatException implements Exception {
   String toString() => 'BackupFormatException: $message';
 }
 
+class BackupSnapshotException implements Exception {
+  const BackupSnapshotException(this.message);
+  final String message;
+  @override
+  String toString() => 'BackupSnapshotException: $message';
+}
+
 class BackupService {
-  BackupService(this._db);
+  BackupService(
+    this._db, {
+    this.preferences,
+    BackupFileStore? fileStore,
+    DateTime Function()? now,
+    this.writeLastBackupAt,
+  }) : _files = fileStore ?? createBackupFileStore(),
+       _now = now ?? DateTime.now;
+
   final AppDatabase _db;
+  final SharedPreferences? preferences;
+  final BackupFileStore? _files;
+  final DateTime Function() _now;
+  final Future<void> Function(String timestamp)? writeLastBackupAt;
+  bool _automaticBackupRunning = false;
 
   static const int version = 1;
+  static const lastBackupAtKey = 'last_backup_at';
+  static const automaticBackupInterval = Duration(days: 7);
+
+  Future<SharedPreferences> _prefs() async =>
+      preferences ?? SharedPreferences.getInstance();
+
+  Future<DateTime?> get lastBackupAt async {
+    final raw = (await _prefs()).getString(lastBackupAtKey);
+    return raw == null ? null : DateTime.tryParse(raw)?.toUtc();
+  }
+
+  /// Metadata must never turn a saved backup or committed restore into a
+  /// reported failure. The next backup attempt can retry this timestamp.
+  Future<void> recordSuccessfulBackup() async {
+    try {
+      final at = _now().toUtc().toIso8601String();
+      final write = writeLastBackupAt;
+      if (write != null) {
+        await write(at);
+      } else {
+        await (await _prefs()).setString(lastBackupAtKey, at);
+      }
+    } catch (_) {
+      // Best-effort status metadata; user data is already safe.
+    }
+  }
 
   /// All user tables as JSON-ready maps.
   Future<Map<String, dynamic>> exportJson() async {
@@ -37,7 +88,7 @@ class BackupService {
 
     return {
       'version': version,
-      'exportedAt': DateTime.now().toUtc().millisecondsSinceEpoch,
+      'exportedAt': _now().toUtc().millisecondsSinceEpoch,
       'tables': {
         'calendars': await jsonOf(_db.calendars),
         'events': await jsonOf(_db.events),
@@ -75,27 +126,16 @@ class BackupService {
     return parsed;
   }
 
+  Map<String, dynamic> decodeBytes(Uint8List? bytes) {
+    if (bytes == null) {
+      throw BackupFormatException('The selected backup could not be read.');
+    }
+    return decode(utf8.decode(bytes));
+  }
+
   /// Destroys local rows and replaces them with [backup]. Validates first.
   Future<void> restoreJson(Map<String, dynamic> backup) async {
-    if (backup['version'] != version) {
-      throw BackupFormatException(
-        'Unsupported backup version ${backup['version']}.',
-      );
-    }
-    final tables = backup['tables'];
-    if (tables is! Map) {
-      throw BackupFormatException('Missing tables object.');
-    }
-    final rowsOf = <String, List<Map<String, dynamic>>>{};
-    for (final e in tables.entries) {
-      final list = e.value;
-      if (list is! List) {
-        throw BackupFormatException('Table ${e.key} must be a list.');
-      }
-      rowsOf[e.key as String] = [
-        for (var i = 0; i < list.length; i++) _row(e.key as String, i, list[i]),
-      ];
-    }
+    final rowsOf = BackupService._validatedRows(backup);
     await _db.transaction(() async {
       // Children before parents (foreign keys are on).
       final clearOrder = <TableInfo<Table, dynamic>>[
@@ -161,6 +201,35 @@ class BackupService {
       await _insertAll(_db.syncState, rowsOf['sync_state'], _syncStateOf);
       await _insertAll(_db.drafts, rowsOf['drafts'], _draftOf);
     });
+    await recordSuccessfulBackup();
+  }
+
+  static Map<String, List<Map<String, dynamic>>> _validatedRows(
+    Map<String, dynamic> backup,
+  ) {
+    if (backup['version'] != version) {
+      throw BackupFormatException(
+        'Unsupported backup version ${backup['version']}.',
+      );
+    }
+    final tables = backup['tables'];
+    if (tables is! Map) {
+      throw BackupFormatException('Missing tables object.');
+    }
+    final rowsOf = <String, List<Map<String, dynamic>>>{};
+    for (final e in tables.entries) {
+      if (e.key is! String) {
+        throw BackupFormatException('Table names must be text.');
+      }
+      final list = e.value;
+      if (list is! List) {
+        throw BackupFormatException('Table ${e.key} must be a list.');
+      }
+      rowsOf[e.key as String] = [
+        for (var i = 0; i < list.length; i++) _row(e.key as String, i, list[i]),
+      ];
+    }
+    return rowsOf;
   }
 
   Future<void> _insertAll<T extends Table, D>(
@@ -174,7 +243,7 @@ class BackupService {
     }
   }
 
-  Map<String, dynamic> _row(String table, int i, dynamic v) {
+  static Map<String, dynamic> _row(String table, int i, dynamic v) {
     if (v is! Map) throw BackupFormatException('Row $i of $table malformed.');
     return Map<String, dynamic>.from(v);
   }

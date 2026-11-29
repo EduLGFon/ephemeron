@@ -1,5 +1,7 @@
 // Backup suite: export/import round-trip preserves user tables,
-// malformed input throws typed errors.
+// malformed input throws typed errors, and restore safety snapshots data.
+import 'dart:io';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
@@ -7,9 +9,71 @@ import 'package:ephemeron/data/repositories/countdown_repository.dart';
 import 'package:ephemeron/data/repositories/focus_repository.dart';
 import 'package:ephemeron/data/repositories/habit_repository.dart';
 import 'package:ephemeron/features/settings/data/backup_service.dart';
+import 'package:ephemeron/features/settings/data/backup_service/backup_file_store.dart';
+import 'package:ephemeron/features/settings/data/backup_service/file_store_io.dart';
+import 'package:ephemeron/features/settings/presentation/backup_section_web.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart'
+    show Builder, GlobalMaterialLocalizations, MaterialApp, Text, TextButton;
+import 'package:shared_preferences/shared_preferences.dart';
 
 AppDatabase _db() => AppDatabase.forTesting(NativeDatabase.memory());
+
+Future<Directory> _tempDirectory() async {
+  final directory = await Directory.systemTemp.createTemp('ephemeron-backup-');
+  addTearDown(() async {
+    if (await directory.exists()) await directory.delete(recursive: true);
+  });
+  return directory;
+}
+
+class _ObservingStore extends NativeBackupFileStore {
+  _ObservingStore(Directory directory, this.onWrite)
+    : super(directory: directory);
+
+  final Future<void> Function(String prefix) onWrite;
+
+  @override
+  Future<BackupFile> write({
+    required String prefix,
+    required String raw,
+    required DateTime at,
+  }) async {
+    await onWrite(prefix);
+    return super.write(prefix: prefix, raw: raw, at: at);
+  }
+}
+
+class _FailingSnapshotStore extends NativeBackupFileStore {
+  _FailingSnapshotStore(Directory directory) : super(directory: directory);
+
+  @override
+  Future<BackupFile> write({
+    required String prefix,
+    required String raw,
+    required DateTime at,
+  }) async {
+    if (prefix == preRestoreBackupPrefix) {
+      throw const FileSystemException('Snapshot storage is unavailable');
+    }
+    return super.write(prefix: prefix, raw: raw, at: at);
+  }
+}
+
+class _FailingRotationStore extends NativeBackupFileStore {
+  _FailingRotationStore(Directory directory) : super(directory: directory);
+
+  bool failDeletes = false;
+
+  @override
+  Future<void> delete(BackupFile file) async {
+    if (failDeletes) {
+      throw const FileSystemException('Rotation cleanup is unavailable');
+    }
+    await super.delete(file);
+  }
+}
 
 Future<void> _seed(AppDatabase db) async {
   final habits = HabitRepository(db);
@@ -167,7 +231,26 @@ Future<Map<String, int>> _counts(AppDatabase db) async {
   };
 }
 
+Future<Map<String, dynamic>> _habitBackup(String name) async {
+  final source = _db();
+  addTearDown(source.close);
+  await source
+      .into(source.habits)
+      .insert(
+        HabitsCompanion.insert(
+          id: name,
+          name: name,
+          createdAt: 1,
+          updatedAt: 1,
+        ),
+      );
+  return BackupService(source).exportJson();
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+
   test('export/import round-trip preserves rows', () async {
     final db1 = _db();
     addTearDown(db1.close);
@@ -223,6 +306,10 @@ void main() {
     final service = BackupService(db);
     expect(
       () => service.decode('[1,2]'),
+      throwsA(isA<BackupFormatException>()),
+    );
+    expect(
+      () => service.decodeBytes(null),
       throwsA(isA<BackupFormatException>()),
     );
     expect(
@@ -300,5 +387,413 @@ void main() {
     expect(row.plannedEnd, '2026-03-01T11:00');
     expect(row.seriesId, 'series-1');
     expect(row.recurrenceKey, '2026-03-02');
+  });
+
+  test('automatic backups keep the newest five in order', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final directory = await _tempDirectory();
+    final store = NativeBackupFileStore(directory: directory);
+    final prefs = await SharedPreferences.getInstance();
+    var now = DateTime.utc(2026, 1, 1);
+    final service = BackupService(
+      db,
+      preferences: prefs,
+      fileStore: store,
+      now: () => now,
+    );
+
+    expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    final manual = await service.exportToFile();
+    final snapshot = await service.createPreRestoreSnapshot();
+    final writtenAt = <DateTime>[now];
+    for (var i = 0; i < 7; i++) {
+      now = now.add(const Duration(days: 8));
+      writtenAt.add(now);
+      expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    }
+
+    final files = await store.listJson();
+    final automatic = files
+        .where((file) => file.name.startsWith('$automaticBackupPrefix-'))
+        .toList();
+    expect(automatic, hasLength(5));
+    expect(automatic.map((file) => file.name), [
+      for (final at in writtenAt.skip(3).toList().reversed)
+        backupFileName(automaticBackupPrefix, at),
+    ]);
+    expect(
+      files.map((file) => file.name),
+      containsAll([manual.name, snapshot.name]),
+    );
+    // Equal timestamps are non-positive elapsed time and remain due.
+    expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    expect((await store.listJson()).length, files.length);
+    now = now.add(const Duration(seconds: 1));
+    expect(await service.runAutomaticBackupIfNeeded(), isFalse);
+    expect((await store.listJson()).length, files.length);
+  });
+
+  test('automatic backup only runs after more than seven days', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final store = NativeBackupFileStore(directory: await _tempDirectory());
+    final prefs = await SharedPreferences.getInstance();
+    var now = DateTime.utc(2026, 1, 1);
+    final service = BackupService(
+      db,
+      preferences: prefs,
+      fileStore: store,
+      now: () => now,
+    );
+
+    expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    now = now.add(BackupService.automaticBackupInterval);
+    expect(await service.runAutomaticBackupIfNeeded(), isFalse);
+    now = now.add(const Duration(seconds: 1));
+    expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+  });
+
+  test('future last_backup_at still runs an automatic backup', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final store = NativeBackupFileStore(directory: await _tempDirectory());
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.utc(2026, 1, 1);
+    await prefs.setString(
+      BackupService.lastBackupAtKey,
+      now.add(const Duration(days: 1)).toIso8601String(),
+    );
+    final service = BackupService(
+      db,
+      preferences: prefs,
+      fileStore: store,
+      now: () => now,
+    );
+
+    expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    expect(await service.lastBackupAt, now);
+    expect(await store.listJson(), hasLength(1));
+  });
+
+  test('rotation cleanup failure still records the new backup', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final store = _FailingRotationStore(await _tempDirectory());
+    final prefs = await SharedPreferences.getInstance();
+    var now = DateTime.utc(2026, 1, 1);
+    final service = BackupService(
+      db,
+      preferences: prefs,
+      fileStore: store,
+      now: () => now,
+    );
+
+    expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    for (var i = 0; i < 4; i++) {
+      now = now.add(const Duration(days: 8));
+      expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    }
+    store.failDeletes = true;
+    now = now.add(const Duration(days: 8));
+
+    expect(await service.runAutomaticBackupIfNeeded(), isTrue);
+    expect(await service.lastBackupAt, now);
+    final automatic = (await store.listJson())
+        .where((file) => file.name.startsWith('$automaticBackupPrefix-'))
+        .toList();
+    expect(automatic, hasLength(6));
+
+    now = now.add(const Duration(seconds: 1));
+    expect(await service.runAutomaticBackupIfNeeded(), isFalse);
+    expect(
+      (await store.listJson()).where(
+        (file) => file.name.startsWith('$automaticBackupPrefix-'),
+      ),
+      hasLength(6),
+    );
+  });
+
+  test('successful file export and restore write last_backup_at', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final store = NativeBackupFileStore(directory: await _tempDirectory());
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.utc(2026, 2, 3, 4, 5, 6);
+    final service = BackupService(
+      db,
+      preferences: prefs,
+      fileStore: store,
+      now: () => now,
+    );
+
+    await service.exportToFile();
+    expect(
+      prefs.getString(BackupService.lastBackupAtKey),
+      now.toIso8601String(),
+    );
+    expect(await service.lastBackupAt, now);
+
+    await prefs.remove(BackupService.lastBackupAtKey);
+    await service.restoreJson(await service.exportJson());
+    expect(
+      prefs.getString(BackupService.lastBackupAtKey),
+      now.toIso8601String(),
+    );
+  });
+
+  test('metadata write failure does not fail a committed restore', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.habits)
+        .insert(
+          HabitsCompanion.insert(
+            id: 'keep',
+            name: 'Keep',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    final prefs = await SharedPreferences.getInstance();
+    var writes = 0;
+    final service = BackupService(
+      db,
+      preferences: prefs,
+      fileStore: NativeBackupFileStore(directory: await _tempDirectory()),
+      writeLastBackupAt: (_) async {
+        writes++;
+        throw const FileSystemException('Metadata storage is unavailable');
+      },
+    );
+
+    await expectLater(
+      service.restoreWithSnapshot(await _habitBackup('Replacement')),
+      completes,
+    );
+
+    expect(writes, 1);
+    expect((await db.select(db.habits).getSingle()).name, 'Replacement');
+    expect(prefs.getString(BackupService.lastBackupAtKey), isNull);
+  });
+
+  test('pre-restore snapshot captures data before replacement', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.habits)
+        .insert(
+          HabitsCompanion.insert(
+            id: 'keep',
+            name: 'Keep',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    String? nameSeenDuringSnapshot;
+    final store = _ObservingStore(await _tempDirectory(), (prefix) async {
+      if (prefix == preRestoreBackupPrefix) {
+        nameSeenDuringSnapshot = (await db.select(db.habits).getSingle()).name;
+      }
+    });
+    final service = BackupService(
+      db,
+      preferences: await SharedPreferences.getInstance(),
+      fileStore: store,
+    );
+
+    await service.restoreWithSnapshot(await _habitBackup('Replacement'));
+
+    expect(nameSeenDuringSnapshot, 'Keep');
+    expect((await db.select(db.habits).getSingle()).name, 'Replacement');
+    final snapshots = (await store.listJson())
+        .where((file) => file.name.startsWith('$preRestoreBackupPrefix-'))
+        .toList();
+    expect(snapshots, hasLength(1));
+    final snapshot = await service.readLocalBackup(snapshots.single);
+    expect(
+      ((snapshot['tables'] as Map)['habits'] as List).single['name'],
+      'Keep',
+    );
+  });
+
+  test('directory fsync failure does not abort a written snapshot', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.habits)
+        .insert(
+          HabitsCompanion.insert(
+            id: 'keep',
+            name: 'Keep',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    var syncCalls = 0;
+    final store = NativeBackupFileStore(
+      directory: await _tempDirectory(),
+      syncDirectory: (_) async {
+        syncCalls++;
+        throw const FileSystemException('Directory fsync is unavailable');
+      },
+    );
+    final service = BackupService(
+      db,
+      preferences: await SharedPreferences.getInstance(),
+      fileStore: store,
+    );
+
+    await service.restoreWithSnapshot(await _habitBackup('Replacement'));
+
+    expect(syncCalls, 1);
+    expect((await db.select(db.habits).getSingle()).name, 'Replacement');
+    expect(
+      (await store.listJson()).where(
+        (file) => file.name.startsWith('$preRestoreBackupPrefix-'),
+      ),
+      hasLength(1),
+    );
+  });
+
+  test('failed restore rolls back after writing a snapshot', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.habits)
+        .insert(
+          HabitsCompanion.insert(
+            id: 'keep',
+            name: 'Keep',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    final prefs = await SharedPreferences.getInstance();
+    final store = NativeBackupFileStore(directory: await _tempDirectory());
+    final service = BackupService(db, preferences: prefs, fileStore: store);
+
+    await expectLater(
+      service.restoreWithSnapshot({
+        'version': 1,
+        'tables': {
+          'habits': [
+            {'id': 'invalid'},
+          ],
+        },
+      }),
+      throwsA(isA<BackupFormatException>()),
+    );
+
+    expect((await db.select(db.habits).getSingle()).name, 'Keep');
+    expect(prefs.getString(BackupService.lastBackupAtKey), isNull);
+    expect(
+      (await store.listJson()).where(
+        (file) => file.name.startsWith('$preRestoreBackupPrefix-'),
+      ),
+      hasLength(1),
+    );
+  });
+
+  test('failed pre-restore snapshot aborts without replacing data', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.habits)
+        .insert(
+          HabitsCompanion.insert(
+            id: 'keep',
+            name: 'Keep',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    final prefs = await SharedPreferences.getInstance();
+    final store = _FailingSnapshotStore(await _tempDirectory());
+    final service = BackupService(db, preferences: prefs, fileStore: store);
+
+    await expectLater(
+      service.restoreWithSnapshot(await _habitBackup('Replacement')),
+      throwsA(isA<BackupSnapshotException>()),
+    );
+
+    expect((await db.select(db.habits).getSingle()).name, 'Keep');
+    expect(prefs.getString(BackupService.lastBackupAtKey), isNull);
+    expect(await store.listJson(), isEmpty);
+  });
+
+  test(
+    'restore preview reports exported date version and table counts',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      await _seed(db);
+      final now = DateTime.utc(2026, 3, 8, 12);
+      final backup = await BackupService(db, now: () => now).exportJson();
+
+      final preview = BackupPreview.fromBackup(backup);
+
+      expect(preview.version, BackupService.version);
+      expect(preview.exportedAt, now);
+      expect(preview.tableRowCounts['tasks'], 1);
+      expect(preview.tableRowCounts['habits'], 1);
+      expect(preview.tableRowCounts['notes'], 2);
+      expect(
+        preview.totalRows,
+        preview.tableRowCounts.values.reduce((a, b) => a + b),
+      );
+      expect(
+        () => BackupPreview.fromBackup({
+          'version': 1,
+          'tables': {'tasks': 'bad'},
+        }),
+        throwsA(isA<BackupFormatException>()),
+      );
+    },
+  );
+
+  testWidgets('restore preview shows counts and requires confirmation', (
+    tester,
+  ) async {
+    bool? confirmed;
+    final preview = BackupPreview(
+      version: 1,
+      exportedAt: DateTime.utc(2026, 3, 8, 12),
+      tableRowCounts: const {'tasks': 3, 'notes': 2},
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              confirmed = await showBackupPreviewDialog(context, preview);
+            },
+            child: const Text('Preview'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Preview'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Exported:'), findsOneWidget);
+    expect(find.text('Backup version: 1'), findsOneWidget);
+    expect(find.text('tasks: 3'), findsOneWidget);
+    expect(find.text('notes: 2'), findsOneWidget);
+    expect(
+      find.textContaining('replaces all current on-device data'),
+      findsOneWidget,
+    );
+    expect(confirmed, isNull);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(confirmed, isFalse);
   });
 }
