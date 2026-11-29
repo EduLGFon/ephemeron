@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/time/device_date_format.dart';
 import '../../../core/time/time.dart';
 import '../../../core/ui/empty_state.dart';
+import '../../../core/ui/app_motion.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../domain/habits/habit_calendar_entry.dart';
 import '../application/calendar_providers.dart';
@@ -153,35 +154,41 @@ class _AgendaViewState extends ConsumerState<AgendaView> {
       dayHabits.sort((a, b) => a.habitName.compareTo(b.habitName));
       for (final h in dayHabits) {
         items.add(
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-            child: HabitCalendarMarker(
-              key: ValueKey('agenda-habit-${h.habitId}-${h.dayKey}'),
-              entry: h,
+          MotionEnter(
+            index: items.length,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              child: HabitCalendarMarker(
+                key: ValueKey('agenda-habit-${h.habitId}-${h.dayKey}'),
+                entry: h,
+              ),
             ),
           ),
         );
       }
       for (final o in occByDay[d] ?? const <OccurrenceCacheData>[]) {
         items.add(
-          AgendaEventTile(
-            key: ValueKey('agenda-${o.id}'),
-            occurrence: o,
-            onTap: () {
-              if (o.sourceType == 'task') {
-                showTaskActionSheet(
-                  context,
-                  taskId: o.eventId,
-                  occurrenceDate: o.dayKey,
-                );
-              } else {
-                showEventDetails(
-                  context,
-                  o.eventId,
-                  occurrenceStartMs: o.startUtc,
-                );
-              }
-            },
+          MotionEnter(
+            index: items.length,
+            child: AgendaEventTile(
+              key: ValueKey('agenda-${o.id}'),
+              occurrence: o,
+              onTap: () {
+                if (o.sourceType == 'task') {
+                  showTaskActionSheet(
+                    context,
+                    taskId: o.eventId,
+                    occurrenceDate: o.dayKey,
+                  );
+                } else {
+                  showEventDetails(
+                    context,
+                    o.eventId,
+                    occurrenceStartMs: o.startUtc,
+                  );
+                }
+              },
+            ),
           ),
         );
       }

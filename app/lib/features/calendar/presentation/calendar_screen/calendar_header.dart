@@ -9,6 +9,7 @@ import '../../../../core/design/components/app_buttons.dart';
 import '../../../../core/design/components/app_headers.dart';
 import '../../../../core/design/components/sync_indicator.dart';
 import '../../../../core/ui/app_feedback.dart';
+import '../../../../core/ui/app_motion.dart';
 import '../../../sync/application/sync_providers.dart';
 import '../../../sync/data/sync_engine.dart';
 import '../../application/calendar_providers.dart';
@@ -36,10 +37,15 @@ class CalendarHeader extends ConsumerWidget {
 
     return AppPageHeader(
       title: Text(strings.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        calendarPeriodLabel(context, window),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      subtitle: AppAnimatedSwitcher(
+        child: Text(
+          calendarPeriodLabel(context, window),
+          key: ValueKey(
+            'calendar-period-${window.view.name}-${window.anchor.year}-${window.anchor.month}-${window.anchor.day}',
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
       actions: <Widget>[
         AppIconButton(
