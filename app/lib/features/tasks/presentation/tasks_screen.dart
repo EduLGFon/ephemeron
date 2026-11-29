@@ -14,6 +14,7 @@ import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/core/ui/app_feedback.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/core/ui/app_sheet.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

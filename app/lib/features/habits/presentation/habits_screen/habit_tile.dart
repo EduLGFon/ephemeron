@@ -118,6 +118,7 @@ class _HabitTile extends ConsumerWidget {
     final progress = _habitProgress(habit, log);
     final category = DsCategoryColors
         .all[habit.id.hashCode.abs() % DsCategoryColors.all.length];
+    final categoryColor = category.fill(theme.brightness);
     final timerRunning =
         isMinuteUnit(habit.unit) && store?.active.value?.habitId == habit.id;
     final subtitle = livePercent == null
@@ -128,7 +129,7 @@ class _HabitTile extends ConsumerWidget {
       name: habit.name,
       progress: selecting && selected ? 1 : progress,
       done: selecting ? selected : done,
-      color: category.fill(theme.brightness),
+      color: categoryColor,
       streakLabel: current > 0 ? strings.streak(current) : null,
       weekDots: _habitWeekDots(habit, logs, DateTime.now()),
       subtitle: subtitle,
@@ -172,24 +173,56 @@ class _HabitTile extends ConsumerWidget {
           bottom: 0,
           width: _doneTargetSize,
           child: Center(
-            child: Semantics(
-              key: ValueKey<String>('habit-done-${habit.id}'),
-              button: true,
-              toggled: done,
-              label: strings.done,
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  onTap: () => _toggleFullyDone(ref, day),
-                  onLongPress: selecting
-                      ? onStartSelection
-                      : () => _toggleFullyDone(ref, day),
-                  child: const SizedBox(
-                    width: _doneTargetSize,
-                    height: _doneTargetSize,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Completion feedback is opacity + scale only. The halo sits
+                // under the existing hit target, so one tap and long-press
+                // behaviour and the ring's semantics stay untouched.
+                ExcludeSemantics(
+                  child: IgnorePointer(
+                    child: AnimatedOpacity(
+                      opacity: done ? 0.18 : 0,
+                      duration: AppMotion.duration(context, DsMotion.fast),
+                      curve: DsMotion.standard,
+                      child: AnimatedScale(
+                        scale: done ? 1 : 0.8,
+                        duration: AppMotion.duration(context, DsMotion.fast),
+                        curve: DsMotion.standard,
+                        child: RepaintBoundary(
+                          child: Container(
+                            width: _doneTargetSize,
+                            height: _doneTargetSize,
+                            decoration: BoxDecoration(
+                              color: categoryColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                Semantics(
+                  key: ValueKey<String>('habit-done-${habit.id}'),
+                  button: true,
+                  toggled: done,
+                  label: strings.done,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      onTap: () => _toggleFullyDone(ref, day),
+                      onLongPress: selecting
+                          ? onStartSelection
+                          : () => _toggleFullyDone(ref, day),
+                      child: const SizedBox(
+                        width: _doneTargetSize,
+                        height: _doneTargetSize,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

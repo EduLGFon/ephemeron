@@ -1,7 +1,9 @@
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/design/components/visuals.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
+import 'package:ephemeron/features/tasks/presentation/matrix_board.dart';
 import 'package:ephemeron/features/tasks/presentation/matrix_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -443,6 +445,59 @@ void main() {
       ),
       findsOneWidget,
     );
+
+    await _dispose(tester);
+  });
+
+  testWidgets('drag hover updates opacity without a layout animation', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = TaskRepository(db);
+    final id = await repo.createTask(title: 'Hover me', priority: 4);
+    await _pumpMatrix(tester, db);
+    await tester.tap(find.text('Priority'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final target = find.byKey(const ValueKey('matrix-field-p2'));
+    final row = find.byKey(ValueKey('matrix-task-$id'));
+    final overlay = find.descendant(
+      of: target,
+      matching: find.byType(AnimatedOpacity),
+    );
+    expect(overlay, findsOneWidget);
+    expect(
+      tester.widget<AnimatedOpacity>(overlay).opacity,
+      0.0,
+      reason: 'no drag over the target yet',
+    );
+
+    final gesture = await tester.startGesture(tester.getCenter(row));
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveTo(tester.getCenter(target));
+    await tester.pump();
+    expect(tester.widget<AnimatedOpacity>(overlay).opacity, 1.0);
+    expect(
+      find.descendant(
+        of: find.byType(MatrixBoard),
+        matching: find.byType(AnimatedContainer),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: target, matching: find.byType(PressableScale)),
+      findsOneWidget,
+    );
+
+    await gesture.up();
+    await settle(tester);
+    expect(tester.widget<AnimatedOpacity>(overlay).opacity, 0.0);
 
     await _dispose(tester);
   });

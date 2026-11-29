@@ -11,6 +11,7 @@ import '../../../core/design/components/app_surface.dart';
 import '../../../core/design/components/visuals.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
+import '../../../core/ui/app_motion.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../domain/habits/date_key.dart';
 import '../application/habits_providers.dart';
@@ -86,6 +87,7 @@ class HabitHeatmapScreen extends ConsumerWidget {
               key: ValueKey(habits[index].id),
               habit: habits[index],
               strings: strings,
+              index: index,
             ),
           );
         },
@@ -94,18 +96,28 @@ class HabitHeatmapScreen extends ConsumerWidget {
   }
 }
 
-class _HabitHeatmapCard extends ConsumerWidget {
+class _HabitHeatmapCard extends ConsumerStatefulWidget {
   const _HabitHeatmapCard({
     super.key,
     required this.habit,
     required this.strings,
+    required this.index,
   });
 
   final Habit habit;
   final HabitsStrings strings;
+  final int index;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_HabitHeatmapCard> createState() => _HabitHeatmapCardState();
+}
+
+class _HabitHeatmapCardState extends ConsumerState<_HabitHeatmapCard> {
+  final Set<String> _entered = <String>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final habit = widget.habit;
     final logsAsync = ref.watch(habitLogsProvider(habit.id));
     final streakAsync = ref.watch(habitStreakProvider(habit.id));
     final theme = Theme.of(context);
@@ -127,7 +139,7 @@ class _HabitHeatmapCard extends ConsumerWidget {
               ),
               if (current > 0)
                 Text(
-                  strings.streak(current),
+                  widget.strings.streak(current),
                   style: DsType.numeric(
                     theme.textTheme.labelSmall!.copyWith(
                       color: scheme.onSurfaceVariant,
@@ -138,14 +150,22 @@ class _HabitHeatmapCard extends ConsumerWidget {
           ),
           const SizedBox(height: DsSpace.x12),
           logsAsync.maybeWhen(
-            data: (logs) => AppHeatmap(
-              values: habitHeatmapValues(
-                today: DateTime.now(),
-                byDay: _heatValues(habit, logs),
-              ),
-              color: scheme.primary,
-              semanticsLabel: strings.heatmapSemantics(habit.name),
-            ),
+            data: (logs) {
+              Widget heatmap = AppHeatmap(
+                values: habitHeatmapValues(
+                  today: DateTime.now(),
+                  byDay: _heatValues(habit, logs),
+                ),
+                color: scheme.primary,
+                semanticsLabel: widget.strings.heatmapSemantics(habit.name),
+              );
+              // One-shot entrance for the first heatmap paint. Later log
+              // updates repaint the boundary but never restagger the card.
+              if (_entered.add(habit.id)) {
+                heatmap = MotionEnter(index: widget.index, child: heatmap);
+              }
+              return RepaintBoundary(child: heatmap);
+            },
             orElse: () => const AppSkeleton(height: 120),
           ),
         ],

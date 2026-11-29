@@ -40,20 +40,47 @@ class HabitDayChip extends StatelessWidget {
     final todayKey = habitDateKey(today);
     final key = habitDateKey(day);
     final isToday = key == todayKey;
+    final scheme = Theme.of(context).colorScheme;
+    final duration = AppMotion.duration(context, DsMotion.fast);
     return MergeSemantics(
       child: Semantics(
         label: habitDayStripSemanticsLabel(context, day, today),
         selected: selected,
         button: true,
-        child: AppChip(
-          label: '${DeviceDateFormat.weekday(context, day)} ${day.day}',
-          selected: selected,
-          dense: true,
-          onTap: () {
-            AppFeedback.selection();
-            onTap();
-          },
-          tooltip: isToday ? HabitsStrings.of(context).today : null,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            AppChip(
+              label: '${DeviceDateFormat.weekday(context, day)} ${day.day}',
+              selected: selected,
+              dense: true,
+              onTap: () {
+                AppFeedback.selection();
+                onTap();
+              },
+              tooltip: isToday ? HabitsStrings.of(context).today : null,
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: selected ? 1 : 0,
+                  duration: duration,
+                  curve: DsMotion.standard,
+                  child: AnimatedScale(
+                    scale: selected ? 1 : 0.92,
+                    duration: duration,
+                    curve: DsMotion.standard,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(DsRadius.r12),
+                        border: Border.all(color: scheme.primary, width: 2),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -78,6 +105,7 @@ class _DayStrip extends StatefulWidget {
 class _DayStripState extends State<_DayStrip> {
   final ScrollController _controller = ScrollController();
   final Map<String, GlobalKey> _keys = {};
+  final Set<String> _entered = <String>{};
 
   @override
   void initState() {
@@ -154,7 +182,7 @@ class _DayStripState extends State<_DayStrip> {
               itemBuilder: (context, index) {
                 final day = days[index];
                 final key = habitDateKey(day);
-                return Center(
+                Widget chip = Center(
                   child: HabitDayChip(
                     key: _keys.putIfAbsent(key, GlobalKey.new),
                     day: day,
@@ -163,6 +191,10 @@ class _DayStripState extends State<_DayStrip> {
                     onTap: () => widget.onSelect(key),
                   ),
                 );
+                if (_entered.add(key)) {
+                  chip = MotionEnter(index: index, child: chip);
+                }
+                return chip;
               },
             ),
           ),
