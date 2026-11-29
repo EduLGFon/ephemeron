@@ -1,6 +1,7 @@
 import 'package:ephemeron/app/shell/quick_create_pill.dart';
-import 'package:ephemeron/core/design/components/app_wheel.dart';
+import 'package:ephemeron/core/design/components/wheel_picker.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/features/habits/application/habits_providers.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
@@ -28,6 +29,9 @@ Future<ProviderContainer> _pumpPill(
   final container = ProviderContainer(
     overrides: [
       taskListsProvider.overrideWith((ref) => Stream.value(lists)),
+      habitSectionsProvider.overrideWith(
+        (ref) => Stream.value(const <HabitSection>[]),
+      ),
       settingsRepositoryProvider.overrideWith(
         (ref) async => SettingsRepository(prefs),
       ),
@@ -72,6 +76,12 @@ Future<void> _jumpWheel(WidgetTester tester, String wheelKey, int index) async {
   await tester.pumpAndSettle();
 }
 
+T? _wheelValue<T>(WidgetTester tester, String wheelKey) =>
+    tester.widget<WheelPicker<T>>(find.byKey(ValueKey<String>(wheelKey))).value;
+
+String _header(WidgetTester tester, String key) =>
+    tester.widget<Text>(find.byKey(ValueKey<String>(key))).data!;
+
 void main() {
   testWidgets('entity wheel scroll changes kind and hint without modal', (
     tester,
@@ -82,13 +92,10 @@ void main() {
     await _jumpWheel(tester, 'quick-create-kind-wheel', 2);
     expect(find.byType(BottomSheet), findsNothing);
 
+    expect(_header(tester, 'quick-create-kind-label'), 'Type');
     expect(
-      tester
-          .widget<Text>(
-            find.byKey(const ValueKey<String>('quick-create-kind-label')),
-          )
-          .data,
-      'Type: Habit',
+      _wheelValue<QuickCreateKind>(tester, 'quick-create-kind-wheel'),
+      QuickCreateKind.habit,
     );
     expect(
       tester
@@ -99,10 +106,14 @@ void main() {
           ?.hintText,
       'Meditate every day',
     );
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-habit-frequency-wheel')),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
-    'priority wheel scroll updates label/icon and typing -p2 stays source',
+    'priority wheel scroll updates the wheel and typing -p2 stays source',
     (tester) async {
       await _pumpPill(tester);
       await _openPill(tester);
@@ -110,21 +121,8 @@ void main() {
       await _jumpWheel(tester, 'quick-create-prio-wheel', 1);
       expect(find.byType(BottomSheet), findsNothing);
 
-      expect(
-        tester
-            .widget<Text>(
-              find.byKey(const ValueKey<String>('quick-create-prio-label')),
-            )
-            .data,
-        'Priority: P1',
-      );
-      final p1Icon = tester.widget<Icon>(
-        find.byKey(const ValueKey<String>('quick-create-prio-icon')),
-      );
-      expect(
-        p1Icon.color,
-        styleForVisualPriority(1).foreground(ThemeData.light().brightness),
-      );
+      expect(_header(tester, 'quick-create-prio-label'), 'Priority');
+      expect(_wheelValue<int>(tester, 'quick-create-prio-wheel'), 1);
 
       await tester.enterText(
         find.byKey(const ValueKey<String>('quick-create-input')),
@@ -132,21 +130,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        tester
-            .widget<Text>(
-              find.byKey(const ValueKey<String>('quick-create-prio-label')),
-            )
-            .data,
-        'Priority: P2',
-      );
-      final p2Icon = tester.widget<Icon>(
-        find.byKey(const ValueKey<String>('quick-create-prio-icon')),
-      );
-      expect(
-        p2Icon.color,
-        styleForVisualPriority(2).foreground(ThemeData.light().brightness),
-      );
+      expect(_header(tester, 'quick-create-prio-label'), 'Priority');
+      expect(_wheelValue<int>(tester, 'quick-create-prio-wheel'), 2);
     },
   );
 
@@ -160,52 +145,79 @@ void main() {
     await tester.pumpAndSettle();
     await _jumpWheel(tester, 'quick-create-list-wheel', 1);
     expect(find.byType(BottomSheet), findsNothing);
-    expect(
-      tester
-          .widget<Text>(
-            find.byKey(const ValueKey<String>('quick-create-list-label')),
-          )
-          .data,
-      'List: Work',
-    );
+    expect(_header(tester, 'quick-create-list-label'), 'List');
+    expect(_wheelValue<String?>(tester, 'quick-create-list-wheel'), 'l1');
 
     await _jumpWheel(tester, 'quick-create-list-wheel', 0);
-    expect(
-      tester
-          .widget<Text>(
-            find.byKey(const ValueKey<String>('quick-create-list-label')),
-          )
-          .data,
-      'List: No list',
-    );
+    expect(_wheelValue<String?>(tester, 'quick-create-list-wheel'), isNull);
   });
 
-  testWidgets('time wheels scroll updates time label without modal', (
+  testWidgets('time wheels scroll updates time values without modal', (
     tester,
   ) async {
     await _pumpPill(tester);
     await _openPill(tester);
 
-    expect(
-      tester
-          .widget<Text>(
-            find.byKey(const ValueKey<String>('quick-create-time-label')),
-          )
-          .data,
-      contains('Time:'),
-    );
+    expect(_header(tester, 'quick-create-time-label'), 'Time');
 
     await _jumpWheel(tester, 'quick-create-time-hour-wheel', 9);
     await _jumpWheel(tester, 'quick-create-time-minute-wheel', 30);
     expect(find.byType(BottomSheet), findsNothing);
 
+    expect(_header(tester, 'quick-create-time-label'), 'Time');
+    expect(_wheelValue<int>(tester, 'quick-create-time-hour-wheel'), 9);
+    expect(_wheelValue<int>(tester, 'quick-create-time-minute-wheel'), 30);
+  });
+
+  testWidgets('habit frequency adds the matching detail wheel', (tester) async {
+    await _pumpPill(tester);
+    await _openPill(tester);
+
+    await _jumpWheel(tester, 'quick-create-kind-wheel', 2);
     expect(
-      tester
-          .widget<Text>(
-            find.byKey(const ValueKey<String>('quick-create-time-label')),
-          )
-          .data,
-      'Time: 09:30',
+      find.byKey(const ValueKey<String>('quick-create-habit-days-wheel')),
+      findsNothing,
+    );
+
+    await _jumpWheel(tester, 'quick-create-habit-frequency-wheel', 1);
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-habit-days-wheel')),
+      findsOneWidget,
+    );
+
+    await _jumpWheel(tester, 'quick-create-habit-frequency-wheel', 2);
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-habit-target-wheel')),
+      findsOneWidget,
+    );
+
+    await _jumpWheel(tester, 'quick-create-habit-frequency-wheel', 3);
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-habit-interval-wheel')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('habit frequency follows typed weekday recurrence', (
+    tester,
+  ) async {
+    await _pumpPill(tester);
+    await _openPill(tester);
+
+    await _jumpWheel(tester, 'quick-create-kind-wheel', 2);
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('quick-create-input')),
+      'Meditate every monday',
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      _wheelValue<String>(tester, 'quick-create-habit-frequency-wheel'),
+      'weekdays',
+    );
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-habit-days-wheel')),
+      findsOneWidget,
     );
   });
 }

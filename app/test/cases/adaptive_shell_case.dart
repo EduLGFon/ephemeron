@@ -2,8 +2,13 @@ import 'package:ephemeron/app/shell/adaptive_shell.dart';
 import 'package:ephemeron/app/shell/quick_create_pill.dart';
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/design/components/app_wheel.dart';
+import 'package:ephemeron/core/design/components/wheel_picker.dart';
 import 'package:ephemeron/core/ui/app_sheet.dart';
+import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/data/repositories/event_repository.dart';
+import 'package:ephemeron/data/repositories/occurrence_repository.dart';
+import 'package:ephemeron/features/habits/application/habits_providers.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
@@ -27,6 +32,7 @@ Widget _harness({
   Widget? content,
 }) {
   return ProviderScope(
+    overrides: [appDatabaseProvider.overrideWithValue(db)],
     child: MaterialApp(
       home: MediaQuery(
         data: MediaQueryData(
@@ -61,13 +67,19 @@ Future<ProviderContainer> _pumpPill(
   WidgetTester tester, {
   Size size = const Size(500, 900),
   Widget? extra,
+  List<Calendar> calendars = const <Calendar>[],
 }) async {
   _setSize(tester, size);
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final prefs = await SharedPreferences.getInstance();
   final container = ProviderContainer(
     overrides: [
+      appDatabaseProvider.overrideWithValue(db),
       taskListsProvider.overrideWith((ref) => Stream.value(const <TaskList>[])),
+      calendarsProvider.overrideWith((ref) => Stream.value(calendars)),
+      habitSectionsProvider.overrideWith(
+        (ref) => Stream.value(const <HabitSection>[]),
+      ),
       settingsRepositoryProvider.overrideWith(
         (ref) async => SettingsRepository(prefs),
       ),
@@ -100,6 +112,21 @@ const Key pillCardKey = ValueKey<String>('quick-create-card');
 const Key pillHandleKey = ValueKey<String>('quick-create-drag-handle');
 const Key pillLayerKey = ValueKey<String>('quick-create-layer');
 const Key pillBarrierKey = ValueKey<String>('quick-create-barrier');
+
+Future<void> _jumpPillWheel(
+  WidgetTester tester,
+  String wheelKey,
+  int index,
+) async {
+  final finder = find.byKey(ValueKey<String>(wheelKey));
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  final wheel = tester.widget<ListWheelScrollView>(
+    find.descendant(of: finder, matching: find.byType(ListWheelScrollView)),
+  );
+  (wheel.controller! as FixedExtentScrollController).jumpToItem(index);
+  await tester.pumpAndSettle();
+}
 
 NavigationBar _bar(WidgetTester tester) =>
     tester.widget<NavigationBar>(find.byType(NavigationBar));
@@ -422,6 +449,12 @@ void main() {
           taskListsProvider.overrideWith(
             (ref) => Stream.value(const <TaskList>[]),
           ),
+          calendarsProvider.overrideWith(
+            (ref) => Stream.value(const <Calendar>[]),
+          ),
+          habitSectionsProvider.overrideWith(
+            (ref) => Stream.value(const <HabitSection>[]),
+          ),
           settingsRepositoryProvider.overrideWith(
             (ref) async => SettingsRepository(prefs),
           ),
@@ -445,6 +478,19 @@ void main() {
     );
     (kindWheel.controller! as FixedExtentScrollController).jumpToItem(2);
     await tester.pumpAndSettle();
+
+    // Weekdays plus a custom mask are exposed in the pill, not only in the
+    // full habit editor.
+    await _jumpPillWheel(tester, 'quick-create-habit-frequency-wheel', 1);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey<String>('quick-create-habit-days-wheel')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey<String>('quick-create-habit-day-0')),
+    );
+    await tester.pumpAndSettle();
+
     await tester.enterText(
       find.byKey(const ValueKey<String>('quick-create-input')),
       'Drink water',
@@ -458,6 +504,8 @@ void main() {
     final habits = await db.select(db.habits).get();
     expect(habits, hasLength(1));
     expect(habits.single.name, 'Drink water');
+    expect(habits.single.frequency, 'weekdays');
+    expect(habits.single.weekdaysMask, 126);
   });
 
   testWidgets('quick-create pill creates a countdown', (tester) async {
@@ -471,6 +519,12 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           taskListsProvider.overrideWith(
             (ref) => Stream.value(const <TaskList>[]),
+          ),
+          calendarsProvider.overrideWith(
+            (ref) => Stream.value(const <Calendar>[]),
+          ),
+          habitSectionsProvider.overrideWith(
+            (ref) => Stream.value(const <HabitSection>[]),
           ),
           settingsRepositoryProvider.overrideWith(
             (ref) async => SettingsRepository(prefs),
@@ -495,6 +549,10 @@ void main() {
     );
     (kindWheel.controller! as FixedExtentScrollController).jumpToItem(3);
     await tester.pumpAndSettle();
+
+    await _jumpPillWheel(tester, 'quick-create-countdown-yearly-wheel', 1);
+    await _jumpPillWheel(tester, 'quick-create-countdown-show-age-wheel', 1);
+
     await tester.enterText(
       find.byKey(const ValueKey<String>('quick-create-input')),
       'Trip',
@@ -508,6 +566,8 @@ void main() {
     final countdowns = await db.select(db.countdowns).get();
     expect(countdowns, hasLength(1));
     expect(countdowns.single.title, 'Trip');
+    expect(countdowns.single.yearlyRepeat, isTrue);
+    expect(countdowns.single.showAge, isTrue);
   });
 
   testWidgets(
@@ -568,6 +628,41 @@ void main() {
     },
   );
 
+  testWidgets('quick-create pill saves all-day event options', (tester) async {
+    final repo = EventRepository(db, OccurrenceRepository(db));
+    final calendarId = await repo.createCalendar('Work');
+    final calendar = await (db.select(
+      db.calendars,
+    )..where((c) => c.id.equals(calendarId))).getSingle();
+
+    await _pumpPill(tester, calendars: <Calendar>[calendar]);
+    await tester.tap(find.byKey(pillKey));
+    await tester.pumpAndSettle();
+
+    await _jumpPillWheel(tester, 'quick-create-kind-wheel', 1);
+    await _jumpPillWheel(tester, 'quick-create-all-day-wheel', 1);
+    await _jumpPillWheel(tester, 'quick-create-duration-wheel', 1);
+    await _jumpPillWheel(tester, 'quick-create-event-repeat-wheel', 1);
+    await _jumpPillWheel(tester, 'quick-create-color-wheel', 1);
+
+    await tester.enterText(find.byKey(pillInputKey), 'Offsite');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey<String>('quick-create-submit')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final events = await db.select(db.events).get();
+    expect(events, hasLength(1));
+    final event = events.single;
+    expect(event.title, 'Offsite');
+    expect(event.calendarId, calendarId);
+    expect(event.isAllDay, isTrue);
+    expect(event.rrule, 'FREQ=DAILY');
+    expect(event.colorId, '1');
+    expect(event.endDate, isNot(event.startDate));
+  });
+
   testWidgets(
     'expanded pill barrier fills the shell and the card stays on screen',
     (tester) async {
@@ -588,69 +683,73 @@ void main() {
       expect(card.right, lessThanOrEqualTo(400));
       expect(card.bottom, lessThanOrEqualTo(800));
       expect(tester.takeException(), isNull);
+
+      // Dispose the watched Drift stream inside the test so its zero-delay
+      // cleanup timer cannot outlive the fake-async zone.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 1));
     },
   );
 
   testWidgets(
-    'expanded pill lays out wheels around the input with icons above labels',
+    'expanded pill keeps every task option in compact wheels without repeated headers',
     (tester) async {
       await _pumpPill(tester);
       await tester.tap(find.byKey(pillKey));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Task default: inline wheels for kind/date/time/priority; no list wheel.
-      expect(
-        find.byKey(const ValueKey<String>('quick-create-kind-wheel')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('quick-create-date-wheel')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('quick-create-time-hour-wheel')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('quick-create-time-minute-wheel')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('quick-create-prio-wheel')),
-        findsOneWidget,
-      );
+      for (final wheel in <String>[
+        'quick-create-kind-wheel',
+        'quick-create-date-wheel',
+        'quick-create-time-hour-wheel',
+        'quick-create-time-minute-wheel',
+        'quick-create-planned-wheel',
+        'quick-create-prio-wheel',
+        'quick-create-repeat-wheel',
+        'quick-create-reminder-wheel',
+        'quick-create-alarm-wheel',
+        'quick-create-pinned-wheel',
+      ]) {
+        expect(
+          find.byKey(ValueKey<String>(wheel)),
+          findsOneWidget,
+          reason: wheel,
+        );
+      }
       expect(
         find.byKey(const ValueKey<String>('quick-create-list-wheel')),
         findsNothing,
       );
       expect(find.byKey(pillInputKey), findsOneWidget);
 
-      expect(
-        find.byKey(const ValueKey<String>('quick-create-kind-label')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('quick-create-time-label')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('quick-create-prio-label')),
-        findsOneWidget,
-      );
+      // Headers name the field once; the selected value lives in the wheel.
+      String header(String key) =>
+          tester.widget<Text>(find.byKey(ValueKey<String>(key))).data!;
+      expect(header('quick-create-kind-label'), 'Type');
+      expect(header('quick-create-date-label'), 'Date');
+      expect(header('quick-create-time-label'), 'Time');
+      expect(header('quick-create-planned-label'), 'Planned');
+      expect(header('quick-create-prio-label'), 'Priority');
+
+      // The old decorative header icons and the input prefix icon are gone.
       expect(
         find.byKey(const ValueKey<String>('quick-create-kind-icon')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.byKey(const ValueKey<String>('quick-create-prio-icon')),
-        findsOneWidget,
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-selector-grid')),
+        findsNothing,
       );
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('priority wheel consumes the shared Eisenhower flag mapping', (
+  testWidgets('priority wheel labels P1..P4 with the shared palette', (
     tester,
   ) async {
     await _pumpPill(tester);
@@ -658,16 +757,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    final pillElement = tester.element(find.byType(QuickCreatePill));
-    final brightness = Theme.of(pillElement).brightness;
-    final iconFinder = find.byKey(
-      const ValueKey<String>('quick-create-prio-icon'),
+    final wheel = tester.widget<WheelPicker<int>>(
+      find.byKey(const ValueKey<String>('quick-create-prio-wheel')),
     );
-    final noneStyle = styleForVisualPriority(0);
-    expect(
-      tester.widget<Icon>(iconFinder).color,
-      noneStyle.foreground(brightness),
-    );
+    expect(wheel.items.map((item) => item.label), <String>[
+      'None',
+      'P1',
+      'P2',
+      'P3',
+      'P4',
+    ]);
+    for (var visual = 1; visual <= 4; visual++) {
+      expect(wheel.items[visual].color, styleForVisualPriority(visual).color);
+    }
 
     final prioWheel = tester.widget<ListWheelScrollView>(
       find.descendant(
@@ -677,10 +779,14 @@ void main() {
     );
     (prioWheel.controller! as FixedExtentScrollController).jumpToItem(1);
     await tester.pumpAndSettle();
-
-    final p1 = styleForVisualPriority(1);
-    expect(tester.widget<Icon>(iconFinder).icon, p1.icon);
-    expect(tester.widget<Icon>(iconFinder).color, p1.foreground(brightness));
+    expect(
+      tester
+          .widget<WheelPicker<int>>(
+            find.byKey(const ValueKey<String>('quick-create-prio-wheel')),
+          )
+          .value,
+      1,
+    );
   });
 
   testWidgets('tapping outside the expanded pill dismisses it', (tester) async {
@@ -707,18 +813,34 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       final normal = tester.getRect(find.byKey(pillCardKey));
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-selector-grid')),
+        findsNothing,
+      );
 
       await tester.drag(find.byKey(pillHandleKey), const Offset(0, -120));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       final fullscreen = tester.getRect(find.byKey(pillCardKey));
       expect(fullscreen.height, greaterThan(normal.height + 40));
+      expect(fullscreen.top, greaterThanOrEqualTo(0));
+      expect(fullscreen.bottom, lessThanOrEqualTo(900));
+      // Maximized: the horizontal strip becomes a wrapping grid so every
+      // option is arranged on screen.
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-selector-grid')),
+        findsOneWidget,
+      );
 
       await tester.drag(find.byKey(pillHandleKey), const Offset(0, 120));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       final restored = tester.getRect(find.byKey(pillCardKey));
       expect(restored.height, lessThan(fullscreen.height - 40));
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-selector-grid')),
+        findsNothing,
+      );
     },
   );
 
@@ -849,21 +971,23 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    // The priority label reflects the parsed token (text stays source of truth).
+    // The wheel reflects the parsed token (text stays source of truth).
     expect(
       tester
           .widget<Text>(
             find.byKey(const ValueKey<String>('quick-create-prio-label')),
           )
           .data,
-      'Priority: P2',
+      'Priority',
     );
-    final pillElement = tester.element(find.byType(QuickCreatePill));
-    final brightness = Theme.of(pillElement).brightness;
-    final icon = tester.widget<Icon>(
-      find.byKey(const ValueKey<String>('quick-create-prio-icon')),
+    expect(
+      tester
+          .widget<WheelPicker<int>>(
+            find.byKey(const ValueKey<String>('quick-create-prio-wheel')),
+          )
+          .value,
+      2,
     );
-    expect(icon.color, styleForVisualPriority(2).foreground(brightness));
     expect(tester.takeException(), isNull);
   });
 
@@ -880,6 +1004,12 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           taskListsProvider.overrideWith(
             (ref) => Stream.value(const <TaskList>[]),
+          ),
+          calendarsProvider.overrideWith(
+            (ref) => Stream.value(const <Calendar>[]),
+          ),
+          habitSectionsProvider.overrideWith(
+            (ref) => Stream.value(const <HabitSection>[]),
           ),
           settingsRepositoryProvider.overrideWith(
             (ref) async => SettingsRepository(prefs),
@@ -903,11 +1033,11 @@ void main() {
 
     expect(
       tester
-          .widget<Text>(
-            find.byKey(const ValueKey<String>('quick-create-prio-label')),
+          .widget<WheelPicker<int>>(
+            find.byKey(const ValueKey<String>('quick-create-prio-wheel')),
           )
-          .data,
-      'Priority: P2',
+          .value,
+      2,
     );
 
     // Selecting None strips the parsed "-p2" token from the text.
@@ -922,11 +1052,11 @@ void main() {
 
     expect(
       tester
-          .widget<Text>(
-            find.byKey(const ValueKey<String>('quick-create-prio-label')),
+          .widget<WheelPicker<int>>(
+            find.byKey(const ValueKey<String>('quick-create-prio-wheel')),
           )
-          .data,
-      'Priority: None',
+          .value,
+      0,
     );
     final field = tester.widget<TextField>(find.byKey(pillInputKey));
     expect(field.controller!.text, 'Task');
@@ -939,5 +1069,33 @@ void main() {
     final tasks = await db.select(db.tasks).get();
     expect(tasks, hasLength(1));
     expect(tasks.single.priority, 0);
+  });
+
+  testWidgets('quick-create pill saves task repeat, reminder and pinned', (
+    tester,
+  ) async {
+    await _pumpPill(tester);
+    await tester.tap(find.byKey(pillKey));
+    await tester.pumpAndSettle();
+
+    await _jumpPillWheel(tester, 'quick-create-planned-wheel', 1);
+    await _jumpPillWheel(tester, 'quick-create-repeat-wheel', 1);
+    await _jumpPillWheel(tester, 'quick-create-reminder-wheel', 2);
+    await _jumpPillWheel(tester, 'quick-create-pinned-wheel', 1);
+
+    await tester.enterText(find.byKey(pillInputKey), 'Plan demo');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey<String>('quick-create-submit')));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final tasks = await db.select(db.tasks).get();
+    expect(tasks, hasLength(1));
+    expect(tasks.single.title, 'Plan demo');
+    expect(tasks.single.plannedDate, isNotNull);
+    expect(tasks.single.rrule, 'FREQ=DAILY');
+    expect(tasks.single.reminders, '[10]');
+    expect(tasks.single.pinned, isTrue);
   });
 }

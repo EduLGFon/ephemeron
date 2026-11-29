@@ -2,6 +2,7 @@
 // entity, priority and date/time selectors. Creation reuses the quick-add
 // repositories and parser so behavior stays at parity with the sheet.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -10,17 +11,30 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/components/app_wheel.dart';
 import '../../core/design/components/wheel_picker.dart';
 import '../../core/design/tokens.dart';
+import '../../core/platform/app_permissions.dart';
 import '../../core/time/picker_memory.dart';
 import '../../core/ui/app_feedback.dart';
 import '../../data/drift/app_database.dart';
+import '../../domain/alarms/alarm_preset.dart';
+import '../../domain/alarms/reminder.dart';
+import '../../domain/habits/date_key.dart';
 import '../../domain/parsing/quick_add_parser.dart';
 import '../../features/calendar/application/calendar_providers.dart';
 import '../../features/calendar/presentation/event_editor_sheet.dart';
+import '../../features/calendar/presentation/google_calendar_colors.dart';
 import '../../features/countdowns/application/countdowns_providers.dart';
 import '../../features/habits/application/habits_providers.dart';
 import '../../features/settings/application/settings_providers.dart';
 import '../../features/tasks/application/tasks_providers.dart';
 import '../../features/tasks/presentation/quick_add_strings.dart';
+
+part 'quick_create_pill/create.dart';
+part 'quick_create_pill/selectors.dart';
+part 'quick_create_pill/selectors_countdown.dart';
+part 'quick_create_pill/selectors_event.dart';
+part 'quick_create_pill/selectors_fields.dart';
+part 'quick_create_pill/selectors_habit.dart';
+part 'quick_create_pill/selectors_task.dart';
 
 /// Shell-level signal to open the pill. Increment to request open.
 final quickCreatePillRequestProvider = StateProvider<int>((ref) => 0);
@@ -38,7 +52,7 @@ extension _QuickCreateKindView on QuickCreateKind {
 }
 
 /// Date shortcuts shown in the pill's vertical date wheel.
-enum _PillDate { today, tomorrow, pickDate }
+enum _PillDate { none, today, tomorrow, in30Days, pickDate }
 
 class QuickCreatePill extends ConsumerStatefulWidget {
   const QuickCreatePill({super.key});
@@ -65,9 +79,55 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
   QuickAddParsed? _parsed;
   DateTime? _pickedDate;
   TimeOfDay? _pickedTime;
+  bool _dueCleared = false;
+  DateTime? _plannedDate;
   String? _selectedListId;
   int _dateWheelNonce = 0;
   bool _pickingDate = false;
+  int _plannedDateWheelNonce = 0;
+  bool _pickingPlannedDate = false;
+
+  // Explicit wheel choices override the typed shorthand until the typed
+  // recurrence/date changes. The booleans distinguish "not chosen" from a
+  // deliberate None.
+  bool _taskRepeatSet = false;
+  String? _taskRepeat;
+  bool _eventRepeatSet = false;
+  String? _eventRepeat;
+
+  // Task.
+  int _taskReminderOffset = ReminderOptions.atTime;
+  String? _taskAlarm;
+  bool _taskPinned = false;
+
+  // Event.
+  String? _eventCalendarId;
+  bool _eventAllDay = false;
+  int _eventAllDayDays = 1;
+  int _eventDurationMin = 60;
+  String? _eventColorId;
+  String? _eventTimezone;
+  bool _eventMeet = false;
+  int _eventReminderOffset = ReminderOptions.m10;
+  String? _eventAlarm;
+
+  // Habit.
+  String _habitFrequency = 'daily';
+  bool _habitFrequencyTouched = false;
+  int _habitWeekdaysMask = 127;
+  int _habitWeeklyTarget = 3;
+  int _habitIntervalDays = 2;
+  String? _habitSectionId;
+  bool _habitReminderOn = false;
+  TimeOfDay? _habitReminder;
+  String? _habitAlarm;
+
+  // Countdown.
+  bool _countdownYearly = false;
+  bool _countdownShowAge = false;
+  int _countdownAlertDays = 3;
+  TimeOfDay _countdownAlertTime = const TimeOfDay(hour: 9, minute: 0);
+  String? _countdownAlarm;
 
   @override
   void initState() {
@@ -100,21 +160,72 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
       _busy = false;
       _fullscreen = false;
       _dragDy = 0;
-      if (clear) {
-        _controller.clear();
-        _parsed = null;
-        _pickedDate = null;
-        _pickedTime = null;
-        _selectedListId = null;
-        _dateWheelNonce = 0;
-        _pickingDate = false;
-      }
+      if (clear) _resetFields();
     });
   }
 
+  void _resetFields() {
+    _controller.clear();
+    _parsed = null;
+    _pickedDate = null;
+    _pickedTime = null;
+    _dueCleared = false;
+    _plannedDate = null;
+    _selectedListId = null;
+    _dateWheelNonce = 0;
+    _pickingDate = false;
+    _plannedDateWheelNonce = 0;
+    _pickingPlannedDate = false;
+    _taskRepeatSet = false;
+    _taskRepeat = null;
+    _eventRepeatSet = false;
+    _eventRepeat = null;
+    _taskReminderOffset = ReminderOptions.atTime;
+    _taskAlarm = null;
+    _taskPinned = false;
+    _eventCalendarId = null;
+    _eventAllDay = false;
+    _eventAllDayDays = 1;
+    _eventDurationMin = 60;
+    _eventColorId = null;
+    _eventTimezone = null;
+    _eventMeet = false;
+    _eventReminderOffset = ReminderOptions.m10;
+    _eventAlarm = null;
+    _habitFrequency = 'daily';
+    _habitFrequencyTouched = false;
+    _habitWeekdaysMask = 127;
+    _habitWeeklyTarget = 3;
+    _habitIntervalDays = 2;
+    _habitSectionId = null;
+    _habitReminderOn = false;
+    _habitReminder = null;
+    _habitAlarm = null;
+    _countdownYearly = false;
+    _countdownShowAge = false;
+    _countdownAlertDays = 3;
+    _countdownAlertTime = const TimeOfDay(hour: 9, minute: 0);
+    _countdownAlarm = null;
+  }
+
+  /// Shared state mutation for the part files, which cannot call the
+  /// protected [State.setState] directly.
+  void _update(VoidCallback fn) => setState(fn);
+
   void _onChanged(String value) {
+    final next = value.trim().isEmpty ? null : parseQuickAdd(value);
     setState(() {
-      _parsed = value.trim().isEmpty ? null : parseQuickAdd(value);
+      final previousDue = _parsed?.due;
+      final previousRrule = _parsed?.rrule;
+      _parsed = next;
+      if (next?.due != previousDue) _dueCleared = false;
+      if (next?.rrule != previousRrule) {
+        _taskRepeatSet = false;
+        _taskRepeat = null;
+        _eventRepeatSet = false;
+        _eventRepeat = null;
+        _applyHabitRrule(next?.rrule);
+      }
     });
   }
 
@@ -129,8 +240,17 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
   }
 
   _PillDate? get _selectedDateChoice {
-    if (_isToday(_effectiveDue)) return _PillDate.today;
-    if (_isTomorrow(_effectiveDue)) return _PillDate.tomorrow;
+    if (_kind == QuickCreateKind.task &&
+        (_dueCleared || _effectiveDue == null)) {
+      return _PillDate.none;
+    }
+    final due = _effectiveDue;
+    if (_isToday(due)) return _PillDate.today;
+    if (_isTomorrow(due)) return _PillDate.tomorrow;
+    if (_kind == QuickCreateKind.countdown &&
+        (due == null || _isInDays(due, 30))) {
+      return _PillDate.in30Days;
+    }
     if (_isPickedOtherDay) return _PillDate.pickDate;
     return null;
   }
@@ -143,6 +263,7 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
   void _setPickedDate(DateTime date) {
     final current = _effectiveDue;
     setState(() {
+      _dueCleared = false;
       _pickedDate = DateTime(
         date.year,
         date.month,
@@ -155,10 +276,18 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
 
   void _selectDate(_PillDate? choice) {
     switch (choice) {
+      case _PillDate.none:
+        setState(() {
+          _dueCleared = true;
+          _pickedDate = null;
+          _pickedTime = null;
+        });
       case _PillDate.today:
         _setPickedDate(DateTime.now());
       case _PillDate.tomorrow:
         _setPickedDate(DateTime.now().add(const Duration(days: 1)));
+      case _PillDate.in30Days:
+        _setPickedDate(DateTime.now().add(const Duration(days: 30)));
       case _PillDate.pickDate:
         unawaited(_pickDate());
       case null:
@@ -167,6 +296,7 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
   }
 
   DateTime? get _effectiveDue {
+    if (_dueCleared) return null;
     final base = _pickedDate ?? _parsed?.due;
     if (base == null) return null;
     final time = _pickedTime;
@@ -181,6 +311,12 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
     }
     return base;
   }
+
+  String? get _effectiveTaskRepeat =>
+      _taskRepeatSet ? _taskRepeat : _parsed?.rrule;
+
+  String? get _effectiveEventRepeat =>
+      _eventRepeatSet ? _eventRepeat : _parsed?.rrule;
 
   /// Visual priority (0 none, 1 = P1 .. 4 = P4) is derived from the parsed
   /// "-pN" token, the same way quick_add_sheet derives its wheel value. The
@@ -230,148 +366,40 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
     _setPickedDate(picked);
   }
 
-  Future<void> _save() async {
-    if (_busy) return;
-    final parsed = _parsed;
-    if (parsed == null || parsed.title.trim().isEmpty) return;
-    final strings = QuickAddStrings.of(context);
-    setState(() => _busy = true);
-    var openedEditor = false;
-    try {
-      switch (_kind) {
-        case QuickCreateKind.task:
-          await _createTask(parsed);
-        case QuickCreateKind.event:
-          openedEditor = await _createEvent(parsed);
-        case QuickCreateKind.habit:
-          await _createHabit(parsed);
-        case QuickCreateKind.countdown:
-          await _createCountdown(parsed);
-      }
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(strings.saveFailed)));
-      return;
+  /// Planned date is independent of the due date, so it keeps its own state
+  /// and picker memory. Selecting a planned day never moves the due date.
+  void _selectPlannedDate(_PillDate? choice) {
+    switch (choice) {
+      case _PillDate.none:
+        setState(() => _plannedDate = null);
+      case _PillDate.today:
+        _setPlannedDate(DateTime.now());
+      case _PillDate.tomorrow:
+        _setPlannedDate(DateTime.now().add(const Duration(days: 1)));
+      case _PillDate.pickDate:
+        unawaited(_pickPlannedDate());
+      case _PillDate.in30Days:
+      case null:
+        break;
     }
-    if (!mounted) return;
-    _lastKind = _kind;
-    if (openedEditor) {
-      _close(clear: true);
-      return;
-    }
-    AppFeedback.success();
-    _close(clear: true);
   }
 
-  Future<void> _createTask(QuickAddParsed parsed) async {
-    final repo = ref.read(taskRepositoryProvider);
-    final listId = await _resolveTaskList(parsed);
-    final due = _effectiveDue;
-    await repo.createTask(
-      title: parsed.title,
-      listId: listId,
-      priority: _effectivePriority,
-      dueDate: due == null ? null : formatYmd(due),
-      dueTime: due == null || (due.hour == 0 && due.minute == 0)
-          ? null
-          : due.hour * 60 + due.minute,
-      rrule: parsed.rrule,
-      tags: parsed.tags,
+  void _setPlannedDate(DateTime date) {
+    setState(() {
+      _plannedDate = DateTime(date.year, date.month, date.day);
+    });
+  }
+
+  Future<void> _pickPlannedDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _plannedDate ?? now,
+      firstDate: DateTime(now.year - 5),
+      lastDate: DateTime(now.year + 10, 12, 31),
     );
-    ref.read(occurrenceDirtyProvider.notifier).markDirty();
-    if (listId != null) {
-      try {
-        final settings = await ref.read(settingsRepositoryProvider.future);
-        await settings.setSelectedTaskListId(listId);
-      } catch (_) {}
-    }
-  }
-
-  Future<String?> _resolveTaskList(QuickAddParsed parsed) async {
-    final repo = ref.read(taskRepositoryProvider);
-    final lists = await ref.read(taskListsProvider.future);
-    final selected = _selectedListId;
-    if (selected != null &&
-        lists.any((l) => l.id == selected && l.deletedAt == null)) {
-      return selected;
-    }
-    final parsedList = parsed.list;
-    if (parsedList != null) {
-      final match = lists
-          .where(
-            (l) =>
-                l.deletedAt == null &&
-                l.name.toLowerCase() == parsedList.toLowerCase(),
-          )
-          .firstOrNull;
-      return match?.id ?? await repo.createList(parsedList);
-    }
-    try {
-      final settings = await ref.read(settingsRepositoryProvider.future);
-      final last = settings.selectedTaskListId;
-      if (last != null &&
-          lists.any((l) => l.id == last && l.deletedAt == null)) {
-        return last;
-      }
-    } catch (_) {}
-    return null;
-  }
-
-  /// Returns true when no writable calendar exists and the full event editor
-  /// was opened with the parsed title and start instead.
-  Future<bool> _createEvent(QuickAddParsed parsed) async {
-    final calendars = await ref.read(calendarsProvider.future);
-    final writable = calendars
-        .where((c) => c.deletedAt == null && !c.readOnly)
-        .toList();
-    final start = _eventStartFor(DateTime.now(), _effectiveDue);
-    if (writable.isEmpty) {
-      if (!mounted) return true;
-      await showEventEditor(
-        context,
-        initialStart: start,
-        restoredDraft: <String, dynamic>{'title': parsed.title},
-      );
-      return true;
-    }
-    final settings = await ref.read(settingsRepositoryProvider.future);
-    final defaultId = settings.defaultCalendarId;
-    final calendar =
-        writable.where((c) => c.id == defaultId).firstOrNull ?? writable.first;
-    await ref
-        .read(eventRepositoryProvider)
-        .createEvent(
-          calendarId: calendar.id,
-          title: parsed.title,
-          startUtc: start.toUtc(),
-          endUtc: start.add(const Duration(hours: 1)).toUtc(),
-          rrule: parsed.rrule,
-        );
-    ref.read(occurrenceDirtyProvider.notifier).markDirty();
-    try {
-      await settings.setDefaultCalendarId(calendar.id);
-    } catch (_) {}
-    return false;
-  }
-
-  Future<void> _createHabit(QuickAddParsed parsed) async {
-    await ref
-        .read(habitRepositoryProvider)
-        .createHabit(
-          name: parsed.title,
-          frequency: 'daily',
-          startDate: formatYmd(DateTime.now()),
-        );
-  }
-
-  Future<void> _createCountdown(QuickAddParsed parsed) async {
-    final target =
-        _effectiveDue ?? DateTime.now().add(const Duration(days: 30));
-    await ref
-        .read(countdownRepositoryProvider)
-        .createCountdown(title: parsed.title, targetDate: formatYmd(target));
+    if (picked == null || !mounted) return;
+    _setPlannedDate(picked);
   }
 
   @override
@@ -451,10 +479,16 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
     ColorScheme scheme,
     bool canSubmit,
   ) {
-    final viewInsets = MediaQuery.viewInsetsOf(context);
-    final topPadding = MediaQuery.paddingOf(context).top;
+    final media = MediaQuery.of(context);
+    final topPadding = media.padding.top;
+    // Fullscreen ends above the system navigation inset. The keyboard inset
+    // still wins: the options scroll instead of hiding under it.
+    final bottomPadding = _fullscreen ? media.padding.bottom : 0.0;
     final available =
-        MediaQuery.sizeOf(context).height - viewInsets.bottom - topPadding;
+        media.size.height -
+        media.viewInsets.bottom -
+        topPadding -
+        bottomPadding;
     final maxHeight = _fullscreen
         ? available
         : (available - 96).clamp(160.0, 420.0);
@@ -475,7 +509,7 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
               left: DsSpace.x16,
               right: DsSpace.x16,
               top: _fullscreen ? topPadding : 0,
-              bottom: _fullscreen ? 0 : DsSpace.x8,
+              bottom: _fullscreen ? bottomPadding : DsSpace.x8,
             ),
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: 560, maxHeight: maxHeight),
@@ -528,10 +562,10 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
             _buildDragHandle(context),
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                DsSpace.x12,
+                DsSpace.x8,
                 0,
                 DsSpace.x8,
-                10,
+                DsSpace.x8,
               ),
               child: _buildInputRow(context, scheme, canSubmit),
             ),
@@ -557,6 +591,7 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
         onTap: () => setState(() => _fullscreen = !_fullscreen),
         onVerticalDragStart: (_) => _dragDy = 0,
         onVerticalDragUpdate: (details) => _dragDy += details.delta.dy,
+        onVerticalDragCancel: () => _dragDy = 0,
         onVerticalDragEnd: (_) {
           if (_dragDy < -40 && !_fullscreen) {
             setState(() => _fullscreen = true);
@@ -591,10 +626,6 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
     final strings = QuickAddStrings.of(context);
     return Row(
       children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.only(right: DsSpace.x8),
-          child: Icon(_kind.icon, size: DsIcon.md, color: scheme.primary),
-        ),
         Expanded(
           child: TextField(
             key: const ValueKey<String>('quick-create-input'),
@@ -633,283 +664,27 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
     );
   }
 
-  /// Inline 3-row wheels keep selection direct: scrolling changes the value.
-  Widget _buildSelectors(BuildContext context, ColorScheme scheme) {
-    final strings = QuickAddStrings.of(context);
-    final brightness = Theme.of(context).brightness;
-    final lists = (ref.watch(taskListsProvider).value ?? const <TaskList>[])
-        .where((list) => list.deletedAt == null)
-        .toList(growable: false);
-    final flagStyle = styleForVisualPriority(_visualPriority);
-    final columns = <Widget>[
-      _wheelColumn(
-        headerKey: const ValueKey<String>('quick-create-kind-label'),
-        iconKey: const ValueKey<String>('quick-create-kind-icon'),
-        icon: _kind.icon,
-        iconColor: scheme.primary,
-        header: 'Type: ${_kindLabel(strings, _kind)}',
-        semanticsLabel: strings.sectionType,
-        wheel: WheelPicker<QuickCreateKind>(
-          key: const ValueKey<String>('quick-create-kind-wheel'),
-          items: <WheelItem<QuickCreateKind>>[
-            for (final kind in QuickCreateKind.values)
-              WheelItem<QuickCreateKind>(
-                value: kind,
-                label: _kindLabel(strings, kind),
-                icon: kind.icon,
-                key: ValueKey<String>('quick-create-kind-${kind.name}'),
-              ),
-          ],
-          value: _kind,
-          onChanged: _selectKind,
-          itemExtent: 44,
-          semanticsLabel: strings.sectionType,
-        ),
-      ),
-    ];
-    if (_kind != QuickCreateKind.habit) {
-      columns.add(
-        _wheelColumn(
-          headerKey: const ValueKey<String>('quick-create-date-label'),
-          icon: Icons.calendar_month_outlined,
-          iconColor: scheme.primary,
-          header: 'Date: ${_dateLabel(strings)}',
-          semanticsLabel: strings.sectionDate,
-          wheel: KeyedSubtree(
-            key: ValueKey<String>('quick-create-date-wheel-$_dateWheelNonce'),
-            child: WheelPicker<_PillDate>(
-              key: const ValueKey<String>('quick-create-date-wheel'),
-              items: <WheelItem<_PillDate>>[
-                WheelItem<_PillDate>(
-                  value: _PillDate.today,
-                  label: strings.today,
-                  icon: Icons.today_outlined,
-                  key: const ValueKey<String>('quick-create-date-today'),
-                ),
-                WheelItem<_PillDate>(
-                  value: _PillDate.tomorrow,
-                  label: strings.tomorrow,
-                  icon: Icons.event_available_outlined,
-                  key: const ValueKey<String>('quick-create-date-tomorrow'),
-                ),
-                WheelItem<_PillDate>(
-                  value: _PillDate.pickDate,
-                  label: strings.pickDate,
-                  icon: Icons.calendar_month_outlined,
-                  key: const ValueKey<String>('quick-create-date-pick'),
-                ),
-              ],
-              value: _selectedDateChoice ?? _PillDate.today,
-              onChanged: _onDateWheelChanged,
-              itemExtent: 44,
-              semanticsLabel: strings.sectionDate,
-            ),
-          ),
-        ),
-      );
-      columns.add(_timeColumn(strings, scheme));
+  TimeOfDay get _displayTime {
+    final picked = _pickedTime;
+    if (picked != null) return picked;
+    final due = _effectiveDue;
+    if (due != null && (due.hour != 0 || due.minute != 0)) {
+      return TimeOfDay.fromDateTime(due);
     }
-    if (_kind == QuickCreateKind.task) {
-      columns.add(
-        _wheelColumn(
-          headerKey: const ValueKey<String>('quick-create-prio-label'),
-          iconKey: const ValueKey<String>('quick-create-prio-icon'),
-          icon: flagStyle.icon,
-          iconColor: flagStyle.foreground(brightness),
-          header:
-              'Priority: ${_visualPriority == 0 ? strings.priorityNone : strings.priorityLabel(_visualPriority)}',
-          semanticsLabel: strings.sectionPriority,
-          wheel: WheelPicker<int>(
-            key: const ValueKey<String>('quick-create-prio-wheel'),
-            items: <WheelItem<int>>[
-              for (var visual = 0; visual <= 4; visual++)
-                WheelItem<int>(
-                  value: visual,
-                  label: visual == 0
-                      ? strings.priorityNone
-                      : strings.priorityLabel(visual),
-                  icon: styleForVisualPriority(visual).icon,
-                  color: visual == 0
-                      ? null
-                      : styleForVisualPriority(visual).color,
-                  showLabel: false,
-                  key: ValueKey<String>('quick-create-prio-$visual'),
-                ),
-            ],
-            value: _visualPriority,
-            onChanged: _setPriority,
-            itemExtent: 44,
-            semanticsLabel: strings.sectionPriority,
-          ),
-        ),
-      );
-      if (lists.isNotEmpty) {
-        final selectedList = lists
-            .where((l) => l.id == _selectedListId)
-            .firstOrNull;
-        columns.add(
-          _wheelColumn(
-            headerKey: const ValueKey<String>('quick-create-list-label'),
-            icon: Icons.list_alt_outlined,
-            iconColor: scheme.primary,
-            header: 'List: ${selectedList?.name ?? 'No list'}',
-            semanticsLabel: strings.sectionList,
-            wheel: WheelPicker<String?>(
-              key: const ValueKey<String>('quick-create-list-wheel'),
-              items: <WheelItem<String?>>[
-                const WheelItem<String?>(
-                  value: null,
-                  label: 'No list',
-                  key: ValueKey<String>('quick-create-list-none'),
-                ),
-                for (final list in lists)
-                  WheelItem<String?>(
-                    value: list.id,
-                    label: list.name,
-                    key: ValueKey<String>('quick-create-list-${list.id}'),
-                  ),
-              ],
-              value: lists.any((l) => l.id == _selectedListId)
-                  ? _selectedListId
-                  : null,
-              onChanged: (id) => setState(() => _selectedListId = id),
-              itemExtent: 44,
-              semanticsLabel: strings.sectionList,
-            ),
-          ),
-        );
-      }
+    if (_kind == QuickCreateKind.event) {
+      return TimeOfDay.fromDateTime(_eventStartFor(DateTime.now(), due));
     }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        DsSpace.x12,
-        0,
-        DsSpace.x12,
-        DsSpace.x12,
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            for (var i = 0; i < columns.length; i++) ...<Widget>[
-              if (i > 0) const SizedBox(width: DsSpace.x12),
-              columns[i],
-            ],
-          ],
-        ),
-      ),
-    );
+    return TimeOfDay.fromDateTime(due ?? DateTime.now());
   }
-
-  Widget _wheelColumn({
-    Key? headerKey,
-    Key? iconKey,
-    required IconData icon,
-    required Color iconColor,
-    required String header,
-    required String semanticsLabel,
-    required Widget wheel,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 112,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, key: iconKey, size: DsIcon.sm, color: iconColor),
-          const SizedBox(height: DsSpace.x4),
-          Text(
-            header,
-            key: headerKey,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: (Theme.of(context).textTheme.labelSmall ?? const TextStyle())
-                .copyWith(color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: DsSpace.x4),
-          Semantics(label: semanticsLabel, child: wheel),
-        ],
-      ),
-    );
-  }
-
-  Widget _timeColumn(QuickAddStrings strings, ColorScheme scheme) {
-    final display = _displayTime;
-    final hhmm =
-        '${display.hour.toString().padLeft(2, '0')}:${display.minute.toString().padLeft(2, '0')}';
-    return SizedBox(
-      width: 160,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(Icons.schedule, size: DsIcon.sm, color: scheme.primary),
-          const SizedBox(height: DsSpace.x4),
-          Text(
-            'Time: $hhmm',
-            key: const ValueKey<String>('quick-create-time-label'),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: (Theme.of(context).textTheme.labelSmall ?? const TextStyle())
-                .copyWith(color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: DsSpace.x4),
-          SizedBox(
-            height: 44 * 3,
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: WheelPicker<int>(
-                    key: const ValueKey<String>('quick-create-time-hour-wheel'),
-                    items: <WheelItem<int>>[
-                      for (var h = 0; h < 24; h++)
-                        WheelItem<int>(
-                          value: h,
-                          label: h.toString().padLeft(2, '0'),
-                          key: ValueKey<String>('quick-create-hour-$h'),
-                        ),
-                    ],
-                    value: display.hour,
-                    onChanged: (h) => _setTime(hour: h),
-                    itemExtent: 44,
-                    semanticsLabel: 'Hour',
-                  ),
-                ),
-                Expanded(
-                  child: WheelPicker<int>(
-                    key: const ValueKey<String>(
-                      'quick-create-time-minute-wheel',
-                    ),
-                    items: <WheelItem<int>>[
-                      for (var m = 0; m < 60; m++)
-                        WheelItem<int>(
-                          value: m,
-                          label: m.toString().padLeft(2, '0'),
-                          key: ValueKey<String>('quick-create-minute-$m'),
-                        ),
-                    ],
-                    value: display.minute,
-                    onChanged: (m) => _setTime(minute: m),
-                    itemExtent: 44,
-                    semanticsLabel: 'Minute',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  TimeOfDay get _displayTime =>
-      _pickedTime ?? TimeOfDay.fromDateTime(_effectiveDue ?? DateTime.now());
 
   void _setTime({int? hour, int? minute}) {
     final current = _displayTime;
     setState(() {
+      if (_effectiveDue == null) {
+        final now = DateTime.now();
+        _pickedDate = DateTime(now.year, now.month, now.day);
+        _dueCleared = false;
+      }
       _pickedTime = TimeOfDay(
         hour: hour ?? current.hour,
         minute: minute ?? current.minute,
@@ -939,19 +714,26 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
     _selectDate(choice);
   }
 
-  String _dateLabel(QuickAddStrings strings) {
-    final choice = _selectedDateChoice;
-    return switch (choice) {
-      _PillDate.today => strings.today,
-      _PillDate.tomorrow => strings.tomorrow,
-      _PillDate.pickDate => _formatPickedDate(_pickedDate!),
-      null => strings.sectionDate,
-    };
-  }
-
-  String _formatPickedDate(DateTime date) {
-    final localizations = MaterialLocalizations.of(context);
-    return localizations.formatShortMonthDay(date);
+  Future<void> _onPlannedWheelChanged(_PillDate choice) async {
+    if (choice == _PillDate.pickDate) {
+      if (_pickingPlannedDate) return;
+      _pickingPlannedDate = true;
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: _plannedDate ?? DateTime.now(),
+        firstDate: DateTime(DateTime.now().year - 5),
+        lastDate: DateTime(DateTime.now().year + 10, 12, 31),
+      );
+      if (!mounted) return;
+      if (picked == null) {
+        setState(() => _plannedDateWheelNonce++);
+      } else {
+        _setPlannedDate(picked);
+      }
+      _pickingPlannedDate = false;
+      return;
+    }
+    _selectPlannedDate(choice);
   }
 
   String _kindLabel(QuickAddStrings strings, QuickCreateKind kind) =>
@@ -972,6 +754,8 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
   bool _isToday(DateTime? d) => _isDay(d, DateTime.now());
   bool _isTomorrow(DateTime? d) =>
       _isDay(d, DateTime.now().add(const Duration(days: 1)));
+  bool _isInDays(DateTime? d, int days) =>
+      _isDay(d, DateTime.now().add(Duration(days: days)));
   bool _isDay(DateTime? d, DateTime day) =>
       d != null &&
       d.year == day.year &&

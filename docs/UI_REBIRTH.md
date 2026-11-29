@@ -118,9 +118,11 @@ Rebuilt with the new design system:
 - Settings and onboarding: grouped account/sync, notifications, appearance,
   time, shortcuts, Stream opt-in, data, security, navigation and about; three
   skippable onboarding pages.
-- Quick Add: mobile sheet / desktop dialog, one autofocused field, type and
-  date chips, list/priority chips, live parse preview, Enter submit, add
-  another and preserved draft restore.
+- Quick Add: the shell pill opens an inline field with compact scrollable
+  wheels for every entity option; drag it up to fill the screen and wrap the
+  wheels into a grid. The mobile sheet / desktop dialog keeps one autofocused
+  field, live parse preview, Enter submit, add another and preserved draft
+  restore.
 - Shell and More: adaptive navigation, reorder, Stream entry gating, sheets and
   desktop shortcuts.
 

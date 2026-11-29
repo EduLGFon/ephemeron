@@ -1,0 +1,225 @@
+part of '../quick_create_pill.dart';
+
+class _PillSelector {
+  const _PillSelector({
+    required this.label,
+    required this.wheel,
+    this.headerKey,
+    this.wide = false,
+  });
+
+  final String label;
+  final Widget wheel;
+  final Key? headerKey;
+  final bool wide;
+}
+
+extension _QuickCreatePillSelectors on _QuickCreatePillState {
+  double _wheelExtent(BuildContext context) {
+    final scaled = MediaQuery.textScalerOf(context).scale(16);
+    return math.max(34.0, scaled * 1.2 + 8);
+  }
+
+  Widget _buildSelectors(BuildContext context, ColorScheme scheme) {
+    final selectors = _buildSelectorList(context);
+    if (selectors.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = DsSpace.x8;
+        final textScale = MediaQuery.textScalerOf(context)
+            .scale(1)
+            .clamp(1.0, 1.8);
+        const padding = EdgeInsets.fromLTRB(
+          DsSpace.x8,
+          0,
+          DsSpace.x8,
+          DsSpace.x8,
+        );
+        if (_fullscreen) {
+          // Maximized: fill the width with as many equal columns as fit and
+          // let Wrap decide the rows, so every option is on screen instead of
+          // hidden at the end of a horizontal strip.
+          final availableWidth = math.max(
+            0.0,
+            constraints.maxWidth - DsSpace.x16,
+          );
+          final perRow = math.max(
+            1,
+            math.min(6, (availableWidth / (104 * textScale)).floor()),
+          );
+          final width = (availableWidth - gap * (perRow - 1)) / perRow;
+          return Padding(
+            padding: padding,
+            child: Wrap(
+              key: const ValueKey<String>('quick-create-selector-grid'),
+              spacing: gap,
+              runSpacing: DsSpace.x8,
+              children: <Widget>[
+                for (final selector in selectors)
+                  SizedBox(
+                    width: width,
+                    child: _selectorColumn(selector, scheme),
+                  ),
+              ],
+            ),
+          );
+        }
+        return Padding(
+          padding: padding,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                for (var i = 0; i < selectors.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: gap),
+                  SizedBox(
+                    width: (selectors[i].wide ? 124 : 96) * textScale,
+                    child: _selectorColumn(selectors[i], scheme),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _selectorColumn(_PillSelector selector, ColorScheme scheme) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          selector.label,
+          key: selector.headerKey,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: (Theme.of(context).textTheme.labelSmall ?? const TextStyle())
+              .copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: DsSpace.x4),
+        Semantics(label: selector.label, child: selector.wheel),
+      ],
+    );
+  }
+
+  List<_PillSelector> _buildSelectorList(BuildContext context) {
+    final strings = QuickAddStrings.of(context);
+    final extent = _wheelExtent(context);
+    final selectors = <_PillSelector>[
+      _PillSelector(
+        label: strings.sectionType,
+        headerKey: const ValueKey<String>('quick-create-kind-label'),
+        wheel: WheelPicker<QuickCreateKind>(
+          key: const ValueKey<String>('quick-create-kind-wheel'),
+          items: <WheelItem<QuickCreateKind>>[
+            for (final kind in QuickCreateKind.values)
+              WheelItem<QuickCreateKind>(
+                value: kind,
+                label: _kindLabel(strings, kind),
+                icon: kind.icon,
+                key: ValueKey<String>('quick-create-kind-${kind.name}'),
+              ),
+          ],
+          value: _kind,
+          onChanged: _selectKind,
+          itemExtent: extent,
+          semanticsLabel: strings.sectionType,
+        ),
+      ),
+    ];
+    switch (_kind) {
+      case QuickCreateKind.task:
+        selectors.addAll(_taskSelectors(context, strings, extent));
+      case QuickCreateKind.event:
+        selectors.addAll(_eventSelectors(context, strings, extent));
+      case QuickCreateKind.habit:
+        selectors.addAll(_habitSelectors(context, strings, extent));
+      case QuickCreateKind.countdown:
+        selectors.addAll(_countdownSelectors(context, strings, extent));
+    }
+    return selectors;
+  }
+}
+
+/// A scrolling list that keeps several rows visible and toggles each row
+/// independently. Used for weekday selection, where a single-value wheel would
+/// lose the mask.
+class _MultiSelectWheel<T> extends StatelessWidget {
+  const _MultiSelectWheel({
+    super.key,
+    required this.items,
+    required this.selected,
+    required this.onToggle,
+    required this.itemExtent,
+    this.semanticsLabel,
+  });
+
+  final List<WheelItem<T>> items;
+  final Set<T> selected;
+  final ValueChanged<T> onToggle;
+  final double itemExtent;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: semanticsLabel,
+      child: SizedBox(
+        height: itemExtent * kWheelPickerVisibleRows,
+        child: ListView.builder(
+          itemExtent: itemExtent,
+          itemCount: items.length,
+          itemBuilder: (context, index) {
+            final item = items[index];
+            final isSelected = selected.contains(item.value);
+            return Semantics(
+              button: true,
+              selected: isSelected,
+              label: item.label,
+              child: InkWell(
+                key: item.key,
+                onTap: () => onToggle(item.value),
+                child: SizedBox(
+                  height: itemExtent,
+                  child: Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        SizedBox(
+                          width: DsIcon.sm,
+                          child: isSelected
+                              ? Icon(
+                                  Icons.check,
+                                  size: DsIcon.sm,
+                                  color: scheme.primary,
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: DsSpace.x4),
+                        Text(
+                          item.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: isSelected
+                                    ? scheme.onSurface
+                                    : scheme.onSurfaceVariant,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
