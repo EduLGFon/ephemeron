@@ -123,6 +123,106 @@ mixin _TaskActionSheetView
                   wontDo: wontDo,
                   previousCompletedAt: previousCompletedAt,
                 ),
+              if (!isMs &&
+                  !done &&
+                  !wontDo &&
+                  !isProjectedOccurrence &&
+                  (task.plannedStart == null || task.plannedStart!.isEmpty) &&
+                  (task.plannedEnd == null || task.plannedEnd!.isEmpty) &&
+                  (task.plannedDate == null || task.plannedDate!.isEmpty))
+                ListTile(
+                  leading: const Icon(Icons.schedule_outlined),
+                  title: Text(TodayStrings.of(context).scheduleNextFreeSlot),
+                  onTap: () async {
+                    final navigator = Navigator.of(context);
+                    final messenger = ScaffoldMessenger.maybeOf(context);
+                    final container = ProviderScope.containerOf(context);
+                    var popped = false;
+                    void popIfOpen() {
+                      if (popped || !context.mounted) return;
+                      navigator.pop();
+                      popped = true;
+                    }
+
+                    try {
+                      final parts = occurrenceDate.split('-');
+                      final day = DateTime(
+                        int.parse(parts[0]),
+                        int.parse(parts[1]),
+                        int.parse(parts[2]),
+                      );
+                      final dayKey = planDayKey(day);
+                      final previousDayKey = planDayKey(
+                        day.subtract(const Duration(days: 1)),
+                      );
+                      final repoOcc = container.read(
+                        occurrenceRepositoryProvider,
+                      );
+                      final results =
+                          await Future.wait<List<OccurrenceCacheData>>([
+                            repoOcc.occurrencesForDay(previousDayKey),
+                            repoOcc.occurrencesForDay(dayKey),
+                          ]);
+                      final byId = <String, OccurrenceCacheData>{
+                        for (final occ in results[0]) occ.id: occ,
+                        for (final occ in results[1]) occ.id: occ,
+                      };
+                      final occurrences = byId.values.toList(growable: false);
+                      final slot = suggestNextFreeSlot(
+                        occurrences: occurrences,
+                        task: task,
+                        day: day,
+                      );
+                      if (slot == null) {
+                        popIfOpen();
+                        if (messenger != null && navigator.mounted) {
+                          showAppSnackBar(
+                            navigator.context,
+                            TodayStrings.of(navigator.context).noFreeSlots,
+                          );
+                        }
+                        return;
+                      }
+                      await repo.updateTask(
+                        taskId,
+                        plannedDate: () => dayKey,
+                        plannedStart: () =>
+                            planMinuteToIso(day, slot.startMinute),
+                        plannedEnd: () => planMinuteToIso(day, slot.endMinute),
+                      );
+                      container
+                          .read(occurrenceDirtyProvider.notifier)
+                          .markDirty();
+                      AppFeedback.success();
+                      if (!context.mounted) return;
+                      popIfOpen();
+                      if (messenger != null && navigator.mounted) {
+                        showAppSnackBar(
+                          navigator.context,
+                          TodayStrings.of(navigator.context)
+                              .scheduledNextFreeSlot,
+                        );
+                      }
+                    } on TimeoutException {
+                      if (messenger != null && navigator.mounted) {
+                        showErrorSnackBar(
+                          navigator.context,
+                          TodayStrings.of(navigator.context)
+                              .couldNotScheduleNextSlot,
+                        );
+                      }
+                    } catch (_) {
+                      popIfOpen();
+                      if (messenger != null && navigator.mounted) {
+                        showErrorSnackBar(
+                          navigator.context,
+                          TodayStrings.of(navigator.context)
+                              .couldNotScheduleNextSlot,
+                        );
+                      }
+                    }
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.open_in_new_rounded),
                 title: const Text('Open tasks'),

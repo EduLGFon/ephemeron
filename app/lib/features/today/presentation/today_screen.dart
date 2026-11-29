@@ -13,7 +13,9 @@ import '../../../core/design/components/app_states.dart' hide AppSkeleton;
 import '../../../core/design/components/sync_indicator.dart';
 import '../../../core/design/layout.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/time/device_date_format.dart';
 import '../../../core/ui/app_feedback.dart';
+import '../../../core/ui/app_sheet.dart';
 import '../../../core/ui/app_skeleton.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../features/calendar/application/calendar_cache_coordinator.dart';
@@ -25,6 +27,7 @@ import '../../../features/sync/data/sync_engine.dart';
 import '../../../features/tasks/application/tasks_providers.dart';
 import '../../../features/tasks/presentation/quick_add_sheet.dart';
 import '../../../domain/habits/habit_calendar_entry.dart';
+import '../application/today_plan.dart';
 import '../application/today_providers.dart';
 import 'today_strings.dart';
 import 'widgets/today_agenda.dart';
@@ -85,12 +88,20 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   Widget build(BuildContext context) {
     final strings = TodayStrings.of(context);
     final layout = AppLayoutScope.maybeOf(context) ?? AppLayout.compact;
+    final range = ref.watch(todayRangeProvider);
     final occurrences = ref.watch(todayOccurrencesProvider);
+    final allOccurrences = ref.watch(calendarRangeOccurrencesProvider(range));
     final tasks = ref.watch(todayTasksProvider);
+    final openTasks = ref.watch(openTasksProvider(null));
     final habits = ref.watch(todayHabitEntriesProvider);
     final countdowns = ref.watch(todayCountdownsProvider);
     final taskLists = ref.watch(taskListsByIdProvider);
     final now = _now;
+    final planSnapshot = buildTodayPlanSnapshot(
+      occurrences: allOccurrences.value ?? const <OccurrenceCacheData>[],
+      tasks: openTasks.value ?? const <Task>[],
+      day: now,
+    );
 
     final hasError = occurrences.hasError || tasks.hasError || habits.hasError;
     // Keep the first frame stable: async defaults must not flash the empty
@@ -114,6 +125,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       header: TodayHeader(
         now: now,
         syncState: _syncState(ref.watch(combinedSyncStatusProvider)),
+        plannedTaskMinutes: planSnapshot.plannedTaskMinutes,
+        freeMinutes: planSnapshot.freeMinutes,
+        onPlanDay: () => _openPlanDay(
+          now: now,
+          occurrences: allOccurrences.value ?? const <OccurrenceCacheData>[],
+          tasks: openTasks.value ?? const <Task>[],
+        ),
         onSettings: () => _open('/settings'),
         onSearch: () => _open('/search'),
         onOpenDestination: (branch) =>
@@ -412,5 +430,154 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     } catch (_) {
       if (mounted) showErrorSnackBar(context, strings.couldNotUpdateHabit);
     }
+  }
+
+  Future<void> _openPlanDay({
+    required DateTime now,
+    required List<OccurrenceCacheData> occurrences,
+    required List<Task> tasks,
+  }) async {
+    final strings = TodayStrings.of(context);
+    final suggestions = suggestTodayPlan(
+      occurrences: occurrences,
+      tasks: tasks,
+      day: now,
+    );
+    if (suggestions.isEmpty) {
+      if (mounted) showAppSnackBar(context, strings.noFreeSlots);
+      return;
+    }
+    final confirmed = await showAppSheet<bool>(
+      context,
+      builder: (context) =>
+          _PlanDayPreviewSheet(now: now, suggestions: suggestions),
+    );
+    if (confirmed != true || !mounted) return;
+    await _applyPlan(suggestions, now);
+  }
+
+  Future<void> _applyPlan(
+    List<TodayPlanSuggestion> suggestions,
+    DateTime now,
+  ) async {
+    final strings = TodayStrings.of(context);
+    final repo = ref.read(taskRepositoryProvider);
+    final dayKey = planDayKey(now);
+    var applied = 0;
+    Object? failure;
+    try {
+      for (final suggestion in suggestions) {
+        final start = planMinuteToIso(now, suggestion.startMinute);
+        final end = planMinuteToIso(now, suggestion.endMinute);
+        await repo.updateTask(
+          suggestion.task.id,
+          plannedDate: () => dayKey,
+          plannedStart: () => start,
+          plannedEnd: () => end,
+        );
+        applied++;
+      }
+    } catch (e) {
+      failure = e;
+    } finally {
+      if (applied > 0) {
+        ref.read(occurrenceDirtyProvider.notifier).markDirty();
+      }
+    }
+    if (!mounted) return;
+    if (failure == null) {
+      AppFeedback.success();
+      showAppSnackBar(context, strings.planApplied);
+      return;
+    }
+    if (applied > 0) {
+      AppFeedback.warning();
+      showErrorSnackBar(
+        context,
+        strings.planApplyPartial(applied, suggestions.length),
+      );
+    } else {
+      showErrorSnackBar(context, strings.couldNotApplyPlan);
+    }
+  }
+}
+
+class _PlanDayPreviewSheet extends StatelessWidget {
+  const _PlanDayPreviewSheet({required this.now, required this.suggestions});
+
+  final DateTime now;
+  final List<TodayPlanSuggestion> suggestions;
+
+  String _timeLabel(BuildContext context, int minute) {
+    return DeviceDateFormat.time(
+      context,
+      DateTime(now.year, now.month, now.day, minute ~/ 60, minute % 60),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = TodayStrings.of(context);
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          DsSpace.x16,
+          DsSpace.x8,
+          DsSpace.x16,
+          DsSpace.x16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(strings.planPreviewTitle, style: theme.textTheme.titleMedium),
+            const SizedBox(height: DsSpace.x12),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: suggestions.length,
+                separatorBuilder: (_, _) => const SizedBox(height: DsSpace.x8),
+                itemBuilder: (context, index) {
+                  final suggestion = suggestions[index];
+                  final start = _timeLabel(context, suggestion.startMinute);
+                  final end = _timeLabel(context, suggestion.endMinute);
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      suggestion.task.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text('$start - $end'),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: DsSpace.x16),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: Text(
+                      MaterialLocalizations.of(context).cancelButtonLabel,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: DsSpace.x12),
+                Expanded(
+                  child: FilledButton(
+                    key: const ValueKey<String>('today-plan-apply'),
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: Text(strings.applyPlan),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -20,6 +20,9 @@ class TodayHeader extends StatelessWidget {
     required this.onSettings,
     required this.onSearch,
     required this.onOpenDestination,
+    this.plannedTaskMinutes,
+    this.freeMinutes,
+    this.onPlanDay,
   });
 
   final DateTime now;
@@ -27,6 +30,9 @@ class TodayHeader extends StatelessWidget {
   final VoidCallback onSettings;
   final VoidCallback onSearch;
   final ValueChanged<int> onOpenDestination;
+  final int? plannedTaskMinutes;
+  final int? freeMinutes;
+  final VoidCallback? onPlanDay;
 
   String _greeting(TodayStrings strings) {
     if (now.hour < 12) return strings.goodMorning;
@@ -71,9 +77,28 @@ class TodayHeader extends StatelessWidget {
               ),
             ),
           ),
+          if (plannedTaskMinutes != null && freeMinutes != null) ...<Widget>[
+            const SizedBox(height: DsSpace.x4),
+            Text(
+              '${strings.plannedMinutes(plannedTaskMinutes!)} · ${strings.freeMinutesLabel(freeMinutes!)}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ],
       ),
       actions: <Widget>[
+        if (onPlanDay != null)
+          AppIconButton(
+            key: const ValueKey<String>('today-plan-day'),
+            icon: Icons.auto_awesome_outlined,
+            tooltip: strings.planDayTooltip,
+            semanticLabel: strings.planDayTooltip,
+            onPressed: onPlanDay,
+          ),
         AppSyncIndicator(state: syncState, tooltip: strings.syncTooltip),
         AppIconButton(
           key: const ValueKey<String>('today-settings'),
