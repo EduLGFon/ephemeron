@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/ui/app_motion.dart';
 import '../design/stream_tokens.dart';
 import 'chrome/breadcrumb.dart';
 
@@ -77,15 +78,20 @@ class StreamHeader extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Breadcrumb(
-              dateLabel: dateLabel,
-              levelLabel: levelLabel,
-              slippedCount: slippedCount > 0 ? slippedCount : null,
-              slippedSemanticLabel: slippedSemanticLabel,
-              // The breadcrumb keeps its command-palette trigger when a caller
-              // wires one; otherwise it opens the section launcher as a second
-              // trigger next to the menu button.
-              onTap: onOpenCommand ?? onOpenMenu,
+            child: AppAnimatedSwitcher(
+              child: KeyedSubtree(
+                key: ValueKey<String>(dateLabel),
+                child: Breadcrumb(
+                  dateLabel: dateLabel,
+                  levelLabel: levelLabel,
+                  slippedCount: slippedCount > 0 ? slippedCount : null,
+                  slippedSemanticLabel: slippedSemanticLabel,
+                  // The breadcrumb keeps its command-palette trigger when a
+                  // caller wires one; otherwise it opens the section launcher
+                  // as a second trigger next to the menu button.
+                  onTap: onOpenCommand ?? onOpenMenu,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: StreamSpacing.x2),

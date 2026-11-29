@@ -33,6 +33,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('duration is capped at 240ms', (tester) async {
+    var changed = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LevelTransition(
+            level: 1,
+            duration: const Duration(milliseconds: 500),
+            onChanged: (_) => changed++,
+            child: const Text('A'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LevelTransition(
+            level: 2,
+            duration: const Duration(milliseconds: 500),
+            onChanged: (_) => changed++,
+            child: const Text('B'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 241));
+    await tester.pump();
+    expect(changed, 1);
+    expect(find.text('A'), findsNothing);
+    expect(find.text('B'), findsOneWidget);
+  });
+
   testWidgets('onChanged fires once', (tester) async {
     int calls = 0;
     await tester.pumpWidget(
@@ -60,7 +94,10 @@ void main() {
         ),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(calls, 0);
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(calls, 1);
     await tester.pump(const Duration(milliseconds: 60));
     expect(calls, 1);
   });

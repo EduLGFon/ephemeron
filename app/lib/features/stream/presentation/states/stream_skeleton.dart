@@ -1,8 +1,11 @@
 // Local loading skeleton for GENUINELY REMOTE content only. Never use this for
 // local Drift data: offline-first means local data renders instantly without
-// a spinner. Tonal blocks pulse via a single AnimationController. Respects
-// reduce motion (static under reduce motion).
+// a spinner. Tonal blocks fade in once (<=180ms) then settle; no idle frames.
+// Reduced motion renders the final state immediately.
 import 'package:material_ui/material_ui.dart';
+
+import '../../../../../core/design/tokens.dart';
+import '../../../../../core/ui/app_motion.dart';
 
 class StreamSkeleton extends StatefulWidget {
   const StreamSkeleton({super.key, this.itemCount = 3});
@@ -17,7 +20,13 @@ class _StreamSkeletonState extends State<StreamSkeleton>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: DsMotion.normal,
+  );
+  late final Animation<double> _fade = _controller.drive(
+    Tween<double>(
+      begin: 0.35,
+      end: 1,
+    ).chain(CurveTween(curve: DsMotion.decelerate)),
   );
 
   bool? _reduced;
@@ -25,14 +34,16 @@ class _StreamSkeletonState extends State<StreamSkeleton>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final reduced = AppMotion.reduced(context);
     if (_reduced == reduced) return;
     _reduced = reduced;
     if (reduced) {
       _controller.stop();
-      _controller.value = 0.7;
+      _controller.value = 1;
     } else {
-      _controller.repeat(reverse: true, min: 0.35, max: 0.9);
+      _controller
+        ..value = 0
+        ..forward();
     }
   }
 
@@ -47,7 +58,7 @@ class _StreamSkeletonState extends State<StreamSkeleton>
     final scheme = Theme.of(context).colorScheme;
     return RepaintBoundary(
       child: FadeTransition(
-        opacity: _controller,
+        opacity: _fade,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
