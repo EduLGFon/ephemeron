@@ -175,7 +175,10 @@ void main() {
   ) async {
     final today = DateTime.now();
     final day = DateTime(today.year, today.month, today.day);
-    final other = day.add(const Duration(days: 2));
+    final other = day.day <= 7
+        ? day.add(const Duration(days: 2))
+        : day.subtract(const Duration(days: 2));
+    expect(other.month, day.month);
     await _seed(db, [
       (id: 'e1', title: 'Today Thing', day: day, hour: 10),
       (id: 'e2', title: 'Later Thing', day: other, hour: 11),
