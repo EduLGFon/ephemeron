@@ -11,6 +11,7 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/tasks/presentation/task_lists_screen.dart';
 import 'package:ephemeron/features/tasks/presentation/tasks_screen.dart';
+import 'package:ephemeron/core/design/components/app_headers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,7 +27,13 @@ GoRouter _router({String initialLocation = '/tasks'}) {
   return GoRouter(
     initialLocation: initialLocation,
     routes: [
-      GoRoute(path: '/tasks', builder: (context, state) => const TasksScreen()),
+      GoRoute(
+        path: '/tasks',
+        builder: (context, state) => SearchActionScope(
+          onSearch: () => GoRouter.of(context).push('/search'),
+          child: const TasksScreen(),
+        ),
+      ),
       GoRoute(
         path: '/search',
         builder: (context, state) =>
@@ -534,7 +541,7 @@ void main() {
       await _pumpTasks(tester, db);
       await _settle(tester);
 
-      final searchButton = find.byKey(const ValueKey('tasks-search'));
+      final searchButton = find.byKey(const ValueKey('page-search'));
       expect(searchButton, findsOneWidget);
       expect(find.byType(TextField), findsNothing);
 
@@ -581,7 +588,7 @@ void main() {
       await _pumpTasks(tester, db, textScale: 2);
 
       expect(find.byIcon(Icons.push_pin), findsOneWidget);
-      expect(find.byKey(const ValueKey('tasks-search')), findsOneWidget);
+      expect(find.byKey(const ValueKey('page-search')), findsOneWidget);
       expect(tester.takeException(), isNull);
     } finally {
       await _dispose(tester, db);

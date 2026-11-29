@@ -13,13 +13,6 @@ class _TasksHeader extends ConsumerWidget {
     return AppPageHeader(
       title: Text(strings.title),
       actions: [
-        AppIconButton(
-          key: const ValueKey('tasks-search'),
-          icon: Icons.search,
-          tooltip: strings.search,
-          semanticLabel: strings.search,
-          onPressed: () => context.push('/search'),
-        ),
         if (canSort)
           PopupMenuButton<TaskSort>(
             key: const ValueKey('tasks-sort'),

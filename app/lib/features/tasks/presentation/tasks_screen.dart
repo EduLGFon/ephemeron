@@ -18,7 +18,6 @@ import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/core/ui/app_sheet.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../data/drift/app_database.dart';
 import '../../../domain/sources/microsoft_source.dart';

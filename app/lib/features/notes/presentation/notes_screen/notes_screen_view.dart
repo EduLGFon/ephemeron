@@ -57,13 +57,6 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         subtitle: noteCount == null ? null : Text(strings.noteCount(noteCount)),
         actions: <Widget>[
           AppIconButton(
-            key: const ValueKey('notes-search'),
-            icon: Icons.search,
-            tooltip: strings.search,
-            semanticLabel: strings.search,
-            onPressed: () => context.push('/search'),
-          ),
-          AppIconButton(
             icon: Icons.note_add_outlined,
             tooltip: strings.newNote,
             onPressed: () => _newFromTemplate(),

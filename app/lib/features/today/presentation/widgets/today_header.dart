@@ -107,13 +107,6 @@ class TodayHeader extends StatelessWidget {
         ),
       ),
       actions: <Widget>[
-        AppIconButton(
-          key: const ValueKey<String>('today-search'),
-          icon: Icons.search,
-          tooltip: strings.search,
-          semanticLabel: strings.search,
-          onPressed: onSearch,
-        ),
         if (onPlanDay != null)
           AppIconButton(
             key: const ValueKey<String>('today-plan-day'),

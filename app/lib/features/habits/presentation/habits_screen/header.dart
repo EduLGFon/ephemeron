@@ -8,13 +8,6 @@ extension _HabitsHeaders on _HabitsScreenState {
       subtitle: habitCount == 0 ? null : Text(strings.habitCount(habitCount)),
       actions: [
         AppIconButton(
-          key: const ValueKey<String>('habits-search'),
-          icon: Icons.search,
-          tooltip: 'Search',
-          semanticLabel: 'Search',
-          onPressed: () => context.push('/search'),
-        ),
-        AppIconButton(
           icon: Icons.bar_chart_outlined,
           tooltip: strings.statisticsTooltip,
           semanticLabel: strings.statisticsTooltip,
@@ -58,13 +51,6 @@ extension _HabitsHeaders on _HabitsScreenState {
       ),
       title: Text(strings.selected(_selected.length)),
       actions: [
-        AppIconButton(
-          key: const ValueKey<String>('habits-search'),
-          icon: Icons.search,
-          tooltip: 'Search',
-          semanticLabel: 'Search',
-          onPressed: () => context.push('/search'),
-        ),
         AppIconButton(
           icon: allArchived ? Icons.unarchive_outlined : Icons.archive_outlined,
           tooltip: allArchived ? strings.unarchive : strings.archive,

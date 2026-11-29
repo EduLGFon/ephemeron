@@ -8,7 +8,6 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../core/design/components/app_buttons.dart';
@@ -87,13 +86,6 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
       header: AppPageHeader(
         title: Text(strings.title),
         actions: [
-          AppIconButton(
-            key: const ValueKey<String>('focus-search'),
-            icon: Icons.search,
-            tooltip: 'Search',
-            semanticLabel: 'Search',
-            onPressed: () => context.push('/search'),
-          ),
           AppIconButton(
             icon: Icons.bar_chart_outlined,
             tooltip: strings.statsTooltip,

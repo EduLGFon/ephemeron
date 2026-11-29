@@ -11,15 +11,7 @@ Widget _settingsHeader(_SettingsScreenState state, SettingsStrings strings) {
     ),
     title: Text(strings.title),
     subtitle: Text(strings.subtitle),
-    actions: <Widget>[
-      AppIconButton(
-        key: const ValueKey('settings-search-toggle'),
-        icon: Icons.search,
-        tooltip: strings.search,
-        semanticLabel: strings.search,
-        onPressed: () => state.context.push('/search'),
-      ),
-    ],
+    actions: const <Widget>[],
   );
 }
 
