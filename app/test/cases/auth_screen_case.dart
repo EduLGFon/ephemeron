@@ -142,11 +142,13 @@ void main() {
         ),
       ),
     );
-    await settle(tester);
+    await tester.pump();
 
-    // Zero-duration switchers settle on the first frame; no animations stay
-    // scheduled even though the widget tree still contains the wrappers.
+    // Zero-duration switchers settle on the first frame; assert before any
+    // extra settle so a queued animation cannot hide behind extra pumps.
     expect(find.byType(AppAnimatedSwitcher), findsNWidgets(3));
+    expect(tester.binding.transientCallbackCount, 0);
+    await settle(tester);
     expect(tester.binding.transientCallbackCount, 0);
     expect(tester.takeException(), isNull);
     await db.close();
@@ -203,6 +205,18 @@ void main() {
       tester.widget<AppAnimatedSwitcher>(section).child.key,
       const ValueKey('google-a@example.com|c@example.com'),
     );
+    // Sample the in-flight cross-fade: the outgoing collection is still
+    // mounted next to the incoming one while the 180 ms fade runs.
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(
+      find.byKey(const ValueKey('google-account-b@example.com')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('google-account-c@example.com')),
+      findsOneWidget,
+    );
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
     await settle(tester);
     expect(
       find.byKey(const ValueKey('google-account-a@example.com')),
@@ -272,6 +286,17 @@ void main() {
       tester.widget<AppAnimatedSwitcher>(section).child.key,
       const ValueKey('microsoft-a@example.com|c@example.com'),
     );
+    // Sample the in-flight cross-fade before settling the collection.
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(
+      find.byKey(const ValueKey('microsoft-account-b@example.com')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('microsoft-account-c@example.com')),
+      findsOneWidget,
+    );
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
     await settle(tester);
     expect(
       find.byKey(const ValueKey('microsoft-account-a@example.com')),

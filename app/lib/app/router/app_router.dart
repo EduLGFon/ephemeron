@@ -26,22 +26,22 @@ import '../../features/today/presentation/today_screen.dart';
 import '../../features/weekly_review/presentation/weekly_review_screen.dart';
 
 /// Shared entrance transition for the top-level pushed routes: a fade plus an
-/// 8-12 px upward slide and a 0.995 -> 1 scale. Collapses to zero duration
-/// under reduced motion so the destination renders instantly.
+/// 8-12 px upward slide and a 0.995 -> 1 scale. The reduced-motion decision is
+/// made from the transition's own context, so a preference change while a
+/// route is open takes effect instead of freezing the value captured when the
+/// page was built.
 CustomTransitionPage<void> motionTransitionPage({
   required BuildContext context,
   required GoRouterState state,
   required Widget child,
 }) {
-  final reduced = AppMotion.reduced(context);
-  final duration = AppMotion.duration(context, DsMotion.normal);
   return CustomTransitionPage<void>(
     key: state.pageKey,
     child: child,
-    transitionDuration: duration,
-    reverseTransitionDuration: duration,
+    transitionDuration: DsMotion.normal,
+    reverseTransitionDuration: DsMotion.normal,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      if (reduced || duration == Duration.zero) return child;
+      if (AppMotion.reduced(context)) return child;
       final curved = CurvedAnimation(
         parent: animation,
         curve: DsMotion.decelerate,

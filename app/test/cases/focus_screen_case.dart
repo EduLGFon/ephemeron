@@ -4,6 +4,8 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/focus_repository.dart';
 import 'package:ephemeron/data/repositories/habit_repository.dart';
 import 'package:ephemeron/domain/habits/date_key.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
+import 'package:ephemeron/features/focus/application/focus_providers.dart';
 import 'package:ephemeron/features/focus/presentation/focus_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -379,6 +381,74 @@ void main() {
     await tester.pumpWidget(Container());
     await settle(tester);
   });
+
+  testWidgets('start to running state cross-fades and back', (tester) async {
+    _mockPlatformChannels();
+    final repo = FocusRepository(db);
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: FocusScreen()),
+      ),
+    );
+    await settle(tester);
+
+    final switcher = find.byType(AppAnimatedSwitcher);
+    expect(switcher, findsOneWidget);
+    expect(
+      tester.widget<AppAnimatedSwitcher>(switcher).child.key,
+      const ValueKey<String>('focus-start'),
+    );
+
+    // Drive the repository instead of tapping Start: the real tap awaits
+    // alarm prerequisites, platform channels and DND settings, which can keep
+    // a bounded test waiting. _refresh(ref) after the tap invalidates this
+    // same provider, so the switcher transition is identical.
+    final id = await repo.startSession(durationMin: 25);
+    final runningKey = ValueKey<String>('focus-running-$id');
+    container.invalidate(currentFocusSessionProvider);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(Duration.zero);
+      if (tester.widget<AppAnimatedSwitcher>(switcher).child.key ==
+          runningKey) {
+        break;
+      }
+    }
+    expect(tester.widget<AppAnimatedSwitcher>(switcher).child.key, runningKey);
+
+    // Sample the cross-fade while both children are still in the tree.
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byKey(const ValueKey<String>('focus-start')), findsOneWidget);
+    expect(find.byKey(runningKey), findsOneWidget);
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    await settle(tester);
+    expect(find.byKey(const ValueKey<String>('focus-start')), findsNothing);
+
+    // Toggling back to the start state cross-fades the other way.
+    await repo.finishSession(id);
+    container.invalidate(currentFocusSessionProvider);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(Duration.zero);
+      if (tester.widget<AppAnimatedSwitcher>(switcher).child.key ==
+          const ValueKey<String>('focus-start')) {
+        break;
+      }
+    }
+    expect(
+      tester.widget<AppAnimatedSwitcher>(switcher).child.key,
+      const ValueKey<String>('focus-start'),
+    );
+    await settle(tester);
+    expect(await repo.currentSession(), isNull);
+
+    await tester.pumpWidget(Container());
+    await settle(tester);
+  });
+
   testWidgets(
     'reduced motion shows focus state instantly with no pending frames',
     (WidgetTester tester) async {
