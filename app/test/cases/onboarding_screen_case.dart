@@ -1,6 +1,7 @@
 import 'package:ephemeron/core/design/components/app_headers.dart';
 import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/design/tokens.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:ephemeron/features/settings/presentation/onboarding_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +14,11 @@ import '../support/test_fixtures.dart';
 ThemeData _theme() =>
     EphemeronTheme.build(mode: 'light', platformBrightness: Brightness.light);
 
-Widget _onboardingApp({double textScale = 1, EdgeInsets? padding}) {
+Widget _onboardingApp({
+  double textScale = 1,
+  EdgeInsets? padding,
+  bool reduceMotion = false,
+}) {
   return ProviderScope(
     child: MaterialApp(
       theme: _theme(),
@@ -23,6 +28,7 @@ Widget _onboardingApp({double textScale = 1, EdgeInsets? padding}) {
           data: media.copyWith(
             textScaler: TextScaler.linear(textScale),
             padding: padding ?? media.padding,
+            disableAnimations: reduceMotion,
           ),
           child: child ?? const SizedBox.shrink(),
         );
@@ -78,6 +84,62 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Get started'), findsOneWidget);
+  });
+
+  testWidgets('onboarding pages cross-fade with a stable key per page', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await tester.pumpWidget(_onboardingApp());
+    await settle(tester);
+
+    // PageView lazily builds only the visible slot.
+    final firstSlot = find.byKey(const ValueKey('onboarding-slot-0'));
+    expect(firstSlot, findsOneWidget);
+    expect(
+      tester.widget<AppAnimatedSwitcher>(firstSlot).child.key,
+      const ValueKey('onboarding-page-0-active'),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('onboarding-primary')));
+    await settle(tester);
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+    final secondSlot = find.byKey(const ValueKey('onboarding-slot-1'));
+    expect(secondSlot, findsOneWidget);
+    expect(
+      tester.widget<AppAnimatedSwitcher>(secondSlot).child.key,
+      const ValueKey('onboarding-page-1-active'),
+    );
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('onboarding motion is instant under reduced motion', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await tester.pumpWidget(_onboardingApp(reduceMotion: true));
+    await settle(tester);
+
+    // Progress uses opacity/scale, never a layout-size animation.
+    expect(find.byType(AnimatedContainer), findsNothing);
+    expect(find.byType(AnimatedScale), findsNWidgets(3));
+    expect(tester.binding.transientCallbackCount, 0);
+
+    await tester.tap(find.byKey(const ValueKey('onboarding-primary')));
+    await tester.pump();
+    expect(find.text('Step 2 of 3'), findsOneWidget);
+    await settle(tester);
+    expect(tester.binding.transientCallbackCount, 0);
+
+    await tester.tap(find.byKey(const ValueKey('onboarding-skip')));
+    await settle(tester);
+    final repo = SettingsRepository(await SharedPreferences.getInstance());
+    expect(repo.onboarded, isTrue);
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('header applies the status bar inset exactly once', (

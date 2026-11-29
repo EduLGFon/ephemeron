@@ -6,6 +6,7 @@ import 'package:ephemeron/core/design/components/app_headers.dart';
 import 'package:ephemeron/core/design/components/app_page.dart';
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/core/ui/app_feedback.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -48,12 +49,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void _advance() {
     AppFeedback.tap();
     if (_index < _pageCount - 1) {
-      _pages.nextPage(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : DsMotion.normal,
-        curve: DsMotion.standard,
-      );
+      if (AppMotion.reduced(context)) {
+        // PageController rejects a zero-duration animateToPage; jump instead
+        // so reduced motion still lands on the next page immediately.
+        _pages.jumpToPage(_index + 1);
+      } else {
+        _pages.nextPage(duration: DsMotion.normal, curve: DsMotion.standard);
+      }
     } else {
       _finish();
     }
@@ -102,33 +104,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 setState(() => _index = index);
               },
               children: <Widget>[
-                _OnboardingPage(
-                  key: const ValueKey('onboarding-page-1'),
-                  icon: Icons.event_available_outlined,
-                  title: strings.onboardingP1Title,
-                  body: strings.onboardingP1Body,
-                ),
-                _OnboardingPage(
-                  key: const ValueKey('onboarding-page-2'),
-                  icon: Icons.alarm_outlined,
-                  title: strings.onboardingP2Title,
-                  body: strings.onboardingP2Body,
-                  note: strings.onboardingNotificationsNote,
-                ),
-                _OnboardingPage(
-                  key: const ValueKey('onboarding-page-3'),
-                  icon: Icons.sync_outlined,
-                  title: strings.onboardingP3Title,
-                  body: strings.onboardingP3Body,
-                  note: strings.onboardingLocalNote,
-                  action: AppButton(
-                    key: const ValueKey('onboarding-google'),
-                    label: strings.onboardingGoogle,
-                    icon: Icons.account_circle_outlined,
-                    variant: AppButtonVariant.secondary,
-                    onPressed: _openAccounts,
+                for (var i = 0; i < _pageCount; i++)
+                  AppAnimatedSwitcher(
+                    key: ValueKey('onboarding-slot-$i'),
+                    child: KeyedSubtree(
+                      key: ValueKey(
+                        'onboarding-page-$i-${_index == i ? 'active' : 'idle'}',
+                      ),
+                      child: _onboardingPage(i, strings, _openAccounts),
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -149,6 +134,44 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ),
     );
   }
+}
+
+/// Builds one onboarding page. The page key stays stable across rebuilds so
+/// only the enclosing [AppAnimatedSwitcher] reacts to a page-index change.
+_OnboardingPage _onboardingPage(
+  int index,
+  SettingsStrings strings,
+  VoidCallback onOpenAccounts,
+) {
+  return switch (index) {
+    0 => _OnboardingPage(
+      key: const ValueKey('onboarding-page-1'),
+      icon: Icons.event_available_outlined,
+      title: strings.onboardingP1Title,
+      body: strings.onboardingP1Body,
+    ),
+    1 => _OnboardingPage(
+      key: const ValueKey('onboarding-page-2'),
+      icon: Icons.alarm_outlined,
+      title: strings.onboardingP2Title,
+      body: strings.onboardingP2Body,
+      note: strings.onboardingNotificationsNote,
+    ),
+    _ => _OnboardingPage(
+      key: const ValueKey('onboarding-page-3'),
+      icon: Icons.sync_outlined,
+      title: strings.onboardingP3Title,
+      body: strings.onboardingP3Body,
+      note: strings.onboardingLocalNote,
+      action: AppButton(
+        key: const ValueKey('onboarding-google'),
+        label: strings.onboardingGoogle,
+        icon: Icons.account_circle_outlined,
+        variant: AppButtonVariant.secondary,
+        onPressed: onOpenAccounts,
+      ),
+    ),
+  };
 }
 
 class _OnboardingPage extends StatelessWidget {
@@ -276,9 +299,7 @@ class _PageProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : DsMotion.normal;
+    final duration = AppMotion.duration(context, DsMotion.normal);
     return Semantics(
       key: const ValueKey('onboarding-progress'),
       label: semanticsLabel,
@@ -287,13 +308,25 @@ class _PageProgress extends StatelessWidget {
           for (var i = 0; i < count; i++) ...<Widget>[
             if (i > 0) const SizedBox(width: DsSpace.x8),
             Expanded(
-              child: AnimatedContainer(
-                duration: duration,
-                curve: DsMotion.standard,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: i <= index ? scheme.primary : scheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(DsRadius.pill),
+              child: RepaintBoundary(
+                child: AnimatedScale(
+                  scale: i <= index ? 1 : 0.94,
+                  duration: duration,
+                  curve: DsMotion.standard,
+                  child: AnimatedOpacity(
+                    opacity: i <= index ? 1 : 0.45,
+                    duration: duration,
+                    curve: DsMotion.standard,
+                    child: Container(
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: i <= index
+                            ? scheme.primary
+                            : scheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(DsRadius.pill),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

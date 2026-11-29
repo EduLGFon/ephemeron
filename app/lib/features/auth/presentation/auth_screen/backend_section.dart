@@ -45,106 +45,150 @@ class _BackendSectionState extends ConsumerState<_BackendSection> {
           'Optional account that syncs only habits and focus sessions between your devices. Calendar, tasks and notes stay on this device.',
         ),
         const SizedBox(height: 12),
-        if (backendEmail == null) ...[
-          TextField(
-            controller: _email,
-            decoration: InputDecoration(
-              labelText: 'Email',
-              errorText: _emailError,
+        AppAnimatedSwitcher(
+          key: const ValueKey('backend-section'),
+          child: KeyedSubtree(
+            key: ValueKey(
+              backendEmail == null ? 'backend-form' : 'backend-account',
             ),
-            keyboardType: TextInputType.emailAddress,
-            onChanged: (_) {
-              if (_emailError != null) setState(() => _emailError = null);
-            },
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _password,
-            decoration: InputDecoration(
-              labelText: 'Password (8+ characters)',
-              errorText: _passwordError,
-              suffixIcon: Semantics(
-                button: true,
-                label: _obscurePassword ? 'Show password' : 'Hide password',
-                child: IconButton(
-                  key: const Key('password-visibility-toggle'),
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
+            child: backendEmail == null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      TextField(
+                        controller: _email,
+                        decoration: InputDecoration(
+                          labelText: 'Email',
+                          errorText: _emailError,
+                        ),
+                        keyboardType: TextInputType.emailAddress,
+                        onChanged: (_) {
+                          if (_emailError != null) {
+                            setState(() => _emailError = null);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _password,
+                        decoration: InputDecoration(
+                          labelText: 'Password (8+ characters)',
+                          errorText: _passwordError,
+                          suffixIcon: Semantics(
+                            button: true,
+                            label: _obscurePassword
+                                ? 'Show password'
+                                : 'Hide password',
+                            child: IconButton(
+                              key: const Key('password-visibility-toggle'),
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              tooltip: _obscurePassword
+                                  ? 'Show password'
+                                  : 'Hide password',
+                              onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
+                            ),
+                          ),
+                        ),
+                        obscureText: _obscurePassword,
+                        onChanged: (_) {
+                          if (_passwordError != null) {
+                            setState(() => _passwordError = null);
+                          }
+                        },
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          _error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: PressableScale(
+                              child: FilledButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () => _submit(login: true),
+                                child: _busy && _busyLogin
+                                    ? const _BusyLabel('Sign in')
+                                    : const Text('Sign in'),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: PressableScale(
+                              child: OutlinedButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () => _submit(login: false),
+                                child: _busy && !_busyLogin
+                                    ? const _BusyLabel('Create account')
+                                    : const Text('Create account'),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      ListTile(
+                        title: Text(backendEmail),
+                        subtitle: Text('Backend sync: ${syncStatus.name}'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      PressableScale(
+                        child: FilledButton(
+                          onPressed: syncStatus == SyncStatus.syncing
+                              ? null
+                              : () => ref
+                                    .read(backendSyncStatusProvider.notifier)
+                                    .syncNow(),
+                          child: const Text('Sync now'),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: PressableScale(
+                              child: OutlinedButton(
+                                onPressed: () => ref
+                                    .read(backendAccountProvider.notifier)
+                                    .signOut(),
+                                child: const Text('Sign out'),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: PressableScale(
+                              child: OutlinedButton(
+                                onPressed: () => _confirmDelete(context),
+                                child: const Text('Delete remote data'),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-                  onPressed: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                ),
-              ),
-            ),
-            obscureText: _obscurePassword,
-            onChanged: (_) {
-              if (_passwordError != null) setState(() => _passwordError = null);
-            },
           ),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ],
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: _busy ? null : () => _submit(login: true),
-                  child: _busy && _busyLogin
-                      ? const _BusyLabel('Sign in')
-                      : const Text('Sign in'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _busy ? null : () => _submit(login: false),
-                  child: _busy && !_busyLogin
-                      ? const _BusyLabel('Create account')
-                      : const Text('Create account'),
-                ),
-              ),
-            ],
-          ),
-        ] else ...[
-          ListTile(
-            title: Text(backendEmail),
-            subtitle: Text('Backend sync: ${syncStatus.name}'),
-            contentPadding: EdgeInsets.zero,
-          ),
-          FilledButton(
-            onPressed: syncStatus == SyncStatus.syncing
-                ? null
-                : () => ref.read(backendSyncStatusProvider.notifier).syncNow(),
-            child: const Text('Sync now'),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () =>
-                      ref.read(backendAccountProvider.notifier).signOut(),
-                  child: const Text('Sign out'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _confirmDelete(context),
-                  child: const Text('Delete remote data'),
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ],
     );
   }

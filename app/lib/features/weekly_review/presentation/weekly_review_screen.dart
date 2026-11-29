@@ -12,6 +12,7 @@ import '../../../core/design/components/app_surface.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/time/time.dart';
 import '../../../core/ui/app_feedback.dart';
+import '../../../core/ui/app_motion.dart';
 import '../../../data/drift/app_database.dart';
 import '../../tasks/application/tasks_providers.dart';
 import '../application/weekly_review_models.dart';
@@ -65,163 +66,180 @@ class _WeeklyReviewBody extends ConsumerWidget {
         summary.overdueCount == 0 &&
         summary.unscheduledCount == 0 &&
         summary.upcomingCount == 0;
-    return ListView(
-      padding: const EdgeInsets.only(bottom: DsSpace.x48),
-      children: <Widget>[
-        Text(
-          range,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+    return AppAnimatedSwitcher(
+      child: KeyedSubtree(
+        key: ValueKey(
+          'week-${dateKey(summary.windowStart)}-${empty ? 'empty' : 'data'}',
         ),
-        const SizedBox(height: DsSpace.x16),
-        if (empty)
-          const AppEmptyState(
-            icon: Icons.auto_awesome_outlined,
-            title: 'Nothing to review yet',
-            message: 'Your completed tasks, habits, focus, and upcoming events will show up here.',
-          )
-        else ...<Widget>[
-          const SectionTitle(title: 'Wins'),
-          AppSurface(
-            child: Column(
-              children: <Widget>[
-                _MetricRow(
-                  icon: Icons.check_circle_outline,
-                  label: 'Tasks completed',
-                  value: '${summary.completedCount}',
-                ),
-                const Divider(height: DsSpace.x24),
-                _MetricRow(
-                  icon: Icons.timer_outlined,
-                  label: 'Focus minutes',
-                  value: '${summary.totalFocusMinutes}',
-                ),
-              ],
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: DsSpace.x48),
+          children: <Widget>[
+            Text(
+              range,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
-          const SizedBox(height: DsSpace.x16),
-          const SectionTitle(title: 'Health'),
-          AppSurface(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _MetricRow(
-                  icon: Icons.repeat_outlined,
-                  label: 'Habit compliance',
-                  value: summary.habitCompliance.isEmpty
-                      ? 'No active habits'
-                      : '${(summary.averageHabitCompliance * 100).round()}%',
+            const SizedBox(height: DsSpace.x16),
+            if (empty)
+              const MotionEnter(
+                child: AppEmptyState(
+                  icon: Icons.auto_awesome_outlined,
+                  title: 'Nothing to review yet',
+                  message: 'Your completed tasks, habits, focus, and upcoming events will show up here.',
                 ),
-                const SizedBox(height: DsSpace.x12),
-                _FocusWeekBars(days: summary.focusByDay),
-                if (summary.habitCompliance.isNotEmpty) ...<Widget>[
-                  const Divider(height: DsSpace.x24),
-                  for (final habit in summary.habitCompliance.take(5))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: DsSpace.x8),
-                      child: _HabitComplianceRow(habit: habit),
-                    ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: DsSpace.x16),
-          const SectionTitle(title: 'Next week'),
-          AppSurface(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _MetricRow(
-                  icon: Icons.warning_amber_outlined,
-                  label: 'Overdue tasks',
-                  value: '${summary.overdueCount}',
-                ),
-                _MetricRow(
-                  icon: Icons.inbox_outlined,
-                  label: 'Unscheduled tasks',
-                  value: '${summary.unscheduledCount}',
-                ),
-                _MetricRow(
-                  icon: Icons.event_outlined,
-                  label: 'Upcoming events',
-                  value: '${summary.upcomingCount}',
-                ),
-                const SizedBox(height: DsSpace.x12),
-                Wrap(
-                  spacing: DsSpace.x8,
-                  runSpacing: DsSpace.x8,
+              )
+            else ...<Widget>[
+              const SectionTitle(title: 'Wins'),
+              AppSurface(
+                child: Column(
                   children: <Widget>[
-                    AppButton(
-                      label: 'Open Tasks',
-                      variant: AppButtonVariant.ghost,
-                      onPressed: () => context.go(AppDestination.tasks.path),
+                    _MetricRow(
+                      icon: Icons.check_circle_outline,
+                      label: 'Tasks completed',
+                      value: '${summary.completedCount}',
                     ),
-                    AppButton(
-                      label: 'Open Calendar',
-                      variant: AppButtonVariant.ghost,
-                      onPressed: () => context.go(AppDestination.calendar.path),
+                    const Divider(height: DsSpace.x24),
+                    _MetricRow(
+                      icon: Icons.timer_outlined,
+                      label: 'Focus minutes',
+                      value: '${summary.totalFocusMinutes}',
                     ),
                   ],
                 ),
-                if (summary.overdueTasks.isNotEmpty) ...<Widget>[
-                  const Divider(height: DsSpace.x24),
-                  Text('Reschedule overdue', style: theme.textTheme.titleSmall),
-                  const SizedBox(height: DsSpace.x8),
-                  Wrap(
-                    spacing: DsSpace.x8,
-                    runSpacing: DsSpace.x8,
-                    children: <Widget>[
-                      AppButton(
-                        label: 'Move to today',
-                        onPressed: () =>
-                            _reschedule(context, ref, DateTime.now()),
-                      ),
-                      AppButton(
-                        label: 'Move to tomorrow',
-                        variant: AppButtonVariant.secondary,
-                        onPressed: () {
-                          final now = DateTime.now();
-                          _reschedule(
-                            context,
-                            ref,
-                            DateTime(now.year, now.month, now.day + 1),
-                          );
-                        },
-                      ),
+              ),
+              const SizedBox(height: DsSpace.x16),
+              const SectionTitle(title: 'Health'),
+              AppSurface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    _MetricRow(
+                      icon: Icons.repeat_outlined,
+                      label: 'Habit compliance',
+                      value: summary.habitCompliance.isEmpty
+                          ? 'No active habits'
+                          : '${(summary.averageHabitCompliance * 100).round()}%',
+                    ),
+                    const SizedBox(height: DsSpace.x12),
+                    _FocusWeekBars(days: summary.focusByDay),
+                    if (summary.habitCompliance.isNotEmpty) ...<Widget>[
+                      const Divider(height: DsSpace.x24),
+                      for (final habit in summary.habitCompliance.take(5))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: DsSpace.x8),
+                          child: _HabitComplianceRow(habit: habit),
+                        ),
                     ],
-                  ),
-                  const SizedBox(height: DsSpace.x12),
-                  for (final task in summary.overdueTasks.take(5))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: DsSpace.x4),
-                      child: Text(
-                        task.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium,
-                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: DsSpace.x16),
+              const SectionTitle(title: 'Next week'),
+              AppSurface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    _MetricRow(
+                      icon: Icons.warning_amber_outlined,
+                      label: 'Overdue tasks',
+                      value: '${summary.overdueCount}',
                     ),
-                  if (summary.overdueTasks.length > 5)
-                    Text(
-                      '+${summary.overdueTasks.length - 5} more',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    _MetricRow(
+                      icon: Icons.inbox_outlined,
+                      label: 'Unscheduled tasks',
+                      value: '${summary.unscheduledCount}',
                     ),
-                ],
-                if (summary.upcomingEvents.isNotEmpty) ...<Widget>[
-                  const Divider(height: DsSpace.x24),
-                  Text('Upcoming events', style: theme.textTheme.titleSmall),
-                  const SizedBox(height: DsSpace.x8),
-                  for (final event in summary.upcomingEvents.take(5))
-                    _UpcomingEventRow(event: event),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ],
+                    _MetricRow(
+                      icon: Icons.event_outlined,
+                      label: 'Upcoming events',
+                      value: '${summary.upcomingCount}',
+                    ),
+                    const SizedBox(height: DsSpace.x12),
+                    Wrap(
+                      spacing: DsSpace.x8,
+                      runSpacing: DsSpace.x8,
+                      children: <Widget>[
+                        AppButton(
+                          label: 'Open Tasks',
+                          variant: AppButtonVariant.ghost,
+                          onPressed: () =>
+                              context.go(AppDestination.tasks.path),
+                        ),
+                        AppButton(
+                          label: 'Open Calendar',
+                          variant: AppButtonVariant.ghost,
+                          onPressed: () =>
+                              context.go(AppDestination.calendar.path),
+                        ),
+                      ],
+                    ),
+                    if (summary.overdueTasks.isNotEmpty) ...<Widget>[
+                      const Divider(height: DsSpace.x24),
+                      Text(
+                        'Reschedule overdue',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: DsSpace.x8),
+                      Wrap(
+                        spacing: DsSpace.x8,
+                        runSpacing: DsSpace.x8,
+                        children: <Widget>[
+                          AppButton(
+                            label: 'Move to today',
+                            onPressed: () =>
+                                _reschedule(context, ref, DateTime.now()),
+                          ),
+                          AppButton(
+                            label: 'Move to tomorrow',
+                            variant: AppButtonVariant.secondary,
+                            onPressed: () {
+                              final now = DateTime.now();
+                              _reschedule(
+                                context,
+                                ref,
+                                DateTime(now.year, now.month, now.day + 1),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: DsSpace.x12),
+                      for (final task in summary.overdueTasks.take(5))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: DsSpace.x4),
+                          child: Text(
+                            task.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                      if (summary.overdueTasks.length > 5)
+                        Text(
+                          '+${summary.overdueTasks.length - 5} more',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                    if (summary.upcomingEvents.isNotEmpty) ...<Widget>[
+                      const Divider(height: DsSpace.x24),
+                      Text(
+                        'Upcoming events',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: DsSpace.x8),
+                      for (final event in summary.upcomingEvents.take(5))
+                        _UpcomingEventRow(event: event),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -316,6 +334,8 @@ class _FocusWeekBars extends StatelessWidget {
       (max, day) => day.minutes > max ? day.minutes : max,
     );
     final labels = DateFormat.E();
+    final reduced = AppMotion.reduced(context);
+    final duration = AppMotion.duration(context, DsMotion.normal);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: <Widget>[
@@ -326,19 +346,41 @@ class _FocusWeekBars extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
+                  // Fixed 56px slot: the bar only scales visually, never
+                  // changes its layout height.
                   SizedBox(
                     height: 56,
                     child: Align(
                       alignment: Alignment.bottomCenter,
-                      child: Container(
-                        height: day.minutes <= 0
-                            ? 4
-                            : (day.minutes / maxMinutes) * 56,
-                        decoration: BoxDecoration(
-                          color: day.minutes <= 0
-                              ? theme.colorScheme.outlineVariant
-                              : theme.colorScheme.primary,
-                          borderRadius: BorderRadius.circular(4),
+                      child: RepaintBoundary(
+                        child: TweenAnimationBuilder<double>(
+                          key: ValueKey('focus-bar-${dateKey(day.day)}'),
+                          tween: Tween<double>(begin: reduced ? 1 : 0, end: 1),
+                          duration: duration,
+                          curve: DsMotion.decelerate,
+                          builder: (context, value, child) {
+                            final target = day.minutes <= 0
+                                ? 4 / 56
+                                : day.minutes / maxMinutes;
+                            return Opacity(
+                              opacity: 0.45 + 0.55 * value,
+                              child: Transform.scale(
+                                scaleY: target * value,
+                                alignment: Alignment.bottomCenter,
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: Container(
+                            height: 56,
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                              color: day.minutes <= 0
+                                  ? theme.colorScheme.outlineVariant
+                                  : theme.colorScheme.primary,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
                         ),
                       ),
                     ),
