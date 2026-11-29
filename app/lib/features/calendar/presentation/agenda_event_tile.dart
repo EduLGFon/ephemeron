@@ -8,6 +8,7 @@ import '../../../data/drift/app_database.dart';
 import '../application/calendar_providers.dart';
 import 'calendar_source_picker.dart';
 import 'timeline/timeline_utils.dart';
+import '../../../core/ui/app_motion.dart';
 
 class AgendaEventTile extends ConsumerWidget {
   const AgendaEventTile({super.key, required this.occurrence, this.onTap});
@@ -63,59 +64,61 @@ class AgendaEventTile extends ConsumerWidget {
             DateTime.fromMillisecondsSinceEpoch(occurrence.startUtc),
           );
 
-    return ListTile(
-      onTap: onTap,
-      leading: Container(
-        width: 4,
-        height: 36,
-        decoration: BoxDecoration(
-          color: baseColor.withValues(alpha: barAlpha),
-          borderRadius: BorderRadius.circular(2),
-          border: rsvp == 'accepted'
-              ? Border.all(color: scheme.primary, width: 1)
-              : null,
+    return PressableScale(
+      child: ListTile(
+        onTap: onTap,
+        leading: Container(
+          width: 4,
+          height: 36,
+          decoration: BoxDecoration(
+            color: baseColor.withValues(alpha: barAlpha),
+            borderRadius: BorderRadius.circular(2),
+            border: rsvp == 'accepted'
+                ? Border.all(color: scheme.primary, width: 1)
+                : null,
+          ),
         ),
-      ),
-      title: Text(occurrence.title ?? '…', style: titleStyle),
-      subtitle: label == null || label.isEmpty
-          ? null
-          : eventSource == null
-          ? Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)
-          : InkWell(
-              onTap: () => pickAndMoveEvent(
-                context,
-                ref,
-                eventId: occurrence.eventId,
-                currentCalendarId: eventSource.calendarId,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+        title: Text(occurrence.title ?? '…', style: titleStyle),
+        subtitle: label == null || label.isEmpty
+            ? null
+            : eventSource == null
+            ? Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)
+            : InkWell(
+                onTap: () => pickAndMoveEvent(
+                  context,
+                  ref,
+                  eventId: occurrence.eventId,
+                  currentCalendarId: eventSource.calendarId,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.swap_horiz, size: 14),
-                ],
+                    const SizedBox(width: 4),
+                    const Icon(Icons.swap_horiz, size: 14),
+                  ],
+                ),
               ),
-            ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (rsvp == 'accepted')
-            Icon(Icons.check, size: 16, color: scheme.primary),
-          if (rsvp == 'declined')
-            Icon(
-              Icons.close,
-              size: 16,
-              color: scheme.onSurface.withValues(alpha: 0.5),
-            ),
-          Text(trailingText),
-        ],
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (rsvp == 'accepted')
+              Icon(Icons.check, size: 16, color: scheme.primary),
+            if (rsvp == 'declined')
+              Icon(
+                Icons.close,
+                size: 16,
+                color: scheme.onSurface.withValues(alpha: 0.5),
+              ),
+            Text(trailingText),
+          ],
+        ),
       ),
     );
   }
