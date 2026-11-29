@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/design/layout.dart';
 import 'package:ephemeron/core/time/time.dart';
@@ -327,6 +329,76 @@ void main() {
     expect(tester.takeException(), isNull);
 
     await _unmount(tester);
+  });
+
+  testWidgets('an unresolved occurrence stream cannot pin the skeleton', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(400, 800));
+    final fixture = _fixture(db);
+    final occurrences = StreamController<List<OccurrenceCacheData>>.broadcast();
+    addTearDown(occurrences.close);
+
+    Widget app() {
+      return ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(fixture.db),
+          deviceNowProvider.overrideWithValue(() => fixture.now),
+          calendarRangeOccurrencesProvider.overrideWith(
+            (ref, range) => occurrences.stream,
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1)),
+            child: AppLayoutScope(
+              layout: AppLayout.compact,
+              child: TodayScreen(now: fixture.now),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // The loading body's hero placeholder is the only 112px Container.
+    final skeleton = find.byElementPredicate(
+      (element) =>
+          element.widget is Container &&
+          element.renderObject is RenderBox &&
+          (element.renderObject! as RenderBox).size.height == 112,
+    );
+
+    await tester.pumpWidget(app());
+    await tester.pump();
+
+    // First frame: the calm skeleton, never an empty-state flash.
+    expect(skeleton, findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('today-hero')), findsNothing);
+    expect(find.text('A clear day'), findsNothing);
+
+    // Bounded pumps: the minute timer must not be driven to completion.
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(skeleton, findsNothing);
+    expect(find.byKey(const ValueKey<String>('today-hero')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('today-empty')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+
+    // A screen unmounted inside the grace window leaves no timer behind.
+    await tester.pumpWidget(app());
+    await tester.pump();
+    await _unmount(tester);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('chip tap advances one step and clears skip at goal', (

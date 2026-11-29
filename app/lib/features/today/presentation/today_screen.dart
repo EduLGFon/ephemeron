@@ -48,8 +48,14 @@ class TodayScreen extends ConsumerStatefulWidget {
 }
 
 class _TodayScreenState extends ConsumerState<TodayScreen> {
+  /// Upper bound for the first-frame skeleton. A stream that never resolves
+  /// must not leave the page stuck behind placeholders indefinitely.
+  static const _grace = Duration(milliseconds: 600);
+
   late final ValueNotifier<DateTime> _minuteTick;
   Timer? _minuteTimer;
+  Timer? _graceTimer;
+  bool _graceElapsed = false;
 
   DateTime get _now => widget.now ?? DateTime.now();
 
@@ -58,10 +64,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     super.initState();
     _minuteTick = ValueNotifier<DateTime>(_now);
     _alignMinuteClock();
+    _graceTimer = Timer(_grace, () {
+      if (!mounted) return;
+      setState(() => _graceElapsed = true);
+    });
   }
 
   @override
   void dispose() {
+    _graceTimer?.cancel();
     _minuteTimer?.cancel();
     _minuteTick.dispose();
     super.dispose();
@@ -106,12 +117,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
     final hasError = occurrences.hasError || tasks.hasError || habits.hasError;
     // Keep the first frame stable: async defaults must not flash the empty
-    // state or swap the hero before core data resolves.
+    // state or swap the hero before core data resolves. The grace window only
+    // bounds that first frame; streams keep loading and fill in as they emit.
     final initialLoading =
-        (occurrences.isLoading && !occurrences.hasValue) ||
-        (tasks.isLoading && !tasks.hasValue) ||
-        (habits.isLoading && !habits.hasValue) ||
-        (countdowns.isLoading && !countdowns.hasValue);
+        !_graceElapsed &&
+        ((occurrences.isLoading && !occurrences.hasValue) ||
+            (tasks.isLoading && !tasks.hasValue) ||
+            (habits.isLoading && !habits.hasValue) ||
+            (countdowns.isLoading && !countdowns.hasValue));
 
     final events = occurrences.value ?? const <OccurrenceCacheData>[];
     final buckets =
