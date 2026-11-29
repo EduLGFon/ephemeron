@@ -8,6 +8,7 @@ import 'package:ephemeron/data/repositories/countdown_repository.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/features/countdowns/presentation/entity_countdown_section.dart';
 import 'package:ephemeron/features/settings/data/backup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -455,4 +456,65 @@ void main() {
       await tester.pump();
     },
   );
+  testWidgets('entity section entrance plays when linked data arrives late', (
+    WidgetTester tester,
+  ) async {
+    final db = _db();
+    final repo = CountdownRepository(db);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(
+          home: Scaffold(
+            body: EntityCountdownSection(
+              linkedType: 'event',
+              linkedId: 'ev-late',
+              initialTitle: 'Launch party',
+              initialDate: null,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Late trip'), findsNothing);
+
+    await repo.createCountdown(
+      title: 'Late trip',
+      targetDate: '2027-06-01',
+      linkedType: 'event',
+      linkedId: 'ev-late',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+
+    expect(find.text('Late trip'), findsOneWidget);
+    final enter = tester.widget<MotionEnter>(find.byType(MotionEnter));
+    expect(enter.index, 0);
+    final opacity = tester.widget<Opacity>(
+      find
+          .descendant(
+            of: find.byType(MotionEnter),
+            matching: find.byType(Opacity),
+          )
+          .first,
+    );
+    expect(opacity.opacity, lessThan(1.0));
+
+    await tester.pumpAndSettle();
+    final settledOpacity = tester.widget<Opacity>(
+      find
+          .descendant(
+            of: find.byType(MotionEnter),
+            matching: find.byType(Opacity),
+          )
+          .first,
+    );
+    expect(settledOpacity.opacity, 1.0);
+
+    await db.close();
+    await tester.pumpWidget(Container());
+    await tester.pump();
+  });
 }

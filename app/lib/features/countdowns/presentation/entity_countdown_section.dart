@@ -11,7 +11,7 @@ import '../application/countdowns_providers.dart';
 import 'countdown_editor_sheet.dart';
 import 'countdown_formatters.dart';
 
-class EntityCountdownSection extends ConsumerStatefulWidget {
+class EntityCountdownSection extends ConsumerWidget {
   const EntityCountdownSection({
     super.key,
     required this.linkedType,
@@ -25,45 +25,22 @@ class EntityCountdownSection extends ConsumerStatefulWidget {
   final String initialTitle;
   final DateTime? initialDate;
 
-  @override
-  ConsumerState<EntityCountdownSection> createState() =>
-      _EntityCountdownSectionState();
-}
-
-class _EntityCountdownSectionState
-    extends ConsumerState<EntityCountdownSection> {
-  bool _didEnter = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // Mark after first frame so only the initial paint staggers.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _didEnter = true);
-    });
-  }
-
   void _openEditor(BuildContext context, {Countdown? countdown}) {
     showCountdownEditor(
       context,
       countdown: countdown,
-      linkedType: widget.linkedType,
-      linkedId: widget.linkedId,
-      initialTitle: widget.initialTitle,
-      initialDate: widget.initialDate,
+      linkedType: linkedType,
+      linkedId: linkedId,
+      initialTitle: initialTitle,
+      initialDate: initialDate,
     );
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final items =
         ref
-            .watch(
-              linkedCountdownsProvider((
-                type: widget.linkedType,
-                id: widget.linkedId,
-              )),
-            )
+            .watch(linkedCountdownsProvider((type: linkedType, id: linkedId)))
             .value ??
         const <Countdown>[];
     final theme = Theme.of(context);
@@ -85,7 +62,8 @@ class _EntityCountdownSectionState
           ),
         ),
         for (var i = 0; i < items.length; i++)
-          _maybeEnter(
+          MotionEnter(
+            key: ValueKey<String>('entity-countdown-enter-${items[i].id}'),
             index: i,
             child: _LinkedCountdownTile(
               countdown: items[i],
@@ -120,11 +98,6 @@ class _EntityCountdownSectionState
           ),
       ],
     );
-  }
-
-  Widget _maybeEnter({required int index, required Widget child}) {
-    if (_didEnter) return child;
-    return MotionEnter(index: index, child: child);
   }
 }
 
