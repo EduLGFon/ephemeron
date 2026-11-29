@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/design/tokens.dart';
+import '../../../../../core/ui/app_motion.dart';
 import '../../design/stream_tokens.dart';
 import 'tray_item.dart';
 
@@ -18,11 +20,15 @@ class TrayChip extends StatefulWidget {
     required this.item,
     required this.onTap,
     this.onDragStarted,
+    this.selected = false,
   });
 
   final TrayItem item;
   final VoidCallback onTap;
   final VoidCallback? onDragStarted;
+
+  /// Whether the chip is in a selected state.
+  final bool selected;
 
   @override
   State<TrayChip> createState() => _TrayChipState();
@@ -32,42 +38,60 @@ class _TrayChipState extends State<TrayChip> {
   bool _hovered = false;
   bool _pressed = false;
 
-  Widget _body({required bool pressed, required bool hovered}) {
+  Widget _body({
+    required bool pressed,
+    required bool hovered,
+    required bool dragging,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final color = Color(widget.item.colorArgb);
+    final duration = AppMotion.duration(context, DsMotion.fast);
+    final scale = pressed || dragging || widget.selected ? 0.97 : 1.0;
+    final opacity = dragging ? 0.4 : 1.0;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-      child: AnimatedContainer(
-        duration: StreamMotion.fast,
-        padding: const EdgeInsetsDirectional.symmetric(
-          horizontal: StreamSpacing.x2,
-          vertical: StreamSpacing.x1,
-        ),
-        decoration: BoxDecoration(
-          color: pressed
-              ? scheme.surfaceContainerHighest
-              : (hovered
-                    ? scheme.surfaceContainerHigh
-                    : scheme.surfaceContainer),
-          borderRadius: BorderRadius.circular(StreamRadii.sm),
-          border: Border.all(color: scheme.outlineVariant, width: 1),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(width: 3, height: 20, color: color),
-            const SizedBox(width: StreamSpacing.x2),
-            Flexible(
-              child: Text(
-                widget.item.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: StreamTypeScale.sm),
+      child: AnimatedOpacity(
+        duration: duration,
+        opacity: opacity,
+        curve: DsMotion.decelerate,
+        child: AnimatedScale(
+          duration: duration,
+          scale: scale,
+          curve: DsMotion.decelerate,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: pressed || widget.selected
+                  ? scheme.surfaceContainerHighest
+                  : (hovered
+                        ? scheme.surfaceContainerHigh
+                        : scheme.surfaceContainer),
+              borderRadius: BorderRadius.circular(StreamRadii.sm),
+              border: Border.all(color: scheme.outlineVariant, width: 1),
+            ),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: StreamSpacing.x2,
+                vertical: StreamSpacing.x1,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(width: 3, height: 20, color: color),
+                  const SizedBox(width: StreamSpacing.x2),
+                  Flexible(
+                    child: Text(
+                      widget.item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: StreamTypeScale.sm),
+                    ),
+                  ),
+                  const SizedBox(width: StreamSpacing.x1),
+                  const Icon(Icons.drag_indicator, size: StreamIconSize.sm),
+                ],
               ),
             ),
-            const SizedBox(width: StreamSpacing.x1),
-            const Icon(Icons.drag_indicator, size: StreamIconSize.sm),
-          ],
+          ),
         ),
       ),
     );
@@ -82,7 +106,7 @@ class _TrayChipState extends State<TrayChip> {
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
         onTap: widget.onTap,
-        child: _body(pressed: _pressed, hovered: _hovered),
+        child: _body(pressed: _pressed, hovered: _hovered, dragging: false),
       ),
     );
   }
@@ -100,11 +124,12 @@ class _TrayChipState extends State<TrayChip> {
         onDragStarted: widget.onDragStarted,
         feedback: Material(
           type: MaterialType.transparency,
-          child: _body(pressed: true, hovered: false),
+          child: _body(pressed: true, hovered: false, dragging: false),
         ),
-        childWhenDragging: Opacity(
-          opacity: 0.4,
-          child: _body(pressed: false, hovered: false),
+        childWhenDragging: _body(
+          pressed: false,
+          hovered: false,
+          dragging: true,
         ),
         child: _tappableChip(),
       ),

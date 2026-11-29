@@ -75,9 +75,22 @@ void main() {
         ),
       ),
     );
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.bySemanticsLabel('Empty title'), findsOneWidget);
     final node = tester.getSemantics(find.byType(FilledButton));
     expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+  });
+
+  testWidgets('empty state entrance settles', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: StreamEmptyState(title: 'Empty title')),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Empty title'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   testWidgets('error state renders labels and retry action', (tester) async {
@@ -151,11 +164,11 @@ void main() {
     expect(taps, 1);
   });
 
-  testWidgets('skeleton animates and is static under reduce motion', (
+  testWidgets('skeleton animates once and settles with zero frames', (
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: StreamSkeleton())),
+      const MaterialApp(home: Scaffold(body: StreamSkeleton())),
     );
     await tester.pump();
     final fadeFinder = find.descendant(
@@ -167,9 +180,15 @@ void main() {
     final second = tester.widget<FadeTransition>(fadeFinder).opacity.value;
     expect(second, isNot(equals(first)));
 
+    // One-shot fade settles; no idle frames after completion.
+    await tester.pump(const Duration(milliseconds: 120));
+    final settled = tester.widget<FadeTransition>(fadeFinder).opacity.value;
+    expect(settled, closeTo(1.0, 0.001));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
     await tester.pumpWidget(
-      MediaQuery(
-        data: const MediaQueryData(disableAnimations: true),
+      const MediaQuery(
+        data: MediaQueryData(disableAnimations: true),
         child: MaterialApp(home: Scaffold(body: StreamSkeleton())),
       ),
     );
@@ -178,6 +197,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     final r2 = tester.widget<FadeTransition>(fadeFinder).opacity.value;
     expect(r2, equals(r1));
+    expect(r2, closeTo(1.0, 0.001));
   });
 
   testWidgets('art painter paints at several sizes', (tester) async {

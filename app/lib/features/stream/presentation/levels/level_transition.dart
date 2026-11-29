@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/design/tokens.dart';
+
 /// Crossfade between two level widgets using [FadeTransition].
 ///
 /// Both children must be pre-built and identically sized; no layout work is
@@ -41,15 +43,20 @@ class _LevelTransitionState extends State<LevelTransition>
     return MediaQuery.maybeDisableAnimationsOf(context) ?? false;
   }
 
+  Duration get _effectiveDuration {
+    final d = widget.duration;
+    return d > DsMotion.slow ? DsMotion.slow : d;
+  }
+
   @override
   void initState() {
     super.initState();
     _incoming = widget.child;
     _currentLevel = widget.level;
-    _controller = AnimationController(
-      vsync: this,
-      duration: widget.reduceMotion == true ? Duration.zero : widget.duration,
-    );
+    final duration = widget.reduceMotion == true
+        ? Duration.zero
+        : _effectiveDuration;
+    _controller = AnimationController(vsync: this, duration: duration);
     _controller.addListener(_onTick);
     _controller.addStatusListener(_onStatus);
   }
@@ -75,8 +82,9 @@ class _LevelTransitionState extends State<LevelTransition>
     _currentLevel = widget.level;
     _changedFired = false;
     _transitioning = true;
-    _controller.duration = _reduced ? Duration.zero : widget.duration;
+    _controller.duration = _reduced ? Duration.zero : _effectiveDuration;
     _controller.value = 0;
+    setState(() {});
     _controller.forward();
   }
 
@@ -90,7 +98,6 @@ class _LevelTransitionState extends State<LevelTransition>
       _changedFired = true;
       widget.onChanged?.call(_currentLevel);
     }
-    setState(() {});
   }
 
   void _onStatus(AnimationStatus status) {
