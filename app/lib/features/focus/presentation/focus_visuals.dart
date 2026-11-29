@@ -60,27 +60,29 @@ class FocusTimeFace extends StatelessWidget {
           container: true,
           label: semantics,
           child: ExcludeSemantics(
-            child: SizedBox.square(
-              dimension: size,
-              child: CustomPaint(
-                // Ticks must paint AFTER the ring: the ring stroke sits at
-                // radius 110-116 and otherwise covers the tick band at
-                // 106-114. As a foreground painter the dial stays visible.
-                foregroundPainter: _ClockDialPainter(
-                  tickColor: scheme.outlineVariant.withValues(alpha: 0.7),
-                  majorTickColor: scheme.onSurfaceVariant.withValues(
-                    alpha: 0.55,
+            child: RepaintBoundary(
+              child: SizedBox.square(
+                dimension: size,
+                child: CustomPaint(
+                  // Ticks must paint AFTER the ring: the ring stroke sits at
+                  // radius 110-116 and otherwise covers the tick band at
+                  // 106-114. As a foreground painter the dial stays visible.
+                  foregroundPainter: _ClockDialPainter(
+                    tickColor: scheme.outlineVariant.withValues(alpha: 0.7),
+                    majorTickColor: scheme.onSurfaceVariant.withValues(
+                      alpha: 0.55,
+                    ),
                   ),
-                ),
-                child: AppProgressRing(
-                  value: progress,
-                  size: size,
-                  strokeWidth: 6,
-                  color: accent,
-                  semanticsLabel: semantics,
-                  child: SizedBox(
-                    width: size - 52,
-                    child: FittedBox(fit: BoxFit.scaleDown, child: digits),
+                  child: AppProgressRing(
+                    value: progress,
+                    size: size,
+                    strokeWidth: 6,
+                    color: accent,
+                    semanticsLabel: semantics,
+                    child: SizedBox(
+                      width: size - 52,
+                      child: FittedBox(fit: BoxFit.scaleDown, child: digits),
+                    ),
                   ),
                 ),
               ),
@@ -263,15 +265,19 @@ class _PausedBanner extends StatelessWidget {
               spacing: DsSpace.x8,
               runSpacing: DsSpace.x8,
               children: [
-                AppButton(
-                  label: strings.resume,
-                  icon: Icons.play_arrow,
-                  onPressed: onResume,
+                PressableScale(
+                  child: AppButton(
+                    label: strings.resume,
+                    icon: Icons.play_arrow,
+                    onPressed: onResume,
+                  ),
                 ),
-                AppButton(
-                  label: strings.discardPause,
-                  variant: AppButtonVariant.ghost,
-                  onPressed: onDiscard,
+                PressableScale(
+                  child: AppButton(
+                    label: strings.discardPause,
+                    variant: AppButtonVariant.ghost,
+                    onPressed: onDiscard,
+                  ),
                 ),
               ],
             ),

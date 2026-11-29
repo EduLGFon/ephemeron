@@ -379,4 +379,46 @@ void main() {
     await tester.pumpWidget(Container());
     await settle(tester);
   });
+  testWidgets(
+    'reduced motion shows focus state instantly with no pending frames',
+    (WidgetTester tester) async {
+      _mockPlatformChannels();
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await db
+          .into(db.focusSessions)
+          .insert(
+            FocusSessionsCompanion.insert(
+              id: 'rm-running',
+              startUtc: now - const Duration(minutes: 1).inMilliseconds,
+              targetEndUtc: Value(
+                now + const Duration(minutes: 24).inMilliseconds,
+              ),
+              phase: const Value('focus'),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          child: const MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: true),
+              child: FocusScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Finish'), findsOneWidget);
+      expect(find.byType(FocusTimeFace), findsOneWidget);
+      // No pending animation frames from motion primitives.
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      await tester.pumpWidget(Container());
+      await settle(tester);
+    },
+  );
 }

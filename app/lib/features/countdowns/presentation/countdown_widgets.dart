@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/components/app_surface.dart';
 import '../../../core/design/components/rows.dart';
+import '../../../core/ui/app_motion.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
 import 'countdowns_strings.dart';
@@ -70,14 +71,28 @@ class CountdownCardCell extends StatelessWidget {
 
   Widget _card(BuildContext context) {
     final value = days;
-    if (value == null) return _NoDateCard(title: title, onTap: onTap);
-    return AppCountdownCard(
-      title: title,
-      days: value,
-      dateLabel: dateLabel,
-      compact: compact,
-      yearly: yearly,
-      onTap: onTap,
+    if (value == null) {
+      return PressableScale(
+        child: _NoDateCard(title: title, onTap: onTap),
+      );
+    }
+    return PressableScale(
+      child: RepaintBoundary(
+        child: AppAnimatedSwitcher(
+          duration: DsMotion.fast,
+          child: KeyedSubtree(
+            key: ValueKey<int>(value),
+            child: AppCountdownCard(
+              title: title,
+              days: value,
+              dateLabel: dateLabel,
+              compact: compact,
+              yearly: yearly,
+              onTap: onTap,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

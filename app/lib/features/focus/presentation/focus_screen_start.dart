@@ -6,6 +6,7 @@ enum _FocusMode { focus, breakTime, stopwatch }
 
 class _StartView extends ConsumerStatefulWidget {
   const _StartView({
+    super.key,
     required this.paused,
     required this.onStarted,
     required this.onPausedCleared,
@@ -261,19 +262,23 @@ class _StartViewState extends ConsumerState<_StartView> {
           ),
         ],
         const SizedBox(height: DsSpace.x16),
-        AppButton(
-          label: strings.openRoutine,
-          icon: Icons.checklist_outlined,
-          variant: AppButtonVariant.secondary,
-          expand: true,
-          onPressed: () => showFocusRoutineSheet(context),
+        PressableScale(
+          child: AppButton(
+            label: strings.openRoutine,
+            icon: Icons.checklist_outlined,
+            variant: AppButtonVariant.secondary,
+            expand: true,
+            onPressed: () => showFocusRoutineSheet(context),
+          ),
         ),
         const SizedBox(height: DsSpace.x8),
-        AppButton(
-          label: _startLabel(strings),
-          icon: Icons.play_arrow,
-          expand: true,
-          onPressed: () => _start(context, ref),
+        PressableScale(
+          child: AppButton(
+            label: _startLabel(strings),
+            icon: Icons.play_arrow,
+            expand: true,
+            onPressed: () => _start(context, ref),
+          ),
         ),
         const SizedBox(height: DsSpace.x16),
         const _FocusHistorySection(),

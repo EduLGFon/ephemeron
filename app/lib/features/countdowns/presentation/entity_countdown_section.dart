@@ -5,6 +5,7 @@ import 'package:ephemeron/core/theme/theme_tokens.dart';
 import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ui/app_motion.dart';
 import '../../../data/drift/app_database.dart';
 import '../application/countdowns_providers.dart';
 import 'countdown_editor_sheet.dart';
@@ -60,10 +61,14 @@ class EntityCountdownSection extends ConsumerWidget {
             ),
           ),
         ),
-        for (final countdown in items)
-          _LinkedCountdownTile(
-            countdown: countdown,
-            onTap: () => _openEditor(context, countdown: countdown),
+        for (var i = 0; i < items.length; i++)
+          MotionEnter(
+            key: ValueKey<String>('entity-countdown-enter-${items[i].id}'),
+            index: i,
+            child: _LinkedCountdownTile(
+              countdown: items[i],
+              onTap: () => _openEditor(context, countdown: items[i]),
+            ),
           ),
         if (items.isEmpty)
           Padding(
