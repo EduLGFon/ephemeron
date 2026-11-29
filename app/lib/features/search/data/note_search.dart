@@ -37,7 +37,11 @@ Future<List<NoteSearchHit>> searchNotesWithFilter(
       ..where(db.attachments.ownerType.equals('note'));
     q.where((t) => t.id.isInQuery(attached));
   }
-  q.orderBy([(t) => OrderingTerm.desc(t.updatedAt)]);
+  // Cap in SQL after ordering so only the requested newest matches are loaded,
+  // without fetching and mapping every matching row.
+  q
+    ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])
+    ..limit(limit);
   final rows = await q.get();
   return [
     for (final n in rows) NoteSearchHit(note: n, snippet: _snippet(n, text)),
@@ -45,6 +49,8 @@ Future<List<NoteSearchHit>> searchNotesWithFilter(
 }
 
 String _snippet(Note note, String query) {
+  // Operator-only queries have no free-text match to center a preview on.
+  if (query.isEmpty) return '';
   final body = note.body ?? '';
   final idx = body.toLowerCase().indexOf(query.toLowerCase());
   if (idx < 0) {
