@@ -117,4 +117,34 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
   });
+  testWidgets('countdown delete in reduced motion has no pending frames', (
+    WidgetTester tester,
+  ) async {
+    final repo = CountdownRepository(db);
+    final nextYear = DateTime.now().year + 1;
+    await repo.createCountdown(title: 'Trip', targetDate: '$nextYear-06-01');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: true),
+            child: CountdownsScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.byTooltip('More options'));
+    await settle(tester);
+    await tester.tap(find.text('Delete'));
+    await settle(tester);
+    expect(find.text('Countdown deleted.'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    await tester.pumpWidget(Container());
+    await tester.pump(const Duration(seconds: 7));
+  });
 }

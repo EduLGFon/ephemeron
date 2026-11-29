@@ -415,4 +415,44 @@ void main() {
     await tester.pumpWidget(Container());
     await tester.pump();
   });
+  testWidgets(
+    'entity section in reduced motion settles without pending frames',
+    (WidgetTester tester) async {
+      final db = _db();
+      final repo = CountdownRepository(db);
+      await repo.createCountdown(
+        title: 'Linked trip',
+        targetDate: '2027-06-01',
+        linkedType: 'event',
+        linkedId: 'ev1',
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          child: const MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: true),
+              child: Scaffold(
+                body: EntityCountdownSection(
+                  linkedType: 'event',
+                  linkedId: 'ev1',
+                  initialTitle: 'Launch party',
+                  initialDate: null,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Linked trip'), findsOneWidget);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      await db.close();
+      await tester.pumpWidget(Container());
+      await tester.pump();
+    },
+  );
 }

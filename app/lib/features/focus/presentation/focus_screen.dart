@@ -26,6 +26,7 @@ import '../../../core/platform/system_launcher.dart';
 import '../../../core/time/device_date_format.dart';
 import '../../../core/time/time.dart';
 import '../../../core/ui/app_feedback.dart';
+import '../../../core/ui/app_motion.dart';
 
 import '../../../data/drift/app_database.dart';
 import '../../../domain/alarms/alarm_preset.dart';
@@ -109,18 +110,22 @@ class _FocusScreenState extends ConsumerState<FocusScreen> {
             onPressed: () => ref.invalidate(currentFocusSessionProvider),
           ),
         ),
-        data: (session) => session == null
-            ? _StartView(
-                paused: _paused,
-                onStarted: _onStarted,
-                onPausedCleared: () {
-                  if (_paused != null) setState(() => _paused = null);
-                },
-              )
-            : _RunningView(
-                session: session,
-                onPaused: (segment) => setState(() => _paused = segment),
-              ),
+        data: (session) => AppAnimatedSwitcher(
+          child: session == null
+              ? _StartView(
+                  key: const ValueKey<String>('focus-start'),
+                  paused: _paused,
+                  onStarted: _onStarted,
+                  onPausedCleared: () {
+                    if (_paused != null) setState(() => _paused = null);
+                  },
+                )
+              : _RunningView(
+                  key: ValueKey<String>('focus-running-${session.id}'),
+                  session: session,
+                  onPaused: (segment) => setState(() => _paused = segment),
+                ),
+        ),
       ),
     );
   }

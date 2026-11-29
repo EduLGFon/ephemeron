@@ -5,12 +5,13 @@ import 'package:ephemeron/core/theme/theme_tokens.dart';
 import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ui/app_motion.dart';
 import '../../../data/drift/app_database.dart';
 import '../application/countdowns_providers.dart';
 import 'countdown_editor_sheet.dart';
 import 'countdown_formatters.dart';
 
-class EntityCountdownSection extends ConsumerWidget {
+class EntityCountdownSection extends ConsumerStatefulWidget {
   const EntityCountdownSection({
     super.key,
     required this.linkedType,
@@ -24,22 +25,45 @@ class EntityCountdownSection extends ConsumerWidget {
   final String initialTitle;
   final DateTime? initialDate;
 
+  @override
+  ConsumerState<EntityCountdownSection> createState() =>
+      _EntityCountdownSectionState();
+}
+
+class _EntityCountdownSectionState
+    extends ConsumerState<EntityCountdownSection> {
+  bool _didEnter = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Mark after first frame so only the initial paint staggers.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _didEnter = true);
+    });
+  }
+
   void _openEditor(BuildContext context, {Countdown? countdown}) {
     showCountdownEditor(
       context,
       countdown: countdown,
-      linkedType: linkedType,
-      linkedId: linkedId,
-      initialTitle: initialTitle,
-      initialDate: initialDate,
+      linkedType: widget.linkedType,
+      linkedId: widget.linkedId,
+      initialTitle: widget.initialTitle,
+      initialDate: widget.initialDate,
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final items =
         ref
-            .watch(linkedCountdownsProvider((type: linkedType, id: linkedId)))
+            .watch(
+              linkedCountdownsProvider((
+                type: widget.linkedType,
+                id: widget.linkedId,
+              )),
+            )
             .value ??
         const <Countdown>[];
     final theme = Theme.of(context);
@@ -60,10 +84,13 @@ class EntityCountdownSection extends ConsumerWidget {
             ),
           ),
         ),
-        for (final countdown in items)
-          _LinkedCountdownTile(
-            countdown: countdown,
-            onTap: () => _openEditor(context, countdown: countdown),
+        for (var i = 0; i < items.length; i++)
+          _maybeEnter(
+            index: i,
+            child: _LinkedCountdownTile(
+              countdown: items[i],
+              onTap: () => _openEditor(context, countdown: items[i]),
+            ),
           ),
         if (items.isEmpty)
           Padding(
@@ -93,6 +120,11 @@ class EntityCountdownSection extends ConsumerWidget {
           ),
       ],
     );
+  }
+
+  Widget _maybeEnter({required int index, required Widget child}) {
+    if (_didEnter) return child;
+    return MotionEnter(index: index, child: child);
   }
 }
 

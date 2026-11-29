@@ -219,4 +219,19 @@ void main() {
       findsWidgets,
     );
   });
+  testWidgets('stopwatch face reduced motion has no pending animation frames', (
+    WidgetTester tester,
+  ) async {
+    final now = ValueNotifier<int>(5 * 60000);
+    addTearDown(now.dispose);
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: _face(now, _session(startUtc: 0)),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(FocusTimeFace), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
 }

@@ -3,7 +3,11 @@
 part of 'focus_screen.dart';
 
 class _RunningView extends ConsumerStatefulWidget {
-  const _RunningView({required this.session, required this.onPaused});
+  const _RunningView({
+    super.key,
+    required this.session,
+    required this.onPaused,
+  });
 
   final FocusSession session;
   final ValueChanged<PausedFocusSegment> onPaused;
@@ -196,28 +200,36 @@ class _RunningViewState extends ConsumerState<_RunningView>
           runSpacing: DsSpace.x8,
           children: [
             if (!isStopwatch)
-              AppButton(
-                label: strings.pause,
-                icon: Icons.pause,
-                variant: AppButtonVariant.secondary,
-                onPressed: () => _pause(context, ref),
+              PressableScale(
+                child: AppButton(
+                  label: strings.pause,
+                  icon: Icons.pause,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () => _pause(context, ref),
+                ),
               ),
-            AppButton(
-              label: strings.finish,
-              icon: Icons.stop,
-              onPressed: () => _finish(
-                context,
-                ref,
-                _elapsedMinutes(DateTime.now().toUtc().millisecondsSinceEpoch),
+            PressableScale(
+              child: AppButton(
+                label: strings.finish,
+                icon: Icons.stop,
+                onPressed: () => _finish(
+                  context,
+                  ref,
+                  _elapsedMinutes(
+                    DateTime.now().toUtc().millisecondsSinceEpoch,
+                  ),
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: DsSpace.x8),
-        AppButton(
-          label: strings.discard,
-          variant: AppButtonVariant.ghost,
-          onPressed: () => _discard(context, ref),
+        PressableScale(
+          child: AppButton(
+            label: strings.discard,
+            variant: AppButtonVariant.ghost,
+            onPressed: () => _discard(context, ref),
+          ),
         ),
       ],
     );
@@ -261,12 +273,14 @@ class _CompletionCard extends StatelessWidget {
                 const SizedBox(height: DsSpace.x4),
                 Text(strings.overtimeBody(elapsed, isBreak)),
                 const SizedBox(height: DsSpace.x12),
-                AppButton(
-                  label: isBreak
-                      ? strings.completeAndStartFocus
-                      : strings.completeAndStartBreak,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: () => onCompleteNext(elapsed),
+                PressableScale(
+                  child: AppButton(
+                    label: isBreak
+                        ? strings.completeAndStartFocus
+                        : strings.completeAndStartBreak,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () => onCompleteNext(elapsed),
+                  ),
                 ),
               ],
             ),

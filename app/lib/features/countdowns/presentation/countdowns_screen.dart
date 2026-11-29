@@ -1,5 +1,7 @@
 // Countdowns screen: grouped upcoming/passed/no-date grid, responsive cards,
 // editor, and delete with the standard six-second undo window.
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +11,7 @@ import '../../../core/design/components/app_states.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/time/device_date_format.dart';
 import '../../../core/ui/app_feedback.dart';
+import '../../../core/ui/app_motion.dart';
 
 import '../../../data/drift/app_database.dart';
 import '../../sync/application/pending_operations.dart';
@@ -92,7 +95,7 @@ class _DatedCountdown {
   final int days;
 }
 
-class _CountdownGrid extends StatelessWidget {
+class _CountdownGrid extends StatefulWidget {
   const _CountdownGrid({
     required this.countdowns,
     required this.strings,
@@ -104,7 +107,52 @@ class _CountdownGrid extends StatelessWidget {
   final ValueChanged<Countdown> onDelete;
 
   @override
+  State<_CountdownGrid> createState() => _CountdownGridState();
+}
+
+class _CountdownGridState extends State<_CountdownGrid> {
+  final Set<String> _fadingIds = <String>{};
+  final Set<String> _deletedIds = <String>{};
+
+  @override
+  void didUpdateWidget(covariant _CountdownGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Once the provider no longer includes a deleted id, forget it.
+    final live = widget.countdowns.map((c) => c.id).toSet();
+    _deletedIds.removeWhere((id) => !live.contains(id));
+    _fadingIds.removeWhere((id) => !live.contains(id));
+  }
+
+  void _handleDelete(Countdown countdown) {
+    if (_fadingIds.contains(countdown.id)) return;
+    setState(() => _fadingIds.add(countdown.id));
+    final duration = AppMotion.duration(context, DsMotion.normal);
+    if (duration == Duration.zero) {
+      _commitDelete(countdown);
+      return;
+    }
+    Timer(duration, () {
+      if (!mounted) return;
+      _commitDelete(countdown);
+    });
+  }
+
+  void _commitDelete(Countdown countdown) {
+    if (!mounted) return;
+    if (_deletedIds.contains(countdown.id)) return;
+    setState(() {
+      _fadingIds.remove(countdown.id);
+      _deletedIds.add(countdown.id);
+    });
+    widget.onDelete(countdown);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final countdowns = widget.countdowns
+        .where((c) => !_deletedIds.contains(c.id))
+        .toList(growable: false);
+    final strings = widget.strings;
     final today = DateTime.now();
     final dated = <_DatedCountdown>[];
     final undated = <Countdown>[];
@@ -182,12 +230,18 @@ class _CountdownGrid extends StatelessWidget {
       noDate: true,
       cellBuilder: (index) {
         final countdown = undated[index];
-        return CountdownCardCell(
-          key: ValueKey(countdown.id),
-          title: countdown.title,
-          strings: strings,
-          onTap: () => showCountdownEditor(context, countdown: countdown),
-          onAction: (action) => _onAction(context, action, countdown),
+        return _wrapCell(
+          countdown,
+          CountdownCardCell(
+            title: countdown.title,
+            strings: strings,
+            onTap: _fadingIds.contains(countdown.id)
+                ? null
+                : () => showCountdownEditor(context, countdown: countdown),
+            onAction: _fadingIds.contains(countdown.id)
+                ? null
+                : (action) => _onAction(context, action, countdown),
+          ),
         );
       },
     );
@@ -201,15 +255,41 @@ class _CountdownGrid extends StatelessWidget {
 
   Widget _datedCell(BuildContext context, _DatedCountdown item, bool passed) {
     final countdown = item.countdown;
-    return CountdownCardCell(
-      key: ValueKey(countdown.id),
-      title: countdown.title,
-      strings: strings,
-      days: passed ? item.days.abs() : item.days,
-      dateLabel: _dateLabel(context, item, passed: passed),
-      yearly: countdown.yearlyRepeat,
-      onTap: () => showCountdownEditor(context, countdown: countdown),
-      onAction: (action) => _onAction(context, action, countdown),
+    final strings = widget.strings;
+    final fading = _fadingIds.contains(countdown.id);
+    return _wrapCell(
+      countdown,
+      CountdownCardCell(
+        title: countdown.title,
+        strings: strings,
+        days: passed ? item.days.abs() : item.days,
+        dateLabel: _dateLabel(context, item, passed: passed),
+        yearly: countdown.yearlyRepeat,
+        onTap: fading
+            ? null
+            : () => showCountdownEditor(context, countdown: countdown),
+        onAction: fading
+            ? null
+            : (action) => _onAction(context, action, countdown),
+      ),
+    );
+  }
+
+  Widget _wrapCell(Countdown countdown, Widget child) {
+    final fading = _fadingIds.contains(countdown.id);
+    final duration = AppMotion.duration(context, DsMotion.normal);
+    final body = AnimatedOpacity(
+      opacity: fading ? 0 : 1,
+      duration: duration,
+      curve: DsMotion.decelerate,
+      child: IgnorePointer(ignoring: fading, child: child),
+    );
+    return KeyedSubtree(
+      key: ValueKey<String>('countdown-cell-${countdown.id}'),
+      child: AppAnimatedSwitcher(
+        duration: DsMotion.normal,
+        child: KeyedSubtree(key: ValueKey<String>(countdown.id), child: body),
+      ),
     );
   }
 
@@ -219,6 +299,7 @@ class _CountdownGrid extends StatelessWidget {
     required bool passed,
   }) {
     final countdown = item.countdown;
+    final strings = widget.strings;
     final parts = <String>[];
     if (passed) parts.add(countdownRelativeLabel(item.days));
     if (countdown.yearlyRepeat && countdown.showAge) {
@@ -242,7 +323,7 @@ class _CountdownGrid extends StatelessWidget {
       case CountdownAction.edit:
         showCountdownEditor(context, countdown: countdown);
       case CountdownAction.delete:
-        onDelete(countdown);
+        _handleDelete(countdown);
     }
   }
 }
