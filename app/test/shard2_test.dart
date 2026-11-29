@@ -46,6 +46,7 @@ import 'cases/stream_slipped_school_case.dart' as stream_slipped_school;
 import 'cases/stream_slipped_sheet_case.dart' as stream_slipped_sheet;
 import 'cases/stream_slipped_trail_case.dart' as stream_slipped_trail;
 import 'cases/stream_slipped_trail_host_case.dart' as stream_slipped_trail_host;
+import 'cases/stream_slipped_triage_case.dart' as stream_slipped_triage;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -73,6 +74,7 @@ const _allCases = <String>{
   'calendar_week_nav_case.dart',
   'countdown_link_case.dart',
   'countdowns_screen_case.dart',
+  'day_plan_case.dart',
   'db_case.dart',
   'design_components_case.dart',
   'design_data_components_case.dart',
@@ -85,6 +87,7 @@ const _allCases = <String>{
   'event_source_case.dart',
   'fab_wheel_picker_case.dart',
   'focus_breaks_metrics_case.dart',
+  'focus_goal_case.dart',
   'focus_overtime_case.dart',
   'focus_screen_case.dart',
   'focus_stopwatch_case.dart',
@@ -117,6 +120,7 @@ const _allCases = <String>{
   'migration_v4_v5_case.dart',
   'migration_v7_v11_regression_case.dart',
   'month_view_case.dart',
+  'note_attachments_case.dart',
   'note_editor_case.dart',
   'note_repository_case.dart',
   'notes_screen_grid_case.dart',
@@ -125,10 +129,12 @@ const _allCases = <String>{
   'onboarding_screen_case.dart',
   'parser_case.dart',
   'picker_memory_case.dart',
+  'pwa_manifest_case.dart',
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
   'recurrence_case.dart',
   'search_case.dart',
+  'search_operators_case.dart',
   'session_restore_case.dart',
   'settings_case.dart',
   'settings_screen_case.dart',
@@ -230,6 +236,7 @@ const _allCases = <String>{
   'task_action_sheet_case.dart',
   'task_editor_case.dart',
   'task_editor_extra_case.dart',
+  'task_inbox_duplicate_case.dart',
   'task_repository_crud_case.dart',
   'task_repository_lifecycle_case.dart',
   'task_repository_lists_case.dart',
@@ -258,6 +265,7 @@ const _allCases = <String>{
   'ux_wellness_case.dart',
   'week_calendar_case.dart',
   'week_widget_options_case.dart',
+  'weekly_review_case.dart',
   'wellness_ui_case.dart',
   'wheel_picker_case.dart',
   'widget_case.dart',
@@ -316,6 +324,7 @@ void main() {
   group('stream_slipped_sheet', stream_slipped_sheet.main);
   group('stream_slipped_trail', stream_slipped_trail.main);
   group('stream_slipped_trail_host', stream_slipped_trail_host.main);
+  group('stream_slipped_triage', stream_slipped_triage.main);
 }
 
 Set<String> _caseFilesOnDisk() {

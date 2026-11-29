@@ -34,6 +34,7 @@ import 'cases/calendar_ux_source_case.dart' as calendar_ux_source;
 import 'cases/calendar_week_nav_case.dart' as calendar_week_nav;
 import 'cases/countdown_link_case.dart' as countdown_link;
 import 'cases/countdowns_screen_case.dart' as countdowns_screen;
+import 'cases/day_plan_case.dart' as day_plan;
 import 'cases/db_case.dart' as db;
 import 'cases/design_components_case.dart' as design_components;
 import 'cases/design_data_components_case.dart' as design_data_components;
@@ -46,6 +47,7 @@ import 'cases/event_scope_case.dart' as event_scope;
 import 'cases/event_source_case.dart' as event_source;
 import 'cases/fab_wheel_picker_case.dart' as fab_wheel_picker;
 import 'cases/focus_breaks_metrics_case.dart' as focus_breaks_metrics;
+import 'cases/focus_goal_case.dart' as focus_goal;
 import 'cases/focus_overtime_case.dart' as focus_overtime;
 import 'cases/focus_screen_case.dart' as focus_screen;
 import 'cases/focus_stopwatch_case.dart' as focus_stopwatch;
@@ -71,9 +73,6 @@ import 'cases/markdown_editing_controller_case.dart'
     as markdown_editing_controller;
 import 'cases/matrix_case.dart' as matrix;
 import 'cases/matrix_layout_case.dart' as matrix_layout;
-import 'cases/matrix_planned_case.dart' as matrix_planned;
-import 'cases/microsoft_auth_case.dart' as microsoft_auth;
-import 'cases/microsoft_graph_case.dart' as microsoft_graph;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -101,6 +100,7 @@ const _allCases = <String>{
   'calendar_week_nav_case.dart',
   'countdown_link_case.dart',
   'countdowns_screen_case.dart',
+  'day_plan_case.dart',
   'db_case.dart',
   'design_components_case.dart',
   'design_data_components_case.dart',
@@ -113,6 +113,7 @@ const _allCases = <String>{
   'event_source_case.dart',
   'fab_wheel_picker_case.dart',
   'focus_breaks_metrics_case.dart',
+  'focus_goal_case.dart',
   'focus_overtime_case.dart',
   'focus_screen_case.dart',
   'focus_stopwatch_case.dart',
@@ -145,6 +146,7 @@ const _allCases = <String>{
   'migration_v4_v5_case.dart',
   'migration_v7_v11_regression_case.dart',
   'month_view_case.dart',
+  'note_attachments_case.dart',
   'note_editor_case.dart',
   'note_repository_case.dart',
   'notes_screen_grid_case.dart',
@@ -153,10 +155,12 @@ const _allCases = <String>{
   'onboarding_screen_case.dart',
   'parser_case.dart',
   'picker_memory_case.dart',
+  'pwa_manifest_case.dart',
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
   'recurrence_case.dart',
   'search_case.dart',
+  'search_operators_case.dart',
   'session_restore_case.dart',
   'settings_case.dart',
   'settings_screen_case.dart',
@@ -258,6 +262,7 @@ const _allCases = <String>{
   'task_action_sheet_case.dart',
   'task_editor_case.dart',
   'task_editor_extra_case.dart',
+  'task_inbox_duplicate_case.dart',
   'task_repository_crud_case.dart',
   'task_repository_lifecycle_case.dart',
   'task_repository_lists_case.dart',
@@ -286,6 +291,7 @@ const _allCases = <String>{
   'ux_wellness_case.dart',
   'week_calendar_case.dart',
   'week_widget_options_case.dart',
+  'weekly_review_case.dart',
   'wellness_ui_case.dart',
   'wheel_picker_case.dart',
   'widget_case.dart',
@@ -331,6 +337,7 @@ void main() {
   group('calendar_week_nav', calendar_week_nav.main);
   group('countdown_link', countdown_link.main);
   group('countdowns_screen', countdowns_screen.main);
+  group('day_plan', day_plan.main);
   group('db', db.main);
   group('design_components', design_components.main);
   group('design_data_components', design_data_components.main);
@@ -343,6 +350,7 @@ void main() {
   group('event_source', event_source.main);
   group('fab_wheel_picker', fab_wheel_picker.main);
   group('focus_breaks_metrics', focus_breaks_metrics.main);
+  group('focus_goal', focus_goal.main);
   group('focus_overtime', focus_overtime.main);
   group('focus_screen', focus_screen.main);
   group('focus_stopwatch', focus_stopwatch.main);
@@ -367,9 +375,6 @@ void main() {
   group('markdown_editing_controller', markdown_editing_controller.main);
   group('matrix', matrix.main);
   group('matrix_layout', matrix_layout.main);
-  group('matrix_planned', matrix_planned.main);
-  group('microsoft_auth', microsoft_auth.main);
-  group('microsoft_graph', microsoft_graph.main);
 }
 
 Set<String> _caseFilesOnDisk() {

@@ -7,12 +7,16 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/matrix_planned_case.dart' as matrix_planned;
+import 'cases/microsoft_auth_case.dart' as microsoft_auth;
+import 'cases/microsoft_graph_case.dart' as microsoft_graph;
 import 'cases/microsoft_sync_engine_case.dart' as microsoft_sync_engine;
 import 'cases/migration_replay_v11_v14_case.dart' as migration_replay_v11_v14;
 import 'cases/migration_v4_v5_case.dart' as migration_v4_v5;
 import 'cases/migration_v7_v11_regression_case.dart'
     as migration_v7_v11_regression;
 import 'cases/month_view_case.dart' as month_view;
+import 'cases/note_attachments_case.dart' as note_attachments;
 import 'cases/note_editor_case.dart' as note_editor;
 import 'cases/note_repository_case.dart' as note_repository;
 import 'cases/notes_screen_grid_case.dart' as notes_screen_grid;
@@ -21,10 +25,12 @@ import 'cases/onboarding_case.dart' as onboarding;
 import 'cases/onboarding_screen_case.dart' as onboarding_screen;
 import 'cases/parser_case.dart' as parser;
 import 'cases/picker_memory_case.dart' as picker_memory;
+import 'cases/pwa_manifest_case.dart' as pwa_manifest;
 import 'cases/quick_add_case.dart' as quick_add;
 import 'cases/quick_add_sheet_case.dart' as quick_add_sheet;
 import 'cases/recurrence_case.dart' as recurrence;
 import 'cases/search_case.dart' as search;
+import 'cases/search_operators_case.dart' as search_operators;
 import 'cases/session_restore_case.dart' as session_restore;
 import 'cases/settings_case.dart' as settings;
 import 'cases/settings_screen_case.dart' as settings_screen;
@@ -85,6 +91,7 @@ const _allCases = <String>{
   'calendar_week_nav_case.dart',
   'countdown_link_case.dart',
   'countdowns_screen_case.dart',
+  'day_plan_case.dart',
   'db_case.dart',
   'design_components_case.dart',
   'design_data_components_case.dart',
@@ -97,6 +104,7 @@ const _allCases = <String>{
   'event_source_case.dart',
   'fab_wheel_picker_case.dart',
   'focus_breaks_metrics_case.dart',
+  'focus_goal_case.dart',
   'focus_overtime_case.dart',
   'focus_screen_case.dart',
   'focus_stopwatch_case.dart',
@@ -129,6 +137,7 @@ const _allCases = <String>{
   'migration_v4_v5_case.dart',
   'migration_v7_v11_regression_case.dart',
   'month_view_case.dart',
+  'note_attachments_case.dart',
   'note_editor_case.dart',
   'note_repository_case.dart',
   'notes_screen_grid_case.dart',
@@ -137,10 +146,12 @@ const _allCases = <String>{
   'onboarding_screen_case.dart',
   'parser_case.dart',
   'picker_memory_case.dart',
+  'pwa_manifest_case.dart',
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
   'recurrence_case.dart',
   'search_case.dart',
+  'search_operators_case.dart',
   'session_restore_case.dart',
   'settings_case.dart',
   'settings_screen_case.dart',
@@ -242,6 +253,7 @@ const _allCases = <String>{
   'task_action_sheet_case.dart',
   'task_editor_case.dart',
   'task_editor_extra_case.dart',
+  'task_inbox_duplicate_case.dart',
   'task_repository_crud_case.dart',
   'task_repository_lifecycle_case.dart',
   'task_repository_lists_case.dart',
@@ -270,6 +282,7 @@ const _allCases = <String>{
   'ux_wellness_case.dart',
   'week_calendar_case.dart',
   'week_widget_options_case.dart',
+  'weekly_review_case.dart',
   'wellness_ui_case.dart',
   'wheel_picker_case.dart',
   'widget_case.dart',
@@ -290,11 +303,15 @@ void main() {
     );
   });
 
+  group('matrix_planned', matrix_planned.main);
+  group('microsoft_auth', microsoft_auth.main);
+  group('microsoft_graph', microsoft_graph.main);
   group('microsoft_sync_engine', microsoft_sync_engine.main);
   group('migration_replay_v11_v14', migration_replay_v11_v14.main);
   group('migration_v4_v5', migration_v4_v5.main);
   group('migration_v7_v11_regression', migration_v7_v11_regression.main);
   group('month_view', month_view.main);
+  group('note_attachments', note_attachments.main);
   group('note_editor', note_editor.main);
   group('note_repository', note_repository.main);
   group('notes_screen_grid', notes_screen_grid.main);
@@ -303,10 +320,12 @@ void main() {
   group('onboarding_screen', onboarding_screen.main);
   group('parser', parser.main);
   group('picker_memory', picker_memory.main);
+  group('pwa_manifest', pwa_manifest.main);
   group('quick_add', quick_add.main);
   group('quick_add_sheet', quick_add_sheet.main);
   group('recurrence', recurrence.main);
   group('search', search.main);
+  group('search_operators', search_operators.main);
   group('session_restore', session_restore.main);
   group('settings', settings.main);
   group('settings_screen', settings_screen.main);
