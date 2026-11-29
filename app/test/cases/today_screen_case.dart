@@ -219,6 +219,14 @@ void main() {
     expect(find.text('Add something'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
 
+    final clearHeroText = find.text('Nothing scheduled right now');
+    expect(clearHeroText, findsOneWidget);
+    final heroCenter = tester.getCenter(
+      find.byKey(const ValueKey<String>('today-hero')),
+    );
+    final textCenter = tester.getCenter(clearHeroText);
+    expect((textCenter.dx - heroCenter.dx).abs(), lessThanOrEqualTo(1.0));
+
     await _unmount(tester);
   });
 
