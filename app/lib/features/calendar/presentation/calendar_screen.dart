@@ -17,7 +17,6 @@ import '../../../app/session/session_restore.dart';
 import '../../../core/design/components/app_page.dart';
 import '../../../core/design/components/app_states.dart';
 import '../../../core/design/layout.dart';
-import '../../../core/ui/app_motion.dart';
 import '../../settings/application/settings_providers.dart';
 import '../../tasks/application/tasks_providers.dart';
 import '../application/calendar_cache_coordinator.dart';
@@ -139,12 +138,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 _scheduleRebuild();
               },
             )
-          : AppAnimatedSwitcher(
-              child: KeyedSubtree(
-                key: ValueKey('calendar-view-${window.view.name}'),
-                child: _viewFor(window),
-              ),
-            ),
+          : _viewFor(window),
     );
   }
 

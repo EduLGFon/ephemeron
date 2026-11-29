@@ -414,7 +414,8 @@ void main() {
     notifier.setView(CalendarViewKind.month);
     await tester.pump();
     notifier.setView(CalendarViewKind.agenda);
-    await settle(tester);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), null);
     expect(find.text('Standup'), findsOneWidget);
     await _tearDown(tester);
