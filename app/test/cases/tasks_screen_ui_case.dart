@@ -6,6 +6,7 @@ import 'package:ephemeron/core/design/components/app_chips.dart';
 import 'package:ephemeron/core/design/components/visuals.dart';
 import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/time/time.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/tasks/presentation/task_lists_screen.dart';
@@ -35,7 +36,11 @@ GoRouter _router({String initialLocation = '/tasks'}) {
   );
 }
 
-Widget _app(GoRouter router, {double textScale = 1}) {
+Widget _app(
+  GoRouter router, {
+  double textScale = 1,
+  bool disableAnimations = false,
+}) {
   return MaterialApp.router(
     routerConfig: router,
     theme: EphemeronTheme.build(
@@ -43,8 +48,10 @@ Widget _app(GoRouter router, {double textScale = 1}) {
       platformBrightness: Brightness.light,
     ),
     builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context)
-          .copyWith(textScaler: TextScaler.linear(textScale)),
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(textScale),
+        disableAnimations: disableAnimations,
+      ),
       child: child ?? const SizedBox.shrink(),
     ),
   );
@@ -54,12 +61,17 @@ Future<GoRouter> _pumpTasks(
   WidgetTester tester,
   AppDatabase db, {
   double textScale = 1,
+  bool disableAnimations = false,
 }) async {
   final router = _router();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [appDatabaseProvider.overrideWithValue(db)],
-      child: _app(router, textScale: textScale),
+      child: _app(
+        router,
+        textScale: textScale,
+        disableAnimations: disableAnimations,
+      ),
     ),
   );
   await tester.pump();
@@ -282,6 +294,99 @@ void main() {
     } finally {
       await _dispose(tester, db);
     }
+  });
+
+  testWidgets('completion settles without a leftover transition', (
+    WidgetTester tester,
+  ) async {
+    try {
+      final repo = TaskRepository(db);
+      await repo.createTask(title: 'Settle me');
+      await _pumpTasks(tester, db);
+
+      final check = find.byType(AppCheckmark);
+      expect(check, findsOneWidget);
+      expect(tester.widget<AppCheckmark>(check).checked, isFalse);
+
+      await tester.tap(check);
+      await settle(tester);
+
+      // The completed row leaves the open list and no implicit layout or
+      // fade animation is left running behind it.
+      expect(find.text('Settle me'), findsNothing);
+      expect(find.text('Completed "Settle me"'), findsOneWidget);
+      expect(find.byType(AppCheckmark), findsNothing);
+      expect(find.byType(AnimatedSize), findsNothing);
+      expect(find.byType(AnimatedContainer), findsNothing);
+    } finally {
+      await _dispose(tester, db);
+    }
+  });
+
+  testWidgets('completed rows keep their checkbox semantics', (
+    WidgetTester tester,
+  ) async {
+    try {
+      final repo = TaskRepository(db);
+      final id = await repo.createTask(title: 'Done row');
+      await repo.completeTask(id);
+      await _pumpTasks(tester, db);
+      await tester.tap(find.byKey(const ValueKey('task-filter-completed')));
+      await _settle(tester);
+
+      expect(find.byType(AppCheckmark), findsOneWidget);
+      final checkbox = find.descendant(
+        of: find.byKey(ValueKey<String>('task-$id')),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Semantics && widget.properties.checked == true,
+        ),
+      );
+      expect(checkbox, findsWidgets);
+    } finally {
+      await _dispose(tester, db);
+    }
+  });
+
+  testWidgets('keyed rows leave the list and undo restores them', (
+    WidgetTester tester,
+  ) async {
+    try {
+      final repo = TaskRepository(db);
+      final id = await repo.createTask(title: 'Vanishing row');
+      await _pumpTasks(tester, db);
+
+      final row = find.byKey(ValueKey<String>('task-$id'));
+      expect(row, findsOneWidget);
+      expect(find.byType(AppAnimatedSwitcher), findsWidgets);
+
+      await tester.tap(find.byType(AppCheckmark));
+      await settle(tester);
+      expect(row, findsNothing);
+
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect(row, findsOneWidget);
+      expect((await db.select(db.tasks).get()).single.completedAt, isNull);
+    } finally {
+      await _dispose(tester, db);
+    }
+  });
+
+  testWidgets('reduced motion renders MotionEnter at its end state', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(disableAnimations: true),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: MotionEnter(index: 9, child: Text('instant')),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('instant'), findsOneWidget);
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1.0);
   });
 
   testWidgets('swiping right completes a task', (WidgetTester tester) async {

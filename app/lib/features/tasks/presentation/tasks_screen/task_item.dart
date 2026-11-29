@@ -58,16 +58,29 @@ class _TaskItem extends ConsumerWidget with _TaskRowActions {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onLongPress: () => _showActionSheet(context, ref),
-        child: AppTaskRow(
-          title: task.title,
-          subtitle: _rowSubtitle(context, strings),
-          listColor: list == null ? null : taskListColor(list!),
-          priority: task.priority == 0 ? 0 : 5 - task.priority,
-          completed: completed,
-          overdue: overdue || displayOverdue,
-          onTap: isMicrosoft ? null : () => showTaskEditor(context, task: task),
-          onToggle: isMicrosoft ? null : () => _toggleComplete(context, ref),
-          trailing: _trailing(strings, scheme),
+        // Completion crossfades the row state without touching the
+        // repository flow. AppTaskRow owns the checkmark and its semantics,
+        // so both states stay available until the 120 ms switch settles.
+        child: RepaintBoundary(
+          child: AppAnimatedSwitcher(
+            duration: DsMotion.fast,
+            child: AppTaskRow(
+              key: ValueKey('task-content-${task.id}-$completed'),
+              title: task.title,
+              subtitle: _rowSubtitle(context, strings),
+              listColor: list == null ? null : taskListColor(list!),
+              priority: task.priority == 0 ? 0 : 5 - task.priority,
+              completed: completed,
+              overdue: overdue || displayOverdue,
+              onTap: isMicrosoft
+                  ? null
+                  : () => showTaskEditor(context, task: task),
+              onToggle: isMicrosoft
+                  ? null
+                  : () => _toggleComplete(context, ref),
+              trailing: _trailing(strings, scheme),
+            ),
+          ),
         ),
       ),
     );

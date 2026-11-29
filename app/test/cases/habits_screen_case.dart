@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:ephemeron/core/db/db_provider.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/countdown_repository.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
@@ -611,6 +612,124 @@ void main() {
     expect(find.text('1 selected'), findsNothing);
     // Unmount inside the test body so Drift's stream-close timer fires
     // before the pending-timer check.
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('logging feedback animates transform and opacity only', (
+    WidgetTester tester,
+  ) async {
+    final repo = HabitRepository(db);
+    final id = await repo.createHabit(
+      name: 'Water',
+      startDate: '2026-01-01',
+      goalAmount: 3,
+      increment: 1,
+    );
+    final today = habitDateKey(DateTime.now());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: HabitsScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final row = find.byKey(ValueKey<String>(id));
+    expect(
+      find.descendant(of: row, matching: find.byType(AnimatedOpacity)),
+      findsWidgets,
+    );
+    expect(
+      find.descendant(of: row, matching: find.byType(AnimatedScale)),
+      findsWidgets,
+    );
+    expect(
+      find.descendant(of: row, matching: find.byType(AnimatedContainer)),
+      findsNothing,
+    );
+
+    // One tap still advances a step; long press still marks fully done.
+    await tester.tap(find.text('Water'));
+    await tester.pump();
+    await tester.pump();
+    expect((await repo.logFor(id, today))?.amount, 1);
+    expect((await repo.logFor(id, today))?.done, isFalse);
+
+    await tester.longPress(find.text('Water'));
+    await tester.pump();
+    await tester.pump();
+    expect((await repo.logFor(id, today))?.done, isTrue);
+    expect(_habitRowDone(tester, 'Water'), isTrue);
+
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('first-paint entrance does not repeat on a day rebuild', (
+    WidgetTester tester,
+  ) async {
+    final repo = HabitRepository(db);
+    await repo.createHabit(name: 'Read', startDate: '2026-01-01');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: HabitsScreen()),
+      ),
+    );
+    await tester.pump();
+    await settle(tester);
+
+    expect(find.byType(MotionEnter), findsWidgets);
+    final chips = find.byWidgetPredicate(
+      (widget) => widget is HabitDayChip && !widget.selected,
+    );
+    expect(chips, findsWidgets);
+    await tester.tap(chips.first);
+    await settle(tester);
+    expect(find.byType(MotionEnter), findsNothing);
+
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('reduced motion collapses habit feedback immediately', (
+    WidgetTester tester,
+  ) async {
+    final repo = HabitRepository(db);
+    final id = await repo.createHabit(
+      name: 'Walk',
+      startDate: '2026-01-01',
+      goalAmount: 5,
+    );
+    final today = habitDateKey(DateTime.now());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: const HabitsScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.text('Walk'));
+    await tester.pump();
+    expect((await repo.logFor(id, today))?.amount, 1);
+    final halo = find.descendant(
+      of: find.byKey(ValueKey<String>(id)),
+      matching: find.byType(AnimatedOpacity),
+    );
+    expect(tester.widget<AnimatedOpacity>(halo.first).duration, Duration.zero);
+
     await tester.pumpWidget(Container());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));

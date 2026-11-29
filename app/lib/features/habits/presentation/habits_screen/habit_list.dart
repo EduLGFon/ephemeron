@@ -18,7 +18,7 @@ class _HabitEntry extends _HabitListEntry {
   final Habit habit;
 }
 
-class _HabitList extends StatelessWidget {
+class _HabitList extends StatefulWidget {
   const _HabitList({
     required this.habits,
     required this.sections,
@@ -38,14 +38,29 @@ class _HabitList extends StatelessWidget {
   final void Function(String id) onStartSelection;
 
   @override
+  State<_HabitList> createState() => _HabitListState();
+}
+
+class _HabitListState extends State<_HabitList> {
+  final Set<String> _entered = <String>{};
+
+  Widget _enter(int index, String id, Widget child) {
+    // Only the first paint of a row or section is staggered. Logging,
+    // selection and scroll rebuilds reuse the plain child.
+    return _entered.add(id) ? MotionEnter(index: index, child: child) : child;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final grouped = <String?, List<Habit>>{};
-    for (final habit in habits) {
+    for (final habit in widget.habits) {
       grouped.putIfAbsent(habit.sectionId, () => []).add(habit);
     }
-    final knownSections = {for (final section in sections) section.id};
+    final knownSections = {for (final section in widget.sections) section.id};
     final orderedIds = [
-      ...sections.map((section) => section.id).where(grouped.containsKey),
+      ...widget.sections
+          .map((section) => section.id)
+          .where(grouped.containsKey),
       ...grouped.keys.where((id) => id != null && !knownSections.contains(id)),
     ];
     final hasNamedSections = orderedIds.isNotEmpty;
@@ -54,7 +69,7 @@ class _HabitList extends StatelessWidget {
       if (hasNamedSections) {
         entries.add(
           _SectionEntry(
-            name: id == null ? strings.noSection : _sectionName(id),
+            name: id == null ? widget.strings.noSection : _sectionName(id),
             count: rows.length,
           ),
         );
@@ -76,19 +91,28 @@ class _HabitList extends StatelessWidget {
         final entry = entries[index];
         switch (entry) {
           case _SectionEntry():
-            return Padding(
-              padding: const EdgeInsets.only(top: DsSpace.x8),
-              child: SectionTitle(title: entry.name, count: entry.count),
+            return _enter(
+              index,
+              'section-${entry.name}',
+              Padding(
+                padding: const EdgeInsets.only(top: DsSpace.x8),
+                child: SectionTitle(title: entry.name, count: entry.count),
+              ),
             );
           case _HabitEntry():
-            return _HabitTile(
-              key: ValueKey(entry.habit.id),
-              habit: entry.habit,
-              selecting: selecting,
-              selected: selectedIds.contains(entry.habit.id),
-              strings: strings,
-              onToggleSelection: () => onToggleSelection(entry.habit.id),
-              onStartSelection: () => onStartSelection(entry.habit.id),
+            return _enter(
+              index,
+              entry.habit.id,
+              _HabitTile(
+                key: ValueKey(entry.habit.id),
+                habit: entry.habit,
+                selecting: widget.selecting,
+                selected: widget.selectedIds.contains(entry.habit.id),
+                strings: widget.strings,
+                onToggleSelection: () =>
+                    widget.onToggleSelection(entry.habit.id),
+                onStartSelection: () => widget.onStartSelection(entry.habit.id),
+              ),
             );
         }
       },
@@ -96,9 +120,9 @@ class _HabitList extends StatelessWidget {
   }
 
   String _sectionName(String id) {
-    for (final section in sections) {
+    for (final section in widget.sections) {
       if (section.id == id) return section.name;
     }
-    return strings.noSection;
+    return widget.strings.noSection;
   }
 }

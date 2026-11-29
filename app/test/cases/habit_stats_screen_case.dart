@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:drift/native.dart';
 import 'package:ephemeron/core/db/db_provider.dart';
+import 'package:ephemeron/core/design/components/visuals.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/habit_repository.dart';
 import 'package:ephemeron/domain/habits/date_key.dart';
 import 'package:ephemeron/features/habits/application/habits_providers.dart';
+import 'package:ephemeron/features/habits/presentation/habit_heatmap_screen.dart';
 import 'package:ephemeron/features/habits/presentation/habits_stats_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -207,6 +210,83 @@ void main() {
 
     expect(find.text('Could not update this day. Try again.'), findsOneWidget);
     expect(find.textContaining('Could not update:'), findsNothing);
+
+    await db.close();
+    await tester.pumpWidget(Container());
+    await tester.pump();
+  });
+
+  testWidgets('heatmap entrance is staggered once and repaint-isolated', (
+    WidgetTester tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final repo = HabitRepository(db);
+    final today = habitDateKey(DateTime.now());
+    final id = await repo.createHabit(
+      name: 'Read',
+      startDate: today,
+      goalAmount: 5,
+    );
+    await repo.addAmount(id, today, 5);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: HabitHeatmapScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byType(AppHeatmap), findsOneWidget);
+    expect(find.byType(MotionEnter), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.byType(AppHeatmap),
+        matching: find.byType(RepaintBoundary),
+      ),
+      findsWidgets,
+    );
+    expect(find.byType(AnimatedContainer), findsNothing);
+
+    await db.close();
+    await tester.pumpWidget(Container());
+    await tester.pump();
+  });
+
+  testWidgets('heatmap entrance is instant under reduced motion', (
+    WidgetTester tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final repo = HabitRepository(db);
+    final today = habitDateKey(DateTime.now());
+    await repo.createHabit(name: 'Read', startDate: today);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: const HabitHeatmapScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final enter = find.byType(MotionEnter);
+    expect(enter, findsOneWidget);
+    expect(
+      tester
+          .widget<Opacity>(
+            find.descendant(of: enter, matching: find.byType(Opacity)),
+          )
+          .opacity,
+      1.0,
+    );
 
     await db.close();
     await tester.pumpWidget(Container());

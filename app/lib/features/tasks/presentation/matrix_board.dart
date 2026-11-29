@@ -13,6 +13,7 @@ import '../../../core/design/components/app_surface.dart';
 import '../../../core/design/components/app_wheel.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
+import '../../../core/ui/app_motion.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../domain/tasks/eisenhower.dart';
 import '../application/tasks_providers.dart';
@@ -148,35 +149,52 @@ class _MatrixSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    Widget card = AnimatedContainer(
-      duration: DsMotion.fast,
-      curve: DsMotion.standard,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(DsRadius.r16),
-        border: Border.all(
-          color: hovering ? scheme.primary : Colors.transparent,
-          width: 2,
+    final duration = AppMotion.duration(context, DsMotion.fast);
+    // The hover ring is an overlay: opacity and scale change on drag-over,
+    // while the card's layout stays identical. PressableScale observes the
+    // press with a Listener, so the rows keep their own taps and long presses.
+    Widget surface = Stack(
+      children: [
+        AppSurface(
+          tonal: true,
+          padding: const EdgeInsets.fromLTRB(
+            DsSpace.x12,
+            DsSpace.x8,
+            DsSpace.x12,
+            DsSpace.x8,
+          ),
+          child: child,
         ),
-      ),
-      child: AppSurface(
-        tonal: true,
-        padding: const EdgeInsets.fromLTRB(
-          DsSpace.x12,
-          DsSpace.x8,
-          DsSpace.x12,
-          DsSpace.x8,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: hovering ? 1 : 0,
+              duration: duration,
+              curve: DsMotion.standard,
+              child: AnimatedScale(
+                scale: hovering ? 1 : 0.97,
+                duration: duration,
+                curve: DsMotion.standard,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(DsRadius.r16),
+                    border: Border.all(color: scheme.primary, width: 2),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
-        child: child,
-      ),
+      ],
     );
-    // Height caps sit outside the implicit animation: tweening a constraints
-    // range from unbounded to bounded would leave the inner list unconstrained
-    // for a frame when the tray becomes populated.
+    surface = RepaintBoundary(child: PressableScale(child: surface));
+    // Height caps sit outside the animated surface so the inner list stays
+    // constrained for every frame when the tray becomes populated.
     final constraints = this.constraints;
     if (constraints != null) {
-      card = ConstrainedBox(constraints: constraints, child: card);
+      surface = ConstrainedBox(constraints: constraints, child: surface);
     }
-    return card;
+    return surface;
   }
 }
 

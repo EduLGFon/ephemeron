@@ -37,7 +37,7 @@ List<Task> _visibleTasks({
   return visible;
 }
 
-class _TasksList extends StatelessWidget {
+class _TasksList extends StatefulWidget {
   const _TasksList({
     required this.tasks,
     required this.overdueIds,
@@ -51,11 +51,21 @@ class _TasksList extends StatelessWidget {
   final VoidCallback? onRescheduleAll;
 
   @override
+  State<_TasksList> createState() => _TasksListState();
+}
+
+class _TasksListState extends State<_TasksList> {
+  // Rows keep their entrance only on their first paint. Rebuilds from
+  // completion, filtering or scrolling reuse the plain row so a single
+  // change never restaggers the list.
+  final Set<String> _entered = <String>{};
+
+  @override
   Widget build(BuildContext context) {
     final overdue = <Task>[];
     final rest = <Task>[];
-    for (final task in tasks) {
-      (overdueIds.contains(task.id) ? overdue : rest).add(task);
+    for (final task in widget.tasks) {
+      (widget.overdueIds.contains(task.id) ? overdue : rest).add(task);
     }
     final ordered = [...overdue, ...rest];
     final hasHeader = overdue.isNotEmpty;
@@ -67,18 +77,30 @@ class _TasksList extends StatelessWidget {
           if (hasHeader && index == 0) {
             return _OverdueHeader(
               count: overdue.length,
-              onRescheduleAll: onRescheduleAll,
+              onRescheduleAll: widget.onRescheduleAll,
             );
           }
-          final task = ordered[index - (hasHeader ? 1 : 0)];
-          return _TaskItem(
-            key: ValueKey('task-${task.id}'),
-            task: task,
-            list: task.listId == null ? null : listsById[task.listId],
-            overdue: overdueIds.contains(task.id),
-          );
+          final rowIndex = index - (hasHeader ? 1 : 0);
+          return _row(context, ordered[rowIndex], rowIndex);
         },
       ),
+    );
+  }
+
+  Widget _row(BuildContext context, Task task, int index) {
+    // Key the switcher itself by id: a filter change replaces the row in a
+    // single frame instead of crossfading two tasks in the same slot.
+    Widget content = _TaskItem(
+      task: task,
+      list: task.listId == null ? null : widget.listsById[task.listId],
+      overdue: widget.overdueIds.contains(task.id),
+    );
+    if (_entered.add(task.id)) {
+      content = MotionEnter(index: index, child: content);
+    }
+    return AppAnimatedSwitcher(
+      key: ValueKey('task-${task.id}'),
+      child: content,
     );
   }
 }
