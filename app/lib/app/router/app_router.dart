@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/design/components/app_headers.dart';
 import '../../core/design/tokens.dart';
 import '../../core/ui/app_motion.dart';
 
@@ -184,7 +185,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => motionTransitionPage(
           context: context,
           state: state,
-          child: const RingScreen(),
+          child: SearchActionScope(
+            onSearch: () => context.push('/search'),
+            child: const RingScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -192,7 +196,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => motionTransitionPage(
           context: context,
           state: state,
-          child: const SearchScreen(),
+          child: SearchActionScope(
+            onSearch: () => context.push('/search'),
+            child: const SearchScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -200,7 +207,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => motionTransitionPage(
           context: context,
           state: state,
-          child: const AlarmSettingsScreen(),
+          child: SearchActionScope(
+            onSearch: () => context.push('/search'),
+            child: const AlarmSettingsScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -208,7 +218,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => motionTransitionPage(
           context: context,
           state: state,
-          child: const WeeklyReviewScreen(),
+          child: SearchActionScope(
+            onSearch: () => context.push('/search'),
+            child: const WeeklyReviewScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -216,7 +229,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => motionTransitionPage(
           context: context,
           state: state,
-          child: const SettingsScreen(),
+          child: SearchActionScope(
+            onSearch: () => context.push('/search'),
+            child: const SettingsScreen(),
+          ),
         ),
       ),
     ],

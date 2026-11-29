@@ -170,6 +170,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
+            showSearch: false,
             leading: canPop
                 ? AppIconButton(
                     icon: Icons.arrow_back,
