@@ -61,19 +61,24 @@ class WeeklyReviewReschedule {
 
   final Ref _ref;
 
-  Future<int> rescheduleOverdue({
+  Future<({int rescheduled, int failed})> rescheduleOverdue({
     required List<Task> tasks,
     required DateTime day,
   }) async {
     final repo = _ref.read(taskRepositoryProvider);
     final target = dateKey(day.toLocal());
-    var count = 0;
+    var rescheduled = 0;
+    var failed = 0;
     for (final task in tasks.take(weeklyReviewCap)) {
       if (task.completedAt != null) continue;
       if (task.dueDate == null) continue;
-      await repo.updateTask(task.id, dueDate: () => target);
-      count++;
+      try {
+        await repo.updateTask(task.id, dueDate: () => target);
+        rescheduled++;
+      } catch (_) {
+        failed++;
+      }
     }
-    return count;
+    return (rescheduled: rescheduled, failed: failed);
   }
 }

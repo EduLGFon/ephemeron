@@ -169,6 +169,86 @@ void main() {
     expect(summary.focusByDay, hasLength(7));
   });
 
+  test('window and focus days use calendar arithmetic across DST boundaries', () {
+    // Simulate a local spring-forward boundary by using a local DateTime whose
+    // calendar arithmetic must stay on midnight dates. Duration subtraction can
+    // shift to 23:00/01:00 in DST zones; calendar DateTime(y,m,d-n) does not.
+    final now = DateTime(2026, 3, 30, 12, 30);
+    final start = weeklyReviewWindowStart(now);
+    final expectedStart = DateTime(now.year, now.month, now.day - 6);
+    expect(start.year, expectedStart.year);
+    expect(start.month, expectedStart.month);
+    expect(start.day, expectedStart.day);
+    expect(start.hour, 0);
+    expect(start.minute, 0);
+
+    final days = buildFocusByDay(const [1, 2, 3, 4, 5, 6, 7], now);
+    expect(days, hasLength(7));
+    for (var i = 0; i < days.length; i++) {
+      final expected = DateTime(now.year, now.month, now.day - (6 - i));
+      expect(days[i].day.year, expected.year);
+      expect(days[i].day.month, expected.month);
+      expect(days[i].day.day, expected.day);
+      expect(days[i].day.hour, 0);
+      expect(days[i].day.minute, 0);
+    }
+  });
+
+  test('averageHabitCompliance is zero when there are no habits', () {
+    final summary = buildWeeklyReviewSummary(
+      now: DateTime(2026, 11, 28, 12),
+      completedTasks: const <Task>[],
+      openTasks: const <Task>[],
+      habits: const <Habit>[],
+      habitStatsById: const <String, HabitStatsSummary?>{},
+      focusWeekMinutes: const [0, 0, 0, 0, 0, 0, 0],
+      upcomingOccurrences: const <OccurrenceCacheData>[],
+    );
+    expect(summary.habitCompliance, isEmpty);
+    expect(summary.averageHabitCompliance, 0);
+  });
+
+  testWidgets('WeeklyReviewScreen renders empty state for empty week', (
+    tester,
+  ) async {
+    final summary = WeeklyReviewSummary(
+      windowStart: DateTime(2026, 11, 22),
+      windowEnd: DateTime(2026, 11, 28, 23, 59, 59, 999),
+      completedTasks: const <Task>[],
+      habitCompliance: const <WeeklyReviewHabitCompliance>[],
+      focusByDay: List<WeeklyReviewDayFocus>.generate(
+        7,
+        (index) => WeeklyReviewDayFocus(
+          day: DateTime(2026, 11, 22 + index),
+          minutes: 0,
+        ),
+      ),
+      overdueTasks: const <Task>[],
+      unscheduledTasks: const <Task>[],
+      upcomingEvents: const <OccurrenceCacheData>[],
+    );
+
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const WeeklyReviewScreen(),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [weeklyReviewProvider.overrideWith((ref) async => summary)],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nothing to review yet'), findsOneWidget);
+    expect(find.text('Wins'), findsNothing);
+  });
+
   testWidgets('WeeklyReviewScreen renders summary sections', (tester) async {
     final summary = WeeklyReviewSummary(
       windowStart: DateTime(2026, 11, 22),

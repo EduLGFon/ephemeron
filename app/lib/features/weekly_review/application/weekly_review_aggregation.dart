@@ -7,8 +7,7 @@ const int weeklyReviewCap = 50;
 
 DateTime weeklyReviewWindowStart(DateTime now) {
   final local = now.toLocal();
-  final today = DateTime(local.year, local.month, local.day);
-  return today.subtract(const Duration(days: 6));
+  return DateTime(local.year, local.month, local.day - 6);
 }
 
 DateTime weeklyReviewWindowEnd(DateTime now) {
@@ -45,11 +44,7 @@ List<Task> selectCompletedTasksInWindow(
           .where((task) {
             final completedAt = task.completedAt;
             if (completedAt == null) return false;
-            final localMs = DateTime.fromMillisecondsSinceEpoch(
-              completedAt,
-              isUtc: true,
-            ).toLocal().millisecondsSinceEpoch;
-            return localMs >= startMs && localMs <= endMs;
+            return completedAt >= startMs && completedAt <= endMs;
           })
           .toList(growable: false)
         ..sort((a, b) => (b.completedAt ?? 0).compareTo(a.completedAt ?? 0));
@@ -128,12 +123,11 @@ List<WeeklyReviewDayFocus> buildFocusByDay(
   DateTime now,
 ) {
   final local = now.toLocal();
-  final today = DateTime(local.year, local.month, local.day);
   final minutes = weekMinutes.length >= 7
       ? weekMinutes.sublist(weekMinutes.length - 7)
       : <int>[...List<int>.filled(7 - weekMinutes.length, 0), ...weekMinutes];
   return List<WeeklyReviewDayFocus>.generate(7, (index) {
-    final day = today.subtract(Duration(days: 6 - index));
+    final day = DateTime(local.year, local.month, local.day - (6 - index));
     return WeeklyReviewDayFocus(day: day, minutes: minutes[index]);
   }, growable: false);
 }
@@ -145,7 +139,16 @@ List<OccurrenceCacheData> selectUpcomingEvents(
 }) {
   final localNow = now.toLocal();
   final startMs = localNow.millisecondsSinceEpoch;
-  final endMs = localNow.add(const Duration(days: 7)).millisecondsSinceEpoch;
+  final endMs = DateTime(
+    localNow.year,
+    localNow.month,
+    localNow.day + 7,
+    localNow.hour,
+    localNow.minute,
+    localNow.second,
+    localNow.millisecond,
+    localNow.microsecond,
+  ).millisecondsSinceEpoch;
   final selected =
       occurrences
           .where(

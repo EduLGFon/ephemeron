@@ -229,14 +229,37 @@ class _WeeklyReviewBody extends ConsumerWidget {
   ) async {
     final rescheduler = ref.read(weeklyReviewRescheduleProvider);
     final overdue = summary.overdueTasks;
-    final count = await rescheduler.rescheduleOverdue(tasks: overdue, day: day);
-    ref.invalidate(weeklyReviewProvider);
-    ref.invalidate(openTasksProvider(null));
-    if (!context.mounted) return;
     final label = dateKey(day.toLocal()) == dateKey(DateTime.now().toLocal())
         ? 'today'
         : 'tomorrow';
-    showAppSnackBar(context, 'Rescheduled $count task(s) to $label');
+    try {
+      final result = await rescheduler.rescheduleOverdue(
+        tasks: overdue,
+        day: day,
+      );
+      ref.invalidate(weeklyReviewProvider);
+      ref.invalidate(openTasksProvider(null));
+      if (!context.mounted) return;
+      if (result.failed == 0) {
+        showAppSnackBar(
+          context,
+          'Rescheduled ${result.rescheduled} task(s) to $label',
+        );
+      } else {
+        showAppSnackBar(
+          context,
+          'Rescheduled ${result.rescheduled} task(s) to $label; ${result.failed} could not be rescheduled',
+        );
+      }
+    } catch (_) {
+      ref.invalidate(weeklyReviewProvider);
+      ref.invalidate(openTasksProvider(null));
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        'Could not reschedule overdue tasks. Please try again.',
+      );
+    }
   }
 }
 
