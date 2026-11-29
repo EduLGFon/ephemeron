@@ -180,11 +180,14 @@ class _WeeklyReviewBody extends ConsumerWidget {
                       AppButton(
                         label: 'Move to tomorrow',
                         variant: AppButtonVariant.secondary,
-                        onPressed: () => _reschedule(
-                          context,
-                          ref,
-                          DateTime.now().add(const Duration(days: 1)),
-                        ),
+                        onPressed: () {
+                          final now = DateTime.now();
+                          _reschedule(
+                            context,
+                            ref,
+                            DateTime(now.year, now.month, now.day + 1),
+                          );
+                        },
                       ),
                     ],
                   ),

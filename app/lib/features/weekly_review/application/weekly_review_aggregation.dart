@@ -5,15 +5,31 @@ import 'weekly_review_models.dart';
 
 const int weeklyReviewCap = 50;
 
-DateTime weeklyReviewWindowStart(DateTime now) {
-  final local = now.toLocal();
-  return DateTime(local.year, local.month, local.day - 6);
-}
+DateTime weeklyReviewWindowStart(DateTime now) =>
+    weeklyReviewWindowStartForLocal(now.toLocal());
 
-DateTime weeklyReviewWindowEnd(DateTime now) {
-  final local = now.toLocal();
-  return DateTime(local.year, local.month, local.day, 23, 59, 59, 999);
-}
+DateTime weeklyReviewWindowStartForLocal(DateTime localNow) =>
+    DateTime(localNow.year, localNow.month, localNow.day - 6);
+
+DateTime weeklyReviewWindowEnd(DateTime now) =>
+    weeklyReviewWindowEndForLocal(now.toLocal());
+
+DateTime weeklyReviewWindowEndForLocal(DateTime localNow) =>
+    DateTime(localNow.year, localNow.month, localNow.day, 23, 59, 59, 999);
+
+DateTime weeklyReviewUpcomingEnd(DateTime now) =>
+    weeklyReviewUpcomingEndForLocal(now.toLocal());
+
+DateTime weeklyReviewUpcomingEndForLocal(DateTime localNow) => DateTime(
+  localNow.year,
+  localNow.month,
+  localNow.day + 7,
+  localNow.hour,
+  localNow.minute,
+  localNow.second,
+  localNow.millisecond,
+  localNow.microsecond,
+);
 
 bool isWeeklyReviewOverdueTask(Task task, DateTime now) {
   if (task.completedAt != null) return false;
@@ -121,13 +137,21 @@ List<WeeklyReviewHabitCompliance> buildHabitCompliance(
 List<WeeklyReviewDayFocus> buildFocusByDay(
   List<int> weekMinutes,
   DateTime now,
+) => buildFocusByDayForLocal(weekMinutes, now.toLocal());
+
+List<WeeklyReviewDayFocus> buildFocusByDayForLocal(
+  List<int> weekMinutes,
+  DateTime localNow,
 ) {
-  final local = now.toLocal();
   final minutes = weekMinutes.length >= 7
       ? weekMinutes.sublist(weekMinutes.length - 7)
       : <int>[...List<int>.filled(7 - weekMinutes.length, 0), ...weekMinutes];
   return List<WeeklyReviewDayFocus>.generate(7, (index) {
-    final day = DateTime(local.year, local.month, local.day - (6 - index));
+    final day = DateTime(
+      localNow.year,
+      localNow.month,
+      localNow.day - (6 - index),
+    );
     return WeeklyReviewDayFocus(day: day, minutes: minutes[index]);
   }, growable: false);
 }
@@ -139,16 +163,7 @@ List<OccurrenceCacheData> selectUpcomingEvents(
 }) {
   final localNow = now.toLocal();
   final startMs = localNow.millisecondsSinceEpoch;
-  final endMs = DateTime(
-    localNow.year,
-    localNow.month,
-    localNow.day + 7,
-    localNow.hour,
-    localNow.minute,
-    localNow.second,
-    localNow.millisecond,
-    localNow.microsecond,
-  ).millisecondsSinceEpoch;
+  final endMs = weeklyReviewUpcomingEnd(now).millisecondsSinceEpoch;
   final selected =
       occurrences
           .where(

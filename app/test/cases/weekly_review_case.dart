@@ -1,8 +1,11 @@
+import 'package:drift/native.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/domain/habits/habit_stats.dart';
 import 'package:ephemeron/features/weekly_review/application/weekly_review_aggregation.dart';
 import 'package:ephemeron/features/weekly_review/application/weekly_review_models.dart';
 import 'package:ephemeron/features/weekly_review/application/weekly_review_providers.dart';
+import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/features/weekly_review/presentation/weekly_review_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -169,29 +172,42 @@ void main() {
     expect(summary.focusByDay, hasLength(7));
   });
 
-  test('window and focus days use calendar arithmetic across DST boundaries', () {
-    // Simulate a local spring-forward boundary by using a local DateTime whose
-    // calendar arithmetic must stay on midnight dates. Duration subtraction can
-    // shift to 23:00/01:00 in DST zones; calendar DateTime(y,m,d-n) does not.
-    final now = DateTime(2026, 3, 30, 12, 30);
-    final start = weeklyReviewWindowStart(now);
-    final expectedStart = DateTime(now.year, now.month, now.day - 6);
-    expect(start.year, expectedStart.year);
-    expect(start.month, expectedStart.month);
-    expect(start.day, expectedStart.day);
-    expect(start.hour, 0);
-    expect(start.minute, 0);
-
-    final days = buildFocusByDay(const [1, 2, 3, 4, 5, 6, 7], now);
-    expect(days, hasLength(7));
-    for (var i = 0; i < days.length; i++) {
-      final expected = DateTime(now.year, now.month, now.day - (6 - i));
-      expect(days[i].day.year, expected.year);
-      expect(days[i].day.month, expected.month);
-      expect(days[i].day.day, expected.day);
-      expect(days[i].day.hour, 0);
-      expect(days[i].day.minute, 0);
+  test('window, focus, and upcoming bounds stay calendar-safe across DST', () {
+    // Deterministic run: TZ=America/New_York flutter test test/cases/weekly_review_case.dart
+    // Guard: spring-forward transition (2026-03-08 in America/New_York).
+    final before = DateTime(2026, 3, 7, 12);
+    final after = DateTime(2026, 3, 8, 12);
+    final hasDstTransition = before.timeZoneOffset != after.timeZoneOffset;
+    if (!hasDstTransition) {
+      markTestSkipped(
+        'No local DST transition detected for 2026-03-07/08; run with TZ=America/New_York',
+      );
+      return;
     }
+
+    final localNow = DateTime(2026, 3, 8, 12, 30);
+    final start = weeklyReviewWindowStartForLocal(localNow);
+    expect(start, DateTime(2026, 3, 2));
+    expect(start.hour, 0);
+
+    final days = buildFocusByDayForLocal(const [1, 2, 3, 4, 5, 6, 7], localNow);
+    expect(days, hasLength(7));
+    final expectedDays = <DateTime>[
+      DateTime(2026, 3, 2),
+      DateTime(2026, 3, 3),
+      DateTime(2026, 3, 4),
+      DateTime(2026, 3, 5),
+      DateTime(2026, 3, 6),
+      DateTime(2026, 3, 7),
+      DateTime(2026, 3, 8),
+    ];
+    for (var i = 0; i < days.length; i++) {
+      expect(days[i].day, expectedDays[i]);
+      expect(days[i].day.hour, 0);
+    }
+
+    final upcomingEnd = weeklyReviewUpcomingEndForLocal(localNow);
+    expect(upcomingEnd, DateTime(2026, 3, 15, 12, 30));
   });
 
   test('averageHabitCompliance is zero when there are no habits', () {
@@ -316,4 +332,153 @@ void main() {
     expect(find.text('Overdue task'), findsOneWidget);
     expect(find.text('Planning'), findsOneWidget);
   });
+
+  testWidgets('reschedule shows partial failure feedback', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = _FakeTaskRepository(db, failIds: {'o2'});
+    final summary = WeeklyReviewSummary(
+      windowStart: DateTime(2026, 11, 22),
+      windowEnd: DateTime(2026, 11, 28, 23, 59, 59, 999),
+      completedTasks: const <Task>[],
+      habitCompliance: const <WeeklyReviewHabitCompliance>[],
+      focusByDay: List<WeeklyReviewDayFocus>.generate(
+        7,
+        (index) => WeeklyReviewDayFocus(
+          day: DateTime(2026, 11, 22 + index),
+          minutes: 0,
+        ),
+      ),
+      overdueTasks: [
+        _task(id: 'o1', title: 'Overdue 1', dueDate: '2026-11-20'),
+        _task(id: 'o2', title: 'Overdue 2', dueDate: '2026-11-21'),
+      ],
+      unscheduledTasks: const <Task>[],
+      upcomingEvents: const <OccurrenceCacheData>[],
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const WeeklyReviewScreen(),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          weeklyReviewProvider.overrideWith((ref) async => summary),
+          taskRepositoryProvider.overrideWithValue(repo),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Move to today'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move to today'));
+    await tester.pumpAndSettle();
+
+    expect(repo.updatedIds, ['o1']);
+    expect(find.textContaining('1 could not be rescheduled'), findsOneWidget);
+  });
+
+  testWidgets('reschedule shows generic failure on unexpected exception', (
+    tester,
+  ) async {
+    final summary = WeeklyReviewSummary(
+      windowStart: DateTime(2026, 11, 22),
+      windowEnd: DateTime(2026, 11, 28, 23, 59, 59, 999),
+      completedTasks: const <Task>[],
+      habitCompliance: const <WeeklyReviewHabitCompliance>[],
+      focusByDay: List<WeeklyReviewDayFocus>.generate(
+        7,
+        (index) => WeeklyReviewDayFocus(
+          day: DateTime(2026, 11, 22 + index),
+          minutes: 0,
+        ),
+      ),
+      overdueTasks: [
+        _task(id: 'o1', title: 'Overdue 1', dueDate: '2026-11-20'),
+      ],
+      unscheduledTasks: const <Task>[],
+      upcomingEvents: const <OccurrenceCacheData>[],
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const WeeklyReviewScreen(),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          weeklyReviewProvider.overrideWith((ref) async => summary),
+          weeklyReviewRescheduleProvider.overrideWith(
+            (ref) => _ThrowingReschedule(ref),
+          ),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Move to today'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move to today'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Could not reschedule overdue tasks. Please try again.'),
+      findsOneWidget,
+    );
+  });
+}
+
+class _ThrowingReschedule extends WeeklyReviewReschedule {
+  _ThrowingReschedule(super._ref);
+
+  @override
+  Future<({int rescheduled, int failed})> rescheduleOverdue({
+    required List<Task> tasks,
+    required DateTime day,
+  }) async {
+    throw Exception('unexpected');
+  }
+}
+
+class _FakeTaskRepository extends TaskRepository {
+  _FakeTaskRepository(super.db, {this.failIds = const <String>{}});
+
+  final Set<String> failIds;
+  final List<String> updatedIds = <String>[];
+
+  @override
+  Future<void> updateTask(
+    String id, {
+    String? title,
+    String? notes,
+    int? priority,
+    String? Function()? dueDate,
+    String? Function()? plannedDate,
+    String? Function()? plannedStart,
+    String? Function()? plannedEnd,
+    int? Function()? dueTime,
+    int? Function()? durationMin,
+    String? Function()? rrule,
+    String? listId,
+    bool? pinned,
+    bool? wontDo,
+    int? sortOrder,
+    String? Function()? alarmPreset,
+    String? Function()? reminders,
+  }) async {
+    if (failIds.contains(id)) {
+      throw StateError('failed');
+    }
+    updatedIds.add(id);
+  }
 }

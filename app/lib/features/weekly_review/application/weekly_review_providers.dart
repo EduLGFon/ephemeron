@@ -32,7 +32,7 @@ final weeklyReviewProvider = FutureProvider.autoDispose<WeeklyReviewSummary>((
 
   final occurrenceRepo = ref.read(occurrenceRepositoryProvider);
   final from = now.toUtc();
-  final to = now.toUtc().add(const Duration(days: 7));
+  final to = weeklyReviewUpcomingEnd(now).toUtc();
   List<OccurrenceCacheData> upcoming = const <OccurrenceCacheData>[];
   try {
     await occurrenceRepo.rebuildWindow(windowStartUtc: from, windowEndUtc: to);
