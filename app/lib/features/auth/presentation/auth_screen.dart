@@ -18,6 +18,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/db/db_provider.dart';
 import '../../../core/ui/app_feedback.dart';
+import '../../../core/ui/app_motion.dart';
 import '../../../data/remote/backend_api_client.dart';
 import '../../settings/data/backup_service.dart';
 import '../../sync/application/sync_providers.dart';
@@ -31,6 +32,16 @@ part 'auth_screen/reconnect_banner.dart';
 part 'auth_screen/backend_section.dart';
 part 'auth_screen/web_google_button.dart';
 part 'auth_screen/microsoft_section.dart';
+
+/// Stable identity for a whole account collection. Sorting normalized ids
+/// makes the key depend only on the set of accounts, so one switcher around
+/// the collection can cross-fade any add or remove while the list stays
+/// non-empty.
+String accountCollectionKey(String prefix, Iterable<String> accounts) {
+  final ids = accounts.map(normalizeAccountEmail).toList();
+  ids.sort();
+  return '$prefix-${ids.join('|')}';
+}
 
 class AuthScreen extends ConsumerWidget {
   const AuthScreen({super.key});
@@ -66,36 +77,60 @@ class AuthScreen extends ConsumerWidget {
             'Google data (Calendar and Tasks) goes directly from this device to Google. It never touches our server.',
           ),
           const SizedBox(height: 16),
-          if (accounts.isEmpty) ...[
-            if (kIsWeb)
-              _WebGoogleButton(ref: ref)
-            else
-              FilledButton(
-                onPressed: () => _googleSignIn(context, ref),
-                child: const Text('Sign in with Google'),
-              ),
-            const SizedBox(height: 8),
-            const Text('The app works fully offline without any account.'),
-          ] else ...[
-            const _ReconnectBanner(),
-            for (final a in accounts)
-              ListTile(
-                title: Text(a),
-                subtitle: Text(a == email ? 'Active' : 'Connected to Google'),
-                trailing: IconButton(
-                  icon: const Icon(Icons.logout),
-                  onPressed: () =>
-                      ref.read(googleAccountProvider.notifier).signOut(a),
-                ),
-                onTap: () =>
-                    ref.read(googleAccountProvider.notifier).setActive(a),
-              ),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: () => _googleSignIn(context, ref),
-              child: const Text('Add account'),
+          AppAnimatedSwitcher(
+            key: const ValueKey('google-section'),
+            child: KeyedSubtree(
+              key: ValueKey(accountCollectionKey('google', accounts)),
+              child: accounts.isEmpty
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        PressableScale(
+                          child: kIsWeb
+                              ? _WebGoogleButton(ref: ref)
+                              : FilledButton(
+                                  onPressed: () => _googleSignIn(context, ref),
+                                  child: const Text('Sign in with Google'),
+                                ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'The app works fully offline without any account.',
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        const _ReconnectBanner(),
+                        for (final a in accounts)
+                          ListTile(
+                            key: ValueKey('google-account-$a'),
+                            title: Text(a),
+                            subtitle: Text(
+                              a == email ? 'Active' : 'Connected to Google',
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.logout),
+                              onPressed: () => ref
+                                  .read(googleAccountProvider.notifier)
+                                  .signOut(a),
+                            ),
+                            onTap: () => ref
+                                .read(googleAccountProvider.notifier)
+                                .setActive(a),
+                          ),
+                        const SizedBox(height: 8),
+                        PressableScale(
+                          child: FilledButton(
+                            onPressed: () => _googleSignIn(context, ref),
+                            child: const Text('Add account'),
+                          ),
+                        ),
+                      ],
+                    ),
             ),
-          ],
+          ),
           const Divider(height: 32),
           const _MicrosoftSection(),
           const Divider(height: 32),

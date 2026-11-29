@@ -51,46 +51,72 @@ class _MicrosoftSectionState extends ConsumerState<_MicrosoftSection> {
           'Microsoft account foundation. Calendar and task sync wiring comes next.',
         ),
         const SizedBox(height: 12),
-        if (clientId.isEmpty) ...[
-          const Text('Microsoft sign-in is not configured for this build.'),
-        ] else if (accounts.isEmpty) ...[
-          FilledButton(
-            onPressed: _busy ? null : _signIn,
-            child: const Text('Sign in with Microsoft'),
+        AppAnimatedSwitcher(
+          key: const ValueKey('microsoft-section'),
+          child: KeyedSubtree(
+            key: ValueKey(
+              clientId.isEmpty
+                  ? 'microsoft-unconfigured'
+                  : accountCollectionKey('microsoft', accounts),
+            ),
+            child: clientId.isEmpty
+                ? const Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Text(
+                        'Microsoft sign-in is not configured for this build.',
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      if (accounts.isEmpty)
+                        PressableScale(
+                          child: FilledButton(
+                            onPressed: _busy ? null : _signIn,
+                            child: const Text('Sign in with Microsoft'),
+                          ),
+                        )
+                      else ...[
+                        for (final a in accounts)
+                          ListTile(
+                            key: ValueKey('microsoft-account-$a'),
+                            title: Text(a),
+                            subtitle: Text(
+                              a == active ? 'Active' : 'Connected to Microsoft',
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.logout),
+                              onPressed: () => ref
+                                  .read(microsoftAccountProvider.notifier)
+                                  .signOut(a),
+                            ),
+                            onTap: () => ref
+                                .read(microsoftAccountProvider.notifier)
+                                .setActive(a),
+                          ),
+                        const SizedBox(height: 8),
+                        PressableScale(
+                          child: FilledButton(
+                            onPressed: _busy ? null : _signIn,
+                            child: const Text('Add account'),
+                          ),
+                        ),
+                      ],
+                      if (_error != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          _error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
           ),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ],
-        ] else ...[
-          for (final a in accounts)
-            ListTile(
-              title: Text(a),
-              subtitle: Text(a == active ? 'Active' : 'Connected to Microsoft'),
-              trailing: IconButton(
-                icon: const Icon(Icons.logout),
-                onPressed: () =>
-                    ref.read(microsoftAccountProvider.notifier).signOut(a),
-              ),
-              onTap: () =>
-                  ref.read(microsoftAccountProvider.notifier).setActive(a),
-            ),
-          const SizedBox(height: 8),
-          FilledButton(
-            onPressed: _busy ? null : _signIn,
-            child: const Text('Add account'),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ],
-        ],
+        ),
       ],
     );
   }

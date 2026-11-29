@@ -43,140 +43,172 @@ mixin _RingScreenView on _RingScreenStateBase {
                               ? constraints.maxHeight - 64
                               : 0,
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              long ? Icons.alarm_on : Icons.alarm,
-                              size: 96,
-                              color: long ? Colors.redAccent : Colors.white,
-                            ),
-                            if (sourceLabel != null) ...[
+                        child: MotionEnter(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                long ? Icons.alarm_on : Icons.alarm,
+                                size: 96,
+                                color: long ? Colors.redAccent : Colors.white,
+                              ),
+                              if (sourceLabel != null) ...[
+                                const SizedBox(height: AppSpace.md),
+                                Semantics(
+                                  label: '$sourceLabel alarm',
+                                  excludeSemantics: true,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpace.md,
+                                      vertical: AppSpace.xs,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white10,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.pill,
+                                      ),
+                                      border: Border.all(color: Colors.white24),
+                                    ),
+                                    child: Text(
+                                      sourceLabel,
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: AppSpace.md),
-                              Semantics(
-                                label: '$sourceLabel alarm',
-                                excludeSemantics: true,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpace.md,
-                                    vertical: AppSpace.xs,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white10,
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.pill,
-                                    ),
-                                    border: Border.all(color: Colors.white24),
-                                  ),
-                                  child: Text(
-                                    sourceLabel,
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: AppSpace.md),
-                            Text(
-                              preset?.title ?? 'Alarm',
-                              style: const TextStyle(
-                                color: Colors.grey,
-                                fontSize: 14,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpace.sm),
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                alarm?.title ?? 'Alarm',
+                              Text(
+                                preset?.title ?? 'Alarm',
                                 style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 24,
+                                  color: Colors.grey,
+                                  fontSize: 14,
                                 ),
-                                textAlign: TextAlign.center,
                               ),
-                            ),
-                            const SizedBox(height: AppSpace.sm),
-                            const Text(
-                              'Auto-snoozes in 30 s if untouched',
-                              style: TextStyle(
-                                color: Colors.white38,
-                                fontSize: 12,
-                              ),
-                            ),
-                            if (long)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 8),
+                              const SizedBox(height: AppSpace.sm),
+                              Semantics(
+                                header: true,
                                 child: Text(
-                                  'Repeats every minute until resolved.',
-                                  style: TextStyle(
-                                    color: Colors.redAccent,
-                                    fontSize: 13,
+                                  alarm?.title ?? 'Alarm',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 24,
                                   ),
+                                  textAlign: TextAlign.center,
                                 ),
                               ),
-                            const SizedBox(height: 24),
-                            SnoozePicker(
-                              onPick: (m) {
-                                AppFeedback.tap();
-                                _snooze(minutes: m, code: _requestCode(alarm));
-                              },
-                            ),
-                            const SizedBox(height: 24),
-                            SizedBox(
-                              width: double.infinity,
-                              child: FilledButton(
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(56),
-                                  textStyle: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w600,
+                              const SizedBox(height: AppSpace.sm),
+                              const Text(
+                                'Auto-snoozes in 30 s if untouched',
+                                style: TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              if (long)
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 8),
+                                  child: Text(
+                                    'Repeats every minute until resolved.',
+                                    style: TextStyle(
+                                      color: Colors.redAccent,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                 ),
-                                onPressed: () {
-                                  _act(
-                                    _requestCode(alarm),
-                                    (code) => ref
-                                        .read(alarmRepositoryProvider)
-                                        .markDone(code),
-                                    rebuild: true,
-                                    successFeedback: true,
+                              const SizedBox(height: 24),
+                              SnoozePicker(
+                                onPick: (m) {
+                                  AppFeedback.tap();
+                                  _snooze(
+                                    minutes: m,
+                                    code: _requestCode(alarm),
                                   );
                                 },
-                                child: const Text('Done'),
                               ),
-                            ),
-                            const SizedBox(height: 16),
-                            Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                OutlinedButton(
-                                  onPressed: () {
-                                    AppFeedback.tap();
-                                    _snooze(code: _requestCode(alarm));
-                                  },
-                                  child: const Text('Snooze'),
-                                ),
-                                if (numeric)
-                                  OutlinedButton(
+                              const SizedBox(height: 24),
+                              SizedBox(
+                                width: double.infinity,
+                                child: PressableScale(
+                                  child: FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(56),
+                                      textStyle: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                     onPressed: () {
                                       _act(
                                         _requestCode(alarm),
                                         (code) => ref
                                             .read(alarmRepositoryProvider)
-                                            .completeHabitPlusOne(code),
+                                            .markDone(code),
                                         rebuild: true,
                                         successFeedback: true,
                                       );
                                     },
-                                    child: const Text('+1'),
+                                    child: const Text('Done'),
                                   ),
-                                TextButton(
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  PressableScale(
+                                    child: OutlinedButton(
+                                      onPressed: () {
+                                        AppFeedback.tap();
+                                        _snooze(code: _requestCode(alarm));
+                                      },
+                                      child: const Text('Snooze'),
+                                    ),
+                                  ),
+                                  if (numeric)
+                                    PressableScale(
+                                      child: OutlinedButton(
+                                        onPressed: () {
+                                          _act(
+                                            _requestCode(alarm),
+                                            (code) => ref
+                                                .read(alarmRepositoryProvider)
+                                                .completeHabitPlusOne(code),
+                                            rebuild: true,
+                                            successFeedback: true,
+                                          );
+                                        },
+                                        child: const Text('+1'),
+                                      ),
+                                    ),
+                                  PressableScale(
+                                    child: TextButton(
+                                      onPressed: () {
+                                        AppFeedback.tap();
+                                        _act(
+                                          _requestCode(alarm),
+                                          (code) => ref
+                                              .read(alarmRepositoryProvider)
+                                              .dismissRequest(code),
+                                          rebuild: true,
+                                        );
+                                      },
+                                      child: const Text(
+                                        'Dismiss',
+                                        style: TextStyle(color: Colors.white70),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              PressableScale(
+                                child: TextButton(
                                   onPressed: () {
                                     AppFeedback.tap();
                                     _act(
@@ -185,36 +217,19 @@ mixin _RingScreenView on _RingScreenStateBase {
                                           .read(alarmRepositoryProvider)
                                           .dismissRequest(code),
                                       rebuild: true,
+                                      destination: alarmSourceRoute(
+                                        alarm?.sourceType,
+                                      ),
                                     );
                                   },
                                   child: const Text(
-                                    'Dismiss',
-                                    style: TextStyle(color: Colors.white70),
+                                    'Open item',
+                                    style: TextStyle(color: Colors.white54),
                                   ),
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            TextButton(
-                              onPressed: () {
-                                AppFeedback.tap();
-                                _act(
-                                  _requestCode(alarm),
-                                  (code) => ref
-                                      .read(alarmRepositoryProvider)
-                                      .dismissRequest(code),
-                                  rebuild: true,
-                                  destination: alarmSourceRoute(
-                                    alarm?.sourceType,
-                                  ),
-                                );
-                              },
-                              child: const Text(
-                                'Open item',
-                                style: TextStyle(color: Colors.white54),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),

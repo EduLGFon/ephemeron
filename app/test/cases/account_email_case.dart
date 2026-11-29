@@ -24,4 +24,15 @@ void main() {
     expect(isSameAccountEmail('  ', ''), isFalse);
     expect(isSameAccountEmail('a@example.com', ''), isFalse);
   });
+
+  test('normalized email is a stable key for account-row fades', () {
+    expect(
+      normalizeAccountEmail(' User@Example.com '),
+      normalizeAccountEmail('user@example.com'),
+    );
+    expect(
+      normalizeAccountEmail('a@example.com'),
+      isNot(normalizeAccountEmail('b@example.com')),
+    );
+  });
 }

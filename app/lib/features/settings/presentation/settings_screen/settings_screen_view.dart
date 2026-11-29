@@ -87,20 +87,60 @@ Widget _settingsBody(
   ];
 
   if (sections.isEmpty) {
-    return ListView(
-      padding: const EdgeInsets.only(top: DsSpace.x24),
-      children: <Widget>[
-        AppEmptyState(
-          icon: Icons.search_off,
-          title: strings.searchEmptyTitle,
-          message: strings.searchEmptyMessage,
-        ),
-      ],
+    return MotionEnter(
+      child: ListView(
+        padding: const EdgeInsets.only(top: DsSpace.x24),
+        children: <Widget>[
+          AppEmptyState(
+            icon: Icons.search_off,
+            title: strings.searchEmptyTitle,
+            message: strings.searchEmptyMessage,
+          ),
+        ],
+      ),
     );
   }
 
   return ListView(
     padding: const EdgeInsets.only(top: DsSpace.x4, bottom: DsSpace.x48),
-    children: sections,
+    children: _animatedSections(sections),
   );
+}
+
+/// Groups the flat section widgets by their [SectionTitle]. Each group
+/// enters once on first paint and cross-fades when its identity changes.
+/// Transform and opacity only, so row heights and touch targets stay fixed.
+List<Widget> _animatedSections(List<Widget> sections) {
+  final grouped = <Widget>[];
+  String? sectionKey;
+  var children = <Widget>[];
+
+  void flush() {
+    if (children.isEmpty) return;
+    final key = sectionKey ?? 'other-${grouped.length}';
+    grouped.add(
+      AppAnimatedSwitcher(
+        child: MotionEnter(
+          key: ValueKey('settings-section-$key'),
+          index: grouped.length,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      ),
+    );
+    children = <Widget>[];
+  }
+
+  for (final widget in sections) {
+    if (widget is SectionTitle) {
+      flush();
+      sectionKey = widget.title;
+    }
+    children.add(widget);
+  }
+  flush();
+  return grouped;
 }

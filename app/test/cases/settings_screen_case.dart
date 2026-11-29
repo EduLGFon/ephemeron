@@ -4,11 +4,18 @@ import 'package:ephemeron/core/design/components/app_fields.dart';
 import 'package:ephemeron/core/design/components/app_headers.dart';
 import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/design/tokens.dart';
+import 'package:ephemeron/core/ui/app_feedback.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
+import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/alarms/application/alarm_providers.dart';
 import 'package:ephemeron/features/alarms/data/alarm_repository.dart';
+import 'package:ephemeron/features/alarms/presentation/ring_screen.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:ephemeron/features/settings/presentation/settings_screen.dart';
+import 'package:ephemeron/features/weekly_review/application/weekly_review_models.dart';
+import 'package:ephemeron/features/weekly_review/application/weekly_review_providers.dart';
+import 'package:ephemeron/features/weekly_review/presentation/weekly_review_screen.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,6 +49,7 @@ Widget _settingsApp({
   List overrides = const [],
   double textScale = 1,
   EdgeInsets? padding,
+  bool reduceMotion = false,
 }) {
   return ProviderScope(
     overrides: overrides.cast(),
@@ -58,6 +66,7 @@ Widget _settingsApp({
           data: media.copyWith(
             textScaler: TextScaler.linear(textScale),
             padding: padding ?? media.padding,
+            disableAnimations: reduceMotion,
           ),
           child: child ?? const SizedBox.shrink(),
         );
@@ -83,9 +92,80 @@ Future<void> _pumpSettings(
   List overrides = const [],
   double textScale = 1,
   EdgeInsets? padding,
+  bool reduceMotion = false,
 }) async {
   await tester.pumpWidget(
-    _settingsApp(overrides: overrides, textScale: textScale, padding: padding),
+    _settingsApp(
+      overrides: overrides,
+      textScale: textScale,
+      padding: padding,
+      reduceMotion: reduceMotion,
+    ),
+  );
+  await settle(tester);
+}
+
+class _SnoozeAlarmRepo extends AlarmRepository {
+  _SnoozeAlarmRepo(super.db, this.row);
+
+  final AlarmsIndexData row;
+  int snoozeCalls = 0;
+
+  @override
+  Future<AlarmsIndexData?> byRequestCode(int requestCode) async => row;
+
+  @override
+  Future<AlarmsIndexData?> latestFired() async => row;
+
+  @override
+  Future<void> snoozeRequest(int requestCode, {int minutes = 10}) async {
+    snoozeCalls++;
+  }
+
+  @override
+  Future<int> rebuildWindow({bool dueTomorrowEnabled = true}) async => 0;
+}
+
+WeeklyReviewSummary _weeklySummary() {
+  return WeeklyReviewSummary(
+    windowStart: DateTime(2026, 11, 22),
+    windowEnd: DateTime(2026, 11, 28, 23, 59, 59, 999),
+    completedTasks: const <Task>[],
+    habitCompliance: const <WeeklyReviewHabitCompliance>[],
+    focusByDay: List<WeeklyReviewDayFocus>.generate(
+      7,
+      (index) => WeeklyReviewDayFocus(
+        day: DateTime(2026, 11, 22 + index),
+        minutes: index == 0 ? 0 : index * 10,
+      ),
+    ),
+    overdueTasks: const <Task>[],
+    unscheduledTasks: const <Task>[],
+    upcomingEvents: const <OccurrenceCacheData>[],
+  );
+}
+
+Future<void> _pumpWeekly(
+  WidgetTester tester, {
+  bool reduceMotion = false,
+}) async {
+  final router = GoRouter(
+    routes: [GoRoute(path: '/', builder: (_, _) => const WeeklyReviewScreen())],
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        weeklyReviewProvider.overrideWith((ref) async => _weeklySummary()),
+      ],
+      child: MaterialApp.router(
+        routerConfig: router,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: reduceMotion),
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
+    ),
   );
   await settle(tester);
 }
@@ -527,4 +607,160 @@ void main() {
       expect(find.text('Open settings'), findsOneWidget);
     },
   );
+
+  testWidgets('settings rows keep a single tap handler behind PressableScale', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await _pumpSettings(tester);
+
+    final row = find.byKey(const ValueKey('settings-nav-order'));
+    // The key sits on the row; PressableScale is inside its build method.
+    final pressable = find.descendant(
+      of: row,
+      matching: find.byType(PressableScale),
+    );
+    expect(pressable, findsOneWidget);
+    expect(tester.widget<PressableScale>(pressable).onTap, isNull);
+    final ink = find.descendant(of: pressable, matching: find.byType(InkWell));
+    expect(ink, findsOneWidget);
+    expect(tester.widget<InkWell>(ink).onTap, isNotNull);
+
+    await tester.tap(row);
+    await settle(tester);
+    // Two handlers would push two sheets and duplicate this key.
+    expect(find.byKey(const ValueKey('nav-order-item-4')), findsOneWidget);
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('weekly focus bars scale visually and settle', (tester) async {
+    await _pumpWeekly(tester);
+
+    final bars = find.byType(TweenAnimationBuilder<double>);
+    expect(bars, findsNWidgets(7));
+    final first = bars.first;
+    final opacity = find.descendant(of: first, matching: find.byType(Opacity));
+    expect(opacity, findsOneWidget);
+    expect(tester.widget<Opacity>(opacity).opacity, closeTo(1, 0.001));
+    final transform = find.descendant(
+      of: first,
+      matching: find.byType(Transform),
+    );
+    expect(transform, findsOneWidget);
+    expect(
+      tester.widget<Transform>(transform).transform.getRow(1)[1],
+      closeTo(4 / 56, 0.001),
+    );
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reduced motion settles settings and weekly bars instantly', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await _pumpSettings(tester, reduceMotion: true);
+
+    final enter = find.byType(MotionEnter).first;
+    final opacity = find.descendant(of: enter, matching: find.byType(Opacity));
+    expect(opacity, findsOneWidget);
+    expect(tester.widget<Opacity>(opacity).opacity, 1);
+    expect(tester.binding.transientCallbackCount, 0);
+
+    // Different override sets need a fresh ProviderScope subtree.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await _pumpWeekly(tester, reduceMotion: true);
+    final barOpacity = find.descendant(
+      of: find.byType(TweenAnimationBuilder<double>).first,
+      matching: find.byType(Opacity),
+    );
+    expect(tester.widget<Opacity>(barOpacity).opacity, closeTo(1, 0.001));
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ring snooze action still fires once behind PressableScale', (
+    tester,
+  ) async {
+    final previousHaptics = AppFeedback.hapticsEnabled;
+    AppFeedback.hapticsEnabled = false;
+    addTearDown(() => AppFeedback.hapticsEnabled = previousHaptics);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const alarmsChannel = MethodChannel('ephemeron/alarms');
+    const systemChannel = MethodChannel('ephemeron/system');
+    const wakelockChannel =
+        'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle';
+    messenger.setMockMethodCallHandler(alarmsChannel, (call) async => null);
+    messenger.setMockMethodCallHandler(systemChannel, (call) async => null);
+    messenger.setMockMessageHandler(
+      wakelockChannel,
+      (message) async =>
+          const StandardMessageCodec().encodeMessage(const <Object?>[]),
+    );
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(alarmsChannel, null);
+      messenger.setMockMethodCallHandler(systemChannel, null);
+      messenger.setMockMessageHandler(wakelockChannel, null);
+    });
+
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final row = AlarmsIndexData(
+      id: 'alarm-u6',
+      sourceType: 'task',
+      sourceId: 'task-u6',
+      fireAtUtc: 0,
+      requestCode: 77,
+      state: 'fired',
+      kind: 'alarm',
+      title: 'Task alarm',
+      preset: 'notification',
+    );
+    final repo = _SnoozeAlarmRepo(db, row);
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        alarmRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(activeRingRequestProvider.notifier).set(77);
+    final router = GoRouter(
+      initialLocation: '/ring',
+      routes: [
+        GoRoute(path: '/ring', builder: (_, _) => const RingScreen()),
+        GoRoute(
+          path: '/tab0',
+          builder: (_, _) => const Scaffold(body: Text('calendar')),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await settle(tester);
+
+    expect(find.byType(MotionEnter), findsWidgets);
+    final button = find.widgetWithText(OutlinedButton, 'Snooze');
+    final pressable = find.ancestor(
+      of: button,
+      matching: find.byType(PressableScale),
+    );
+    expect(pressable, findsOneWidget);
+    expect(tester.widget<PressableScale>(pressable).onTap, isNull);
+
+    await tester.tap(button);
+    await settle(tester);
+    expect(repo.snoozeCalls, 1);
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+  });
 }

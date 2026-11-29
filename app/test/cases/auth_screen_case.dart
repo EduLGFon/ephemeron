@@ -4,11 +4,36 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/auth/application/auth_providers.dart';
 import 'package:ephemeron/features/auth/data/backend_auth.dart';
 import 'package:ephemeron/features/auth/presentation/auth_screen.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/test_fixtures.dart';
+
 import 'backend_auth_case.dart' show FakeBackend, MemoryTokenStore;
+
+class _MutableGoogleAccounts extends GoogleAccountsNotifier {
+  _MutableGoogleAccounts(this.initial);
+
+  final List<String> initial;
+
+  @override
+  List<String> build() => List<String>.from(initial);
+
+  void replace(List<String> next) => state = List<String>.from(next);
+}
+
+class _MutableMicrosoftAccounts extends MicrosoftAccountsNotifier {
+  _MutableMicrosoftAccounts(this.initial);
+
+  final List<String> initial;
+
+  @override
+  List<String> build() => List<String>.from(initial);
+
+  void replace(List<String> next) => state = List<String>.from(next);
+}
 
 void main() {
   testWidgets('backend sign-in shows sync controls', (
@@ -50,4 +75,279 @@ void main() {
     await tester.pumpWidget(Container());
     await tester.pump();
   });
+
+  testWidgets('account rows are keyed by id and buttons keep one handler', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final auth = BackendAuth(
+      client: FakeBackend(),
+      tokenStore: MemoryTokenStore(),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          backendAuthProvider.overrideWithValue(auth),
+          googleAccountsProvider.overrideWith(
+            () => _MutableGoogleAccounts(const <String>['user@example.com']),
+          ),
+        ],
+        child: const MaterialApp(home: AuthScreen()),
+      ),
+    );
+    await settle(tester);
+
+    expect(
+      find.byKey(const ValueKey('google-account-user@example.com')),
+      findsOneWidget,
+    );
+    final section = find.byKey(const ValueKey('google-section'));
+    expect(
+      tester.widget<AppAnimatedSwitcher>(section).child.key,
+      const ValueKey('google-user@example.com'),
+    );
+    final button = find.widgetWithText(FilledButton, 'Add account');
+    final pressable = find.ancestor(
+      of: button,
+      matching: find.byType(PressableScale),
+    );
+    expect(pressable, findsOneWidget);
+    expect(tester.widget<PressableScale>(pressable).onTap, isNull);
+
+    await db.close();
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('auth motion is instant under reduced motion', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final auth = BackendAuth(
+      client: FakeBackend(),
+      tokenStore: MemoryTokenStore(),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          backendAuthProvider.overrideWithValue(auth),
+        ],
+        child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child ?? const SizedBox.shrink(),
+          ),
+          home: const AuthScreen(),
+        ),
+      ),
+    );
+    await settle(tester);
+
+    // Zero-duration switchers settle on the first frame; no animations stay
+    // scheduled even though the widget tree still contains the wrappers.
+    expect(find.byType(AppAnimatedSwitcher), findsNWidgets(3));
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+    await db.close();
+    await tester.pumpWidget(Container());
+    await tester.pump();
+  });
+
+  testWidgets('google account add and remove cross-fades the collection', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        backendAuthProvider.overrideWithValue(
+          BackendAuth(client: FakeBackend(), tokenStore: MemoryTokenStore()),
+        ),
+        googleAccountsProvider.overrideWith(
+          () => _MutableGoogleAccounts(const <String>[
+            'b@example.com',
+            'a@example.com',
+          ]),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: AuthScreen()),
+      ),
+    );
+    await settle(tester);
+
+    final section = find.byKey(const ValueKey('google-section'));
+    expect(
+      tester.widget<AppAnimatedSwitcher>(section).child.key,
+      const ValueKey('google-a@example.com|b@example.com'),
+    );
+    expect(
+      find.byKey(const ValueKey('google-account-a@example.com')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('google-account-b@example.com')),
+      findsOneWidget,
+    );
+
+    // Remove one account and add another while a third stays present.
+    (container.read(googleAccountsProvider.notifier) as _MutableGoogleAccounts)
+        .replace(const <String>['a@example.com', 'c@example.com']);
+    await tester.pump();
+    expect(
+      tester.widget<AppAnimatedSwitcher>(section).child.key,
+      const ValueKey('google-a@example.com|c@example.com'),
+    );
+    await settle(tester);
+    expect(
+      find.byKey(const ValueKey('google-account-a@example.com')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('google-account-c@example.com')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('google-account-b@example.com')),
+      findsNothing,
+    );
+    expect(tester.binding.transientCallbackCount, 0);
+    await db.close();
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('microsoft account add and remove cross-fades the collection', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        backendAuthProvider.overrideWithValue(
+          BackendAuth(client: FakeBackend(), tokenStore: MemoryTokenStore()),
+        ),
+        microsoftAccountsProvider.overrideWith(
+          () => _MutableMicrosoftAccounts(const <String>[
+            'b@example.com',
+            'a@example.com',
+          ]),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: AuthScreen()),
+      ),
+    );
+    await settle(tester);
+
+    final section = find.byKey(const ValueKey('microsoft-section'));
+    expect(
+      tester.widget<AppAnimatedSwitcher>(section).child.key,
+      const ValueKey('microsoft-a@example.com|b@example.com'),
+    );
+    expect(
+      find.byKey(const ValueKey('microsoft-account-a@example.com')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('microsoft-account-b@example.com')),
+      findsOneWidget,
+    );
+
+    (container.read(microsoftAccountsProvider.notifier)
+            as _MutableMicrosoftAccounts)
+        .replace(const <String>['a@example.com', 'c@example.com']);
+    await tester.pump();
+    expect(
+      tester.widget<AppAnimatedSwitcher>(section).child.key,
+      const ValueKey('microsoft-a@example.com|c@example.com'),
+    );
+    await settle(tester);
+    expect(
+      find.byKey(const ValueKey('microsoft-account-a@example.com')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('microsoft-account-c@example.com')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('microsoft-account-b@example.com')),
+      findsNothing,
+    );
+    expect(tester.binding.transientCallbackCount, 0);
+    await db.close();
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'account collection transitions are instant under reduced motion',
+    (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          backendAuthProvider.overrideWithValue(
+            BackendAuth(client: FakeBackend(), tokenStore: MemoryTokenStore()),
+          ),
+          googleAccountsProvider.overrideWith(
+            () => _MutableGoogleAccounts(const <String>[
+              'b@example.com',
+              'a@example.com',
+            ]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child ?? const SizedBox.shrink(),
+            ),
+            home: const AuthScreen(),
+          ),
+        ),
+      );
+      await settle(tester);
+
+      (container.read(googleAccountsProvider.notifier)
+              as _MutableGoogleAccounts)
+          .replace(const <String>['a@example.com', 'c@example.com']);
+      await tester.pump();
+      final section = find.byKey(const ValueKey('google-section'));
+      expect(
+        tester.widget<AppAnimatedSwitcher>(section).child.key,
+        const ValueKey('google-a@example.com|c@example.com'),
+      );
+      expect(
+        find.byKey(const ValueKey('google-account-c@example.com')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('google-account-b@example.com')),
+        findsNothing,
+      );
+      await settle(tester);
+      expect(tester.binding.transientCallbackCount, 0);
+      await db.close();
+      await tester.pumpWidget(Container());
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

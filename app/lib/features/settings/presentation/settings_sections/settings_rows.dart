@@ -169,11 +169,15 @@ class _SettingsRow extends StatelessWidget {
         child: content,
       );
     }
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: content,
+    // The InkWell owns the gesture; PressableScale only observes the press
+    // so a tap can never fire two handlers.
+    return PressableScale(
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: content,
+        ),
       ),
     );
   }
