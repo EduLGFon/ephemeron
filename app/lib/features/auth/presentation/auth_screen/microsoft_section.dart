@@ -57,9 +57,7 @@ class _MicrosoftSectionState extends ConsumerState<_MicrosoftSection> {
             key: ValueKey(
               clientId.isEmpty
                   ? 'microsoft-unconfigured'
-                  : accounts.isEmpty
-                  ? 'microsoft-empty'
-                  : 'microsoft-accounts',
+                  : accountCollectionKey('microsoft', accounts),
             ),
             child: clientId.isEmpty
                 ? const Column(
@@ -82,28 +80,21 @@ class _MicrosoftSectionState extends ConsumerState<_MicrosoftSection> {
                         )
                       else ...[
                         for (final a in accounts)
-                          AppAnimatedSwitcher(
-                            key: ValueKey('microsoft-account-row-$a'),
-                            child: KeyedSubtree(
-                              key: ValueKey('microsoft-account-$a'),
-                              child: ListTile(
-                                title: Text(a),
-                                subtitle: Text(
-                                  a == active
-                                      ? 'Active'
-                                      : 'Connected to Microsoft',
-                                ),
-                                trailing: IconButton(
-                                  icon: const Icon(Icons.logout),
-                                  onPressed: () => ref
-                                      .read(microsoftAccountProvider.notifier)
-                                      .signOut(a),
-                                ),
-                                onTap: () => ref
-                                    .read(microsoftAccountProvider.notifier)
-                                    .setActive(a),
-                              ),
+                          ListTile(
+                            key: ValueKey('microsoft-account-$a'),
+                            title: Text(a),
+                            subtitle: Text(
+                              a == active ? 'Active' : 'Connected to Microsoft',
                             ),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.logout),
+                              onPressed: () => ref
+                                  .read(microsoftAccountProvider.notifier)
+                                  .signOut(a),
+                            ),
+                            onTap: () => ref
+                                .read(microsoftAccountProvider.notifier)
+                                .setActive(a),
                           ),
                         const SizedBox(height: 8),
                         PressableScale(
