@@ -141,9 +141,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             )
           : AppAnimatedSwitcher(
               child: KeyedSubtree(
-                key: ValueKey(
-                  'calendar-view-${window.view.name}-${window.anchor.year}-${window.anchor.month}-${window.anchor.day}',
-                ),
+                key: ValueKey('calendar-view-${window.view.name}'),
                 child: _viewFor(window),
               ),
             ),

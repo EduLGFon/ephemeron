@@ -64,18 +64,11 @@ class _AgendaViewState extends ConsumerState<AgendaView> {
     if (occs == null || habits == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    return AppAnimatedSwitcher(
-      child: KeyedSubtree(
-        key: ValueKey(
-          'agenda-${window.anchor.year}-${window.anchor.month}-${window.anchor.day}',
-        ),
-        child: _body(
-          context,
-          _visible(window, occs),
-          _visibleHabits(window, habits),
-          window.anchor,
-        ),
-      ),
+    return _body(
+      context,
+      _visible(window, occs),
+      _visibleHabits(window, habits),
+      window.anchor,
     );
   }
 
