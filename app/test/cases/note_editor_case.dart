@@ -6,6 +6,7 @@ import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/features/notes/presentation/markdown_editing_controller.dart';
 import 'package:ephemeron/features/notes/presentation/markdown_preview.dart';
 import 'package:ephemeron/features/notes/presentation/note_editor_screen.dart';
+import 'package:ephemeron/features/notes/presentation/notes_screen.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,28 @@ List<TextSpan> _flatten(TextSpan span) {
 
   walk(span);
   return out;
+}
+
+Future<void> _pumpNotes(
+  WidgetTester tester,
+  AppDatabase db, {
+  bool reducedMotion = false,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+      child: MaterialApp(
+        home: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(disableAnimations: reducedMotion),
+            child: const NotesScreen(),
+          ),
+        ),
+      ),
+    ),
+  );
+  await settle(tester);
 }
 
 void main() {
@@ -434,5 +457,52 @@ void main() {
     expect(code.data, contains('&lt;b&gt;not bold&lt;/b&gt;'));
     expect(code.data, contains('*not italic*'));
     expect(code.style?.fontWeight, isNot(FontWeight.bold));
+  });
+
+  testWidgets('note row removal fades out and settles', (tester) async {
+    SharedPreferences.setMockInitialValues({'notes.viewMode': 'list'});
+    final repo = NoteRepository(db, attachmentDir: null);
+    final id = await repo.createNote(title: 'Fade me');
+    await _pumpNotes(tester, db);
+    expect(find.text('Fade me'), findsOneWidget);
+
+    await repo.trashNote(id);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(find.text('Fade me'), findsOneWidget);
+
+    await settle(tester);
+    expect(find.text('Fade me'), findsNothing);
+    expect(find.text('No notes here'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('reduced motion removes a note row without pending frames', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'notes.viewMode': 'list'});
+    final repo = NoteRepository(db, attachmentDir: null);
+    final id = await repo.createNote(title: 'Instant removal');
+    await _pumpNotes(tester, db, reducedMotion: true);
+    expect(find.text('Instant removal'), findsOneWidget);
+
+    await tester.runAsync(() => repo.trashNote(id));
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 1));
+
+    expect(find.text('Instant removal'), findsNothing);
+    expect(find.text('No notes here'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
   });
 }

@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/test_fixtures.dart';
+
 void main() {
   Future<void> seed(AppDatabase db) async {
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -179,6 +181,57 @@ void main() {
     await tester.pumpWidget(Container());
     await tester.pumpAndSettle();
     await db.close();
+  });
+
+  testWidgets('folder content cross-fade settles', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'folder',
+            name: 'Work',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await seed(db);
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'folder-note',
+            title: const Value('Folder note'),
+            body: const Value('body'),
+            folderId: const Value('folder'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: NotesScreen()),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('newer'), findsOneWidget);
+
+    await tester.tap(find.text('Work').first);
+    await settle(tester);
+
+    expect(find.text('Folder note'), findsOneWidget);
+    expect(find.text('newer'), findsNothing);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.runAsync(() => db.close());
   });
 
   testWidgets('renders grid and list at 320dp with 200% text', (tester) async {

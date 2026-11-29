@@ -3,6 +3,7 @@
 //
 // Split across `notes_screen/` parts; this file stays the stable import
 // path for callers.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,6 +17,7 @@ import 'package:ephemeron/core/design/components/app_states.dart';
 import 'package:ephemeron/core/design/components/app_surface.dart';
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/core/ui/app_feedback.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/core/ui/app_sheet.dart';
 import 'package:ephemeron/core/ui/dialogs.dart';
 import 'package:ephemeron/core/ui/escape_to_close.dart';
