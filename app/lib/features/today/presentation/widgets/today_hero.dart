@@ -159,21 +159,24 @@ class _TodayHeroState extends ConsumerState<TodayHero> {
       );
       heroKey = 'hero-event-next-${next.id}';
     } else {
-      content = Row(
-        children: <Widget>[
-          Icon(
-            Icons.wb_sunny_outlined,
-            size: DsIcon.md,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: DsSpace.x12),
-          Expanded(
-            child: Text(
+      content = SizedBox(
+        width: double.infinity,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              Icons.wb_sunny_outlined,
+              size: DsIcon.md,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: DsSpace.x12),
+            Text(
               strings.clearHero,
+              textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-          ),
-        ],
+          ],
+        ),
       );
       heroKey = 'hero-clear';
     }
