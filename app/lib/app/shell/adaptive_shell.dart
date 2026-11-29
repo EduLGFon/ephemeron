@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/layout.dart';
 import '../../core/design/tokens.dart';
+import '../../core/ui/app_motion.dart';
 import '../../core/time/device_date_format.dart';
 import 'destinations.dart';
 import 'quick_create_pill.dart';
@@ -44,18 +45,20 @@ class AdaptiveShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final layout = layoutForWidth(constraints.maxWidth);
-        return AppLayoutScope(
-          layout: layout,
-          child: switch (layout) {
-            AppLayout.compact => _buildCompact(context, constraints),
-            AppLayout.medium => _buildMedium(context),
-            AppLayout.expanded => _buildExpanded(context),
-          },
-        );
-      },
+    return MotionEnter(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final layout = layoutForWidth(constraints.maxWidth);
+          return AppLayoutScope(
+            layout: layout,
+            child: switch (layout) {
+              AppLayout.compact => _buildCompact(context, constraints),
+              AppLayout.medium => _buildMedium(context),
+              AppLayout.expanded => _buildExpanded(context),
+            },
+          );
+        },
+      ),
     );
   }
 

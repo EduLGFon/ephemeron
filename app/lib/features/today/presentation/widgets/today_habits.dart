@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/design/components/app_headers.dart';
 import '../../../../core/design/components/rows.dart';
 import '../../../../core/design/tokens.dart';
+import '../../../../core/ui/app_motion.dart';
 import '../../../../domain/habits/habit_calendar_entry.dart';
 import '../today_strings.dart';
 
@@ -35,19 +36,28 @@ class TodayHabits extends StatelessWidget {
     if (entries.isEmpty) return const SizedBox.shrink();
     final chips = <Widget>[
       for (var i = 0; i < entries.length; i++)
-        _TodayHabitChip(
-          entry: entries[i],
-          progress: _progress(entries[i]),
-          color: DsCategoryColors.forIndex(i).fill(theme.brightness),
-          onAdvance: () => onAdvance(entries[i]),
-          onDone: () => onDone(entries[i]),
-          onLongPressComplete: () => onDone(entries[i]),
+        MotionEnter(
+          index: i + 1,
+          child: _TodayHabitChip(
+            entry: entries[i],
+            progress: _progress(entries[i]),
+            color: DsCategoryColors.forIndex(i).fill(theme.brightness),
+            onAdvance: () => onAdvance(entries[i]),
+            onDone: () => onDone(entries[i]),
+            onLongPressComplete: () => onDone(entries[i]),
+          ),
         ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SectionTitle(title: strings.habitsTitle, count: entries.length),
+        MotionEnter(
+          index: 0,
+          child: SectionTitle(
+            title: strings.habitsTitle,
+            count: entries.length,
+          ),
+        ),
         if (expanded)
           Wrap(spacing: DsSpace.x8, runSpacing: DsSpace.x8, children: chips)
         else

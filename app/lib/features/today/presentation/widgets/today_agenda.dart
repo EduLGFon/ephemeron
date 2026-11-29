@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/design/components/app_headers.dart';
 import '../../../../core/design/components/rows.dart';
 import '../../../../core/design/tokens.dart';
+import '../../../../core/ui/app_motion.dart';
 import '../../../../core/time/device_date_format.dart';
 import '../../../../core/time/time.dart';
 import '../../../../data/drift/app_database.dart';
@@ -50,9 +51,12 @@ class TodayAgenda extends StatelessWidget {
       key: const ValueKey<String>('today-agenda'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SectionTitle(
-          title: strings.today,
-          count: allDay.length + entries.length,
+        MotionEnter(
+          index: 0,
+          child: SectionTitle(
+            title: strings.today,
+            count: allDay.length + entries.length,
+          ),
         ),
         if (tasks.overdue.isNotEmpty)
           _OverdueSection(
@@ -62,40 +66,47 @@ class TodayAgenda extends StatelessWidget {
             onTaskTap: onTaskTap,
             onToggleTask: onToggleTask,
           ),
-        for (final event in allDay)
-          Padding(
-            padding: const EdgeInsets.only(bottom: DsSpace.x4),
-            child: AppEventRow(
-              key: ValueKey<String>('today-event-${event.id}'),
-              title: event.title ?? 'Event',
-              timeLabel: strings.allDay,
-              color: Theme.of(context).colorScheme.primary,
-              onTap: () => onEventTap(event),
-            ),
-          ),
-        for (final entry in entries)
-          switch (entry) {
-            _EventEntry(:final event) => Padding(
+        for (var i = 0; i < allDay.length; i++)
+          MotionEnter(
+            index: i + 1,
+            child: Padding(
               padding: const EdgeInsets.only(bottom: DsSpace.x4),
               child: AppEventRow(
-                key: ValueKey<String>('today-event-${event.id}'),
-                title: event.title ?? 'Event',
-                timeLabel: DeviceDateFormat.time(
-                  context,
-                  DateTime.fromMillisecondsSinceEpoch(event.startUtc).toLocal(),
-                ),
+                key: ValueKey<String>('today-event-${allDay[i].id}'),
+                title: allDay[i].title ?? 'Event',
+                timeLabel: strings.allDay,
                 color: Theme.of(context).colorScheme.primary,
-                onTap: () => onEventTap(event),
+                onTap: () => onEventTap(allDay[i]),
               ),
             ),
-            _TaskEntry(:final task) => _TimelineTask(
-              task: task,
-              timeLabel: _taskTimeLabel(context, task),
-              list: task.listId == null ? null : taskLists[task.listId],
-              onTap: () => onTaskTap(task),
-              onToggle: () => onToggleTask(task),
-            ),
-          },
+          ),
+        for (var i = 0; i < entries.length; i++)
+          MotionEnter(
+            index: allDay.length + i + 1,
+            child: switch (entries[i]) {
+              _EventEntry(:final event) => Padding(
+                padding: const EdgeInsets.only(bottom: DsSpace.x4),
+                child: AppEventRow(
+                  key: ValueKey<String>('today-event-${event.id}'),
+                  title: event.title ?? 'Event',
+                  timeLabel: DeviceDateFormat.time(
+                    context,
+                    DateTime.fromMillisecondsSinceEpoch(event.startUtc)
+                        .toLocal(),
+                  ),
+                  color: Theme.of(context).colorScheme.primary,
+                  onTap: () => onEventTap(event),
+                ),
+              ),
+              _TaskEntry(:final task) => _TimelineTask(
+                task: task,
+                timeLabel: _taskTimeLabel(context, task),
+                list: task.listId == null ? null : taskLists[task.listId],
+                onTap: () => onTaskTap(task),
+                onToggle: () => onToggleTask(task),
+              ),
+            },
+          ),
       ],
     );
   }

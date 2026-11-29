@@ -123,15 +123,19 @@ class _TodayHeroState extends ConsumerState<TodayHero> {
     final sessionAsync = ref.watch(currentFocusSessionProvider);
     final session = sessionAsync.value;
     final Widget content;
+    String heroKey;
     VoidCallback? onTap;
     if (sessionAsync.isLoading && !sessionAsync.hasValue) {
       content = const _HeroLoading();
+      heroKey = 'hero-loading';
     } else if (session != null) {
       onTap = widget.onOpenFocus;
       content = _focusBody(context, strings, session);
+      heroKey = 'hero-focus-${session.id}';
     } else if (_paused != null) {
       onTap = widget.onOpenFocus;
       content = _pausedBody(context, strings, _paused!);
+      heroKey = 'hero-paused';
     } else if (widget.currentEvent != null) {
       final current = widget.currentEvent!;
       onTap = () => widget.onOpenEvent(current);
@@ -142,6 +146,7 @@ class _TodayHeroState extends ConsumerState<TodayHero> {
         event: current,
         isCurrent: true,
       );
+      heroKey = 'hero-event-current-${current.id}';
     } else if (widget.nextEvent != null) {
       final next = widget.nextEvent!;
       onTap = () => widget.onOpenEvent(next);
@@ -152,6 +157,7 @@ class _TodayHeroState extends ConsumerState<TodayHero> {
         event: next,
         isCurrent: false,
       );
+      heroKey = 'hero-event-next-${next.id}';
     } else {
       content = Row(
         children: <Widget>[
@@ -169,18 +175,13 @@ class _TodayHeroState extends ConsumerState<TodayHero> {
           ),
         ],
       );
+      heroKey = 'hero-clear';
     }
     return AppSurface(
       key: const ValueKey<String>('today-hero'),
       onTap: onTap,
-      child: AnimatedSize(
-        duration: AppMotion.duration(
-          context,
-          const Duration(milliseconds: 180),
-        ),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.topCenter,
-        child: content,
+      child: AppAnimatedSwitcher(
+        child: KeyedSubtree(key: ValueKey<String>(heroKey), child: content),
       ),
     );
   }
@@ -301,17 +302,21 @@ class _TodayHeroState extends ConsumerState<TodayHero> {
           runSpacing: DsSpace.x8,
           children: <Widget>[
             if (timed)
-              AppButton(
-                label: strings.focusPause,
-                variant: AppButtonVariant.secondary,
-                icon: Icons.pause,
-                onPressed: () => _pause(session),
+              PressableScale(
+                child: AppButton(
+                  label: strings.focusPause,
+                  variant: AppButtonVariant.secondary,
+                  icon: Icons.pause,
+                  onPressed: () => _pause(session),
+                ),
               ),
-            AppButton(
-              label: strings.focusStop,
-              variant: AppButtonVariant.ghost,
-              icon: Icons.stop,
-              onPressed: () => _stop(session),
+            PressableScale(
+              child: AppButton(
+                label: strings.focusStop,
+                variant: AppButtonVariant.ghost,
+                icon: Icons.stop,
+                onPressed: () => _stop(session),
+              ),
             ),
           ],
         ),

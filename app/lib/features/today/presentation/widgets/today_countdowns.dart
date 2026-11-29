@@ -5,6 +5,7 @@ import '../../../../core/design/components/app_buttons.dart';
 import '../../../../core/design/components/app_headers.dart';
 import '../../../../core/design/components/rows.dart';
 import '../../../../core/design/tokens.dart';
+import '../../../../core/ui/app_motion.dart';
 import '../../../../core/time/device_date_format.dart';
 import '../../../countdowns/presentation/countdown_formatters.dart'
     show countdownRelativeLabel;
@@ -29,28 +30,36 @@ class TodayCountdowns extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SectionTitle(
-          title: strings.countdownsTitle,
-          count: visible.length,
-          action: AppButton(
-            label: strings.seeAll,
-            variant: AppButtonVariant.ghost,
-            onPressed: onSeeAll,
+        MotionEnter(
+          index: 0,
+          child: SectionTitle(
+            title: strings.countdownsTitle,
+            count: visible.length,
+            action: AppButton(
+              label: strings.seeAll,
+              variant: AppButtonVariant.ghost,
+              onPressed: onSeeAll,
+            ),
           ),
         ),
-        for (final item in visible)
-          Padding(
-            padding: const EdgeInsets.only(bottom: DsSpace.x8),
-            child: AppCountdownCard(
-              key: ValueKey<String>('today-countdown-${item.countdown.id}'),
-              title: item.countdown.title,
-              days: item.days,
-              dateLabel:
-                  '${DeviceDateFormat.date(context, item.next)} - '
-                  '${countdownRelativeLabel(item.days)}',
-              yearly: item.countdown.yearlyRepeat,
-              compact: true,
-              onTap: onSeeAll,
+        for (var i = 0; i < visible.length; i++)
+          MotionEnter(
+            index: i + 1,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: DsSpace.x8),
+              child: AppCountdownCard(
+                key: ValueKey<String>(
+                  'today-countdown-${visible[i].countdown.id}',
+                ),
+                title: visible[i].countdown.title,
+                days: visible[i].days,
+                dateLabel:
+                    '${DeviceDateFormat.date(context, visible[i].next)} - '
+                    '${countdownRelativeLabel(visible[i].days)}',
+                yearly: visible[i].countdown.yearlyRepeat,
+                compact: true,
+                onTap: onSeeAll,
+              ),
             ),
           ),
       ],

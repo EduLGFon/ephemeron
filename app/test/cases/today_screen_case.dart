@@ -9,10 +9,18 @@ import 'package:ephemeron/features/calendar/application/calendar_cache_coordinat
 import 'package:ephemeron/features/habits/application/habits_providers.dart';
 import 'package:ephemeron/features/today/application/today_providers.dart';
 import 'package:ephemeron/features/today/presentation/today_screen.dart';
+import 'package:ephemeron/features/today/presentation/widgets/today_header.dart';
+import 'package:ephemeron/app/router/app_router.dart';
+import 'package:ephemeron/features/search/presentation/search_screen.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
+import 'package:ephemeron/core/design/components/sync_indicator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:go_router/go_router.dart';
 
 import '../support/test_fixtures.dart';
 
@@ -80,6 +88,40 @@ Widget _app({
   );
 }
 
+Widget _reducedApp({
+  required _Fixture fixture,
+  required List<OccurrenceCacheData> occurrences,
+  AppLayout layout = AppLayout.compact,
+}) {
+  return ProviderScope(
+    overrides: [
+      appDatabaseProvider.overrideWithValue(fixture.db),
+      deviceNowProvider.overrideWithValue(() => fixture.now),
+      calendarRangeOccurrencesProvider.overrideWith(
+        (ref, range) => Stream<List<OccurrenceCacheData>>.value(occurrences),
+      ),
+    ],
+    child: MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child ?? const SizedBox.shrink(),
+      ),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1)),
+        child: AppLayoutScope(
+          layout: layout,
+          child: TodayScreen(now: fixture.now),
+        ),
+      ),
+    ),
+  );
+}
+
 void _setSize(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -98,6 +140,13 @@ Future<void> _unmount(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
   await tester.pump();
+}
+
+void _mockPlatformChannels() {
+  for (final name in const <String>['ephemeron/system', 'ephemeron/alarms']) {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(MethodChannel(name), (call) async => null);
+  }
 }
 
 void main() {
@@ -425,5 +474,135 @@ void main() {
     expect(tester.takeException(), isNull);
 
     await _unmount(tester);
+  });
+
+  testWidgets('hero content switch settles without AnimatedSize', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(400, 800));
+    final fixture = _fixture(db);
+
+    await tester.pumpWidget(
+      _app(
+        fixture: fixture,
+        occurrences: <OccurrenceCacheData>[_event(fixture)],
+      ),
+    );
+    await _settle(tester);
+    expect(find.byType(AnimatedSize), findsNothing);
+
+    await tester.pumpWidget(
+      _app(fixture: fixture, occurrences: const <OccurrenceCacheData>[]),
+    );
+    await _settle(tester);
+    expect(find.byType(AnimatedSize), findsNothing);
+    expect(find.byType(AppAnimatedSwitcher), findsWidgets);
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('date change cross-fades', (tester) async {
+    _setSize(tester, const Size(400, 800));
+    final now1 = DateTime(2026, 1, 1, 9, 30);
+    final now2 = DateTime(2026, 1, 2, 9, 30);
+
+    Widget wrap(DateTime now) {
+      return MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: TodayHeader(
+            now: now,
+            syncState: AppSyncState.synced,
+            onSettings: () {},
+            onSearch: () {},
+            onOpenDestination: (_) {},
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(wrap(now1));
+    await tester.pump();
+    await tester.pumpWidget(wrap(now2));
+    await tester.pump();
+    expect(find.byType(AppAnimatedSwitcher), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('reduced motion leaves no pending frames', (tester) async {
+    _setSize(tester, const Size(400, 800));
+    final fixture = _fixture(db);
+
+    await tester.pumpWidget(
+      _reducedApp(fixture: fixture, occurrences: const <OccurrenceCacheData>[]),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('route transition is instant under reduced motion', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(400, 800));
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    _mockPlatformChannels();
+    GoRouter? router;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          calendarRangeOccurrencesProvider.overrideWith(
+            (ref, range) => Stream<List<OccurrenceCacheData>>.value(
+              const <OccurrenceCacheData>[],
+            ),
+          ),
+        ],
+        child: Consumer(
+          builder: (context, ref, _) {
+            final r = ref.watch(appRouterProvider);
+            router = r;
+            return MaterialApp.router(
+              routerConfig: r,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                child: child ?? const SizedBox.shrink(),
+              ),
+              localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    router!.push('/search');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(SearchScreen), findsOneWidget);
+    expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
   });
 }

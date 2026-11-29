@@ -8,6 +8,7 @@ import '../../../../core/design/components/app_buttons.dart';
 import '../../../../core/design/components/app_headers.dart';
 import '../../../../core/design/components/sync_indicator.dart';
 import '../../../../core/design/tokens.dart';
+import '../../../../core/ui/app_motion.dart';
 import '../../../../core/design/typography.dart';
 import '../../../../core/time/device_date_format.dart';
 import '../today_strings.dart';
@@ -52,43 +53,48 @@ class TodayHeader extends StatelessWidget {
         DsSpace.x16,
         DsSpace.x8,
       ),
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Text(
-            _greeting(strings),
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-              letterSpacing: 0.4,
-            ),
+      title: AppAnimatedSwitcher(
+        child: Column(
+          key: ValueKey<String>(
+            'today-header-${now.year}-${now.month}-${now.day}',
           ),
-          const SizedBox(height: DsSpace.x4),
-          Text(
-            '${DeviceDateFormat.weekdayFull(context, now)}, '
-            '${DeviceDateFormat.monthDay(context, now)}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: DsType.numeric(
-              theme.textTheme.headlineMedium!.copyWith(
-                color: scheme.onSurface,
-                fontFamily: DsType.fraunces,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          if (plannedTaskMinutes != null && freeMinutes != null) ...<Widget>[
-            const SizedBox(height: DsSpace.x4),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
             Text(
-              '${strings.plannedMinutes(plannedTaskMinutes!)} · ${strings.freeMinutesLabel(freeMinutes!)}',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              _greeting(strings),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
+                letterSpacing: 0.4,
               ),
             ),
+            const SizedBox(height: DsSpace.x4),
+            Text(
+              '${DeviceDateFormat.weekdayFull(context, now)}, '
+              '${DeviceDateFormat.monthDay(context, now)}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: DsType.numeric(
+                theme.textTheme.headlineMedium!.copyWith(
+                  color: scheme.onSurface,
+                  fontFamily: DsType.fraunces,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            if (plannedTaskMinutes != null && freeMinutes != null) ...<Widget>[
+              const SizedBox(height: DsSpace.x4),
+              Text(
+                '${strings.plannedMinutes(plannedTaskMinutes!)} · ${strings.freeMinutesLabel(freeMinutes!)}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
       actions: <Widget>[
         if (onPlanDay != null)

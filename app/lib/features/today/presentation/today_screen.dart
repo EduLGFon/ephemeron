@@ -13,6 +13,7 @@ import '../../../core/design/components/app_states.dart' hide AppSkeleton;
 import '../../../core/design/components/sync_indicator.dart';
 import '../../../core/design/layout.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/ui/app_motion.dart';
 import '../../../core/time/device_date_format.dart';
 import '../../../core/ui/app_feedback.dart';
 import '../../../core/ui/app_sheet.dart';
@@ -161,13 +162,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  TodayHero(
-                    now: now,
-                    minuteTick: _minuteTick,
-                    currentEvent: current,
-                    nextEvent: next,
-                    onOpenEvent: _openEvent,
-                    onOpenFocus: () => _open(AppDestination.focus.path),
+                  MotionEnter(
+                    index: 0,
+                    child: TodayHero(
+                      now: now,
+                      minuteTick: _minuteTick,
+                      currentEvent: current,
+                      nextEvent: next,
+                      onOpenEvent: _openEvent,
+                      onOpenFocus: () => _open(AppDestination.focus.path),
+                    ),
                   ),
                   const SizedBox(height: DsSpace.x16),
                   if (layout == AppLayout.expanded)
@@ -176,37 +180,53 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                       children: <Widget>[
                         Expanded(
                           flex: 3,
-                          child: _agendaOrEmpty(
-                            strings,
-                            events,
-                            buckets,
-                            taskLists,
-                            now,
-                            habitEntries.isEmpty,
+                          child: MotionEnter(
+                            index: 1,
+                            child: _agendaOrEmpty(
+                              strings,
+                              events,
+                              buckets,
+                              taskLists,
+                              now,
+                              habitEntries.isEmpty,
+                            ),
                           ),
                         ),
                         const SizedBox(width: DsSpace.x24),
                         SizedBox(
                           width: 300,
-                          child: _sideColumn(
-                            habitEntries,
-                            countdownItems,
-                            expanded: true,
+                          child: MotionEnter(
+                            index: 2,
+                            child: _sideColumn(
+                              habitEntries,
+                              countdownItems,
+                              expanded: true,
+                            ),
                           ),
                         ),
                       ],
                     )
                   else ...<Widget>[
-                    _sideColumn(habitEntries, countdownItems, expanded: false),
+                    MotionEnter(
+                      index: 1,
+                      child: _sideColumn(
+                        habitEntries,
+                        countdownItems,
+                        expanded: false,
+                      ),
+                    ),
                     if (habitEntries.isNotEmpty || countdownItems.isNotEmpty)
                       const SizedBox(height: DsSpace.x16),
-                    _agendaOrEmpty(
-                      strings,
-                      events,
-                      buckets,
-                      taskLists,
-                      now,
-                      habitEntries.isEmpty,
+                    MotionEnter(
+                      index: 2,
+                      child: _agendaOrEmpty(
+                        strings,
+                        events,
+                        buckets,
+                        taskLists,
+                        now,
+                        habitEntries.isEmpty,
+                      ),
                     ),
                   ],
                   const SizedBox(height: DsSpace.x48),
@@ -217,7 +237,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   Widget _loadingBody(AppLayout layout) {
-    final hero = AppSkeleton.box(height: 112);
+    final hero = MotionEnter(index: 0, child: AppSkeleton.box(height: 112));
     final agenda = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[

@@ -2,6 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/design/tokens.dart';
+import '../../core/ui/app_motion.dart';
+
 import '../shell/app_shell.dart';
 import '../shell/destinations.dart';
 import '../../features/alarms/application/alarm_providers.dart';
@@ -21,6 +24,48 @@ import '../../features/tasks/presentation/matrix_screen.dart';
 import '../../features/tasks/presentation/tasks_screen.dart';
 import '../../features/today/presentation/today_screen.dart';
 import '../../features/weekly_review/presentation/weekly_review_screen.dart';
+
+/// Shared entrance transition for the top-level pushed routes: a fade plus an
+/// 8-12 px upward slide and a 0.995 -> 1 scale. Collapses to zero duration
+/// under reduced motion so the destination renders instantly.
+CustomTransitionPage<void> motionTransitionPage({
+  required BuildContext context,
+  required GoRouterState state,
+  required Widget child,
+}) {
+  final reduced = AppMotion.reduced(context);
+  final duration = AppMotion.duration(context, DsMotion.normal);
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: duration,
+    reverseTransitionDuration: duration,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (reduced || duration == Duration.zero) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: DsMotion.decelerate,
+      );
+      final slide = Tween<double>(begin: 10, end: 0).animate(curved);
+      return FadeTransition(
+        opacity: curved,
+        child: AnimatedBuilder(
+          animation: slide,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.995, end: 1).animate(curved),
+            child: child,
+          ),
+          builder: (context, child) {
+            return Transform.translate(
+              offset: Offset(0, slide.value),
+              child: child,
+            );
+          },
+        ),
+      );
+    },
+  );
+}
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   // A verified cold-start ring request must be the very first route; AppShell
@@ -134,22 +179,45 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      GoRoute(path: '/ring', builder: (context, state) => const RingScreen()),
+      GoRoute(
+        path: '/ring',
+        pageBuilder: (context, state) => motionTransitionPage(
+          context: context,
+          state: state,
+          child: const RingScreen(),
+        ),
+      ),
       GoRoute(
         path: '/search',
-        builder: (context, state) => const SearchScreen(),
+        pageBuilder: (context, state) => motionTransitionPage(
+          context: context,
+          state: state,
+          child: const SearchScreen(),
+        ),
       ),
       GoRoute(
         path: '/alarm-settings',
-        builder: (context, state) => const AlarmSettingsScreen(),
+        pageBuilder: (context, state) => motionTransitionPage(
+          context: context,
+          state: state,
+          child: const AlarmSettingsScreen(),
+        ),
       ),
       GoRoute(
         path: '/weekly-review',
-        builder: (context, state) => const WeeklyReviewScreen(),
+        pageBuilder: (context, state) => motionTransitionPage(
+          context: context,
+          state: state,
+          child: const WeeklyReviewScreen(),
+        ),
       ),
       GoRoute(
         path: '/settings',
-        builder: (context, state) => const SettingsScreen(),
+        pageBuilder: (context, state) => motionTransitionPage(
+          context: context,
+          state: state,
+          child: const SettingsScreen(),
+        ),
       ),
     ],
     redirect: (context, state) async {
