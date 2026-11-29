@@ -34,14 +34,19 @@ abstract final class DsBreakpoints {
   static const double contentMax = 1100;
 }
 
-/// Motion durations and curves. Features can collapse [Duration]s to zero when
-/// the platform asks for reduced motion; the curves stay usable either way.
+/// Motion durations and curves. This is the single source of truth for
+/// animation timing; `AppDurations` aliases these values. Features can collapse
+/// [Duration]s to zero when the platform asks for reduced motion; the curves
+/// stay usable either way.
 abstract final class DsMotion {
   static const Duration fast = Duration(milliseconds: 120);
   static const Duration normal = Duration(milliseconds: 180);
   static const Duration slow = Duration(milliseconds: 240);
   static const Curve standard = Cubic(0.2, 0, 0, 1);
   static const Curve emphasized = Cubic(0.05, 0.7, 0.1, 1);
+
+  /// Decelerating entrance curve for content that arrives from elsewhere.
+  static const Curve decelerate = Curves.easeOutCubic;
 }
 
 /// Icon sizes for dense, regular and feature iconography.

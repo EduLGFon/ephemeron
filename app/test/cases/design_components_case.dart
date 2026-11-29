@@ -14,6 +14,7 @@ import 'package:ephemeron/core/design/layout.dart';
 import 'package:ephemeron/core/design/platform.dart';
 import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/design/tokens.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -659,14 +660,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(tester.takeException(), isNull);
     });
-    testWidgets('skeleton pulse completes and honours reduced motion', (
-      tester,
-    ) async {
+    testWidgets('skeleton settles with no pending frames', (tester) async {
       await tester.pumpWidget(
         _app(const Scaffold(body: AppSkeletonList(rows: 2))),
       );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.hasRunningAnimations, isFalse);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(
@@ -676,8 +676,131 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+      final fade = tester.widget<FadeTransition>(
+        find
+            .descendant(
+              of: find.byType(AppSkeletonList),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      );
+      expect(fade.opacity.value, 1);
+      await tester.pumpAndSettle();
+      expect(tester.binding.transientCallbackCount, 0);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('motion', () {
+    testWidgets('MotionEnter fades in and settles', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          const Scaffold(
+            body: Center(child: MotionEnter(child: Text('Row'))),
+          ),
+        ),
+      );
+      expect(_motionOpacity(tester), 0);
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(_motionOpacity(tester), greaterThan(0));
+      expect(_motionOpacity(tester), lessThan(1));
+      await tester.pumpAndSettle();
+      expect(_motionOpacity(tester), 1);
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('MotionEnter is instant under reduced motion', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          const Scaffold(
+            body: Center(child: MotionEnter(child: Text('Row'))),
+          ),
+          disableAnimations: true,
+        ),
+      );
+      expect(_motionOpacity(tester), 1);
+      expect(tester.binding.transientCallbackCount, 0);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('AppMotion.stagger caps the delay and collapses when reduced', (
+      tester,
+    ) async {
+      late BuildContext captured;
+      await tester.pumpWidget(
+        _app(
+          Builder(
+            builder: (context) {
+              captured = context;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect(AppMotion.stagger(captured, 0), Duration.zero);
+      expect(AppMotion.stagger(captured, 3), const Duration(milliseconds: 72));
+      expect(
+        AppMotion.stagger(captured, 100),
+        const Duration(milliseconds: 180),
+      );
+      expect(
+        AppMotion.stagger(captured, 5, step: const Duration(milliseconds: 50)),
+        const Duration(milliseconds: 180),
+      );
+      expect(
+        AppMotion.stagger(captured, 5, max: const Duration(milliseconds: 60)),
+        const Duration(milliseconds: 60),
+      );
+
+      await tester.pumpWidget(
+        _app(
+          Builder(
+            builder: (context) {
+              captured = context;
+              return const SizedBox();
+            },
+          ),
+          disableAnimations: true,
+        ),
+      );
+      await tester.pump();
+      expect(AppMotion.stagger(captured, 5), Duration.zero);
+    });
+
+    testWidgets('AppAnimatedSwitcher keeps the outgoing child stacked', (
+      tester,
+    ) async {
+      Widget switcher(String key, double height) {
+        return _app(
+          Scaffold(
+            body: Center(
+              child: AppAnimatedSwitcher(
+                child: SizedBox(key: ValueKey<String>(key), height: height),
+              ),
+            ),
+          ),
+        );
+      }
+
+      await tester.pumpWidget(switcher('first', 100));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(AppAnimatedSwitcher)).height, 100);
+
+      await tester.pumpWidget(switcher('second', 40));
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(find.byKey(const ValueKey<String>('first')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('second')), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(AppAnimatedSwitcher)).height,
+        100,
+        reason: 'stacked children keep the pre-switch height',
+      );
+
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey<String>('first')), findsNothing);
+      expect(tester.getSize(find.byType(AppAnimatedSwitcher)).height, 40);
     });
   });
 
@@ -1001,6 +1124,18 @@ void main() {
       }
     });
   });
+}
+
+double _motionOpacity(WidgetTester tester) {
+  final opacity = tester.widget<Opacity>(
+    find
+        .descendant(
+          of: find.byType(MotionEnter),
+          matching: find.byType(Opacity),
+        )
+        .first,
+  );
+  return opacity.opacity;
 }
 
 // Hue checks operate on the swatch channels so the semantic mapping is tested

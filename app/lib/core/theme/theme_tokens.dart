@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/tokens.dart';
+
 // 10 primary color presets (user picks one or enters a custom hex).
 const List<Color> primaryPresets = <Color>[
   Color(0xFF1E88E5), // Blue
@@ -47,12 +49,13 @@ abstract final class AppRadius {
   static const double pill = 999;
 }
 
-/// Motion durations. Features should resolve them through `AppMotion` so the
-/// reduce-motion setting can collapse them to zero.
+/// Motion durations, aliased to [DsMotion] so there is one canonical timing
+/// scale. Features should resolve them through `AppMotion` so the reduce-motion
+/// setting can collapse them to zero.
 abstract final class AppDurations {
-  static const Duration fast = Duration(milliseconds: 150);
-  static const Duration normal = Duration(milliseconds: 220);
-  static const Duration slow = Duration(milliseconds: 320);
+  static const Duration fast = DsMotion.fast;
+  static const Duration normal = DsMotion.normal;
+  static const Duration slow = DsMotion.slow;
 }
 
 Color parseHex(String hex) {

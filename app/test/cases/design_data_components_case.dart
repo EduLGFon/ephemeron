@@ -2,6 +2,7 @@ import 'package:ephemeron/core/design/components/rows.dart';
 import 'package:ephemeron/core/design/components/visuals.dart';
 import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/design/tokens.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -387,6 +388,38 @@ void main() {
     await settle(tester);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'entrance motion around data rows settles and honours reduce motion',
+    (tester) async {
+      await tester.pumpWidget(
+        _wrap(const MotionEnter(child: AppTaskRow(title: 'Animated row'))),
+      );
+      await settle(tester);
+      expect(find.text('Animated row'), findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      await tester.pumpWidget(
+        _wrap(
+          const MotionEnter(child: AppTaskRow(title: 'Static row')),
+          reduceMotion: true,
+        ),
+      );
+      await tester.pump();
+      final opacity = tester.widget<Opacity>(
+        find
+            .descendant(
+              of: find.byType(MotionEnter),
+              matching: find.byType(Opacity),
+            )
+            .first,
+      );
+      expect(opacity.opacity, 1);
+      await settle(tester);
+      expect(tester.binding.transientCallbackCount, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('reduce motion settles the checkmark and ring immediately', (
     tester,

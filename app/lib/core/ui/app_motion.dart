@@ -3,9 +3,15 @@
 // zero consistently instead of each widget re-checking accessibility flags.
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/theme_tokens.dart';
+import '../design/tokens.dart';
 
 abstract final class AppMotion {
+  /// Delay added per item for a staggered entrance.
+  static const Duration staggerStep = Duration(milliseconds: 24);
+
+  /// Upper bound for a staggered entrance so long lists never feel slow.
+  static const Duration staggerMax = Duration(milliseconds: 180);
+
   /// True when the platform or app asks for reduced motion.
   static bool reduced(BuildContext context) =>
       MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -13,16 +19,30 @@ abstract final class AppMotion {
   /// [base] unless reduced motion is on, in which case duration is zero.
   static Duration duration(BuildContext context, Duration base) =>
       reduced(context) ? Duration.zero : base;
+
+  /// Entrance delay for [index], capped at [max]. Zero with reduced motion.
+  static Duration stagger(
+    BuildContext context,
+    int index, {
+    Duration step = staggerStep,
+    Duration max = staggerMax,
+  }) {
+    if (reduced(context) || index <= 0) return Duration.zero;
+    final delay = step * index;
+    return delay > max ? max : delay;
+  }
 }
 
-/// Fade plus a small upward slide when the child changes. Callers must key
-/// [child] so the switcher can tell updates apart.
+/// Fade plus a small upward slide and scale when the child changes. The
+/// outgoing child stays stacked underneath so the switcher never collapses to
+/// zero height mid-transition. Callers must key [child] so the switcher can
+/// tell updates apart.
 class AppAnimatedSwitcher extends StatelessWidget {
   const AppAnimatedSwitcher({
     super.key,
     required this.child,
-    this.duration = AppDurations.normal,
-    this.curve = Curves.easeOutCubic,
+    this.duration = DsMotion.normal,
+    this.curve = DsMotion.decelerate,
   });
 
   final Widget child;
@@ -36,6 +56,10 @@ class AppAnimatedSwitcher extends StatelessWidget {
       duration: resolved,
       switchInCurve: curve,
       switchOutCurve: curve,
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        alignment: Alignment.center,
+        children: <Widget>[...previousChildren, ?currentChild],
+      ),
       transitionBuilder: (child, animation) {
         final curved = CurvedAnimation(parent: animation, curve: curve);
         return FadeTransition(
@@ -45,7 +69,62 @@ class AppAnimatedSwitcher extends StatelessWidget {
               begin: const Offset(0, 0.03),
               end: Offset.zero,
             ).animate(curved),
-            child: child,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.995, end: 1).animate(curved),
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// One-shot entrance for list rows and sections: fade in with an 8px rise and
+/// a 0.99 to 1 scale. Uses transform and opacity only, so it never animates
+/// layout, and becomes a static child when reduced motion is on.
+class MotionEnter extends StatelessWidget {
+  const MotionEnter({
+    super.key,
+    required this.child,
+    this.index = 0,
+    this.delay,
+    this.duration = DsMotion.normal,
+    this.curve = DsMotion.decelerate,
+  });
+
+  final Widget child;
+
+  /// Position used for [AppMotion.stagger] when [delay] is null.
+  final int index;
+
+  /// Explicit wait before the entrance starts. Overrides [index].
+  final Duration? delay;
+
+  final Duration duration;
+  final Curve curve;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = AppMotion.reduced(context);
+    final wait = reduced
+        ? Duration.zero
+        : delay ?? AppMotion.stagger(context, index);
+    final total = wait + AppMotion.duration(context, duration);
+    final delayFraction = total == Duration.zero
+        ? 0.0
+        : wait.inMicroseconds / total.inMicroseconds;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: reduced ? 1 : 0, end: 1),
+      duration: total,
+      curve: Interval(delayFraction, 1, curve: curve),
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, (1 - value) * 8),
+            child: Transform.scale(scale: 0.99 + 0.01 * value, child: child),
           ),
         );
       },
@@ -87,11 +166,11 @@ class _PressableScaleState extends State<PressableScale> {
 
   @override
   Widget build(BuildContext context) {
-    final duration = AppMotion.duration(context, AppDurations.fast);
+    final duration = AppMotion.duration(context, DsMotion.fast);
     final scaled = AnimatedScale(
       scale: _pressed ? widget.scale : 1,
       duration: duration,
-      curve: Curves.easeOut,
+      curve: DsMotion.decelerate,
       child: widget.child,
     );
     final onTap = widget.onTap;

@@ -1,7 +1,9 @@
-// Loading placeholders. A single opacity pulse animates the whole block group;
-// reduce-motion stops the controller so no frame work runs while loading.
+// Loading placeholders. A single short fade-in settles the whole block group;
+// after that no frame work runs while loading, and reduce-motion skips the
+// fade entirely.
 import 'package:material_ui/material_ui.dart';
 
+import '../design/tokens.dart';
 import '../theme/theme_tokens.dart';
 import 'app_motion.dart';
 
@@ -111,7 +113,13 @@ class _Pulse extends StatefulWidget {
 class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: AppDurations.slow * 3,
+    duration: DsMotion.normal,
+  );
+  late final Animation<double> _fade = _controller.drive(
+    Tween<double>(
+      begin: 0.35,
+      end: 1,
+    ).chain(CurveTween(curve: DsMotion.decelerate)),
   );
 
   bool? _reduced;
@@ -123,10 +131,9 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
     if (_reduced == reduced) return;
     _reduced = reduced;
     if (reduced) {
-      _controller.stop();
-      _controller.value = 0.7;
-    } else {
-      _controller.repeat(reverse: true, min: 0.35, max: 0.9);
+      _controller.value = 1;
+    } else if (!_controller.isCompleted) {
+      _controller.forward();
     }
   }
 
@@ -138,6 +145,6 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(opacity: _controller, child: widget.child);
+    return FadeTransition(opacity: _fade, child: widget.child);
   }
 }

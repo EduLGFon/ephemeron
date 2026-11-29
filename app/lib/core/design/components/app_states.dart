@@ -1,6 +1,6 @@
 // Empty, error and loading placeholders. The empty artwork is a cheap custom
-// painter, and the skeleton pulse is a single colour sweep rather than an
-// endless opacity animation.
+// painter, and the skeleton settles after a single short fade-in so idle
+// loading frames cost nothing.
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -243,20 +243,24 @@ class _SkeletonPulseState extends State<_SkeletonPulse>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 600),
+    duration: DsMotion.normal,
   );
-  bool _reduced = false;
+  late final Animation<double> _fade = _controller.drive(
+    Tween<double>(
+      begin: 0.35,
+      end: 1,
+    ).chain(CurveTween(curve: DsMotion.decelerate)),
+  );
+  bool? _reduced;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final reduced = AppMotion.reduced(context);
-    if (reduced == _reduced && (reduced || _controller.isAnimating)) return;
+    if (_reduced == reduced) return;
     _reduced = reduced;
     if (reduced) {
-      _controller
-        ..stop()
-        ..value = 0;
+      _controller.value = 1;
     } else if (!_controller.isCompleted) {
       _controller.forward();
     }
@@ -275,12 +279,15 @@ class _SkeletonPulseState extends State<_SkeletonPulse>
     final high = scheme.surfaceContainerHighest;
     return ExcludeSemantics(
       child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) {
-            final pulse = math.sin(_controller.value * math.pi);
-            return widget.builder(context, Color.lerp(low, high, pulse)!);
-          },
+        child: FadeTransition(
+          opacity: _fade,
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) => widget.builder(
+              context,
+              Color.lerp(low, high, _controller.value)!,
+            ),
+          ),
         ),
       ),
     );

@@ -4,6 +4,7 @@ import 'package:ephemeron/core/design/layout.dart';
 import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/core/design/typography.dart';
+import 'package:ephemeron/core/theme/theme_tokens.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -244,6 +245,35 @@ void main() {
       );
       expect(missing, isNull);
       expect(() => AppLayoutScope.of(outside), throwsA(isA<AssertionError>()));
+    });
+  });
+
+  group('motion tokens', () {
+    test('AppDurations aliases the canonical DsMotion scale', () {
+      expect(AppDurations.fast, DsMotion.fast);
+      expect(AppDurations.normal, DsMotion.normal);
+      expect(AppDurations.slow, DsMotion.slow);
+      expect(DsMotion.fast, const Duration(milliseconds: 120));
+      expect(DsMotion.normal, const Duration(milliseconds: 180));
+      expect(DsMotion.slow, const Duration(milliseconds: 240));
+      expect(
+        DsMotion.slow,
+        lessThanOrEqualTo(const Duration(milliseconds: 250)),
+        reason: 'the slow token must stay inside the 120-250ms budget',
+      );
+    });
+
+    test('standard, emphasized and decelerate curves stay in range', () {
+      for (final curve in <Curve>[
+        DsMotion.standard,
+        DsMotion.emphasized,
+        DsMotion.decelerate,
+      ]) {
+        expect(curve.transform(0), 0);
+        expect(curve.transform(1), 1);
+        expect(curve.transform(0.5), inInclusiveRange(0, 1));
+      }
+      expect(DsMotion.decelerate.transform(0.5), greaterThan(0.5));
     });
   });
 
