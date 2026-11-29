@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/matrix_layout_case.dart' as matrix_layout;
 import 'cases/matrix_planned_case.dart' as matrix_planned;
 import 'cases/microsoft_auth_case.dart' as microsoft_auth;
 import 'cases/microsoft_graph_case.dart' as microsoft_graph;
@@ -25,6 +26,7 @@ import 'cases/onboarding_case.dart' as onboarding;
 import 'cases/onboarding_screen_case.dart' as onboarding_screen;
 import 'cases/parser_case.dart' as parser;
 import 'cases/picker_memory_case.dart' as picker_memory;
+import 'cases/power_saving_case.dart' as power_saving;
 import 'cases/pwa_manifest_case.dart' as pwa_manifest;
 import 'cases/quick_add_case.dart' as quick_add;
 import 'cases/quick_add_sheet_case.dart' as quick_add_sheet;
@@ -61,9 +63,6 @@ import 'cases/stream_culler_case.dart' as stream_culler;
 import 'cases/stream_day_cache_case.dart' as stream_day_cache;
 import 'cases/stream_day_canvas_case.dart' as stream_day_canvas;
 import 'cases/stream_day_controller_case.dart' as stream_day_controller;
-import 'cases/stream_day_gestures_case.dart' as stream_day_gestures;
-import 'cases/stream_drag_overlay_case.dart' as stream_drag_overlay;
-import 'cases/stream_focus_band_case.dart' as stream_focus_band;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -146,6 +145,7 @@ const _allCases = <String>{
   'onboarding_screen_case.dart',
   'parser_case.dart',
   'picker_memory_case.dart',
+  'power_saving_case.dart',
   'pwa_manifest_case.dart',
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
@@ -303,6 +303,7 @@ void main() {
     );
   });
 
+  group('matrix_layout', matrix_layout.main);
   group('matrix_planned', matrix_planned.main);
   group('microsoft_auth', microsoft_auth.main);
   group('microsoft_graph', microsoft_graph.main);
@@ -320,6 +321,7 @@ void main() {
   group('onboarding_screen', onboarding_screen.main);
   group('parser', parser.main);
   group('picker_memory', picker_memory.main);
+  group('power_saving', power_saving.main);
   group('pwa_manifest', pwa_manifest.main);
   group('quick_add', quick_add.main);
   group('quick_add_sheet', quick_add_sheet.main);
@@ -356,9 +358,6 @@ void main() {
   group('stream_day_cache', stream_day_cache.main);
   group('stream_day_canvas', stream_day_canvas.main);
   group('stream_day_controller', stream_day_controller.main);
-  group('stream_day_gestures', stream_day_gestures.main);
-  group('stream_drag_overlay', stream_drag_overlay.main);
-  group('stream_focus_band', stream_focus_band.main);
 }
 
 Set<String> _caseFilesOnDisk() {

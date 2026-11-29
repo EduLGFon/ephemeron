@@ -762,6 +762,25 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('MotionEnter with delay: 300ms builds and settles', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(
+          const Scaffold(
+            body: Center(
+              child: MotionEnter(
+                delay: Duration(milliseconds: 300),
+                child: Text('Row'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('AppMotion.stagger caps the delay and collapses when reduced', (
       tester,
     ) async {

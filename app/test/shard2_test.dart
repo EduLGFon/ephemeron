@@ -7,6 +7,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_day_gestures_case.dart' as stream_day_gestures;
+import 'cases/stream_drag_overlay_case.dart' as stream_drag_overlay;
+import 'cases/stream_focus_band_case.dart' as stream_focus_band;
 import 'cases/stream_focus_case.dart' as stream_focus;
 import 'cases/stream_fuzzy_case.dart' as stream_fuzzy;
 import 'cases/stream_gesture_school_case.dart' as stream_gesture_school;
@@ -45,8 +48,6 @@ import 'cases/stream_slipped_keyboard_case.dart' as stream_slipped_keyboard;
 import 'cases/stream_slipped_school_case.dart' as stream_slipped_school;
 import 'cases/stream_slipped_sheet_case.dart' as stream_slipped_sheet;
 import 'cases/stream_slipped_trail_case.dart' as stream_slipped_trail;
-import 'cases/stream_slipped_trail_host_case.dart' as stream_slipped_trail_host;
-import 'cases/stream_slipped_triage_case.dart' as stream_slipped_triage;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -129,6 +130,7 @@ const _allCases = <String>{
   'onboarding_screen_case.dart',
   'parser_case.dart',
   'picker_memory_case.dart',
+  'power_saving_case.dart',
   'pwa_manifest_case.dart',
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
@@ -286,6 +288,9 @@ void main() {
     );
   });
 
+  group('stream_day_gestures', stream_day_gestures.main);
+  group('stream_drag_overlay', stream_drag_overlay.main);
+  group('stream_focus_band', stream_focus_band.main);
   group('stream_focus', stream_focus.main);
   group('stream_fuzzy', stream_fuzzy.main);
   group('stream_gesture_school', stream_gesture_school.main);
@@ -323,8 +328,6 @@ void main() {
   group('stream_slipped_school', stream_slipped_school.main);
   group('stream_slipped_sheet', stream_slipped_sheet.main);
   group('stream_slipped_trail', stream_slipped_trail.main);
-  group('stream_slipped_trail_host', stream_slipped_trail_host.main);
-  group('stream_slipped_triage', stream_slipped_triage.main);
 }
 
 Set<String> _caseFilesOnDisk() {

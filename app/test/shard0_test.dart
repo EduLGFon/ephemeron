@@ -72,7 +72,6 @@ import 'cases/log_hygiene_case.dart' as log_hygiene;
 import 'cases/markdown_editing_controller_case.dart'
     as markdown_editing_controller;
 import 'cases/matrix_case.dart' as matrix;
-import 'cases/matrix_layout_case.dart' as matrix_layout;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -155,6 +154,7 @@ const _allCases = <String>{
   'onboarding_screen_case.dart',
   'parser_case.dart',
   'picker_memory_case.dart',
+  'power_saving_case.dart',
   'pwa_manifest_case.dart',
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
@@ -374,7 +374,6 @@ void main() {
   group('log_hygiene', log_hygiene.main);
   group('markdown_editing_controller', markdown_editing_controller.main);
   group('matrix', matrix.main);
-  group('matrix_layout', matrix_layout.main);
 }
 
 Set<String> _caseFilesOnDisk() {

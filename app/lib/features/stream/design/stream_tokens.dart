@@ -1,4 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../../core/design/tokens.dart';
 
 /// Design tokens for the Stream UI. Plain const values; no codegen.
 /// See SUPER_TASK.md "DESIGN LANGUAGE".
@@ -44,15 +46,15 @@ abstract final class StreamLineHeight {
 }
 
 abstract final class StreamMotion {
-  static const Duration fast = Duration(milliseconds: 120);
-  static const Duration normal = Duration(milliseconds: 180);
-  static const Duration slow = Duration(milliseconds: 250);
+  static const Duration fast = DsMotion.fast;
+  static const Duration normal = DsMotion.normal;
+  static const Duration slow = DsMotion.slow;
 
-  static const Curve standard = Easing.standard;
-  static const Curve standardAccelerate = Easing.standardAccelerate;
-  static const Curve standardDecelerate = Easing.standardDecelerate;
-  static const Curve emphasizedAccelerate = Easing.emphasizedAccelerate;
-  static const Curve emphasizedDecelerate = Easing.emphasizedDecelerate;
+  static const Curve standard = DsMotion.standard;
+  static const Curve standardAccelerate = DsMotion.standard;
+  static const Curve standardDecelerate = DsMotion.decelerate;
+  static const Curve emphasizedAccelerate = DsMotion.emphasized;
+  static const Curve emphasizedDecelerate = DsMotion.emphasized;
 }
 
 abstract final class StreamBreakpoints {

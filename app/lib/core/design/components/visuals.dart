@@ -272,7 +272,7 @@ class AppCheckmark extends StatefulWidget {
     required this.checked,
     this.size = 24,
     this.color,
-    this.duration = const Duration(milliseconds: 200),
+    this.duration = DsMotion.normal,
     this.animate = true,
   });
 

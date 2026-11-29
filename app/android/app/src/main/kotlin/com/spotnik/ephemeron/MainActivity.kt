@@ -2,6 +2,7 @@ package com.spotnik.ephemeron
 
 import android.app.NotificationManager
 import android.content.Context
+import android.os.PowerManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -273,6 +274,10 @@ class MainActivity : FlutterFragmentActivity() {
                     } catch (_: Exception) {
                         result.success(false)
                     }
+                }
+                "isPowerSaveMode" -> {
+                    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                    result.success(pm.isPowerSaveMode)
                 }
                 else -> result.notImplemented()
             }

@@ -104,7 +104,7 @@ class MotionEnter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduced = AppMotion.reduced(context);
-    final wait = reduced
+    var wait = reduced
         ? Duration.zero
         : delay ?? AppMotion.stagger(context, index);
     final baseFade = AppMotion.duration(context, duration);
@@ -113,6 +113,10 @@ class MotionEnter extends StatelessWidget {
     // fade) at DsMotion.slow so late items never exceed the 250 ms budget.
     if (!reduced && total > DsMotion.slow) {
       total = DsMotion.slow;
+    }
+    // Clamp the explicit delay so the delay fraction never exceeds 1.
+    if (!reduced && wait > total) {
+      wait = total;
     }
     final delayFraction = total == Duration.zero
         ? 0.0

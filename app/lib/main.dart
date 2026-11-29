@@ -11,6 +11,7 @@ import 'app/router/app_router.dart';
 import 'core/design/theme.dart';
 import 'core/platform/system_accent.dart';
 import 'core/platform/system_launcher.dart';
+import 'core/power/power_saving_providers.dart';
 import 'core/security/app_lock.dart';
 import 'core/security/app_lock_screen.dart';
 import 'core/theme/theme_tokens.dart';
@@ -114,6 +115,15 @@ class _EphemeronAppState extends ConsumerState<EphemeronApp>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(osPowerSavingProvider);
+      ref.invalidate(lowBatteryProvider);
+    }
+    super.didChangeAppLifecycleState(state);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsRepositoryProvider);
     final repo = settings.maybeWhen(data: (r) => r, orElse: () => null);
@@ -139,6 +149,8 @@ class _EphemeronAppState extends ConsumerState<EphemeronApp>
     // The provider is only set after the fired-row check, so an arbitrary
     // intent can never bypass the gate.
     final ringActive = ref.watch(activeRingRequestProvider) != null;
+    final powerSavingAnimationsDisabled =
+        ref.watch(animationsDisabledProvider).value ?? false;
 
     ref.listen(settingsRepositoryProvider, (previous, next) {
       next.whenData(
@@ -176,7 +188,9 @@ class _EphemeronAppState extends ConsumerState<EphemeronApp>
           data: data.copyWith(
             alwaysUse24HourFormat: repo?.time24h ?? true,
             disableAnimations:
-                data.disableAnimations || (repo?.reduceAnimations ?? false),
+                data.disableAnimations ||
+                (repo?.reduceAnimations ?? false) ||
+                powerSavingAnimationsDisabled,
           ),
           child: child ?? const SizedBox.shrink(),
         );
