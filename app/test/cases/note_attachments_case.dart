@@ -226,6 +226,42 @@ void main() {
     },
   );
 
+  test(
+    'broken symlink inside store is refused and outside file untouched',
+    () async {
+      final repo = NoteRepository(db, attachmentDir: dir);
+      final outsideDir = await Directory.systemTemp.createTemp(
+        'note-att-outside',
+      );
+      addTearDown(() async {
+        if (await outsideDir.exists()) {
+          await outsideDir.delete(recursive: true);
+        }
+      });
+      final outside = File('${outsideDir.path}/secret.txt');
+      await outside.writeAsString('do not touch');
+      final broken = Link('${dir.path}/broken.txt');
+      await broken.create('${outsideDir.path}/missing-target.txt');
+
+      await _insertRow(
+        db,
+        id: 'broken-link',
+        ownerType: 'note',
+        ownerId: 'gone',
+        path: broken.path,
+      );
+
+      expect(
+        await repo.readAttachmentBytes('broken-link', storeDir: dir.path),
+        isNull,
+      );
+      expect(await repo.deleteAttachment('broken-link', storeDir: dir.path), 0);
+      expect(outside.existsSync(), isTrue);
+      expect(await outside.readAsString(), 'do not touch');
+      expect(FileSystemEntity.isLinkSync(broken.path), isTrue);
+    },
+  );
+
   test('a failed file delete keeps the row discoverable', () async {
     final repo = NoteRepository(db, attachmentDir: dir);
     final blocked = Directory('${dir.path}/blocked');
