@@ -72,3 +72,6 @@
 - [ ] Review follow-up: palette duplication in the emitter.
 - [ ] Review follow-up: `_mapRow` length.
 - [ ] Review follow-up: cluster layout complexity.
+- [ ] Attachment deletion: fail closed when symlink resolution throws instead of falling back to path-shape checks.
+- [ ] Note search: apply the `limit` parameter and return a neutral snippet for operator-only queries.
+- [ ] Web backup: manual browser smoke for export download and restore import (programmatic save result is not observable).

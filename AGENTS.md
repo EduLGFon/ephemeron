@@ -7,10 +7,10 @@ Global defaults: ~/.config/opencode/AGENTS.md
 - Canonical docs: `ARCHITECTURE.md` (design contract), `README.md` (setup/version pins), `docs/PRINCIPLES.md`, `docs/PRIVACY.md`, `DECISIONS.md`.
 
 ## Commands
-- Setup: `cd app && flutter pub get && dart run build_runner build --delete-conflicting-outputs`
+- Setup: `cd app && flutter pub get && dart run build_runner build --delete-conflicting-outputs && flutter gen-l10n`
 - Format: `dart format .` (or `dart format --output=none --set-exit-if-changed .`)
 - Analyze: `flutter analyze` (must pass without warnings/errors)
-- Tests: `flutter test` (entrypoint `test/all_test.dart`; cases `test/cases/*_case.dart`); targeted `flutter test test/cases/<file>_case.dart`; regenerate runner `dart run tools/gen_test_runner.dart`
+- Tests: `flutter test` (generated entrypoints `test/shard0_test.dart` to `test/shard3_test.dart`; cases `test/cases/*_case.dart`); targeted `flutter test test/cases/<file>_case.dart`; regenerate runner `dart run tools/gen_test_runner.dart`
 - Codegen: `dart run build_runner build --delete-conflicting-outputs`
 - Builds: `flutter build appbundle`, `flutter build web --release`, `flutter build linux`, `flutter build windows`
 - Backend: see `server/README.md` and `docs/DOCKER.md`

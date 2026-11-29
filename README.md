@@ -10,6 +10,7 @@ Verified toolchain: Flutter 3.50.1 stable, Dart 3.14.0. Pubspec minimums: Flutte
 cd app
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs
+flutter gen-l10n
 flutter run
 ```
 
@@ -19,7 +20,7 @@ Backend (habits/focus sync) is separate: see `server/README.md` and `docs/DOCKER
 
 - Format: `dart format .`
 - Analyze: `flutter analyze`
-- Tests: `flutter test` (single entrypoint `test/all_test.dart`; cases in `test/cases/*_case.dart`)
+- Tests: `flutter test` (generated entrypoints `test/shard0_test.dart` to `test/shard3_test.dart`; cases in `test/cases/*_case.dart`)
 - Regenerate test runner: `dart run tools/gen_test_runner.dart`
 - Codegen: `dart run build_runner build --delete-conflicting-outputs`
 - Builds: `flutter build appbundle`, `flutter build web --release`, `flutter build linux`, `flutter build windows`
