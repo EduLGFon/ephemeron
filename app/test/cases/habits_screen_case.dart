@@ -697,6 +697,58 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   });
 
+  testWidgets('selected day chip has one pill border and no rounded overlay', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: HabitsScreen()),
+      ),
+    );
+    await settle(tester);
+
+    final otherDay = find.byWidgetPredicate(
+      (widget) => widget is HabitDayChip && !widget.selected,
+    );
+    expect(otherDay, findsWidgets);
+    await tester.tap(otherDay.last);
+    await settle(tester);
+
+    final selectedChip = find.byWidgetPredicate(
+      (widget) => widget is HabitDayChip && widget.selected,
+    );
+    expect(selectedChip, findsOneWidget);
+
+    // No Positioned.fill rounded-rectangle border sits over AppChip's pill.
+    final roundedBorders = find.descendant(
+      of: selectedChip,
+      matching: find.byWidgetPredicate((widget) {
+        if (widget is! DecoratedBox) return false;
+        final decoration = widget.decoration;
+        if (decoration is! BoxDecoration) return false;
+        final border = decoration.border;
+        return decoration.borderRadius != null &&
+            border is Border &&
+            border.top != BorderSide.none;
+      }),
+    );
+    expect(roundedBorders, findsNothing);
+
+    // The only shape border painted on the chip is AppChip's StadiumBorder.
+    final pillBorders = find.descendant(
+      of: selectedChip,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Material && widget.shape is StadiumBorder,
+      ),
+    );
+    expect(pillBorders, findsOneWidget);
+
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
   testWidgets('reduced motion collapses habit feedback immediately', (
     WidgetTester tester,
   ) async {

@@ -40,47 +40,29 @@ class HabitDayChip extends StatelessWidget {
     final todayKey = habitDateKey(today);
     final key = habitDateKey(day);
     final isToday = key == todayKey;
-    final scheme = Theme.of(context).colorScheme;
     final duration = AppMotion.duration(context, DsMotion.fast);
     return MergeSemantics(
       child: Semantics(
         label: habitDayStripSemanticsLabel(context, day, today),
         selected: selected,
         button: true,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            AppChip(
-              label: '${DeviceDateFormat.weekday(context, day)} ${day.day}',
-              selected: selected,
-              dense: true,
-              onTap: () {
-                AppFeedback.selection();
-                onTap();
-              },
-              tooltip: isToday ? HabitsStrings.of(context).today : null,
-            ),
-            Positioned.fill(
-              child: IgnorePointer(
-                child: AnimatedOpacity(
-                  opacity: selected ? 1 : 0,
-                  duration: duration,
-                  curve: DsMotion.standard,
-                  child: AnimatedScale(
-                    scale: selected ? 1 : 0.92,
-                    duration: duration,
-                    curve: DsMotion.standard,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(DsRadius.r12),
-                        border: Border.all(color: scheme.primary, width: 2),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+        // Scale the chip itself so selection keeps one pill border instead of
+        // layering a rounded rectangle over AppChip's stadium shape. Opacity
+        // is not used here: an unselected day must stay fully visible.
+        child: AnimatedScale(
+          scale: selected ? 1 : 0.92,
+          duration: duration,
+          curve: DsMotion.standard,
+          child: AppChip(
+            label: '${DeviceDateFormat.weekday(context, day)} ${day.day}',
+            selected: selected,
+            dense: true,
+            onTap: () {
+              AppFeedback.selection();
+              onTap();
+            },
+            tooltip: isToday ? HabitsStrings.of(context).today : null,
+          ),
         ),
       ),
     );
