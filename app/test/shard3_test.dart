@@ -7,7 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/stream_slipped_triage_case.dart' as stream_slipped_triage;
 import 'cases/stream_states_case.dart' as stream_states;
 import 'cases/stream_surface_dock_case.dart' as stream_surface_dock;
 import 'cases/stream_theme_case.dart' as stream_theme;
@@ -34,6 +33,7 @@ import 'cases/sync_engine_errors_case.dart' as sync_engine_errors;
 import 'cases/sync_engine_ownership_case.dart' as sync_engine_ownership;
 import 'cases/sync_engine_task_lists_case.dart' as sync_engine_task_lists;
 import 'cases/sync_fix_case.dart' as sync_fix;
+import 'cases/sync_indicator_case.dart' as sync_indicator;
 import 'cases/sync_reliability_case.dart' as sync_reliability;
 import 'cases/sync_title_case.dart' as sync_title;
 import 'cases/task_action_sheet_case.dart' as task_action_sheet;
@@ -90,6 +90,7 @@ const _allCases = <String>{
   'alarm_title_case.dart',
   'alarm_window_case.dart',
   'app_lock_case.dart',
+  'app_motion_case.dart',
   'auth_screen_case.dart',
   'backend_auth_case.dart',
   'backend_sync_case.dart',
@@ -167,6 +168,7 @@ const _allCases = <String>{
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
   'recurrence_case.dart',
+  'safe_storage_case.dart',
   'search_actions_case.dart',
   'search_case.dart',
   'search_operators_case.dart',
@@ -266,6 +268,7 @@ const _allCases = <String>{
   'sync_engine_ownership_case.dart',
   'sync_engine_task_lists_case.dart',
   'sync_fix_case.dart',
+  'sync_indicator_case.dart',
   'sync_reliability_case.dart',
   'sync_title_case.dart',
   'task_action_sheet_case.dart',
@@ -321,7 +324,6 @@ void main() {
     );
   });
 
-  group('stream_slipped_triage', stream_slipped_triage.main);
   group('stream_states', stream_states.main);
   group('stream_surface_dock', stream_surface_dock.main);
   group('stream_theme', stream_theme.main);
@@ -346,6 +348,7 @@ void main() {
   group('sync_engine_ownership', sync_engine_ownership.main);
   group('sync_engine_task_lists', sync_engine_task_lists.main);
   group('sync_fix', sync_fix.main);
+  group('sync_indicator', sync_indicator.main);
   group('sync_reliability', sync_reliability.main);
   group('sync_title', sync_title.main);
   group('task_action_sheet', task_action_sheet.main);

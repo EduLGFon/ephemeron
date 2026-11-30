@@ -49,6 +49,7 @@ import 'cases/stream_slipped_school_case.dart' as stream_slipped_school;
 import 'cases/stream_slipped_sheet_case.dart' as stream_slipped_sheet;
 import 'cases/stream_slipped_trail_case.dart' as stream_slipped_trail;
 import 'cases/stream_slipped_trail_host_case.dart' as stream_slipped_trail_host;
+import 'cases/stream_slipped_triage_case.dart' as stream_slipped_triage;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -60,6 +61,7 @@ const _allCases = <String>{
   'alarm_title_case.dart',
   'alarm_window_case.dart',
   'app_lock_case.dart',
+  'app_motion_case.dart',
   'auth_screen_case.dart',
   'backend_auth_case.dart',
   'backend_sync_case.dart',
@@ -137,6 +139,7 @@ const _allCases = <String>{
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
   'recurrence_case.dart',
+  'safe_storage_case.dart',
   'search_actions_case.dart',
   'search_case.dart',
   'search_operators_case.dart',
@@ -236,6 +239,7 @@ const _allCases = <String>{
   'sync_engine_ownership_case.dart',
   'sync_engine_task_lists_case.dart',
   'sync_fix_case.dart',
+  'sync_indicator_case.dart',
   'sync_reliability_case.dart',
   'sync_title_case.dart',
   'task_action_sheet_case.dart',
@@ -332,6 +336,7 @@ void main() {
   group('stream_slipped_sheet', stream_slipped_sheet.main);
   group('stream_slipped_trail', stream_slipped_trail.main);
   group('stream_slipped_trail_host', stream_slipped_trail_host.main);
+  group('stream_slipped_triage', stream_slipped_triage.main);
 }
 
 Set<String> _caseFilesOnDisk() {

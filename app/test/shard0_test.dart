@@ -17,6 +17,7 @@ import 'cases/alarm_repository_case.dart' as alarm_repository;
 import 'cases/alarm_title_case.dart' as alarm_title;
 import 'cases/alarm_window_case.dart' as alarm_window;
 import 'cases/app_lock_case.dart' as app_lock;
+import 'cases/app_motion_case.dart' as app_motion;
 import 'cases/auth_screen_case.dart' as auth_screen;
 import 'cases/backend_auth_case.dart' as backend_auth;
 import 'cases/backend_sync_case.dart' as backend_sync;
@@ -84,6 +85,7 @@ const _allCases = <String>{
   'alarm_title_case.dart',
   'alarm_window_case.dart',
   'app_lock_case.dart',
+  'app_motion_case.dart',
   'auth_screen_case.dart',
   'backend_auth_case.dart',
   'backend_sync_case.dart',
@@ -161,6 +163,7 @@ const _allCases = <String>{
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
   'recurrence_case.dart',
+  'safe_storage_case.dart',
   'search_actions_case.dart',
   'search_case.dart',
   'search_operators_case.dart',
@@ -260,6 +263,7 @@ const _allCases = <String>{
   'sync_engine_ownership_case.dart',
   'sync_engine_task_lists_case.dart',
   'sync_fix_case.dart',
+  'sync_indicator_case.dart',
   'sync_reliability_case.dart',
   'sync_title_case.dart',
   'task_action_sheet_case.dart',
@@ -324,6 +328,7 @@ void main() {
   group('alarm_title', alarm_title.main);
   group('alarm_window', alarm_window.main);
   group('app_lock', app_lock.main);
+  group('app_motion', app_motion.main);
   group('auth_screen', auth_screen.main);
   group('backend_auth', backend_auth.main);
   group('backend_sync', backend_sync.main);

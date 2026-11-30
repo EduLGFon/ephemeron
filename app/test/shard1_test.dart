@@ -31,6 +31,7 @@ import 'cases/pwa_manifest_case.dart' as pwa_manifest;
 import 'cases/quick_add_case.dart' as quick_add;
 import 'cases/quick_add_sheet_case.dart' as quick_add_sheet;
 import 'cases/recurrence_case.dart' as recurrence;
+import 'cases/safe_storage_case.dart' as safe_storage;
 import 'cases/search_actions_case.dart' as search_actions;
 import 'cases/search_case.dart' as search;
 import 'cases/search_operators_case.dart' as search_operators;
@@ -75,6 +76,7 @@ const _allCases = <String>{
   'alarm_title_case.dart',
   'alarm_window_case.dart',
   'app_lock_case.dart',
+  'app_motion_case.dart',
   'auth_screen_case.dart',
   'backend_auth_case.dart',
   'backend_sync_case.dart',
@@ -152,6 +154,7 @@ const _allCases = <String>{
   'quick_add_case.dart',
   'quick_add_sheet_case.dart',
   'recurrence_case.dart',
+  'safe_storage_case.dart',
   'search_actions_case.dart',
   'search_case.dart',
   'search_operators_case.dart',
@@ -251,6 +254,7 @@ const _allCases = <String>{
   'sync_engine_ownership_case.dart',
   'sync_engine_task_lists_case.dart',
   'sync_fix_case.dart',
+  'sync_indicator_case.dart',
   'sync_reliability_case.dart',
   'sync_title_case.dart',
   'task_action_sheet_case.dart',
@@ -329,6 +333,7 @@ void main() {
   group('quick_add', quick_add.main);
   group('quick_add_sheet', quick_add_sheet.main);
   group('recurrence', recurrence.main);
+  group('safe_storage', safe_storage.main);
   group('search_actions', search_actions.main);
   group('search', search.main);
   group('search_operators', search_operators.main);
