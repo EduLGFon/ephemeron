@@ -35,8 +35,15 @@
 
   <title>ephemeron</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    #ephemeron-boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#FAF9F7;z-index:2147483647;transition:opacity .24s ease;opacity:1}
+    #ephemeron-boot .d{width:48px;height:48px;border-radius:50%;background:#C2410C;opacity:.85;animation:eph-boot 1.2s ease-in-out infinite alternate}
+    @keyframes eph-boot{from{opacity:.35}to{opacity:1}}
+    @media (prefers-reduced-motion:reduce){#ephemeron-boot .d{animation:none;opacity:.85}}
+  </style>
 </head>
 <body>
+  <div id="ephemeron-boot" aria-hidden="true"><div class="d"></div></div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
@@ -47,5 +54,15 @@
   -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="flutter_bootstrap.js" async></script>
+  <script>
+    (function(){
+      var b=document.getElementById('ephemeron-boot');
+      if(!b)return;
+      var done=false;
+      function hide(){if(done)return;done=true;b.style.opacity='0';setTimeout(function(){if(b.parentNode)b.remove();},260);}
+      window.addEventListener('flutter-first-frame',hide,{once:true});
+      window.addEventListener('load',function(){setTimeout(hide,4000);},{once:true});
+    })();
+  </script>
 </body>
 </html>
