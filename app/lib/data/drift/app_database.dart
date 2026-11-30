@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../../core/db/database_directory.dart';
 import 'tables.dart';
 
 part 'app_database.g.dart';
@@ -157,6 +158,7 @@ class AppDatabase extends _$AppDatabase {
         sqlite3Wasm: Uri.parse('sqlite3.wasm'),
         driftWorker: Uri.parse('drift_worker.js'),
       ),
+      native: DriftNativeOptions(databaseDirectory: resolveDatabaseDirectory),
     );
   }
 }

@@ -15,7 +15,14 @@ class GoogleAutoSyncService {
   Timer? _timer;
 
   /// Starts (or restarts) the schedule from the persisted interval.
-  Future<void> start() => reschedule();
+  /// Startup must never fail because a platform channel is unavailable.
+  Future<void> start() async {
+    try {
+      await reschedule();
+    } catch (_) {
+      // Keep the app running; a later manual sync retries the schedule.
+    }
+  }
 
   Future<void> reschedule() async {
     int intervalMin = AppConfig.syncIntervalMin;
@@ -38,7 +45,12 @@ class GoogleAutoSyncService {
     debugPrint('[sync] auto-sync reschedule intervalMin=$intervalMin');
     // Keep a WorkManager periodic task in step with the foreground timer so
     // sync also runs when the app was killed. 0 cancels the background task.
-    unawaited(BackgroundSync.reschedule(intervalMin));
+    // The foreground timer stays useful if the background channel is absent.
+    try {
+      unawaited(BackgroundSync.reschedule(intervalMin));
+    } catch (_) {
+      // Ignore platform-channel failures on desktop/headless hosts.
+    }
     if (intervalMin <= 0) return;
     _timer = Timer.periodic(Duration(minutes: intervalMin), (_) => _tick());
   }
