@@ -17,12 +17,17 @@ class _Toolbar extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.format_bold),
             tooltip: 'Bold',
-            onPressed: () => onAction('**', '**'),
+            onPressed: () => onAction('*', '*'),
           ),
           IconButton(
             icon: const Icon(Icons.format_italic),
             tooltip: 'Italic',
-            onPressed: () => onAction('*', '*'),
+            onPressed: () => onAction('_', '_'),
+          ),
+          IconButton(
+            icon: const Icon(Icons.format_strikethrough),
+            tooltip: 'Strikethrough',
+            onPressed: () => onAction('~', '~'),
           ),
           IconButton(
             icon: const Icon(Icons.code),

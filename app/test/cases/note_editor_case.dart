@@ -505,4 +505,115 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1));
   });
+
+  test(
+    'rewriteSingleCharShortcuts rewrites single-character inline shortcuts',
+    () {
+      expect(rewriteSingleCharShortcuts('*x*'), '**x**');
+      expect(rewriteSingleCharShortcuts('_x_'), '*x*');
+      expect(rewriteSingleCharShortcuts('~x~'), '~~x~~');
+      expect(rewriteSingleCharShortcuts('**x**'), '**x**');
+      expect(rewriteSingleCharShortcuts('__x__'), '__x__');
+      expect(rewriteSingleCharShortcuts('~~x~~'), '~~x~~');
+      expect(rewriteSingleCharShortcuts('***x***'), '***x***');
+      expect(rewriteSingleCharShortcuts('___x___'), '___x___');
+      expect(rewriteSingleCharShortcuts('`*x*`'), '`*x*`');
+      expect(rewriteSingleCharShortcuts('`_x_`'), '`_x_`');
+      expect(rewriteSingleCharShortcuts('`~x~`'), '`~x~`');
+      expect(rewriteSingleCharShortcuts('[*x*](url)'), '[*x*](url)');
+      expect(
+        rewriteSingleCharShortcuts('[a](https://example.com/*x*)'),
+        '[a](https://example.com/*x*)',
+      );
+      expect(
+        rewriteSingleCharShortcuts('https://example.com/*x*'),
+        'https://example.com/*x*',
+      );
+      expect(rewriteSingleCharShortcuts('[*x*][ref]'), '[*x*][ref]');
+      expect(rewriteSingleCharShortcuts('a*b'), 'a*b');
+      expect(rewriteSingleCharShortcuts('**'), '**');
+    },
+  );
+
+  test(
+    'rewriteSingleCharShortcuts leaves fenced and indented code verbatim',
+    () {
+      const fenced = '```\n*x*\n_x_\n~x~\n```';
+      expect(rewriteSingleCharShortcuts(fenced), fenced);
+      const fencedTilde = '~~~\n*x*\n~~~';
+      expect(rewriteSingleCharShortcuts(fencedTilde), fencedTilde);
+      const indented = 'before\n\n    *x*\n    _x_\n\nafter';
+      expect(rewriteSingleCharShortcuts(indented), indented);
+    },
+  );
+
+  test('prepareMarkdownForRender rewrites shortcuts and keeps hard breaks', () {
+    final out = prepareMarkdownForRender('*x*\n_y_\n~z~\n```\n*c*\n```');
+    final lines = out.split('\n');
+    expect(lines[0], '**x**  ');
+    expect(lines[1], '*y*  ');
+    expect(lines[2], '~~z~~  ');
+    expect(lines[3], '```');
+    expect(lines[4], '*c*');
+    expect(lines[5], '```');
+  });
+
+  testWidgets('mixed note preview renders single-character shortcuts', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: MarkdownPreview(
+            body: '*bold* _italic_ ~strike~ **alsobold** __underscorebold__ ~~tildestrike~~ `*x*` [a](https://example.com/*x*)',
+          ),
+        ),
+      ),
+    );
+    final spans = <TextSpan>[];
+    for (final r in tester.widgetList<RichText>(
+      find.descendant(
+        of: find.byType(MarkdownPreview),
+        matching: find.byType(RichText),
+      ),
+    )) {
+      spans.addAll(_flatten(r.text as TextSpan));
+    }
+    bool has(String text, bool Function(TextSpan) pred) =>
+        spans.any((s) => s.text == text && pred(s));
+    expect(has('bold', (s) => s.style?.fontWeight == FontWeight.bold), isTrue);
+    expect(
+      has('italic', (s) => s.style?.fontStyle == FontStyle.italic),
+      isTrue,
+    );
+    expect(
+      has('strike', (s) => s.style?.decoration == TextDecoration.lineThrough),
+      isTrue,
+    );
+    expect(
+      has('alsobold', (s) => s.style?.fontWeight == FontWeight.bold),
+      isTrue,
+    );
+    expect(
+      has('underscorebold', (s) => s.style?.fontWeight == FontWeight.bold),
+      isTrue,
+    );
+    expect(
+      has(
+        'tildestrike',
+        (s) => s.style?.decoration == TextDecoration.lineThrough,
+      ),
+      isTrue,
+    );
+    expect(
+      spans.any(
+        (s) => s.text == '*x*' && s.style?.fontWeight != FontWeight.bold,
+      ),
+      isTrue,
+    );
+    expect(
+      spans.map((s) => s.text).join(),
+      contains('https://example.com/*x*'),
+    );
+  });
 }
