@@ -72,7 +72,9 @@ void main() {
     expect(find.byIcon(Icons.flag), findsWidgets);
     expect(
       find.byWidgetPredicate(
-        (w) => w is Text && RegExp(r'^P[1-4]$').hasMatch(w.data ?? ''),
+        (w) =>
+            w is Text &&
+            const {'Max', 'High', 'Medium', 'Low'}.contains(w.data ?? ''),
       ),
       findsWidgets,
     );
