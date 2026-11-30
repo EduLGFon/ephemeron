@@ -27,38 +27,59 @@ mixin _CacheQueryOps
     final startKey = dateKey(windowStartUtc);
     final endKey = dateKey(windowEndUtc);
 
+    // Load calendars once. Events in disabled calendars contribute no
+    // occurrences; unknown calendar ids stay visible (fail open for
+    // local/legacy rows whose calendar row is missing).
+    final calendars = await _db.select(_db.calendars).get();
+    final knownCalendarIds = <String>{for (final c in calendars) c.id};
+    final enabledCalendarIds = <String>{
+      for (final c in calendars)
+        if (c.enabled) c.id,
+    };
+    bool calendarVisible(String calendarId) =>
+        !knownCalendarIds.contains(calendarId) ||
+        enabledCalendarIds.contains(calendarId);
+
     // Recurring masters and their exceptions always need expansion.
     final recurringEvents =
-        await (_db.select(_db.events)..where(
-              (e) =>
-                  e.deletedAt.isNull() &
-                  (e.recurringMasterId.isNotNull() |
-                      (e.rrule.isNotNull() & e.rrule.isNotValue(''))),
-            ))
-            .get();
+        (await (_db.select(_db.events)..where(
+                  (e) =>
+                      e.deletedAt.isNull() &
+                      (e.recurringMasterId.isNotNull() |
+                          (e.rrule.isNotNull() & e.rrule.isNotValue(''))),
+                ))
+                .get())
+            .where((e) => calendarVisible(e.calendarId))
+            .toList();
     // Only load single events that can overlap the range.
     final singleEvents =
-        await (_db.select(_db.events)..where(
-              (e) =>
-                  e.deletedAt.isNull() &
-                  e.recurringMasterId.isNull() &
-                  (e.rrule.isNull() | e.rrule.equals('')) &
-                  (((e.startUtc.isNotNull() &
-                              e.startUtc.isSmallerOrEqualValue(toMs)) &
-                          ((e.endUtc.isNotNull() &
-                                  e.endUtc.isBiggerOrEqualValue(fromMs)) |
-                              (e.endUtc.isNull() &
-                                  e.startUtc.isBiggerOrEqualValue(fromMs)))) |
-                      ((e.startDate.isNotNull() &
-                              e.startDate.isSmallerOrEqualValue(endKey)) &
-                          ((e.endDate.isNotNull() &
-                                  e.endDate.isBiggerOrEqualValue(startKey)) |
-                              (e.endDate.isNull() &
-                                  e.startDate.isBiggerOrEqualValue(
-                                    startKey,
-                                  ))))),
-            ))
-            .get();
+        (await (_db.select(_db.events)..where(
+                  (e) =>
+                      e.deletedAt.isNull() &
+                      e.recurringMasterId.isNull() &
+                      (e.rrule.isNull() | e.rrule.equals('')) &
+                      (((e.startUtc.isNotNull() &
+                                  e.startUtc.isSmallerOrEqualValue(toMs)) &
+                              ((e.endUtc.isNotNull() &
+                                      e.endUtc.isBiggerOrEqualValue(fromMs)) |
+                                  (e.endUtc.isNull() &
+                                      e.startUtc.isBiggerOrEqualValue(
+                                        fromMs,
+                                      )))) |
+                          ((e.startDate.isNotNull() &
+                                  e.startDate.isSmallerOrEqualValue(endKey)) &
+                              ((e.endDate.isNotNull() &
+                                      e.endDate.isBiggerOrEqualValue(
+                                        startKey,
+                                      )) |
+                                  (e.endDate.isNull() &
+                                      e.startDate.isBiggerOrEqualValue(
+                                        startKey,
+                                      ))))),
+                ))
+                .get())
+            .where((e) => calendarVisible(e.calendarId))
+            .toList();
 
     final masters = <Event>[];
     final singles = <Event>[];
@@ -85,7 +106,7 @@ mixin _CacheQueryOps
 
     final calColors = <String, String?>{};
     final calSources = <String, _SourceInfo>{};
-    for (final c in await _db.select(_db.calendars).get()) {
+    for (final c in calendars) {
       calColors[c.id] = c.color;
       calSources[c.id] = _SourceInfo(
         name: c.name,

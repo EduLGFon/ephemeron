@@ -5,6 +5,8 @@ import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../settings/application/settings_providers.dart';
+import '../../tasks/application/tasks_providers.dart';
+import '../application/calendar_cache_coordinator.dart';
 import '../application/calendar_providers.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../data/services/device_calendar_import_service.dart';
@@ -70,9 +72,16 @@ class _CalendarSettingsScreenState
                   for (final c in group.value)
                     SwitchListTile(
                       value: c.enabled,
-                      onChanged: (v) => ref
-                          .read(eventRepositoryProvider)
-                          .setCalendarEnabled(c.id, v),
+                      onChanged: (v) async {
+                        await ref
+                            .read(eventRepositoryProvider)
+                            .setCalendarEnabled(c.id, v);
+                        // Disabled calendars contribute no occurrences; drop
+                        // coordinator coverage and rebuild the cache now.
+                        // No sync is awaited.
+                        ref.invalidate(calendarCacheCoordinatorProvider);
+                        ref.read(occurrenceDirtyProvider.notifier).markDirty();
+                      },
                       title: Text(c.name),
                       subtitle: Text(c.source),
                     ),

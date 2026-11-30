@@ -12,6 +12,7 @@ Future<void> _cal(
   String source = 'device',
   String? googleAccount,
   String? microsoftAccount,
+  bool enabled = true,
 }) async {
   final now = DateTime.now().toUtc().millisecondsSinceEpoch;
   await db
@@ -23,6 +24,7 @@ Future<void> _cal(
           source: Value(source),
           googleAccount: Value(googleAccount),
           microsoftAccount: Value(microsoftAccount),
+          enabled: Value(enabled),
           createdAt: now,
           updatedAt: now,
         ),
@@ -720,5 +722,163 @@ void main() {
           .length,
       lessThanOrEqualTo(1),
     );
+  });
+
+  test(
+    'rebuild skips events in disabled calendars without deleting rows',
+    () async {
+      await _cal(db, id: 'cal1', name: 'on');
+      await _cal(db, id: 'cal2', name: 'off', enabled: false);
+      final start = DateTime.utc(2026, 3, 2, 9);
+      await _event(
+        db,
+        id: 'e-on',
+        calendarId: 'cal1',
+        startUtc: start.millisecondsSinceEpoch,
+        endUtc: start.add(const Duration(hours: 1)).millisecondsSinceEpoch,
+        tzId: 'UTC',
+      );
+      await _event(
+        db,
+        id: 'e-off',
+        calendarId: 'cal2',
+        startUtc: start.millisecondsSinceEpoch,
+        endUtc: start.add(const Duration(hours: 1)).millisecondsSinceEpoch,
+        tzId: 'UTC',
+      );
+      final repo = OccurrenceRepository(db);
+      await repo.rebuildWindow(
+        windowStartUtc: DateTime.utc(2026, 3, 1),
+        windowEndUtc: DateTime.utc(2026, 3, 5),
+      );
+      final rows = await db.select(db.occurrenceCache).get();
+      expect(rows.map((r) => r.eventId), contains('e-on'));
+      expect(rows.map((r) => r.eventId), isNot(contains('e-off')));
+      // Event data is untouched; only cache rows are filtered.
+      final events = await db.select(db.events).get();
+      expect(events.map((e) => e.id), containsAll(['e-on', 'e-off']));
+    },
+  );
+
+  test(
+    'rebuild skips recurring masters and exceptions in disabled calendars',
+    () async {
+      await _cal(db, id: 'cal1');
+      await _cal(db, id: 'cal2', enabled: false);
+      final start = DateTime.utc(2026, 3, 2, 9);
+      await _event(
+        db,
+        id: 'm-off',
+        calendarId: 'cal2',
+        rrule: 'FREQ=DAILY;COUNT=5',
+        startUtc: start.millisecondsSinceEpoch,
+        endUtc: start.add(const Duration(hours: 1)).millisecondsSinceEpoch,
+        tzId: 'UTC',
+      );
+      await _event(
+        db,
+        id: 'ex-off',
+        calendarId: 'cal2',
+        masterId: 'm-off',
+        originalStart: DateTime.utc(2026, 3, 3, 9).millisecondsSinceEpoch,
+        status: 'cancelled',
+      );
+      // Enabled master with an exception parked on a disabled calendar.
+      await _event(
+        db,
+        id: 'm-on',
+        calendarId: 'cal1',
+        rrule: 'FREQ=DAILY;COUNT=5',
+        startUtc: start.millisecondsSinceEpoch,
+        endUtc: start.add(const Duration(hours: 1)).millisecondsSinceEpoch,
+        tzId: 'UTC',
+      );
+      await _event(
+        db,
+        id: 'ex-on-off-cal',
+        calendarId: 'cal2',
+        masterId: 'm-on',
+        originalStart: DateTime.utc(2026, 3, 3, 9).millisecondsSinceEpoch,
+        status: 'cancelled',
+      );
+      final repo = OccurrenceRepository(db);
+      await repo.rebuildWindow(
+        windowStartUtc: DateTime.utc(2026, 3, 1),
+        windowEndUtc: DateTime.utc(2026, 3, 8),
+      );
+      final rows = await db.select(db.occurrenceCache).get();
+      expect(rows.map((r) => r.eventId), isNot(contains('m-off')));
+      // Disabled-calendar exception is skipped, so the master slot survives.
+      expect(rows.where((r) => r.eventId == 'm-on').length, 5);
+    },
+  );
+
+  test('rebuild keeps events whose calendar row is unknown', () async {
+    await _cal(db, id: 'cal1');
+    final start = DateTime.utc(2026, 3, 2, 9);
+    // Legacy row referencing a calendar that no longer exists.
+    await db.customStatement('PRAGMA foreign_keys = OFF');
+    await db
+        .into(db.events)
+        .insert(
+          EventsCompanion.insert(
+            id: 'orphan',
+            calendarId: 'ghost',
+            createdAt: start.millisecondsSinceEpoch,
+            updatedAt: start.millisecondsSinceEpoch,
+            startUtc: Value(start.millisecondsSinceEpoch),
+            endUtc: Value(
+              start.add(const Duration(hours: 1)).millisecondsSinceEpoch,
+            ),
+            tzId: const Value('UTC'),
+          ),
+        );
+    await db.customStatement('PRAGMA foreign_keys = ON');
+    final repo = OccurrenceRepository(db);
+    await repo.rebuildWindow(
+      windowStartUtc: DateTime.utc(2026, 3, 1),
+      windowEndUtc: DateTime.utc(2026, 3, 5),
+    );
+    final rows = await db.select(db.occurrenceCache).get();
+    expect(rows.map((r) => r.eventId), contains('orphan'));
+  });
+
+  test('rebuild re-enabling a calendar restores its events', () async {
+    await _cal(db, id: 'cal1');
+    final start = DateTime.utc(2026, 3, 2, 9);
+    await _event(
+      db,
+      id: 'e1',
+      startUtc: start.millisecondsSinceEpoch,
+      endUtc: start.add(const Duration(hours: 1)).millisecondsSinceEpoch,
+      tzId: 'UTC',
+    );
+    final repo = OccurrenceRepository(db);
+    final windowStartUtc = DateTime.utc(2026, 3, 1);
+    final windowEndUtc = DateTime.utc(2026, 3, 5);
+
+    await repo.rebuildWindow(
+      windowStartUtc: windowStartUtc,
+      windowEndUtc: windowEndUtc,
+    );
+    expect((await db.select(db.occurrenceCache).get()).length, 1);
+
+    await (db.update(db.calendars)..where((c) => c.id.equals('cal1'))).write(
+      const CalendarsCompanion(enabled: Value(false)),
+    );
+    await repo.rebuildWindow(
+      windowStartUtc: windowStartUtc,
+      windowEndUtc: windowEndUtc,
+    );
+    expect(await db.select(db.occurrenceCache).get(), isEmpty);
+
+    await (db.update(db.calendars)..where((c) => c.id.equals('cal1'))).write(
+      const CalendarsCompanion(enabled: Value(true)),
+    );
+    await repo.rebuildWindow(
+      windowStartUtc: windowStartUtc,
+      windowEndUtc: windowEndUtc,
+    );
+    expect((await db.select(db.occurrenceCache).get()).length, 1);
   });
 }

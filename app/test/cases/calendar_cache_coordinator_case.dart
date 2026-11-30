@@ -195,4 +195,61 @@ void main() {
     expect(rows.single.title, 'Standup');
     expect(container.read(calendarCacheCoordinatorProvider).builtRange, range);
   });
+
+  test('invalidated coordinator rebuilds after calendar is disabled', () async {
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await db
+        .into(db.calendars)
+        .insert(
+          CalendarsCompanion.insert(
+            id: 'cal1',
+            name: 'Calendar',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    final start = DateTime.utc(2026, 3, 2, 9);
+    await db
+        .into(db.events)
+        .insert(
+          EventsCompanion.insert(
+            id: 'event1',
+            calendarId: 'cal1',
+            title: const Value('Standup'),
+            startUtc: Value(start.millisecondsSinceEpoch),
+            endUtc: Value(
+              start.add(const Duration(hours: 1)).millisecondsSinceEpoch,
+            ),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    final repo = _CountingOccurrenceRepository(db)..materialize = true;
+    final range = _range(1, 5);
+    final coordinator = CalendarCacheCoordinator(repo);
+    await coordinator.ensureRange(range);
+    expect(
+      (await repo.watchWindow(range.fromUtc, range.toUtc).first).length,
+      1,
+    );
+    expect(repo.rebuilds, hasLength(1));
+
+    // Covered range would be skipped without invalidation...
+    await (db.update(db.calendars)..where((c) => c.id.equals('cal1'))).write(
+      const CalendarsCompanion(enabled: Value(false)),
+    );
+    await coordinator.ensureRange(range);
+    expect(repo.rebuilds, hasLength(1));
+    expect(
+      (await repo.watchWindow(range.fromUtc, range.toUtc).first).length,
+      1,
+    );
+
+    // ...a fresh coordinator (provider invalidation) rebuilds and filters.
+    final rebuilt = CalendarCacheCoordinator(repo);
+    await rebuilt.ensureRange(range);
+    expect(repo.rebuilds, hasLength(2));
+    expect(await repo.watchWindow(range.fromUtc, range.toUtc).first, isEmpty);
+  });
 }
