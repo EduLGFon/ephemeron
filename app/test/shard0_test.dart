@@ -30,6 +30,7 @@ import 'cases/calendar_header_case.dart' as calendar_header;
 import 'cases/calendar_list_pagination_case.dart' as calendar_list_pagination;
 import 'cases/calendar_perf_case.dart' as calendar_perf;
 import 'cases/calendar_screen_ui_case.dart' as calendar_screen_ui;
+import 'cases/calendar_settings_case.dart' as calendar_settings;
 import 'cases/calendar_swipe_case.dart' as calendar_swipe;
 import 'cases/calendar_ux_source_case.dart' as calendar_ux_source;
 import 'cases/calendar_week_nav_case.dart' as calendar_week_nav;
@@ -69,11 +70,11 @@ import 'cases/home_widget_binder_case.dart' as home_widget_binder;
 import 'cases/home_widget_callback_case.dart' as home_widget_callback;
 import 'cases/home_widget_case.dart' as home_widget;
 import 'cases/l10n_case.dart' as l10n;
+import 'cases/linux_boot_case.dart' as linux_boot;
 import 'cases/loading_case.dart' as loading;
 import 'cases/log_hygiene_case.dart' as log_hygiene;
 import 'cases/markdown_editing_controller_case.dart'
     as markdown_editing_controller;
-import 'cases/matrix_case.dart' as matrix;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -97,6 +98,7 @@ const _allCases = <String>{
   'calendar_list_pagination_case.dart',
   'calendar_perf_case.dart',
   'calendar_screen_ui_case.dart',
+  'calendar_settings_case.dart',
   'calendar_swipe_case.dart',
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
@@ -136,6 +138,7 @@ const _allCases = <String>{
   'home_widget_callback_case.dart',
   'home_widget_case.dart',
   'l10n_case.dart',
+  'linux_boot_case.dart',
   'loading_case.dart',
   'log_hygiene_case.dart',
   'markdown_editing_controller_case.dart',
@@ -340,6 +343,7 @@ void main() {
   group('calendar_list_pagination', calendar_list_pagination.main);
   group('calendar_perf', calendar_perf.main);
   group('calendar_screen_ui', calendar_screen_ui.main);
+  group('calendar_settings', calendar_settings.main);
   group('calendar_swipe', calendar_swipe.main);
   group('calendar_ux_source', calendar_ux_source.main);
   group('calendar_week_nav', calendar_week_nav.main);
@@ -379,10 +383,10 @@ void main() {
   group('home_widget_callback', home_widget_callback.main);
   group('home_widget', home_widget.main);
   group('l10n', l10n.main);
+  group('linux_boot', linux_boot.main);
   group('loading', loading.main);
   group('log_hygiene', log_hygiene.main);
   group('markdown_editing_controller', markdown_editing_controller.main);
-  group('matrix', matrix.main);
 }
 
 Set<String> _caseFilesOnDisk() {

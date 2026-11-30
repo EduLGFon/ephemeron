@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/matrix_case.dart' as matrix;
 import 'cases/matrix_layout_case.dart' as matrix_layout;
 import 'cases/matrix_planned_case.dart' as matrix_planned;
 import 'cases/microsoft_auth_case.dart' as microsoft_auth;
@@ -88,6 +89,7 @@ const _allCases = <String>{
   'calendar_list_pagination_case.dart',
   'calendar_perf_case.dart',
   'calendar_screen_ui_case.dart',
+  'calendar_settings_case.dart',
   'calendar_swipe_case.dart',
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
@@ -127,6 +129,7 @@ const _allCases = <String>{
   'home_widget_callback_case.dart',
   'home_widget_case.dart',
   'l10n_case.dart',
+  'linux_boot_case.dart',
   'loading_case.dart',
   'log_hygiene_case.dart',
   'markdown_editing_controller_case.dart',
@@ -310,6 +313,7 @@ void main() {
     );
   });
 
+  group('matrix', matrix.main);
   group('matrix_layout', matrix_layout.main);
   group('matrix_planned', matrix_planned.main);
   group('microsoft_auth', microsoft_auth.main);
