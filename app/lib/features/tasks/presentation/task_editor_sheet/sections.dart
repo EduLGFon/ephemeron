@@ -272,109 +272,38 @@ mixin _TaskEditorSections on _TaskEditorStateBase {
   }
 }
 
-// Vertical wheels for the editor. Dart part files cannot add imports and the
-// parent library file is outside this unit's ownership, so these use only
-// widgets already in scope. The priority palette is the single in-file source
-// mirroring priorityFlagStyles in core/design/components/app_wheel.dart; both
-// show a label beside each colour so status never depends on colour alone.
-class _PriorityOption {
-  const _PriorityOption(
-    this.value,
-    this.label,
-    this.color,
-    this.icon, {
-    required this.lightForeground,
-    required this.darkForeground,
-  });
-
-  final int value;
-  final String label;
-  final Color color;
-  final IconData icon;
-  final Color lightForeground;
-  final Color darkForeground;
-
-  Color foreground(Brightness brightness) =>
-      brightness == Brightness.dark ? darkForeground : lightForeground;
-}
-
-class _DueOption {
-  const _DueOption(this.value, this.label);
-
-  final String? value;
-  final String label;
-}
-
-List<_PriorityOption> _priorityOptions() => const <_PriorityOption>[
-  _PriorityOption(
-    0,
-    'None',
-    Color(0xFF9E9E9E),
-    Icons.flag_outlined,
-    lightForeground: Color(0xFF616161),
-    darkForeground: Color(0xFFBDBDBD),
-  ),
-  _PriorityOption(
-    1,
-    'P4',
-    Color(0xFF388E3C),
-    Icons.flag,
-    lightForeground: Color(0xFF2E7D32),
-    darkForeground: Color(0xFFA5D6A7),
-  ),
-  _PriorityOption(
-    2,
-    'P3',
-    Color(0xFFFBC02D),
-    Icons.flag,
-    lightForeground: Color(0xFF8A5A00),
-    darkForeground: Color(0xFFFFE082),
-  ),
-  _PriorityOption(
-    3,
-    'P2',
-    Color(0xFFF57C00),
-    Icons.flag,
-    lightForeground: Color(0xFFB45309),
-    darkForeground: Color(0xFFFFCC80),
-  ),
-  _PriorityOption(
-    4,
-    'P1',
-    Color(0xFFD32F2F),
-    Icons.flag,
-    lightForeground: Color(0xFFC62828),
-    darkForeground: Color(0xFFEF9A9A),
-  ),
-];
-
+// Vertical wheels for the editor. The priority palette is shared from
+// core/design/components/app_wheel.dart; no in-file duplicate. Renders shared
+// AppPriorityFlag + style; label beside colour so status never depends on
+// colour alone. Stored 4 Max, 3 High, 2 Medium, 1 Low, 0 Unclassified.
 class _PriorityWheel extends StatelessWidget {
   const _PriorityWheel({required this.value, required this.onChanged});
 
   final int value;
   final ValueChanged<int> onChanged;
 
+  // Stored priorities, highest first. Kept short so 320dp + 200% stays usable.
+  static const List<int> _order = <int>[4, 3, 2, 1, 0];
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final options = _priorityOptions();
     return SizedBox(
-      height: 48.0 * options.length,
+      height: 48.0 * _order.length,
       child: ListView.builder(
         itemExtent: 48,
-        itemCount: options.length,
+        itemCount: _order.length,
         itemBuilder: (context, index) {
-          final option = options[index];
-          final selected = option.value == value;
-          final fg = option.foreground(brightness);
+          final stored = _order[index];
+          final style = styleForStoredPriority(stored);
+          final selected = stored == value;
           return Semantics(
             button: true,
             selected: selected,
-            label: option.label,
+            label: style.label,
             child: InkWell(
-              key: ValueKey('task-editor-priority-${option.value}'),
-              onTap: () => onChanged(option.value),
+              key: ValueKey('task-editor-priority-$stored'),
+              onTap: () => onChanged(stored),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
@@ -385,7 +314,7 @@ class _PriorityWheel extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(option.icon, size: 18, color: fg),
+                    AppPriorityFlag(flag: style.flag, showLabel: true),
                     const Spacer(),
                     if (selected)
                       Icon(Icons.check, size: 18, color: scheme.primary),
@@ -398,6 +327,13 @@ class _PriorityWheel extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DueOption {
+  const _DueOption(this.value, this.label);
+
+  final String? value;
+  final String label;
 }
 
 class _DueWheel extends StatelessWidget {

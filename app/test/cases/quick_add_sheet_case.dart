@@ -77,6 +77,9 @@ void main() {
       ),
       findsNothing,
     );
+    // Visible name label (not P-number) for chosen Max priority.
+    expect(find.text('Max'), findsWidgets);
+    expect(find.text('P1'), findsNothing);
 
     final addTaskButton = find.widgetWithText(FilledButton, 'Add task');
     await tester.dragUntilVisible(
