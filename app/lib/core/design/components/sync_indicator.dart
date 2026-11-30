@@ -47,11 +47,6 @@ class _AppSyncIndicatorState extends State<AppSyncIndicator>
   bool get _reduced => AppMotion.reduced(context);
 
   @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _updateAnimation();

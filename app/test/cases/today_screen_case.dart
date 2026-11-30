@@ -666,6 +666,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('sync and attention icons share the header slot center', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 1, 1, 9, 30);
+    for (final size in <Size>[const Size(400, 800), const Size(320, 800)]) {
+      _setSize(tester, size);
+      Future<void> pumpState(AppSyncState state) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: TodayHeader(
+                now: now,
+                syncState: state,
+                onSettings: () {},
+                onSearch: () {},
+                onOpenDestination: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      await pumpState(AppSyncState.syncing);
+      final syncingCenter = tester.getCenter(find.byType(AppSyncIndicator));
+      await pumpState(AppSyncState.attention);
+      final attentionCenter = tester.getCenter(find.byType(AppSyncIndicator));
+      expect(attentionCenter.dx, closeTo(syncingCenter.dx, 0.5));
+      expect(attentionCenter.dy, closeTo(syncingCenter.dy, 0.5));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('reduced motion leaves no pending frames', (tester) async {
     _setSize(tester, const Size(400, 800));
     final fixture = _fixture(db);
