@@ -1,13 +1,24 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
+import 'package:ephemeron/core/db/db_provider.dart';
+import 'package:ephemeron/core/design/components/app_states.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/data/repositories/focus_repository.dart';
+import 'package:ephemeron/data/repositories/habit_repository.dart';
+import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/domain/habits/habit_stats.dart';
+import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
+import 'package:ephemeron/features/focus/application/focus_providers.dart';
+import 'package:ephemeron/features/habits/application/habits_providers.dart';
 import 'package:ephemeron/features/weekly_review/application/weekly_review_aggregation.dart';
 import 'package:ephemeron/features/weekly_review/application/weekly_review_models.dart';
 import 'package:ephemeron/features/weekly_review/application/weekly_review_providers.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/features/weekly_review/presentation/weekly_review_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -483,6 +494,267 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('screen settles when occurrence rebuild never completes', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+
+    await _pumpWithBoundedWait(
+      tester,
+      _reviewApp([
+        appDatabaseProvider.overrideWithValue(db),
+        taskRepositoryProvider.overrideWithValue(_EmptyTaskRepository(db)),
+        habitRepositoryProvider.overrideWithValue(_EmptyHabitRepository(db)),
+        occurrenceRepositoryProvider.overrideWithValue(
+          _HangingRebuildOccurrenceRepository(db),
+        ),
+      ]),
+    );
+
+    expect(find.text('Nothing to review yet'), findsOneWidget);
+
+    // Dispose the scope so pending providers and stream subscribers are
+    // torn down before the test ends.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('screen settles when occurrence window never emits', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+
+    await _pumpWithBoundedWait(
+      tester,
+      _reviewApp([
+        appDatabaseProvider.overrideWithValue(db),
+        taskRepositoryProvider.overrideWithValue(_EmptyTaskRepository(db)),
+        habitRepositoryProvider.overrideWithValue(_EmptyHabitRepository(db)),
+        occurrenceRepositoryProvider.overrideWithValue(
+          _HangingWindowOccurrenceRepository(db),
+        ),
+      ]),
+    );
+
+    expect(find.text('Nothing to review yet'), findsOneWidget);
+
+    // Dispose the scope so pending providers and stream subscribers are
+    // torn down before the test ends.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('screen settles when habits stream never emits', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+
+    await _pumpWithBoundedWait(
+      tester,
+      _reviewApp([
+        appDatabaseProvider.overrideWithValue(db),
+        taskRepositoryProvider.overrideWithValue(_EmptyTaskRepository(db)),
+        habitRepositoryProvider.overrideWithValue(_HangingHabitsRepository(db)),
+      ]),
+    );
+
+    expect(find.text('Nothing to review yet'), findsOneWidget);
+
+    // Dispose the scope so pending providers and stream subscribers are
+    // torn down before the test ends.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('screen settles when habit stats never emit', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await _pumpWithBoundedWait(
+      tester,
+      _reviewApp([
+        appDatabaseProvider.overrideWithValue(db),
+        taskRepositoryProvider.overrideWithValue(_EmptyTaskRepository(db)),
+        habitRepositoryProvider.overrideWithValue(
+          _HangingHabitStatsRepository(db),
+        ),
+      ]),
+    );
+
+    expect(find.text('Wins'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('screen settles when focus totals never complete', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+
+    await _pumpWithBoundedWait(
+      tester,
+      _reviewApp([
+        appDatabaseProvider.overrideWithValue(db),
+        taskRepositoryProvider.overrideWithValue(_EmptyTaskRepository(db)),
+        habitRepositoryProvider.overrideWithValue(_EmptyHabitRepository(db)),
+        focusRepositoryProvider.overrideWithValue(_HangingFocusRepository(db)),
+      ]),
+    );
+
+    expect(find.text('Nothing to review yet'), findsOneWidget);
+
+    // Dispose the scope so pending providers and stream subscribers are
+    // torn down before the test ends.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets('genuine source errors still show the error state', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+
+    await _pumpWithBoundedWait(
+      tester,
+      _reviewApp([
+        appDatabaseProvider.overrideWithValue(db),
+        taskRepositoryProvider.overrideWithValue(_EmptyTaskRepository(db)),
+        habitRepositoryProvider.overrideWithValue(_EmptyHabitRepository(db)),
+        focusRepositoryProvider.overrideWithValue(_FailingFocusRepository(db)),
+      ]),
+    );
+
+    expect(find.text('Could not load weekly review'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+}
+
+Widget _reviewApp(List<Override> overrides) {
+  final router = GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, state) => const WeeklyReviewScreen(),
+      ),
+    ],
+  );
+  return ProviderScope(
+    overrides: overrides,
+    child: MaterialApp.router(routerConfig: router),
+  );
+}
+
+Future<void> _pumpWithBoundedWait(WidgetTester tester, Widget app) async {
+  await tester.pumpWidget(app);
+  // Bounded pumps only: pumpAndSettle would wait forever on the deliberately
+  // unresolved futures used by these regressions.
+  await tester.pump(const Duration(seconds: 3));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  expect(find.byType(AppSkeletonList), findsNothing);
+}
+
+class _EmptyTaskRepository extends TaskRepository {
+  _EmptyTaskRepository(super.db);
+
+  @override
+  Stream<List<Task>> watchOpen({String? listId}) =>
+      Stream<List<Task>>.value(const <Task>[]);
+
+  @override
+  Stream<List<Task>> watchCompleted({String? listId, int limit = 200}) =>
+      Stream<List<Task>>.value(const <Task>[]);
+}
+
+class _EmptyHabitRepository extends HabitRepository {
+  _EmptyHabitRepository(super.db);
+
+  @override
+  Stream<List<Habit>> watchHabits({bool archived = false}) =>
+      Stream<List<Habit>>.value(const <Habit>[]);
+}
+
+class _HangingRebuildOccurrenceRepository extends OccurrenceRepository {
+  _HangingRebuildOccurrenceRepository(super.db);
+
+  @override
+  Future<int> rebuildWindow({
+    required DateTime windowStartUtc,
+    required DateTime windowEndUtc,
+  }) {
+    return Completer<int>().future;
+  }
+
+  @override
+  Stream<List<OccurrenceCacheData>> watchWindow(
+    DateTime fromUtc,
+    DateTime toUtc,
+  ) {
+    return Stream<List<OccurrenceCacheData>>.value(
+      const <OccurrenceCacheData>[],
+    );
+  }
+}
+
+class _HangingWindowOccurrenceRepository extends OccurrenceRepository {
+  _HangingWindowOccurrenceRepository(super.db);
+
+  @override
+  Future<int> rebuildWindow({
+    required DateTime windowStartUtc,
+    required DateTime windowEndUtc,
+  }) {
+    return Future<int>.value(0);
+  }
+
+  @override
+  Stream<List<OccurrenceCacheData>> watchWindow(
+    DateTime fromUtc,
+    DateTime toUtc,
+  ) {
+    return Completer<List<OccurrenceCacheData>>().future.asStream();
+  }
+}
+
+class _HangingHabitsRepository extends HabitRepository {
+  _HangingHabitsRepository(super.db);
+
+  @override
+  Stream<List<Habit>> watchHabits({bool archived = false}) {
+    return Completer<List<Habit>>().future.asStream();
+  }
+}
+
+class _HangingHabitStatsRepository extends HabitRepository {
+  _HangingHabitStatsRepository(super.db);
+
+  @override
+  Stream<List<Habit>> watchHabits({bool archived = false}) {
+    return Stream<List<Habit>>.value([_habit(id: 'h1', name: 'Read')]);
+  }
+
+  @override
+  Stream<HabitStatsSummary?> watchHabitStats(String habitId, String todayKey) {
+    return Completer<HabitStatsSummary?>().future.asStream();
+  }
+}
+
+class _HangingFocusRepository extends FocusRepository {
+  _HangingFocusRepository(super.db);
+
+  @override
+  Future<int> totalFocusMinutes(int fromUtc, int toUtc) {
+    return Completer<int>().future;
+  }
+}
+
+class _FailingFocusRepository extends FocusRepository {
+  _FailingFocusRepository(super.db);
+
+  @override
+  Future<int> totalFocusMinutes(int fromUtc, int toUtc) async {
+    throw StateError('focus unavailable');
+  }
 }
 
 class _ThrowingReschedule extends WeeklyReviewReschedule {
