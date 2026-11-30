@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/components/app_headers.dart';
-import '../../../core/design/components/app_wheel.dart';
 import '../../../core/design/components/app_page.dart';
 import '../../../core/design/components/app_states.dart';
 import '../../../core/design/components/sync_indicator.dart';
