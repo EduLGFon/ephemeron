@@ -158,17 +158,29 @@ class _EphemeronAppState extends ConsumerState<EphemeronApp>
       );
     });
 
-    final theme = EphemeronTheme.build(
-      mode: brightnessName,
-      platformBrightness: View.of(context)
-          .platformDispatcher
-          .platformBrightness,
-      accent: primary,
-      background: background,
-      dynamicColor: dynamicColor,
-      dynamicAccent: dynamicAccent,
-      compact: repo?.uiDensity == 'compact',
-    );
+    final theme =
+        EphemeronTheme.build(
+          mode: brightnessName,
+          platformBrightness: View.of(context)
+              .platformDispatcher
+              .platformBrightness,
+          accent: primary,
+          background: background,
+          dynamicColor: dynamicColor,
+          dynamicAccent: dynamicAccent,
+          compact: repo?.uiDensity == 'compact',
+        ).copyWith(
+          pageTransitionsTheme: const PageTransitionsTheme(
+            builders: <TargetPlatform, PageTransitionsBuilder>{
+              TargetPlatform.android: _EphemeronPageTransitionsBuilder(),
+              TargetPlatform.fuchsia: _EphemeronPageTransitionsBuilder(),
+              TargetPlatform.iOS: _EphemeronPageTransitionsBuilder(),
+              TargetPlatform.linux: _EphemeronPageTransitionsBuilder(),
+              TargetPlatform.macOS: _EphemeronPageTransitionsBuilder(),
+              TargetPlatform.windows: _EphemeronPageTransitionsBuilder(),
+            },
+          ),
+        );
 
     final app = MaterialApp.router(
       title: 'Ephemeron',
@@ -279,6 +291,39 @@ class _LockGateState extends State<_LockGate> {
       busy: _busy,
       error: _error,
       onUnlock: _tryUnlock,
+    );
+  }
+}
+
+/// App-wide route transition: a short fade plus a tiny upward slide. Transform
+/// and opacity only, no layout animation, kept inside the 250ms motion budget.
+class _EphemeronPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _EphemeronPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 220);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+    );
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0, end: 1).animate(curved),
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.02),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
     );
   }
 }

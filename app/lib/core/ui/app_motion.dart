@@ -77,17 +77,23 @@ class AppAnimatedSwitcher extends StatelessWidget {
   }
 }
 
-/// One-shot entrance for list rows and sections: fade in with an 8px rise and
-/// a 0.99 to 1 scale. Uses transform and opacity only, so it never animates
+/// One-shot entrance for list rows and sections: fade in with a 12px rise and
+/// a 0.97 to 1 scale. Uses transform and opacity only, so it never animates
 /// layout, and becomes a static child when reduced motion is on.
+///
+/// The tuned defaults keep the entrance inside the 120-250ms motion budget:
+/// a 220ms fade plus slide, a 12px rise and a 0.97 start scale so the motion
+/// reads as an actual lift instead of a near-invisible nudge.
 class MotionEnter extends StatelessWidget {
   const MotionEnter({
     super.key,
     required this.child,
     this.index = 0,
     this.delay,
-    this.duration = DsMotion.normal,
+    this.duration = const Duration(milliseconds: 220),
     this.curve = DsMotion.decelerate,
+    this.step = const Duration(milliseconds: 20),
+    this.max = const Duration(milliseconds: 160),
   });
 
   final Widget child;
@@ -98,15 +104,22 @@ class MotionEnter extends StatelessWidget {
   /// Explicit wait before the entrance starts. Overrides [index].
   final Duration? delay;
 
+  /// Entrance duration; collapses to zero with reduced motion. Defaults to
+  /// the tuned 220ms entrance duration.
   final Duration duration;
+
   final Curve curve;
+
+  /// Per-item stagger step and cap used when [delay] is null.
+  final Duration step;
+  final Duration max;
 
   @override
   Widget build(BuildContext context) {
     final reduced = AppMotion.reduced(context);
     var wait = reduced
         ? Duration.zero
-        : delay ?? AppMotion.stagger(context, index);
+        : delay ?? AppMotion.stagger(context, index, step: step, max: max);
     final baseFade = AppMotion.duration(context, duration);
     var total = wait + baseFade;
     // Keep the stagger delay intact, but cap the whole entrance (delay plus
@@ -129,8 +142,8 @@ class MotionEnter extends StatelessWidget {
         return Opacity(
           opacity: value,
           child: Transform.translate(
-            offset: Offset(0, (1 - value) * 8),
-            child: Transform.scale(scale: 0.99 + 0.01 * value, child: child),
+            offset: Offset(0, (1 - value) * 12),
+            child: Transform.scale(scale: 0.97 + 0.03 * value, child: child),
           ),
         );
       },
