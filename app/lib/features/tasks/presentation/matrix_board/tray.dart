@@ -5,10 +5,12 @@ class _UnclassifiedTray extends StatefulWidget {
     super.key,
     required this.tasks,
     required this.dragEnabled,
+    required this.mode,
   });
 
   final List<Task> tasks;
   final bool dragEnabled;
+  final MatrixMode mode;
 
   @override
   State<_UnclassifiedTray> createState() => _UnclassifiedTrayState();
@@ -38,11 +40,9 @@ class _UnclassifiedTrayState extends State<_UnclassifiedTray> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.dragEnabled) {
-      return _buildCard(context, hovering: false);
-    }
     return _DropZone(
       priority: 0,
+      mode: widget.mode,
       builder: (context, hovering) => _buildCard(context, hovering: hovering),
     );
   }

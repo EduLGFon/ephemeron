@@ -53,6 +53,10 @@ int _dropPriority(String fieldId) => switch (fieldId) {
   'p2' => 3,
   'p3' => 2,
   'p4' => 1,
+  'doFirst' => 4,
+  'schedule' => 3,
+  'delegate' => 2,
+  'eliminate' => 1,
   _ => 0,
 };
 
@@ -68,13 +72,14 @@ class MatrixBoard extends StatelessWidget {
   final List<Task> unclassified;
   final MatrixMode mode;
 
-  bool get _dragEnabled => mode == MatrixMode.priority;
+  bool get _dragEnabled => true;
 
   Widget _field(int index) => _MatrixField(
     key: ValueKey(fields[index].id),
     fields[index],
     dragEnabled: _dragEnabled,
     dropPriority: _dropPriority(fields[index].id),
+    mode: mode,
   );
 
   @override
@@ -122,6 +127,7 @@ class MatrixBoard extends StatelessWidget {
                   key: ValueKey('matrix-unclassified-${mode.name}'),
                   tasks: unclassified,
                   dragEnabled: _dragEnabled,
+                  mode: mode,
                 ),
               ],
             ),
@@ -224,7 +230,11 @@ class _FieldHeader extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: Semantics(
                     label: title,
-                    child: AppPriorityFlag(flag: priorityFlag(p), label: title),
+                    child: AppPriorityFlag(
+                      flag: priorityFlag(p),
+                      label: title,
+                      showLabel: true,
+                    ),
                   ),
                 )
               : Text(
