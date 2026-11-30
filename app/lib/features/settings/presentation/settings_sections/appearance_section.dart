@@ -1,6 +1,6 @@
 part of '../settings_screen.dart';
 
-List<Widget> _appearanceSection(
+List<Widget> _appearanceBasicsSection(
   _SettingsScreenState state,
   SettingsStrings strings,
 ) {
@@ -34,6 +34,54 @@ List<Widget> _appearanceSection(
           keyPrefix: 'primary',
           onSelected: (hex) => state._selectColor(primary: true, hex: hex),
         ),
+        _SettingsChoiceRow(
+          key: const ValueKey('settings-density'),
+          title: strings.densityTitle,
+          help: strings.densityHelp,
+          keyPrefix: 'density',
+          selectedId: state._uiDensity,
+          options: <({String id, String label})>[
+            (id: 'comfortable', label: strings.densityComfortable),
+            (id: 'compact', label: strings.densityCompact),
+          ],
+          onSelected: state._setDensity,
+        ),
+        _SettingsSwitchRow(
+          key: const ValueKey('settings-reduce-motion'),
+          icon: Icons.motion_photos_off_outlined,
+          title: strings.reduceMotionTitle,
+          subtitle: strings.reduceMotionSubtitle,
+          value: state._reduceAnimations,
+          onChanged: state._setReduceAnimations,
+          switchKey: const ValueKey('reduce-motion-switch'),
+        ),
+        _SettingsSwitchRow(
+          key: const ValueKey('settings-haptics'),
+          icon: Icons.vibration,
+          title: strings.hapticsTitle,
+          subtitle: strings.hapticsSubtitle,
+          value: state._haptics,
+          onChanged: state._setHaptics,
+          switchKey: const ValueKey('haptics-switch'),
+        ),
+      ],
+    ),
+  ];
+  _sectionGap(sections);
+  return sections;
+}
+
+List<Widget> _appearanceAdvancedSection(
+  _SettingsScreenState state,
+  SettingsStrings strings,
+) {
+  final sections = <Widget>[
+    SectionTitle(
+      title: strings.appearanceTitle,
+      description: strings.appearanceDescription,
+    ),
+    _SettingsGroup(
+      children: <Widget>[
         _SettingsHexRow(
           key: const ValueKey('settings-custom-accent'),
           title: strings.customAccentTitle,
@@ -71,36 +119,6 @@ List<Widget> _appearanceSection(
           value: state._dynamicColor,
           onChanged: AppPlatform.isAndroid ? state._setDynamicColor : null,
           switchKey: const ValueKey('dynamic-color-switch'),
-        ),
-        _SettingsChoiceRow(
-          key: const ValueKey('settings-density'),
-          title: strings.densityTitle,
-          help: strings.densityHelp,
-          keyPrefix: 'density',
-          selectedId: state._uiDensity,
-          options: <({String id, String label})>[
-            (id: 'comfortable', label: strings.densityComfortable),
-            (id: 'compact', label: strings.densityCompact),
-          ],
-          onSelected: state._setDensity,
-        ),
-        _SettingsSwitchRow(
-          key: const ValueKey('settings-reduce-motion'),
-          icon: Icons.motion_photos_off_outlined,
-          title: strings.reduceMotionTitle,
-          subtitle: strings.reduceMotionSubtitle,
-          value: state._reduceAnimations,
-          onChanged: state._setReduceAnimations,
-          switchKey: const ValueKey('reduce-motion-switch'),
-        ),
-        _SettingsSwitchRow(
-          key: const ValueKey('settings-haptics'),
-          icon: Icons.vibration,
-          title: strings.hapticsTitle,
-          subtitle: strings.hapticsSubtitle,
-          value: state._haptics,
-          onChanged: state._setHaptics,
-          switchKey: const ValueKey('haptics-switch'),
         ),
         _SettingsPickerRow<PowerSavingMode>(
           key: const ValueKey('settings-power-saving'),

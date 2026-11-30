@@ -1,6 +1,9 @@
 part of '../settings_screen.dart';
 
-List<Widget> _dataSection(_SettingsScreenState state, SettingsStrings strings) {
+List<Widget> _dataMainSection(
+  _SettingsScreenState state,
+  SettingsStrings strings,
+) {
   final sections = <Widget>[
     SectionTitle(
       title: strings.dataTitle,
@@ -15,6 +18,24 @@ List<Widget> _dataSection(_SettingsScreenState state, SettingsStrings strings) {
           subtitle: strings.backupSubtitle,
         ),
         const BackupSection(),
+      ],
+    ),
+  ];
+  _sectionGap(sections);
+  return sections;
+}
+
+List<Widget> _homeWidgetsSection(
+  _SettingsScreenState state,
+  SettingsStrings strings,
+) {
+  final sections = <Widget>[
+    SectionTitle(
+      title: strings.dataTitle,
+      description: strings.dataDescription,
+    ),
+    _SettingsGroup(
+      children: <Widget>[
         _SettingsRow(
           key: const ValueKey('settings-home-widgets'),
           icon: Icons.widgets_outlined,

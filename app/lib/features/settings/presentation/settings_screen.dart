@@ -50,7 +50,9 @@ part 'settings_sections/data_security_section.dart';
 part 'settings_sections/navigation_about_section.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.initialQuery = ''});
+
+  final String initialQuery;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();

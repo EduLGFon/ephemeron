@@ -15,6 +15,8 @@ class SettingsStrings {
   String get title => 'Settings';
   String get subtitle => 'Local-first by default. Sync is optional.';
   String get back => 'Back';
+  String get advancedTitle => 'Advanced';
+  String get advancedSubtitle => 'Appearance, language, navigation and more.';
   String get search => 'Search settings';
   String get closeSearch => 'Close search';
   String get searchHint => 'Search sync, theme, alarms...';
