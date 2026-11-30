@@ -6,11 +6,13 @@ class _MatrixField extends StatefulWidget {
     super.key,
     required this.dragEnabled,
     required this.dropPriority,
+    required this.mode,
   });
 
   final MatrixBoardField field;
   final bool dragEnabled;
   final int dropPriority;
+  final MatrixMode mode;
 
   @override
   State<_MatrixField> createState() => _MatrixFieldState();
@@ -29,11 +31,9 @@ class _MatrixFieldState extends State<_MatrixField> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.dragEnabled) {
-      return _buildCard(context, hovering: false);
-    }
     return _DropZone(
       priority: widget.dropPriority,
+      mode: widget.mode,
       builder: (context, hovering) => _buildCard(context, hovering: hovering),
     );
   }

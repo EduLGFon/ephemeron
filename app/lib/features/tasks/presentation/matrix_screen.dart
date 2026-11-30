@@ -113,27 +113,31 @@ class _ModeSelector extends ConsumerWidget {
 
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 200),
-        child: WheelSelector<MatrixMode>(
-          items: const <WheelItem<MatrixMode>>[
-            WheelItem<MatrixMode>(
-              value: MatrixMode.auto,
-              label: 'Auto',
-              icon: Icons.auto_awesome_outlined,
-              key: ValueKey('matrix-mode-auto'),
+      child: SegmentedButton<MatrixMode>(
+        segments: <ButtonSegment<MatrixMode>>[
+          ButtonSegment<MatrixMode>(
+            value: MatrixMode.auto,
+            label: KeyedSubtree(
+              key: const Key('matrix-mode-auto'),
+              child: const Text('Auto'),
             ),
-            WheelItem<MatrixMode>(
-              value: MatrixMode.priority,
-              label: 'Priority',
-              icon: Icons.flag_outlined,
-              key: ValueKey('matrix-mode-priority'),
+            icon: const Icon(Icons.auto_awesome_outlined),
+          ),
+          ButtonSegment<MatrixMode>(
+            value: MatrixMode.priority,
+            label: KeyedSubtree(
+              key: const Key('matrix-mode-priority'),
+              child: const Text('Priority'),
             ),
-          ],
-          value: mode,
-          onChanged: select,
-          semanticsLabel: 'Matrix mode',
-        ),
+            icon: const Icon(Icons.flag_outlined),
+          ),
+        ],
+        selected: <MatrixMode>{mode},
+        onSelectionChanged: (selection) {
+          if (selection.isNotEmpty) select(selection.first);
+        },
+        style: SegmentedButton.styleFrom(minimumSize: const Size(0, 48)),
+        showSelectedIcon: false,
       ),
     );
   }

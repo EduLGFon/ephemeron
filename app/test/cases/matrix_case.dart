@@ -302,21 +302,37 @@ void main() {
     await _dispose(tester, db);
   });
 
-  testWidgets('auto mode has no draggable rows or drop targets', (
+  testWidgets('auto mode drag updates task priority', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final repo = TaskRepository(db);
-    await repo.createTask(
+    final later = _date(DateTime.now().add(const Duration(days: 30)));
+    final id = await repo.createTask(
       title: 'Auto task',
       priority: 3,
-      dueDate: _date(DateTime.now().add(const Duration(days: 1))),
+      dueDate: later,
     );
 
     await _pumpMatrix(tester, db);
 
-    expect(find.byType(LongPressDraggable<Task>), findsNothing);
-    expect(find.byType(DragTarget<Task>), findsNothing);
+    expect(find.byType(LongPressDraggable<Task>), findsWidgets);
+    expect(find.byType(DragTarget<Task>), findsWidgets);
+
+    expect(_inField('schedule', 'Auto task'), findsOneWidget);
+
+    final row = find.byKey(ValueKey('matrix-task-$id'));
+    final target = find.byKey(const ValueKey('matrix-field-doFirst'));
+    final gesture = await tester.startGesture(tester.getCenter(row));
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveTo(tester.getCenter(target));
+    await tester.pump();
+    await gesture.up();
+    await settle(tester);
+
+    // Same quadrant, but priority was updated.
+    expect(_inField('schedule', 'Auto task'), findsOneWidget);
+    expect(find.textContaining('Priority set to'), findsOneWidget);
 
     await _dispose(tester, db);
   });
@@ -381,6 +397,50 @@ void main() {
     expect(find.text('Priority'), findsOneWidget);
 
     await _dispose(tester, db);
+
+    testWidgets('mode segments visible and tappable at 320dp 200% text', (
+      WidgetTester tester,
+    ) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      tester.view.physicalSize = const Size(320, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final repo = TaskRepository(db);
+      await repo.createTask(title: 'T', priority: 3);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: const MatrixScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byKey(const Key('matrix-mode-auto')), findsOneWidget);
+      expect(find.byKey(const Key('matrix-mode-priority')), findsOneWidget);
+      expect(find.text('Auto'), findsOneWidget);
+      expect(find.text('Priority'), findsOneWidget);
+
+      await tester.tap(find.text('Priority'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Auto'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(tester.takeException(), isNull);
+
+      await _dispose(tester, db);
+    });
   });
 }
 
