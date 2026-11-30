@@ -1,6 +1,6 @@
 // Compact sync status for app bars and sidebars. Every state has a distinct
-// glyph and semantics text, and the syncing arc plays once instead of spinning
-// forever.
+// glyph and semantics text; the syncing arc loops while a sync is running and
+// collapses to a static arc under reduced motion.
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +10,7 @@ import '../tokens.dart';
 
 enum AppSyncState { synced, syncing, offline, attention }
 
-class AppSyncIndicator extends StatelessWidget {
+class AppSyncIndicator extends StatefulWidget {
   const AppSyncIndicator({
     super.key,
     required this.state,
@@ -26,57 +26,124 @@ class AppSyncIndicator extends StatelessWidget {
   final bool compact;
   final String? tooltip;
 
-  String get _stateLabel => switch (state) {
+  @override
+  State<AppSyncIndicator> createState() => _AppSyncIndicatorState();
+}
+
+class _AppSyncIndicatorState extends State<AppSyncIndicator>
+    with TickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: DsMotion.slow,
+  );
+
+  String get _stateLabel => switch (widget.state) {
     AppSyncState.synced => 'Synced',
     AppSyncState.syncing => 'Syncing',
     AppSyncState.offline => 'Offline',
     AppSyncState.attention => 'Needs attention',
   };
 
+  bool get _reduced => AppMotion.reduced(context);
+
+  @override
+  void initState() {
+    super.initState();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant AppSyncIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _updateAnimation();
+  }
+
+  void _updateAnimation() {
+    if (widget.state == AppSyncState.syncing && !_reduced) {
+      if (!_controller.isAnimating) {
+        _controller.repeat();
+      }
+    } else {
+      _controller.stop();
+      _controller.reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final displayLabel = label ?? _stateLabel;
-    final icon = switch (state) {
-      AppSyncState.synced => Icon(
-        Icons.check_circle_outline,
-        size: DsIcon.sm,
-        color: scheme.primary,
+    final displayLabel = widget.label ?? _stateLabel;
+    final reduced = _reduced;
+
+    final Widget icon = switch (widget.state) {
+      AppSyncState.synced => SizedBox.square(
+        dimension: DsIcon.md,
+        child: Center(
+          child: Icon(
+            Icons.check_circle_outline,
+            size: DsIcon.md,
+            color: scheme.primary,
+          ),
+        ),
       ),
-      AppSyncState.syncing => TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: 0, end: 1),
-        duration: AppMotion.duration(context, DsMotion.slow),
-        builder: (context, value, child) {
-          return SizedBox(
-            width: DsIcon.md,
-            height: DsIcon.md,
-            child: CustomPaint(
-              painter: _SyncArcPainter(
-                color: scheme.primary,
-                rotation: value * math.pi * 2,
-              ),
-            ),
-          );
-        },
+      AppSyncState.syncing => SizedBox.square(
+        dimension: DsIcon.md,
+        child: Center(
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              final rotation = reduced ? 0.0 : _controller.value * math.pi * 2;
+              return CustomPaint(
+                size: const Size(DsIcon.md, DsIcon.md),
+                painter: _SyncArcPainter(
+                  color: scheme.primary,
+                  rotation: rotation,
+                ),
+              );
+            },
+          ),
+        ),
       ),
-      AppSyncState.offline => Icon(
-        Icons.cloud_off_outlined,
-        size: DsIcon.md,
-        color: scheme.onSurfaceVariant,
+      AppSyncState.offline => SizedBox.square(
+        dimension: DsIcon.md,
+        child: Center(
+          child: Icon(
+            Icons.cloud_off_outlined,
+            size: DsIcon.md,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
       ),
-      AppSyncState.attention => Icon(
-        Icons.warning_amber_rounded,
-        size: DsIcon.md,
-        color: scheme.error,
+      AppSyncState.attention => SizedBox.square(
+        dimension: DsIcon.md,
+        child: Center(
+          child: Icon(
+            Icons.warning_amber_rounded,
+            size: DsIcon.md,
+            color: scheme.error,
+          ),
+        ),
       ),
     };
 
     final content = Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
         icon,
-        if (!compact) ...<Widget>[
+        if (!widget.compact) ...<Widget>[
           const SizedBox(width: DsSpace.x8),
           Flexible(
             child: Text(
@@ -84,7 +151,7 @@ class AppSyncIndicator extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelMedium?.copyWith(
-                color: state == AppSyncState.attention
+                color: widget.state == AppSyncState.attention
                     ? scheme.onSurface
                     : scheme.onSurfaceVariant,
               ),
@@ -94,10 +161,10 @@ class AppSyncIndicator extends StatelessWidget {
       ],
     );
 
-    final onTap = this.onTap;
+    final onTap = widget.onTap;
     Widget body = onTap == null
         ? ConstrainedBox(
-            constraints: BoxConstraints(minHeight: compact ? 0 : 48),
+            constraints: BoxConstraints(minHeight: widget.compact ? 0 : 48),
             child: content,
           )
         : Material(
@@ -119,7 +186,7 @@ class AppSyncIndicator extends StatelessWidget {
             ),
           );
 
-    final message = tooltip;
+    final message = widget.tooltip;
     if (message != null) {
       body = Tooltip(message: message, child: body);
     }

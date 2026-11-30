@@ -115,7 +115,15 @@ class TodayHeader extends StatelessWidget {
             semanticLabel: strings.planDayTooltip,
             onPressed: onPlanDay,
           ),
-        AppSyncIndicator(state: syncState, tooltip: strings.syncTooltip),
+        SizedBox(
+          height: 48,
+          child: Center(
+            child: AppSyncIndicator(
+              state: syncState,
+              tooltip: strings.syncTooltip,
+            ),
+          ),
+        ),
         AppIconButton(
           key: const ValueKey<String>('today-settings'),
           icon: Icons.settings_outlined,
