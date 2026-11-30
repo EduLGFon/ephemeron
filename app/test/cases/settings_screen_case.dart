@@ -105,6 +105,26 @@ Future<void> _pumpSettings(
   await settle(tester);
 }
 
+Future<void> _openAdvanced(WidgetTester tester) async {
+  final advanced = find.byKey(const ValueKey('settings-advanced'));
+  final scrollable = find.byType(Scrollable).first;
+  // Return to top, then scroll down so we can find the row even after a
+  // bottom-of-page overflow sweep.
+  await tester.fling(scrollable, const Offset(0, 4000), 8000);
+  await settle(tester);
+  await tester.scrollUntilVisible(
+    advanced,
+    250,
+    scrollable: scrollable,
+    maxScrolls: 80,
+  );
+  await settle(tester);
+  await tester.ensureVisible(advanced);
+  await settle(tester);
+  await tester.tap(advanced);
+  await settle(tester);
+}
+
 class _SnoozeAlarmRepo extends AlarmRepository {
   _SnoozeAlarmRepo(super.db, this.row);
 
@@ -244,15 +264,18 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.byKey(const ValueKey('background-selected-#121212')),
-      findsOneWidget,
-    );
-    expect(
       tester
           .widget<AppChip>(find.byKey(const ValueKey('brightness-dark')))
           .selected,
       isTrue,
     );
+    await _openAdvanced(tester);
+    expect(
+      find.byKey(const ValueKey('background-selected-#121212')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('settings-back')));
+    await settle(tester);
 
     await tester.tap(find.byKey(const ValueKey('primary-color-#00897b')));
     await settle(tester);
@@ -307,6 +330,7 @@ void main() {
       'settings.primaryColor': '#112233',
     });
     await _pumpSettings(tester);
+    await _openAdvanced(tester);
 
     final field = find.byKey(const ValueKey('primary-hex-field'));
     expect(tester.widget<TextField>(field).controller?.text, '#112233');
@@ -399,14 +423,16 @@ void main() {
       isTrue,
     );
     expect(
-      tester.widget<Switch>(find.byKey(const ValueKey('stream-toggle'))).value,
-      isTrue,
-    );
-    expect(
       tester
           .widget<Switch>(find.byKey(const ValueKey('time-24h-switch')))
           .value,
       isFalse,
+    );
+
+    await _openAdvanced(tester);
+    expect(
+      tester.widget<Switch>(find.byKey(const ValueKey('stream-toggle'))).value,
+      isTrue,
     );
     expect(
       tester
@@ -414,6 +440,23 @@ void main() {
           .value,
       isTrue,
     );
+
+    await tester.tap(find.byKey(const ValueKey('stream-toggle')));
+    await settle(tester);
+    expect(
+      (await SharedPreferences.getInstance()).getBool('settings.streamEnabled'),
+      isFalse,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('dynamic-color-switch')));
+    await settle(tester);
+    expect(
+      (await SharedPreferences.getInstance()).getBool('settings.dynamicColor'),
+      isFalse,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('settings-back')));
+    await settle(tester);
 
     await tester.tap(find.byKey(const ValueKey('brightness-dark')));
     await settle(tester);
@@ -429,25 +472,11 @@ void main() {
       'comfortable',
     );
 
-    await tester.tap(find.byKey(const ValueKey('stream-toggle')));
-    await settle(tester);
-    expect(
-      (await SharedPreferences.getInstance()).getBool('settings.streamEnabled'),
-      isFalse,
-    );
-
     await tester.tap(find.byKey(const ValueKey('time-24h-switch')));
     await settle(tester);
     expect(
       (await SharedPreferences.getInstance()).getBool('settings.time24h'),
       isTrue,
-    );
-
-    await tester.tap(find.byKey(const ValueKey('dynamic-color-switch')));
-    await settle(tester);
-    expect(
-      (await SharedPreferences.getInstance()).getBool('settings.dynamicColor'),
-      isFalse,
     );
   });
 
@@ -469,6 +498,7 @@ void main() {
       ],
     });
     await _pumpSettings(tester);
+    await _openAdvanced(tester);
 
     expect(
       find.textContaining(
@@ -560,6 +590,115 @@ void main() {
       await settle(tester);
     }
     expect(tester.takeException(), isNull);
+
+    await _openAdvanced(tester);
+    expect(tester.takeException(), isNull);
+    final advScrollable = find.byType(Scrollable).first;
+    for (var i = 0; i < 40; i++) {
+      await tester.drag(advScrollable, const Offset(0, -250));
+      await settle(tester);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('advanced subpage keeps every section reachable', (tester) async {
+    _setViewport(tester, width: 600, height: 6000);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await _pumpSettings(tester);
+
+    // Main page sections/capabilities.
+    expect(find.byKey(const ValueKey('settings-accounts')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings-notification-permission')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('settings-brightness')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-accent-color')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-density')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings-reduce-motion')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('settings-haptics')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-week-start')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-time-format')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-biometric')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-backup')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-advanced')), findsOneWidget);
+
+    // Main page should not show advanced-only controls.
+    expect(find.byKey(const ValueKey('settings-custom-accent')), findsNothing);
+    expect(find.byKey(const ValueKey('settings-stream')), findsNothing);
+    expect(find.byKey(const ValueKey('settings-nav-order')), findsNothing);
+    expect(find.byKey(const ValueKey('settings-about-version')), findsNothing);
+
+    await _openAdvanced(tester);
+    expect(find.text('Advanced'), findsWidgets);
+
+    // Advanced page sections/capabilities.
+    expect(
+      find.byKey(const ValueKey('settings-custom-accent')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('settings-background-color')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('settings-custom-background')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('settings-dynamic-color')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('settings-power-saving')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-language')), findsOneWidget);
+    expect(find.text('Keyboard shortcuts'), findsWidgets);
+    expect(find.byKey(const ValueKey('settings-stream')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-nav-order')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-home-widgets')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings-about-privacy')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('settings-about-licenses')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('settings-about-version')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('settings-back')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('settings-advanced')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-stream')), findsNothing);
+  });
+
+  testWidgets('advanced keywords surface advanced content in search', (
+    tester,
+  ) async {
+    _setViewport(tester, width: 600, height: 6000);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: _theme(),
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const SettingsScreen(initialQuery: 'language'),
+        ),
+      ),
+    );
+    await settle(tester);
+
+    // Query matches advanced; advanced content should be reachable.
+    expect(find.byKey(const ValueKey('settings-language')), findsOneWidget);
   });
 
   testWidgets(
@@ -617,6 +756,7 @@ void main() {
     _setViewport(tester);
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await _pumpSettings(tester);
+    await _openAdvanced(tester);
 
     final row = find.byKey(const ValueKey('settings-nav-order'));
     // The key sits on the row; PressableScale is inside its build method.

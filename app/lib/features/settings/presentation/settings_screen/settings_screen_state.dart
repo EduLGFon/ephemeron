@@ -4,6 +4,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   SettingsRepository? _repo;
   bool _loading = true;
   bool _failed = false;
+  bool _showAdvanced = false;
+  String _query = '';
 
   // Local values mirror the repository so selections update immediately
   // without rebuilding the whole screen through a provider refresh.
@@ -28,6 +30,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    _query = widget.initialQuery;
     _load();
   }
 
@@ -274,21 +277,94 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   bool _sectionMatches(String title, String keywords) {
-    return true;
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return '$title $keywords'.toLowerCase().contains(q);
+  }
+
+  bool _advancedMatches(SettingsStrings strings) {
+    final q = _query.trim();
+    if (q.isEmpty) return false;
+    return _sectionMatches(
+          strings.appearanceTitle,
+          'custom accent background hex dynamic color power saving language '
+          'english portuguese',
+        ) ||
+        _sectionMatches(
+          strings.shortcutsTitle,
+          'shortcuts keyboard keys desktop web search new escape arrows',
+        ) ||
+        _sectionMatches(
+          strings.streamTitle,
+          'stream timeline opt in more sidebar',
+        ) ||
+        _sectionMatches(
+          strings.navigationTitle,
+          'navigation reorder order primary destinations today tasks calendar '
+          'habits focus',
+        ) ||
+        _sectionMatches(strings.dataTitle, 'home widgets launcher') ||
+        _sectionMatches(
+          strings.aboutTitle,
+          'about privacy licenses open source version local first',
+        );
+  }
+
+  void _openAdvanced() {
+    setState(() => _showAdvanced = true);
+  }
+
+  void _closeAdvanced() {
+    setState(() {
+      _showAdvanced = false;
+      _query = '';
+    });
+  }
+
+  bool _mainMatches(SettingsStrings strings) {
+    return _sectionMatches(
+          strings.accountSyncTitle,
+          'account google microsoft sign in sync reconnect interval last sync '
+          'issues calendar calendars lists tasks',
+        ) ||
+        _sectionMatches(
+          strings.notificationsTitle,
+          'notifications permission alarm exact due tomorrow dnd do not disturb '
+          'reminder web ios',
+        ) ||
+        _sectionMatches(
+          strings.appearanceTitle,
+          'appearance theme brightness dark light amoled true black system accent '
+          'color density compact reduce motion haptics',
+        ) ||
+        _sectionMatches(
+          strings.timeTitle,
+          'time week start monday sunday clock 24 hour 12 hour format',
+        ) ||
+        _sectionMatches(
+          strings.securityTitle,
+          'security biometric lock fingerprint face unlock',
+        ) ||
+        _sectionMatches(strings.dataTitle, 'data backup export restore');
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = SettingsStrings.of(context);
+    final showAdvanced =
+        _showAdvanced ||
+        (_query.trim().isNotEmpty &&
+            _advancedMatches(strings) &&
+            !_mainMatches(strings));
     if (_loading) {
       return AppPage(
-        header: _settingsHeader(this, strings),
+        header: _settingsHeader(this, strings, showAdvanced: showAdvanced),
         child: ListView(children: const <Widget>[AppSkeletonList(rows: 6)]),
       );
     }
     if (_failed || _repo == null) {
       return AppPage(
-        header: _settingsHeader(this, strings),
+        header: _settingsHeader(this, strings, showAdvanced: showAdvanced),
         child: AppErrorState(
           title: strings.loadErrorTitle,
           message: strings.loadErrorMessage,
@@ -303,8 +379,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         reconsent.isNotEmpty || (reconnectFlag ?? false) == true;
 
     return AppPage(
-      header: _settingsHeader(this, strings),
-      child: _settingsBody(this, strings, needsReconnect: needsReconnect),
+      header: _settingsHeader(this, strings, showAdvanced: showAdvanced),
+      child: _settingsBody(
+        this,
+        strings,
+        needsReconnect: needsReconnect,
+        showAdvanced: showAdvanced,
+      ),
     );
   }
 }
