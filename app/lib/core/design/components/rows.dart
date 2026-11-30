@@ -56,7 +56,7 @@ class AppTaskRow extends StatelessWidget {
     );
     final parts = <String>[title];
     if (subtitle != null) parts.add(subtitle!);
-    if (level > 0) parts.add('P$level');
+    if (level > 0) parts.add(styleForVisualPriority(level).label);
     if (overdue) parts.add('Overdue');
     if (completed) parts.add('Completed');
 
@@ -814,14 +814,11 @@ class _PriorityMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Callers pass a visual P number (1 = P1). The flag mapping owns colour,
-    // icon and semantics; visible P-label text is intentionally omitted.
+    // Callers pass a visual P number (1 = Max .. 4 = Low). The flag mapping
+    // owns colour, icon and semantics; a name label keeps colour from being
+    // the only signal.
     final style = styleForVisualPriority(level);
-    final fg = style.foreground(Theme.of(context).brightness);
-    return Semantics(
-      label: 'Priority ${style.label}',
-      child: Icon(style.icon, size: dense ? 12 : 14, color: fg),
-    );
+    return AppPriorityFlag(flag: style.flag, dense: dense, showLabel: true);
   }
 }
 

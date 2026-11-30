@@ -71,7 +71,7 @@ void main() {
     expect(selected, 1);
   });
 
-  testWidgets('AppPriorityFlag renders flag icon only and hides none', (
+  testWidgets('AppPriorityFlag renders flag icon only, no P-number text', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -87,7 +87,8 @@ void main() {
       ),
     );
 
-    expect(find.byIcon(Icons.flag), findsOneWidget);
+    // p1 + rendered none => two flags; no visible P-number or 'None' text.
+    expect(find.byIcon(Icons.flag), findsNWidgets(2));
     expect(find.text('P1'), findsNothing);
     expect(
       find.byWidgetPredicate(
@@ -95,8 +96,22 @@ void main() {
       ),
       findsNothing,
     );
-    // PriorityFlag.none renders nothing.
+    // PriorityFlag.none is no longer hidden; it renders gray + Unclassified
+    // only when a label is requested. No 'None' text.
     expect(find.text('None'), findsNothing);
+    expect(find.text('Unclassified'), findsNothing);
+  });
+
+  testWidgets('AppPriorityFlag shows visible name label', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: AppPriorityFlag(flag: PriorityFlag.p1, showLabel: true),
+        ),
+      ),
+    );
+    expect(find.text('Max'), findsOneWidget);
+    expect(find.text('P1'), findsNothing);
   });
 
   test('priority flag mapping is stable', () {
@@ -106,5 +121,11 @@ void main() {
     expect(priorityFlagValue(PriorityFlag.p1), 4);
     expect(visualPriority(4), 1);
     expect(storedPriority(1), 4);
+    expect(priorityFlagLabel(PriorityFlag.p1), 'Max');
+    expect(priorityFlagLabel(PriorityFlag.p4), 'Low');
+    expect(priorityFlagLabel(PriorityFlag.none), isNull);
+    expect(matrixPriorityLabel(4), 'Max');
+    expect(matrixPriorityLabel(1), 'Low');
+    expect(matrixPriorityLabel(0), isNull);
   });
 }

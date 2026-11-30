@@ -221,48 +221,51 @@ class PriorityFlagStyle {
       brightness == Brightness.dark ? _darkForeground : _lightForeground;
 }
 
-/// Fixed palette shared by every flag rendering. P1 is the most urgent (red),
-/// then P2 (orange), P3 (blue) and P4 (grey/neutral). Flags render icon-only by
-/// default; the P label is optional and a semantics label always names the
-/// priority, so colour is never the only signal.
+/// Fixed palette shared by every flag rendering, keyed to stored priority.
+/// Stored 4 = red Max, 3 = amber High, 2 = green Medium, 1 = blue Low,
+/// 0 = gray Unclassified. [PriorityFlag.p1]..[PriorityFlag.p4] names stay for
+/// compatibility; visible labels are names, not P-numbers. Flags keep the flag
+/// shape and a semantics label always names the priority, so colour is never
+/// the only signal. [color] is the exact identity swatch; [foreground] returns
+/// a brightness-aware variant meeting WCAG AA on the current surface.
 const Map<PriorityFlag, PriorityFlagStyle> priorityFlagStyles =
     <PriorityFlag, PriorityFlagStyle>{
       PriorityFlag.none: PriorityFlagStyle(
         flag: PriorityFlag.none,
-        label: 'None',
-        color: Color(0xFF9E9E9E),
-        icon: Icons.flag_outlined,
+        label: 'Unclassified',
+        color: Color(0xFF757575), // gray
+        icon: Icons.flag,
         lightForeground: Color(0xFF616161),
         darkForeground: Color(0xFFBDBDBD),
       ),
       PriorityFlag.p4: PriorityFlagStyle(
         flag: PriorityFlag.p4,
-        label: 'P4',
-        color: Color(0xFF757575),
+        label: 'Low',
+        color: Color(0xFF1565C0), // blue (stored 1)
         icon: Icons.flag,
-        lightForeground: Color(0xFF616161),
-        darkForeground: Color(0xFFBDBDBD),
+        lightForeground: Color(0xFF0D47A1),
+        darkForeground: Color(0xFF90CAF9),
       ),
       PriorityFlag.p3: PriorityFlagStyle(
         flag: PriorityFlag.p3,
-        label: 'P3',
-        color: Color(0xFF1976D2),
+        label: 'Medium',
+        color: Color(0xFF2E7D32), // green (stored 2)
         icon: Icons.flag,
-        lightForeground: Color(0xFF1565C0),
-        darkForeground: Color(0xFF90CAF9),
+        lightForeground: Color(0xFF1B5E20),
+        darkForeground: Color(0xFFA5D6A7),
       ),
       PriorityFlag.p2: PriorityFlagStyle(
         flag: PriorityFlag.p2,
-        label: 'P2',
-        color: Color(0xFFF57C00),
+        label: 'High',
+        color: Color(0xFFF9A825), // amber (stored 3)
         icon: Icons.flag,
-        lightForeground: Color(0xFFB45309),
-        darkForeground: Color(0xFFFFCC80),
+        lightForeground: Color(0xFF8C5A00),
+        darkForeground: Color(0xFFFFD54F),
       ),
       PriorityFlag.p1: PriorityFlagStyle(
         flag: PriorityFlag.p1,
-        label: 'P1',
-        color: Color(0xFFD32F2F),
+        label: 'Max',
+        color: Color(0xFFD32F2F), // red (stored 4)
         icon: Icons.flag,
         lightForeground: Color(0xFFC62828),
         darkForeground: Color(0xFFEF9A9A),
@@ -281,7 +284,9 @@ PriorityFlagStyle styleForStoredPriority(int priority) =>
 PriorityFlagStyle styleForVisualPriority(int visual) =>
     styleForStoredPriority(storedPriority(visual));
 
-/// A coloured flag with an optional P label. [none] renders nothing.
+/// A coloured flag with an optional text label. Keeps the flag shape; the
+/// label is never the only signal. [PriorityFlag.none] renders a gray flag for
+/// Unclassified. Stored 4 Max, 3 High, 2 Medium, 1 Low, 0 Unclassified.
 class AppPriorityFlag extends StatelessWidget {
   const AppPriorityFlag({
     super.key,
@@ -298,7 +303,6 @@ class AppPriorityFlag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (flag == PriorityFlag.none) return const SizedBox.shrink();
     final style = priorityFlagStyle(flag);
     final text = label ?? style.label;
     final size = dense ? 14.0 : DsIcon.sm;
@@ -311,11 +315,16 @@ class AppPriorityFlag extends StatelessWidget {
           Icon(style.icon, size: size, color: fg),
           if (showLabel && text.isNotEmpty) ...<Widget>[
             const SizedBox(width: DsSpace.x4),
-            Text(
-              text,
-              style:
-                  (Theme.of(context).textTheme.labelSmall ?? const TextStyle())
-                      .copyWith(color: fg),
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    (Theme.of(context).textTheme.labelSmall ??
+                            const TextStyle())
+                        .copyWith(color: fg),
+              ),
             ),
           ],
         ],

@@ -1,5 +1,19 @@
 part of '../home_widget_data_binder.dart';
 
+// Home widget prints a name, not raw P + number. Stored 4 Max, 3 High,
+// 2 Medium, 1 Low, 0 Unclassified. Shared across this library's parts.
+String _widgetPriorityLabel(int priority) => switch (priority) {
+  4 => 'Max',
+  3 => 'High',
+  2 => 'Medium',
+  1 => 'Low',
+  _ => 'Unclassified',
+};
+
+String _matrixBody(Map<String, int> counts) => counts.entries
+    .map((e) => '${_widgetPriorityLabel(int.parse(e.key))}: ${e.value}')
+    .join(' ');
+
 extension HomeWidgetDataBinderTasks on HomeWidgetDataBinder {
   Future<void> _refreshTasks() async {
     try {
@@ -41,7 +55,7 @@ extension HomeWidgetDataBinderTasks on HomeWidgetDataBinder {
       await _svc.updateByPrefix(
         keyPrefix: 'matrix',
         title: 'Matrix',
-        body: counts.entries.map((e) => 'P${e.key}: ${e.value}').join(' '),
+        body: _matrixBody(counts),
       );
       _mark('matrix');
       final matrixListId = listId;
@@ -49,7 +63,7 @@ extension HomeWidgetDataBinderTasks on HomeWidgetDataBinder {
         await _svc.updateByPrefix(
           keyPrefix: 'matrix_counts',
           title: 'Matrix',
-          body: counts.entries.map((e) => 'P${e.key}: ${e.value}').join(' '),
+          body: _matrixBody(counts),
         );
         _mark('matrix_counts');
       }

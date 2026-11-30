@@ -54,8 +54,21 @@ class QuickAddStrings {
   String get pickDate => 'Pick';
   String get pickDateHelp => 'Pick a date';
 
-  String get priorityNone => 'None';
-  String priorityLabel(int visual) => 'P$visual';
+  String get priorityNone => 'Unclassified';
+  String get priorityMax => 'Max';
+  String get priorityHigh => 'High';
+  String get priorityMedium => 'Medium';
+  String get priorityLow => 'Low';
+
+  /// Visible name for a visual P number (1 = Max .. 4 = Low); [priorityNone]
+  /// for 0. P-number shorthand (-p1..-p4) is unaffected; labels are names.
+  String priorityLabel(int visual) => switch (visual) {
+    1 => priorityMax,
+    2 => priorityHigh,
+    3 => priorityMedium,
+    4 => priorityLow,
+    _ => priorityNone,
+  };
 
   String get addAnother => 'Add another';
   String get addTask => 'Add task';

@@ -8,6 +8,7 @@ import 'package:ephemeron/core/design/components/app_overlays.dart';
 import 'package:ephemeron/core/design/components/app_page.dart';
 import 'package:ephemeron/core/design/components/app_states.dart';
 import 'package:ephemeron/core/design/components/app_surface.dart';
+import 'package:ephemeron/core/design/components/rows.dart';
 import 'package:ephemeron/core/design/components/sync_indicator.dart';
 import 'package:ephemeron/domain/tasks/eisenhower.dart';
 import 'package:ephemeron/core/design/layout.dart';
@@ -1245,6 +1246,41 @@ void main() {
     );
   });
 
+  testWidgets('priority flag shows name label and renders unclassified', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: _theme(),
+        home: const Scaffold(
+          body: Column(
+            children: <Widget>[
+              AppPriorityFlag(flag: PriorityFlag.p1, showLabel: true),
+              AppPriorityFlag(flag: PriorityFlag.p2, showLabel: true),
+              AppPriorityFlag(flag: PriorityFlag.p3, showLabel: true),
+              AppPriorityFlag(flag: PriorityFlag.p4, showLabel: true),
+              AppPriorityFlag(flag: PriorityFlag.none, showLabel: true),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Max'), findsOneWidget);
+    expect(find.text('High'), findsOneWidget);
+    expect(find.text('Medium'), findsOneWidget);
+    expect(find.text('Low'), findsOneWidget);
+    expect(find.text('Unclassified'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Text && RegExp(r'^P[1-4]$').hasMatch(w.data ?? ''),
+      ),
+      findsNothing,
+    );
+    // PriorityFlag.none is not hidden; it renders a gray flag.
+    expect(find.byIcon(Icons.flag), findsNWidgets(5));
+  });
+
   group('priority flag palette', () {
     test('stored priority 4 and visual priority 1 map to the red style', () {
       final stored = styleForStoredPriority(4);
@@ -1255,15 +1291,52 @@ void main() {
       expect(_isRed(stored.color), isTrue, reason: 'P1 swatch must be red');
     });
 
-    test('P1 red, P2 orange, P3 blue and P4 grey are distinct hues', () {
+    test('red Max, amber High, green Medium, blue Low, gray Unclassified', () {
+      // Exact accessible swatch hex per shared contract.
+      expect(priorityFlagStyle(PriorityFlag.p1).color.toARGB32(), 0xFFD32F2F);
+      expect(priorityFlagStyle(PriorityFlag.p2).color.toARGB32(), 0xFFF9A825);
+      expect(priorityFlagStyle(PriorityFlag.p3).color.toARGB32(), 0xFF2E7D32);
+      expect(priorityFlagStyle(PriorityFlag.p4).color.toARGB32(), 0xFF1565C0);
+      expect(priorityFlagStyle(PriorityFlag.none).color.toARGB32(), 0xFF757575);
+      // Semantic hue checks, not tied to exact hex.
       expect(_isRed(priorityFlagStyle(PriorityFlag.p1).color), isTrue);
-      expect(_isOrange(priorityFlagStyle(PriorityFlag.p2).color), isTrue);
-      expect(_isBlue(priorityFlagStyle(PriorityFlag.p3).color), isTrue);
-      expect(_isGrey(priorityFlagStyle(PriorityFlag.p4).color), isTrue);
+      expect(_isAmber(priorityFlagStyle(PriorityFlag.p2).color), isTrue);
+      expect(_isGreen(priorityFlagStyle(PriorityFlag.p3).color), isTrue);
+      expect(_isBlue(priorityFlagStyle(PriorityFlag.p4).color), isTrue);
+      expect(_isGrey(priorityFlagStyle(PriorityFlag.none).color), isTrue);
+      // Names, not P-numbers, are visible labels.
+      expect(priorityFlagStyle(PriorityFlag.p1).label, 'Max');
+      expect(priorityFlagStyle(PriorityFlag.p2).label, 'High');
+      expect(priorityFlagStyle(PriorityFlag.p3).label, 'Medium');
+      expect(priorityFlagStyle(PriorityFlag.p4).label, 'Low');
+      expect(priorityFlagStyle(PriorityFlag.none).label, 'Unclassified');
+      // Stored mapping: 4 max, 3 high, 2 medium, 1 low, 0 unclassified.
+      expect(styleForStoredPriority(4).flag, PriorityFlag.p1);
+      expect(styleForStoredPriority(3).flag, PriorityFlag.p2);
+      expect(styleForStoredPriority(2).flag, PriorityFlag.p3);
+      expect(styleForStoredPriority(1).flag, PriorityFlag.p4);
+      expect(styleForStoredPriority(0).flag, PriorityFlag.none);
       final swatches = priorityFlagStyles.values
           .map((style) => style.color.toARGB32())
           .toSet();
       expect(swatches.length, priorityFlagStyles.length);
+    });
+
+    test('matrixPriorityLabel and priorityFlagLabel return names', () {
+      expect(matrixPriorityLabel(4), 'Max');
+      expect(matrixPriorityLabel(3), 'High');
+      expect(matrixPriorityLabel(2), 'Medium');
+      expect(matrixPriorityLabel(1), 'Low');
+      expect(matrixPriorityLabel(0), isNull);
+      expect(priorityFlagLabel(PriorityFlag.p1), 'Max');
+      expect(priorityFlagLabel(PriorityFlag.p2), 'High');
+      expect(priorityFlagLabel(PriorityFlag.p3), 'Medium');
+      expect(priorityFlagLabel(PriorityFlag.p4), 'Low');
+      expect(priorityFlagLabel(PriorityFlag.none), isNull);
+      // P-number helpers kept for compatibility.
+      expect(visualPriority(4), 1);
+      expect(storedPriority(1), 4);
+      expect(priorityFlagValue(PriorityFlag.p1), 4);
     });
 
     test('every flag foreground meets WCAG AA on light and dark surfaces', () {
@@ -1282,6 +1355,27 @@ void main() {
         );
       }
     });
+    testWidgets(
+      'AppTaskRow semantics label uses priority names, not P-numbers',
+      (tester) async {
+        for (final entry in <({int priority, String name})>[
+          (priority: 1, name: 'Max'),
+          (priority: 2, name: 'High'),
+          (priority: 3, name: 'Medium'),
+          (priority: 4, name: 'Low'),
+        ]) {
+          await tester.pumpWidget(
+            _app(
+              Scaffold(
+                body: AppTaskRow(title: 'Task', priority: entry.priority),
+              ),
+            ),
+          );
+          expect(find.bySemanticsLabel(RegExp(entry.name)), findsWidgets);
+          expect(find.bySemanticsLabel(RegExp(r'\bP[1-4]\b')), findsNothing);
+        }
+      },
+    );
   });
 }
 
@@ -1307,8 +1401,11 @@ bool _channels(Color color, bool Function(int r, int g, int b) predicate) {
 bool _isRed(Color color) =>
     _channels(color, (r, g, b) => r > g + 40 && r > b + 40);
 
-bool _isOrange(Color color) =>
-    _channels(color, (r, g, b) => r > g && g > b + 40 && g > 60);
+bool _isAmber(Color color) =>
+    _channels(color, (r, g, b) => r > b + 60 && g > b + 40 && r > 150);
+
+bool _isGreen(Color color) =>
+    _channels(color, (r, g, b) => g > r + 40 && g > b + 20);
 
 bool _isBlue(Color color) =>
     _channels(color, (r, g, b) => b > r + 40 && b > g + 40);

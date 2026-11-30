@@ -3,7 +3,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/design/components/app_wheel.dart';
 import '../../../core/time/device_date_format.dart';
+import '../../../domain/tasks/eisenhower.dart';
 import '../../../core/time/picker_memory.dart';
 import '../../../core/time/time.dart';
 import '../../../core/ui/app_sheet.dart';
@@ -134,7 +136,8 @@ class _SmartListEditorState extends ConsumerState<_SmartListEditor> {
             children: [
               for (var priority = 4; priority >= 1; priority--)
                 FilterChip(
-                  label: Text('P${5 - priority}'),
+                  avatar: AppPriorityFlag(flag: priorityFlag(priority)),
+                  label: Text(matrixPriorityLabel(priority) ?? ''),
                   selected: _priorities.contains(priority),
                   onSelected: (selected) => setState(() {
                     selected

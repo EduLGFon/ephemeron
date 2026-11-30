@@ -10,12 +10,14 @@ MatrixMode matrixModeFromName(String? name) => MatrixMode.values.firstWhere(
   orElse: () => MatrixMode.auto,
 );
 
-/// Stored priority (1-4) as the user-facing P label. 0 (none) has no label.
+/// Stored priority as a user-facing name: 4 max, 3 high, 2 medium, 1 low.
+/// 0 (unclassified) has no priority level. P-number helpers
+/// ([visualPriority]/[storedPriority]) stay for compatibility; labels are names.
 String? matrixPriorityLabel(int priority) => switch (priority) {
-  4 => 'P1',
-  3 => 'P2',
-  2 => 'P3',
-  1 => 'P4',
+  4 => 'Max',
+  3 => 'High',
+  2 => 'Medium',
+  1 => 'Low',
   _ => null,
 };
 
@@ -61,12 +63,13 @@ int visualPriority(int storedPriority) =>
 /// [visualPriority].
 int storedPriority(int visual) => visual == 0 ? 0 : 5 - visual;
 
-/// Short P label for [flag]; null for [PriorityFlag.none].
+/// User-facing name for [flag]; null for [PriorityFlag.none].
+/// P1..P4 enum identity and P-number helpers stay for compatibility.
 String? priorityFlagLabel(PriorityFlag flag) => switch (flag) {
-  PriorityFlag.p1 => 'P1',
-  PriorityFlag.p2 => 'P2',
-  PriorityFlag.p3 => 'P3',
-  PriorityFlag.p4 => 'P4',
+  PriorityFlag.p1 => 'Max',
+  PriorityFlag.p2 => 'High',
+  PriorityFlag.p3 => 'Medium',
+  PriorityFlag.p4 => 'Low',
   PriorityFlag.none => null,
 };
 

@@ -64,7 +64,7 @@ class _QuickAddPreview extends StatelessWidget {
           final style = styleForStoredPriority(p.priority);
           add(
             style.icon,
-            '',
+            style.label,
             iconColor: style.foreground(Theme.of(context).brightness),
             semanticLabel: 'Priority ${style.label}',
           );

@@ -41,11 +41,11 @@ extension HomeWidgetDataBinderDerived on HomeWidgetDataBinder {
 
       final counts = <String, int>{};
       for (final t in tasks) {
-        final k = t.priority.toString();
+        final k = _widgetPriorityLabel(t.priority);
         counts[k] = (counts[k] ?? 0) + 1;
       }
       final matrixBody = counts.entries
-          .map((e) => 'P${e.key}: ${e.value}')
+          .map((e) => '${e.key}: ${e.value}')
           .join(' ');
 
       // Tag-bound widget: filter open tasks by the configured tag name.
