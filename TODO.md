@@ -15,7 +15,7 @@
 - [ ] New UI denied states on device: notifications denied, exact alarms denied, full-screen intent denied, Settings fix-it rows at 320dp/200%.
 - [ ] New UI 320dp/200% visual pass: Calendar, Habits, Focus, Countdowns, Notes, Matrix, Search, Quick Add, including focus rings and 48dp targets with keyboard and touch.
 - [ ] New UI Stream opt-in: repeat direct-link/restore check on device (widget tests already cover).
-- [ ] New UI platform builds: iOS, macOS, Windows (not run on Linux integration host); Linux desktop after installing webkit2gtk-4.0.
+- [ ] New UI platform builds: iOS, macOS, Windows (not run on Linux integration host).
 
 ## Owner / legal / store (open)
 - [ ] Security review code-level done (docs/SECURITY_REVIEW.md); Play declarations, backup rules, release-build verification are owner checks.
@@ -37,14 +37,12 @@
 - [ ] wakelock_plus held at 1.8.0 due to dbus pin; revisit when either relaxes.
 - [ ] Do not run release build while flutter run active (both rewrite GeneratedPluginRegistrant.java).
 - [ ] Docker image build unverified (docker.service failed to start; sudo needs password).
-- [ ] Linux build blocked by missing webkit2gtk-4.0.
 - [ ] iOS/macOS/Windows builds not run (Linux host).
 - [ ] Alarm missed history retained 24 h only.
 - [ ] Focus alarm phase/body not stored in alarms_index; foreground notification cannot carry focus next-phase action.
 - [ ] Full-screen alarm audio confined to visible RingScreen; if screen cannot open, alarm becomes missed.
 - [ ] Linked countdowns local-only; not sent to backend.
 - [ ] Habit statistics use local logs; weekly-target stats show current week only.
-- [ ] Stabilize `todo_coverage` long-press task reorder gesture timing (flaky in combined suite).
 - [ ] Isolate platform-channel/stream state so first combined test run is green (habits_timer 320dp, l10n search screen, todo_coverage drag).
 - [ ] Delete dead code `app/lib/app/shell/app_sections.dart` in a unit that owns the file.
 - [ ] Web cold-boot hash deep links (`/#/tasks`) overridden by router initialLocation and session restore; follow up only if bookmarks must survive reload.
@@ -57,6 +55,13 @@
 - [ ] Ephemeron domains rollout (u10d): owner DNS/hosting steps pending (Cloudflare records, Pages custom domain, tunnel/route for api, OAuth console origins).
 - [ ] Backend hardening deferred to deploy: reverse-proxy client_max_body_size (~1MB), strip/overwrite X-Forwarded-For, run API as non-root with least-privilege deno flags.
 - [ ] Code follow-ups: wrap server/src/jwt.ts atob in try/catch; bound or TTL-sweep server/main.ts rate-limit buckets; 400 on since=NaN in pull; rename weak expired-refresh test and add real-expiry case; note app/web gitignored in docs/PAGES_DEPLOY.md.
+
+- [ ] Stream: add Max/High collapse for priority controls.
+- [ ] Linux: use per-instance session token store and share for background sync.
+- [ ] Calendar: fix 00:00 label overlap with all-day strip.
+- [ ] Quick-create: prevent Unclassified truncation/last column clip.
+- [ ] Linux: deepen battery test coverage (current test is shallow).
+- [ ] Settings: reduce main settings page length.
 
 ## Stream UI (v3, opt-in) (open)
 - [ ] Wire tray drag-to-schedule.
