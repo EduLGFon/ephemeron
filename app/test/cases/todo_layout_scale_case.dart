@@ -110,7 +110,7 @@ void main() {
           );
         }
         expect(find.byIcon(Icons.flag), findsWidgets);
-        expect(find.byIcon(Icons.flag_outlined), findsWidgets);
+        expect(find.byIcon(Icons.flag_outlined), findsNothing);
         expect(
           find.byWidgetPredicate(
             (w) => w is Text && RegExp(r'^P[1-4]$').hasMatch(w.data ?? ''),
