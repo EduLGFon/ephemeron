@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:ephemeron/core/ui/app_feedback.dart';
+import 'package:ephemeron/core/ui/app_loading.dart';
 import 'package:ephemeron/core/ui/app_sheet.dart';
 import 'package:ephemeron/core/ui/escape_to_close.dart';
 import 'package:flutter/services.dart';
@@ -222,6 +223,9 @@ class _AppShellState extends ConsumerState<AppShell>
       if (next) _scheduleWidgetRefresh();
     });
     final orderAsync = ref.watch(settingsRepositoryProvider);
+    if (orderAsync.isLoading && !orderAsync.hasValue) {
+      return const AppLoadingMoment();
+    }
     final onboarded = orderAsync.maybeWhen(
       data: (r) => r.onboarded,
       orElse: () => true,
