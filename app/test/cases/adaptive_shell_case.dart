@@ -749,7 +749,7 @@ void main() {
     },
   );
 
-  testWidgets('priority wheel labels P1..P4 with the shared palette', (
+  testWidgets('priority wheel labels priority names with the shared palette', (
     tester,
   ) async {
     await _pumpPill(tester);
@@ -761,11 +761,11 @@ void main() {
       find.byKey(const ValueKey<String>('quick-create-prio-wheel')),
     );
     expect(wheel.items.map((item) => item.label), <String>[
-      'None',
-      'P1',
-      'P2',
-      'P3',
-      'P4',
+      'Unclassified',
+      'Max',
+      'High',
+      'Medium',
+      'Low',
     ]);
     for (var visual = 1; visual <= 4; visual++) {
       expect(wheel.items[visual].color, styleForVisualPriority(visual).color);

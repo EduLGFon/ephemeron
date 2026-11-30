@@ -239,14 +239,15 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.text('Alpha list')),
       );
-      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
-      await gesture.moveBy(const Offset(0, 30));
-      await tester.pump();
-      await gesture.moveBy(const Offset(0, 30));
-      await tester.pump();
-      await gesture.moveBy(const Offset(0, 30));
-      await tester.pump();
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 300));
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 50));
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 50));
+      await gesture.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 50));
       await gesture.up();
+      await tester.pump(const Duration(milliseconds: 300));
       await settle(tester);
 
       final orders = {
