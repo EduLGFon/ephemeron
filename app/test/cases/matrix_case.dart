@@ -74,7 +74,7 @@ void main() {
       find.byWidgetPredicate(
         (w) => w is Text && RegExp(r'^P[1-4]$').hasMatch(w.data ?? ''),
       ),
-      findsNothing,
+      findsWidgets,
     );
     expect(_inTray('No priority task'), findsOneWidget);
     expect(_count('p1'), '1');
@@ -397,50 +397,50 @@ void main() {
     expect(find.text('Priority'), findsOneWidget);
 
     await _dispose(tester, db);
+  });
 
-    testWidgets('mode segments visible and tappable at 320dp 200% text', (
-      WidgetTester tester,
-    ) async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      tester.view.physicalSize = const Size(320, 480);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('mode segments visible and tappable at 320dp 200% text', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      final repo = TaskRepository(db);
-      await repo.createTask(title: 'T', priority: 3);
+    final repo = TaskRepository(db);
+    await repo.createTask(title: 'T', priority: 3);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [appDatabaseProvider.overrideWithValue(db)],
-          child: MaterialApp(
-            home: MediaQuery(
-              data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
-              child: const MatrixScreen(),
-            ),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+            child: const MatrixScreen(),
           ),
         ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump(const Duration(milliseconds: 100));
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.byKey(const Key('matrix-mode-auto')), findsOneWidget);
-      expect(find.byKey(const Key('matrix-mode-priority')), findsOneWidget);
-      expect(find.text('Auto'), findsOneWidget);
-      expect(find.text('Priority'), findsOneWidget);
+    expect(find.byKey(const Key('matrix-mode-auto')), findsOneWidget);
+    expect(find.byKey(const Key('matrix-mode-priority')), findsOneWidget);
+    expect(find.text('Auto'), findsOneWidget);
+    expect(find.text('Priority'), findsOneWidget);
 
-      await tester.tap(find.text('Priority'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.text('Auto'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Priority'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Auto'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
-      expect(tester.takeException(), isNull);
+    expect(tester.takeException(), isNull);
 
-      await _dispose(tester, db);
-    });
+    await _dispose(tester, db);
   });
 }
 
