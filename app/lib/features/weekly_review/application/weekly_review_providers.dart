@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/time.dart';
@@ -10,47 +12,141 @@ import '../../tasks/application/tasks_providers.dart';
 import 'weekly_review_aggregation.dart';
 import 'weekly_review_models.dart';
 
+/// Local Drift reads normally finish in milliseconds; a source that never
+/// settles must not keep the screen in its loading state forever.
+const Duration weeklyReviewSourceTimeout = Duration(seconds: 2);
+
+/// Cache work is best effort and must stay off the review screen's critical
+/// path, so it gets a tighter bound than the user's own data.
+const Duration weeklyReviewOccurrenceTimeout = Duration(seconds: 1);
+
 final weeklyReviewProvider = FutureProvider.autoDispose<WeeklyReviewSummary>((
   ref,
 ) async {
   final now = DateTime.now();
-  final completed = await ref.watch(completedProvider(null).future);
-  final open = await ref.watch(openTasksProvider(null).future);
-  final habits = await ref.watch(habitsProvider(false).future);
-  final focusWeek = await ref.watch(focusWeekMinutesProvider.future);
+  final errors = _ReviewErrors();
+
+  // Start every independent read before awaiting any of them. A hanging
+  // source then costs at most one timeout, not a serial chain of them.
+  final completedRead = _bounded(
+    ref.watch(completedProvider(null).future),
+    const <Task>[],
+    errors,
+  );
+  final openRead = _bounded(
+    ref.watch(openTasksProvider(null).future),
+    const <Task>[],
+    errors,
+  );
+  final habitsRead = _bounded(
+    ref.watch(habitsProvider(false).future),
+    const <Habit>[],
+    errors,
+  );
+  final focusRead = _bounded(
+    ref.watch(focusWeekMinutesProvider.future),
+    List<int>.filled(7, 0),
+    errors,
+  );
+  final upcomingRead = _readUpcoming(ref, now);
+
+  await Future.wait(<Future<void>>[
+    completedRead.then((_) {}),
+    openRead.then((_) {}),
+    habitsRead.then((_) {}),
+    focusRead.then((_) {}),
+    upcomingRead.then((_) {}),
+  ]);
+  // Real failures still reach the screen's error branch; only timeouts fall
+  // back to an empty contribution.
+  errors.throwIfAny();
 
   final habitStatsById = <String, HabitStatsSummary?>{};
-  for (final habit in habits.take(weeklyReviewCap)) {
-    try {
-      habitStatsById[habit.id] = await ref.read(
-        habitStatsProvider(habit.id).future,
-      );
-    } catch (_) {
-      habitStatsById[habit.id] = null;
-    }
+  final statsReads = <Future<void>>[];
+  for (final habit in (await habitsRead).take(weeklyReviewCap)) {
+    statsReads.add(() async {
+      try {
+        habitStatsById[habit.id] = await ref
+            .read(habitStatsProvider(habit.id).future)
+            .timeout(weeklyReviewSourceTimeout, onTimeout: () => null);
+      } catch (_) {
+        // Per-habit stats are best effort; keep the rest of the review.
+        habitStatsById[habit.id] = null;
+      }
+    }());
   }
-
-  final occurrenceRepo = ref.read(occurrenceRepositoryProvider);
-  final from = now.toUtc();
-  final to = weeklyReviewUpcomingEnd(now).toUtc();
-  List<OccurrenceCacheData> upcoming = const <OccurrenceCacheData>[];
-  try {
-    await occurrenceRepo.rebuildWindow(windowStartUtc: from, windowEndUtc: to);
-    upcoming = await occurrenceRepo.watchWindow(from, to).first;
-  } catch (_) {
-    // Best effort: show empty upcoming section when cache is unavailable.
-  }
+  await Future.wait(statsReads);
 
   return buildWeeklyReviewSummary(
     now: now,
-    completedTasks: completed,
-    openTasks: open,
-    habits: habits,
+    completedTasks: await completedRead,
+    openTasks: await openRead,
+    habits: await habitsRead,
     habitStatsById: habitStatsById,
-    focusWeekMinutes: focusWeek,
-    upcomingOccurrences: upcoming,
+    focusWeekMinutes: await focusRead,
+    upcomingOccurrences: await upcomingRead,
   );
 });
+
+Future<List<OccurrenceCacheData>> _readUpcoming(Ref ref, DateTime now) async {
+  final repo = ref.read(occurrenceRepositoryProvider);
+  final from = now.toUtc();
+  final to = weeklyReviewUpcomingEnd(now).toUtc();
+  try {
+    // The calendar owns cache freshness. If a rebuild is slow, read the rows
+    // already cached for this window instead of blocking the whole review.
+    await repo
+        .rebuildWindow(windowStartUtc: from, windowEndUtc: to)
+        .timeout(weeklyReviewOccurrenceTimeout, onTimeout: () => 0);
+  } catch (_) {
+    // Best effort: cached rows remain safe to read.
+  }
+  try {
+    return await repo
+        .watchWindow(from, to)
+        .first
+        .timeout(
+          weeklyReviewOccurrenceTimeout,
+          onTimeout: () => const <OccurrenceCacheData>[],
+        );
+  } catch (_) {
+    // Best effort: show an empty upcoming section when the cache is missing.
+    return const <OccurrenceCacheData>[];
+  }
+}
+
+Future<T> _bounded<T>(
+  Future<T> future,
+  T fallback,
+  _ReviewErrors errors,
+) async {
+  try {
+    return await future.timeout(
+      weeklyReviewSourceTimeout,
+      onTimeout: () => fallback,
+    );
+  } catch (error, stackTrace) {
+    errors.add(error, stackTrace);
+    return fallback;
+  }
+}
+
+/// Collects real source failures so they can be surfaced once every bounded
+/// read has settled, instead of being swallowed with its fallback value.
+class _ReviewErrors {
+  Object? _error;
+  StackTrace? _stackTrace;
+
+  void add(Object error, StackTrace stackTrace) {
+    _error ??= error;
+    _stackTrace ??= stackTrace;
+  }
+
+  void throwIfAny() {
+    final error = _error;
+    if (error != null) Error.throwWithStackTrace(error, _stackTrace!);
+  }
+}
 
 final weeklyReviewRescheduleProvider = Provider.autoDispose(
   (ref) => WeeklyReviewReschedule(ref),
