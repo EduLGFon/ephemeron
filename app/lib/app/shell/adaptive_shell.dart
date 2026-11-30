@@ -48,6 +48,10 @@ class AdaptiveShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The pill is a shell-level surface: while any pushed route (entity sheet,
+    // notes editor) is on top the shell is no longer the current route, so the
+    // FAB must not paint behind the modal.
+    final routeCurrent = ModalRoute.of(context)?.isCurrent ?? true;
     return MotionEnter(
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -55,9 +59,13 @@ class AdaptiveShell extends StatelessWidget {
           return AppLayoutScope(
             layout: layout,
             child: switch (layout) {
-              AppLayout.compact => _buildCompact(context, constraints),
-              AppLayout.medium => _buildMedium(context),
-              AppLayout.expanded => _buildExpanded(context),
+              AppLayout.compact => _buildCompact(
+                context,
+                constraints,
+                routeCurrent,
+              ),
+              AppLayout.medium => _buildMedium(context, routeCurrent),
+              AppLayout.expanded => _buildExpanded(context, routeCurrent),
             },
           );
         },
@@ -67,7 +75,11 @@ class AdaptiveShell extends StatelessWidget {
 
   Widget _pill() => const QuickCreatePill();
 
-  Widget _buildCompact(BuildContext context, BoxConstraints constraints) {
+  Widget _buildCompact(
+    BuildContext context,
+    BoxConstraints constraints,
+    bool routeCurrent,
+  ) {
     final slot = _primarySlot;
     // Six destinations on a narrow screen or with large text cannot fit their
     // labels: hide them instead of wrapping or clipping. The destinations keep
@@ -80,7 +92,7 @@ class AdaptiveShell extends StatelessWidget {
         : NavigationDestinationLabelBehavior.alwaysShow;
     return Scaffold(
       body: content,
-      floatingActionButton: _pill(),
+      floatingActionButton: routeCurrent ? _pill() : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       // NavigationBar wraps its content in a bottom SafeArea, so the selection
       // indicator stays above the system gesture inset.
@@ -113,7 +125,7 @@ class AdaptiveShell extends StatelessWidget {
     );
   }
 
-  Widget _buildMedium(BuildContext context) {
+  Widget _buildMedium(BuildContext context, bool routeCurrent) {
     final slot = _primarySlot;
     return Scaffold(
       body: Row(
@@ -151,12 +163,12 @@ class AdaptiveShell extends StatelessWidget {
           Expanded(child: content),
         ],
       ),
-      floatingActionButton: _pill(),
+      floatingActionButton: routeCurrent ? _pill() : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }
 
-  Widget _buildExpanded(BuildContext context) {
+  Widget _buildExpanded(BuildContext context, bool routeCurrent) {
     return Scaffold(
       body: Row(
         children: <Widget>[
@@ -175,7 +187,7 @@ class AdaptiveShell extends StatelessWidget {
           Expanded(child: content),
         ],
       ),
-      floatingActionButton: _pill(),
+      floatingActionButton: routeCurrent ? _pill() : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }

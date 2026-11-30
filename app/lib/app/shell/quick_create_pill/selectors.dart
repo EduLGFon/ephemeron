@@ -1,5 +1,14 @@
 part of '../quick_create_pill.dart';
 
+/// Collapsed quick-create selector column widths. Wide selectors (for example
+/// the hour + minute time pair) get a wider pill than single-value wheels.
+const double _kPillSelectorWidth = 72;
+
+const double _kPillWideSelectorWidth = 96;
+
+/// Fullscreen quick-create selector column width.
+const double _kFullscreenSelectorWidth = 88;
+
 class _PillSelector {
   const _PillSelector({
     required this.label,
@@ -16,8 +25,10 @@ class _PillSelector {
 
 extension _QuickCreatePillSelectors on _QuickCreatePillState {
   double _wheelExtent(BuildContext context) {
-    final scaled = MediaQuery.textScalerOf(context).scale(16);
-    return math.max(34.0, scaled * 1.2 + 8);
+    final factor = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4);
+    // Compact capsule rows at normal text; grow with text scale so 200% content
+    // does not clip inside the 3-row wheel viewport.
+    return math.max(38.0, 40.0 * factor);
   }
 
   Widget _buildSelectors(BuildContext context, ColorScheme scheme) {
@@ -28,7 +39,7 @@ extension _QuickCreatePillSelectors on _QuickCreatePillState {
         const gap = DsSpace.x8;
         final textScale = MediaQuery.textScalerOf(context)
             .scale(1)
-            .clamp(1.0, 1.8);
+            .clamp(1.0, 1.4);
         const padding = EdgeInsets.fromLTRB(
           DsSpace.x8,
           0,
@@ -45,7 +56,11 @@ extension _QuickCreatePillSelectors on _QuickCreatePillState {
           );
           final perRow = math.max(
             1,
-            math.min(6, (availableWidth / (104 * textScale)).floor()),
+            math.min(
+              6,
+              (availableWidth / (_kFullscreenSelectorWidth * textScale))
+                  .floor(),
+            ),
           );
           final width = (availableWidth - gap * (perRow - 1)) / perRow;
           return Padding(
@@ -74,7 +89,11 @@ extension _QuickCreatePillSelectors on _QuickCreatePillState {
                 for (var i = 0; i < selectors.length; i++) ...<Widget>[
                   if (i > 0) const SizedBox(width: gap),
                   SizedBox(
-                    width: (selectors[i].wide ? 124 : 96) * textScale,
+                    width:
+                        (selectors[i].wide
+                            ? _kPillWideSelectorWidth
+                            : _kPillSelectorWidth) *
+                        textScale,
                     child: _selectorColumn(selectors[i], scheme),
                   ),
                 ],
@@ -100,7 +119,17 @@ extension _QuickCreatePillSelectors on _QuickCreatePillState {
               .copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: DsSpace.x4),
-        Semantics(label: selector.label, child: selector.wheel),
+        Semantics(
+          label: selector.label,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(DsRadius.pill),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: DsSpace.x8),
+              color: scheme.surfaceContainerLow,
+              child: selector.wheel,
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -119,7 +148,6 @@ extension _QuickCreatePillSelectors on _QuickCreatePillState {
               WheelItem<QuickCreateKind>(
                 value: kind,
                 label: _kindLabel(strings, kind),
-                icon: kind.icon,
                 key: ValueKey<String>('quick-create-kind-${kind.name}'),
               ),
           ],
@@ -186,32 +214,20 @@ class _MultiSelectWheel<T> extends StatelessWidget {
                 child: SizedBox(
                   height: itemExtent,
                   child: Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        SizedBox(
-                          width: DsIcon.sm,
-                          child: isSelected
-                              ? Icon(
-                                  Icons.check,
-                                  size: DsIcon.sm,
-                                  color: scheme.primary,
-                                )
-                              : null,
+                    child: AnimatedOpacity(
+                      opacity: isSelected ? 1.0 : kWheelPickerAdjacentOpacity,
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOut,
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: isSelected
+                              ? scheme.onSurface
+                              : scheme.onSurfaceVariant,
                         ),
-                        const SizedBox(width: DsSpace.x4),
-                        Text(
-                          item.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: isSelected
-                                    ? scheme.onSurface
-                                    : scheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
