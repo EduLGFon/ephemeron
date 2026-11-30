@@ -161,7 +161,7 @@ class _ModeSelector extends ConsumerWidget {
       fields: [
         for (final priority in const [4, 3, 2, 1])
           MatrixBoardField(
-            id: matrixPriorityLabel(priority)!.toLowerCase(),
+            id: 'p${5 - priority}',
             title: matrixPriorityLabel(priority)!,
             tasks: buckets[priority]!,
             priority: priority,
