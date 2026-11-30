@@ -183,6 +183,23 @@ List<_Segment> _parseInline(
         continue;
       }
     }
+    // Strikethrough ~ (single) or ~~
+    // Single-~ strike is checked before the ~~ branch.
+    if (input[i] == '~') {
+      final close = input.indexOf('~', i + 1);
+      if (close > i + 1) {
+        out.add(_Segment('~', 0, marker: true));
+        out.addAll(
+          _parseInline(
+            input.substring(i + 1, close),
+            baseFlags: baseFlags | _kStrike,
+          ),
+        );
+        out.add(_Segment('~', 0, marker: true));
+        i = close + 1;
+        continue;
+      }
+    }
     // Strikethrough ~~
     if (i + 1 < n && input.startsWith('~~', i)) {
       final close = input.indexOf('~~', i + 2);
@@ -199,20 +216,34 @@ List<_Segment> _parseInline(
         continue;
       }
     }
-    // Italic * or _
-    if (input[i] == '*' || input[i] == '_') {
-      final delim = input[i];
-      // avoid matching if next is space?
-      final close = input.indexOf(delim, i + 1);
+    // Bold * (single)
+    if (input[i] == '*') {
+      final close = input.indexOf('*', i + 1);
       if (close > i + 1) {
-        out.add(_Segment(delim, 0, marker: true));
+        out.add(_Segment('*', 0, marker: true));
+        out.addAll(
+          _parseInline(
+            input.substring(i + 1, close),
+            baseFlags: baseFlags | _kBold,
+          ),
+        );
+        out.add(_Segment('*', 0, marker: true));
+        i = close + 1;
+        continue;
+      }
+    }
+    // Italic _ (single)
+    if (input[i] == '_') {
+      final close = input.indexOf('_', i + 1);
+      if (close > i + 1) {
+        out.add(_Segment('_', 0, marker: true));
         out.addAll(
           _parseInline(
             input.substring(i + 1, close),
             baseFlags: baseFlags | _kItalic,
           ),
         );
-        out.add(_Segment(delim, 0, marker: true));
+        out.add(_Segment('_', 0, marker: true));
         i = close + 1;
         continue;
       }
