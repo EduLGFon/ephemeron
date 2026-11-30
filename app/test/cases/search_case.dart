@@ -130,4 +130,28 @@ void main() {
     expect(await tasks.searchTasks('%'), isEmpty);
     expect(await HabitRepository(db).searchHabits('%'), isEmpty);
   });
+
+  test('searchEvents excludes events in disabled calendars', () async {
+    await _seed(db);
+    final repo = EventRepository(db, OccurrenceRepository(db));
+    expect(
+      (await repo.searchEvents('dentist')).map((e) => e.title),
+      contains('Dentist appointment'),
+    );
+
+    await repo.setCalendarEnabled('cal1', false);
+    expect(await repo.searchEvents('dentist'), isEmpty);
+    expect(await repo.searchEvents('clinic'), isEmpty);
+    // Event data is not deleted.
+    expect(
+      (await db.select(db.events).get()).map((e) => e.title),
+      contains('Dentist appointment'),
+    );
+
+    await repo.setCalendarEnabled('cal1', true);
+    expect(
+      (await repo.searchEvents('dentist')).map((e) => e.title),
+      contains('Dentist appointment'),
+    );
+  });
 }
