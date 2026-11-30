@@ -1098,4 +1098,177 @@ void main() {
     expect(tasks.single.reminders, '[10]');
     expect(tasks.single.pinned, isTrue);
   });
+
+  testWidgets('quick-create pill hides behind sheets and pushed pages', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      _harness(
+        primary: const <int>[0, 1, 2, 3, 4],
+        content: Builder(
+          builder: (context) => Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                TextButton(
+                  key: const ValueKey<String>('open-sheet'),
+                  onPressed: () => showAppSheet<void>(
+                    context,
+                    builder: (_) => const Center(child: Text('Sheet')),
+                  ),
+                  child: const Text('Open sheet'),
+                ),
+                TextButton(
+                  key: const ValueKey<String>('open-page'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const Scaffold(
+                        body: Center(child: Text('Pushed page')),
+                      ),
+                    ),
+                  ),
+                  child: const Text('Open page'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-pill')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey<String>('open-sheet')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Sheet'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-pill')),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    navigator.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-pill')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey<String>('open-page')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Pushed page'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-pill')),
+      findsNothing,
+    );
+
+    navigator.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-pill')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('quick-create pill wheels render smaller inside capsules', (
+    tester,
+  ) async {
+    await _pumpPill(tester);
+    await tester.tap(find.byKey(pillKey));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final wheel = tester.widget<WheelPicker<QuickCreateKind>>(
+      find.byKey(const ValueKey<String>('quick-create-kind-wheel')),
+    );
+    expect(wheel.itemExtent, 40.0);
+    expect(
+      tester
+          .getSize(
+            find.byKey(const ValueKey<String>('quick-create-kind-wheel')),
+          )
+          .height,
+      wheel.itemExtent * kWheelPickerVisibleRows,
+    );
+
+    // Selection is signalled by scale plus semantics, not a check glyph.
+    expect(find.byIcon(Icons.check), findsNothing);
+    expect(find.byType(AnimatedScale), findsWidgets);
+
+    // The wheel sits in a pill container with a subtle surface fill.
+    expect(find.byType(ClipRRect), findsWidgets);
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('quick-create pill wheels grow at 200% text on 320dp width', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(320, 800));
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        taskListsProvider.overrideWith(
+          (ref) => Stream.value(const <TaskList>[]),
+        ),
+        calendarsProvider.overrideWith(
+          (ref) => Stream.value(const <Calendar>[]),
+        ),
+        habitSectionsProvider.overrideWith(
+          (ref) => Stream.value(const <HabitSection>[]),
+        ),
+        settingsRepositoryProvider.overrideWith(
+          (ref) async => SettingsRepository(prefs),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 800),
+              textScaler: TextScaler.linear(2.0),
+            ),
+            child: const Scaffold(body: Center(child: QuickCreatePill())),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(pillKey));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final wheel = tester.widget<WheelPicker<QuickCreateKind>>(
+      find.byKey(const ValueKey<String>('quick-create-kind-wheel')),
+    );
+    expect(wheel.itemExtent, greaterThan(40.0));
+    expect(
+      tester
+          .getSize(
+            find.byKey(const ValueKey<String>('quick-create-kind-wheel')),
+          )
+          .height,
+      wheel.itemExtent * kWheelPickerVisibleRows,
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

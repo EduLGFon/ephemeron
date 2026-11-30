@@ -41,16 +41,6 @@ final quickCreatePillRequestProvider = StateProvider<int>((ref) => 0);
 
 enum QuickCreateKind { task, event, habit, countdown }
 
-/// Icons mirror the quick-add sheet so both entry points read the same way.
-extension _QuickCreateKindView on QuickCreateKind {
-  IconData get icon => switch (this) {
-    QuickCreateKind.task => Icons.task_alt,
-    QuickCreateKind.event => Icons.event_outlined,
-    QuickCreateKind.habit => Icons.repeat,
-    QuickCreateKind.countdown => Icons.timer_outlined,
-  };
-}
-
 /// Date shortcuts shown in the pill's vertical date wheel.
 enum _PillDate { none, today, tomorrow, in30Days, pickDate }
 
@@ -560,6 +550,11 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             _buildDragHandle(context),
+            Flexible(
+              child: SingleChildScrollView(
+                child: _buildSelectors(context, scheme),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 DsSpace.x8,
@@ -568,11 +563,6 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
                 DsSpace.x8,
               ),
               child: _buildInputRow(context, scheme, canSubmit),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                child: _buildSelectors(context, scheme),
-              ),
             ),
           ],
         ),

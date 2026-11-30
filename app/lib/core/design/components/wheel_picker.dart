@@ -2,8 +2,8 @@
 //
 // Unlike [WheelSelector] (a plain list that shows every option), [WheelPicker]
 // keeps exactly three rows in view and snaps the centre one on scroll or tap.
-// Selection is signalled by scale, a check glyph and semantics, never by
-// colour alone. Motion follows the app-wide reduce-accessibility setting.
+// Selection is signalled by scale, opacity and semantics, never by colour alone.
+// Motion follows the app-wide reduce-accessibility setting.
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui/app_motion.dart';
@@ -17,8 +17,8 @@ import 'app_wheel.dart';
 const int kWheelPickerVisibleRows = 3;
 
 /// Scale applied to the centred row and to its neighbours.
-const double kWheelPickerCenterScale = 1.2;
-const double kWheelPickerAdjacentScale = 0.8;
+const double kWheelPickerCenterScale = 1.12;
+const double kWheelPickerAdjacentScale = 0.86;
 
 /// Opacity of the rows above and below the centre.
 const double kWheelPickerAdjacentOpacity = 0.55;
@@ -204,15 +204,11 @@ class _WheelPickerState<T> extends State<WheelPicker<T>> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: DsType.numeric(
-                (Theme.of(context).textTheme.bodyLarge ?? const TextStyle())
+                (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
                     .copyWith(color: foreground),
               ),
             ),
           ),
-        if (selected) ...<Widget>[
-          const SizedBox(width: DsSpace.x8),
-          Icon(Icons.check, size: DsIcon.sm, color: foreground),
-        ],
       ],
     );
     final tile = Semantics(
