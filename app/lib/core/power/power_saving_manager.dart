@@ -10,12 +10,17 @@ class PowerSavingManager {
 
   static const MethodChannel _channel = MethodChannel('ephemeron/system');
 
-  final Battery _battery = Battery();
-
   Future<bool> get isLowBattery async {
+    // Headless Linux hosts usually have no UPower/service dbus endpoint.
+    // Probing it can raise a PlatformException during startup, so stay on the
+    // safe default instead of touching the plugin there.
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) {
+      return false;
+    }
     try {
-      final level = await _battery.batteryLevel;
-      final state = await _battery.batteryState;
+      final battery = Battery();
+      final level = await battery.batteryLevel;
+      final state = await battery.batteryState;
       if (state == BatteryState.charging || state == BatteryState.full) {
         return false;
       }
