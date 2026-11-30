@@ -68,6 +68,7 @@ import 'cases/home_widget_binder_case.dart' as home_widget_binder;
 import 'cases/home_widget_callback_case.dart' as home_widget_callback;
 import 'cases/home_widget_case.dart' as home_widget;
 import 'cases/l10n_case.dart' as l10n;
+import 'cases/loading_case.dart' as loading;
 import 'cases/log_hygiene_case.dart' as log_hygiene;
 import 'cases/markdown_editing_controller_case.dart'
     as markdown_editing_controller;
@@ -133,6 +134,7 @@ const _allCases = <String>{
   'home_widget_callback_case.dart',
   'home_widget_case.dart',
   'l10n_case.dart',
+  'loading_case.dart',
   'log_hygiene_case.dart',
   'markdown_editing_controller_case.dart',
   'matrix_case.dart',
@@ -372,6 +374,7 @@ void main() {
   group('home_widget_callback', home_widget_callback.main);
   group('home_widget', home_widget.main);
   group('l10n', l10n.main);
+  group('loading', loading.main);
   group('log_hygiene', log_hygiene.main);
   group('markdown_editing_controller', markdown_editing_controller.main);
   group('matrix', matrix.main);
