@@ -56,7 +56,7 @@ class AppTaskRow extends StatelessWidget {
     );
     final parts = <String>[title];
     if (subtitle != null) parts.add(subtitle!);
-    if (level > 0) parts.add('P$level');
+    if (level > 0) parts.add(styleForVisualPriority(level).label);
     if (overdue) parts.add('Overdue');
     if (completed) parts.add('Completed');
 

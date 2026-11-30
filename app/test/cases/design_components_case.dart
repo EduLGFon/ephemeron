@@ -8,6 +8,7 @@ import 'package:ephemeron/core/design/components/app_overlays.dart';
 import 'package:ephemeron/core/design/components/app_page.dart';
 import 'package:ephemeron/core/design/components/app_states.dart';
 import 'package:ephemeron/core/design/components/app_surface.dart';
+import 'package:ephemeron/core/design/components/rows.dart';
 import 'package:ephemeron/core/design/components/sync_indicator.dart';
 import 'package:ephemeron/domain/tasks/eisenhower.dart';
 import 'package:ephemeron/core/design/layout.dart';
@@ -1354,6 +1355,27 @@ void main() {
         );
       }
     });
+    testWidgets(
+      'AppTaskRow semantics label uses priority names, not P-numbers',
+      (tester) async {
+        for (final entry in <({int priority, String name})>[
+          (priority: 1, name: 'Max'),
+          (priority: 2, name: 'High'),
+          (priority: 3, name: 'Medium'),
+          (priority: 4, name: 'Low'),
+        ]) {
+          await tester.pumpWidget(
+            _app(
+              Scaffold(
+                body: AppTaskRow(title: 'Task', priority: entry.priority),
+              ),
+            ),
+          );
+          expect(find.bySemanticsLabel(RegExp(entry.name)), findsWidgets);
+          expect(find.bySemanticsLabel(RegExp(r'\bP[1-4]\b')), findsNothing);
+        }
+      },
+    );
   });
 }
 
