@@ -18,6 +18,7 @@ abstract final class DsSpace {
 
 /// Corner radii. [pill] caps to a full capsule at any practical size.
 abstract final class DsRadius {
+  static const double r4 = 4;
   static const double r8 = 8;
   static const double r12 = 12;
   static const double r16 = 16;

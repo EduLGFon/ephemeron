@@ -79,9 +79,9 @@ class AppTaskRow extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsetsDirectional.fromSTEB(
                     DsSpace.x4,
-                    dense ? DsSpace.x8 : DsSpace.x12,
+                    DsSpace.x8,
                     DsSpace.x12,
-                    dense ? DsSpace.x8 : DsSpace.x12,
+                    DsSpace.x8,
                   ),
                   child: ExcludeSemantics(
                     child: Row(
@@ -141,7 +141,7 @@ class AppTaskRow extends StatelessWidget {
         : Container(
             decoration: BoxDecoration(
               border: Border.all(color: borderColor, width: 1.5),
-              borderRadius: BorderRadius.circular(DsRadius.r12),
+              borderRadius: BorderRadius.circular(DsRadius.r4),
             ),
             child: row,
           );
