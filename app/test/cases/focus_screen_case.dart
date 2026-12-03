@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:ephemeron/core/db/db_provider.dart';
+import 'package:ephemeron/core/design/components/app_chips.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/focus_repository.dart';
 import 'package:ephemeron/data/repositories/habit_repository.dart';
@@ -491,4 +492,35 @@ void main() {
       await settle(tester);
     },
   );
+
+  testWidgets('running focus keep screen on chip toggles', (
+    WidgetTester tester,
+  ) async {
+    _mockPlatformChannels();
+    final repo = FocusRepository(db);
+    await repo.startSession(durationMin: 25);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: FocusScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final chip = find.widgetWithText(AppFilterChip, 'Keep screen on');
+    expect(chip, findsOneWidget);
+    expect(tester.widget<AppFilterChip>(chip).selected, isTrue);
+
+    await tester.tap(chip);
+    await tester.pump();
+    expect(tester.widget<AppFilterChip>(chip).selected, isFalse);
+
+    await tester.tap(chip);
+    await tester.pump();
+    expect(tester.widget<AppFilterChip>(chip).selected, isTrue);
+
+    await tester.pumpWidget(Container());
+    await settle(tester);
+  });
 }

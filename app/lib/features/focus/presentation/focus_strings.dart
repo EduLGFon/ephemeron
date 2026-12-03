@@ -49,6 +49,9 @@ class FocusStrings {
   String get recentTitle => 'Recent sessions';
   String get noSessions => 'No sessions yet.';
   String get notesLabel => 'Notes';
+  String get keepScreenOn => 'Keep screen on';
+  String get keepScreenOnUnavailable =>
+      'Keep screen on is not supported on this device.';
 
   String get pause => 'Pause';
   String get resumeSession => 'Resume';

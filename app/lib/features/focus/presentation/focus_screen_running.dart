@@ -26,6 +26,8 @@ class _RunningViewState extends ConsumerState<_RunningView>
   final TextEditingController _noteController = TextEditingController();
   bool _completionNotified = false;
   bool _handlingPendingNext = false;
+  // On by default to preserve the previous always-awake session behavior.
+  bool _keepScreenOn = true;
 
   @override
   void initState() {
@@ -33,7 +35,11 @@ class _RunningViewState extends ConsumerState<_RunningView>
     WidgetsBinding.instance.addObserver(this);
     _noteController.text = widget.session.note ?? '';
     _noteController.addListener(_onNoteChanged);
-    WakelockPlus.enable();
+    unawaited(
+      _applyWakelock(true).then((ok) {
+        if (!ok && mounted) setState(() => _keepScreenOn = false);
+      }),
+    );
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
     WidgetsBinding.instance.addPostFrameCallback((_) => _tick());
   }
@@ -47,8 +53,32 @@ class _RunningViewState extends ConsumerState<_RunningView>
     _noteController.dispose();
     _ticker?.cancel();
     _now.dispose();
-    WakelockPlus.disable();
+    unawaited(_applyWakelock(false));
     super.dispose();
+  }
+
+  Future<bool> _applyWakelock(bool enabled) async {
+    try {
+      await WakelockPlus.toggle(enable: enabled);
+      return true;
+    } catch (_) {
+      // Some platforms have no keep-awake backend. The chip stays usable and
+      // reports the failure instead of pretending the screen is held on.
+      return false;
+    }
+  }
+
+  Future<void> _setKeepScreenOn(bool enabled) async {
+    final previous = _keepScreenOn;
+    setState(() => _keepScreenOn = enabled);
+    final ok = await _applyWakelock(enabled);
+    if (!ok && mounted) {
+      setState(() => _keepScreenOn = previous);
+      showAppSnackBar(
+        context,
+        FocusStrings.of(context).keepScreenOnUnavailable,
+      );
+    }
   }
 
   void _tick() {
@@ -194,11 +224,16 @@ class _RunningViewState extends ConsumerState<_RunningView>
           maxLines: 4,
           minLines: 1,
         ),
-        const SizedBox(height: DsSpace.x24),
+        const SizedBox(height: DsSpace.x16),
         Wrap(
           spacing: DsSpace.x8,
           runSpacing: DsSpace.x8,
           children: [
+            AppFilterChip(
+              label: strings.keepScreenOn,
+              selected: _keepScreenOn,
+              onSelected: _setKeepScreenOn,
+            ),
             if (!isStopwatch)
               PressableScale(
                 child: AppButton(
