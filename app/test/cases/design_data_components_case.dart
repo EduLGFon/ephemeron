@@ -52,7 +52,6 @@ void main() {
             AppTaskRow(
               title: 'Write report',
               subtitle: 'Work',
-              listColor: Colors.blue,
               priority: 2,
               overdue: true,
               onTap: () {},
@@ -186,6 +185,19 @@ void main() {
       border.top.color,
       styleForVisualPriority(1).foreground(Brightness.light),
     );
+  });
+
+  testWidgets('task row title has no list color dot', (tester) async {
+    await tester.pumpWidget(
+      _wrap(const AppTaskRow(title: 'Write report', subtitle: 'Work')),
+    );
+    final circles = tester.widgetList<Container>(find.byType(Container)).where((
+      container,
+    ) {
+      final decoration = container.decoration;
+      return decoration is BoxDecoration && decoration.shape == BoxShape.circle;
+    });
+    expect(circles, isEmpty);
   });
 
   testWidgets('checkbox tap does not also fire the row tap', (tester) async {

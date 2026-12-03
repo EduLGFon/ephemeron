@@ -68,7 +68,6 @@ class _TaskItem extends ConsumerWidget with _TaskRowActions {
               key: ValueKey('task-content-${task.id}-$completed'),
               title: task.title,
               subtitle: _rowSubtitle(context, strings),
-              listColor: list == null ? null : taskListColor(list!),
               priority: task.priority == 0 ? 0 : 5 - task.priority,
               completed: completed,
               overdue: overdue || displayOverdue,

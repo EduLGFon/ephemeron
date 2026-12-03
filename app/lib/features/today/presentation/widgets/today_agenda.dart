@@ -189,7 +189,6 @@ class _TimelineTask extends StatelessWidget {
           child: AppTaskRow(
             title: task.title,
             subtitle: list?.name,
-            listColor: list?.color == null ? null : parseColor(list!.color!),
             priority: visualTaskPriority(task),
             onTap: onTap,
             onToggle: onToggle,
@@ -297,13 +296,4 @@ class _OverdueSectionState extends State<_OverdueSection> {
       ],
     );
   }
-}
-
-Color? parseColor(String? hex) {
-  if (hex == null || hex.isEmpty) return null;
-  var value = hex.trim();
-  if (value.startsWith('#')) value = value.substring(1);
-  if (value.length == 6) value = 'FF$value';
-  final parsed = int.tryParse(value, radix: 16);
-  return parsed == null ? null : Color(parsed);
 }

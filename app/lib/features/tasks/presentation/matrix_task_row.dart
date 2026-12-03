@@ -14,7 +14,6 @@ import '../../../domain/sources/microsoft_source.dart';
 import '../../../domain/tasks/eisenhower.dart';
 import '../application/tasks_providers.dart';
 import 'task_editor_sheet.dart';
-import 'task_list_dialogs.dart';
 
 class MatrixTaskRow extends ConsumerWidget {
   const MatrixTaskRow({super.key, required this.task, required this.draggable});
@@ -32,22 +31,14 @@ class MatrixTaskRow extends ConsumerWidget {
       listMicrosoftAccount: list?.microsoftAccount,
     );
     final readOnly = isMs;
-    final content = _MatrixTaskRowContent(
-      task: task,
-      list: list,
-      readOnly: readOnly,
-    );
+    final content = _MatrixTaskRowContent(task: task, readOnly: readOnly);
     if (!draggable || readOnly) return content;
     return LongPressDraggable<Task>(
       data: task,
       feedback: _TaskDragFeedback(title: task.title),
       childWhenDragging: Opacity(
         opacity: 0.4,
-        child: _MatrixTaskRowContent(
-          task: task,
-          list: list,
-          readOnly: readOnly,
-        ),
+        child: _MatrixTaskRowContent(task: task, readOnly: readOnly),
       ),
       child: content,
     );
@@ -55,14 +46,9 @@ class MatrixTaskRow extends ConsumerWidget {
 }
 
 class _MatrixTaskRowContent extends ConsumerWidget {
-  const _MatrixTaskRowContent({
-    required this.task,
-    this.list,
-    this.readOnly = false,
-  });
+  const _MatrixTaskRowContent({required this.task, this.readOnly = false});
 
   final Task task;
-  final TaskList? list;
   final bool readOnly;
 
   @override
@@ -70,7 +56,6 @@ class _MatrixTaskRowContent extends ConsumerWidget {
     return AppTaskRow(
       title: task.title,
       subtitle: _dueLabel(context),
-      listColor: list == null ? null : taskListColor(list!),
       priority: visualPriority(task.priority),
       overdue: _isLate(),
       dense: true,

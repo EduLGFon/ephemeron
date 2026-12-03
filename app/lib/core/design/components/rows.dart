@@ -13,7 +13,6 @@ class AppTaskRow extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
-    this.listColor,
     this.priority = 0,
     this.completed = false,
     this.overdue = false,
@@ -27,7 +26,6 @@ class AppTaskRow extends StatelessWidget {
 
   final String title;
   final String? subtitle;
-  final Color? listColor;
   final int priority;
   final bool completed;
   final bool overdue;
@@ -99,13 +97,6 @@ class AppTaskRow extends StatelessWidget {
                             children: [
                               Row(
                                 children: [
-                                  if (listColor != null)
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        right: DsSpace.x8,
-                                      ),
-                                      child: _Dot(color: listColor!),
-                                    ),
                                   Expanded(
                                     child: Text(
                                       title,
