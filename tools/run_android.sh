@@ -16,11 +16,22 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=tools/env_defines.sh
+source "$ROOT/tools/env_defines.sh"
 cd "$ROOT/app"
 
 ABI="${ABI:-arm64}"
 APK="build/app/outputs/flutter-apk/app-debug.apk"
 ABI_STAMP="build/app/outputs/flutter-apk/.run_android_abi"
+DEFINES_STAMP="build/app/outputs/flutter-apk/.run_android_defines"
+
+# Dart defines are compiled into the debug APK, so a changed env/ must force a
+# rebuild even when only the OAuth client ids changed.
+DEFINES_FILE="$(mktemp /tmp/opencode/dart_defines.XXXXXX.json)"
+trap 'rm -f "$DEFINES_FILE"' EXIT
+write_flutter_defines "$DEFINES_FILE"
+report_flutter_defines "$DEFINES_FILE"
+DEFINES_HASH="$(sha256sum "$DEFINES_FILE" | cut -d' ' -f1)"
 
 args=()
 REBUILD=0
@@ -53,14 +64,19 @@ inputs=(
 need_build=$REBUILD
 if [[ ! -f "$APK" ]] || [[ ! -f "$ABI_STAMP" ]] || [[ "$(cat "$ABI_STAMP")" != "$ABI" ]]; then
   need_build=1
+elif [[ ! -f "$DEFINES_STAMP" ]] || [[ "$(cat "$DEFINES_STAMP")" != "$DEFINES_HASH" ]]; then
+  need_build=1
 elif find "${inputs[@]}" -newer "$APK" -print -quit 2>/dev/null | grep -q .; then
   need_build=1
 fi
 
 if (( need_build )); then
   echo "Building debug APK for android-$ABI..." >&2
-  flutter build apk --debug --target-platform "android-$ABI" >&2
+  flutter build apk --debug --target-platform "android-$ABI" \
+    --dart-define-from-file="$DEFINES_FILE" >&2
   echo "$ABI" >"$ABI_STAMP"
+  echo "$DEFINES_HASH" >"$DEFINES_STAMP"
 fi
 
-exec flutter run "--use-application-binary=$APK" ${args[@]+"${args[@]}"}
+flutter run "--use-application-binary=$APK" \
+  --dart-define-from-file="$DEFINES_FILE" ${args[@]+"${args[@]}"}

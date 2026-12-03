@@ -20,10 +20,11 @@ class _WebGoogleButtonState extends ConsumerState<_WebGoogleButton> {
   }
 
   Future<void> _init() async {
+    // The client id is injected at build time from env/web.json. Without it
+    // the GIS script fails late with an opaque error, so leave the button off.
+    if (AppConfig.webGoogleClientId.isEmpty) return;
     await GoogleSignIn.instance.initialize(
-      clientId: AppConfig.webGoogleClientId.isEmpty
-          ? null
-          : AppConfig.webGoogleClientId,
+      clientId: AppConfig.webGoogleClientId,
     );
     _sub = GoogleSignIn.instance.authenticationEvents.listen((event) {
       if (event is GoogleSignInAuthenticationEventSignIn) {
@@ -55,6 +56,9 @@ class _WebGoogleButtonState extends ConsumerState<_WebGoogleButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (AppConfig.webGoogleClientId.isEmpty) {
+      return const Text('Google sign-in is not configured for this build.');
+    }
     if (!_ready) return const SizedBox(height: 44);
     return SizedBox(height: 44, child: renderButton());
   }

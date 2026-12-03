@@ -4,7 +4,7 @@ Date: 2026-10-29. No Android SDK or devices here; device/store items are owner c
 
 ## Verified in code
 
-- No hardcoded secrets: no API keys/passwords/keystores/tokens in source. OAuth client IDs are public identifiers via --dart-define, never committed.
+- No hardcoded secrets: no API keys/passwords/keystores/tokens in source. OAuth client IDs are public identifiers read from gitignored env/*.json and passed via --dart-define; no client id default lives in source.
 - Tokens: Google OAuth and backend refresh token only in flutter_secure_storage via SafeSecureStorage. Access tokens in memory. Nothing token-like in SharedPreferences, Drift, logs, or backups (DB holds no tokens).
 - Logging: AppLogger caps 500 lines; codebase logs no tokens/passwords/user ids/calendar/note content.
 - Transport: no http:// URLs; Google and backend clients HTTPS only. Backend base URL empty by default (offline).
@@ -19,7 +19,7 @@ Date: 2026-10-29. No Android SDK or devices here; device/store items are owner c
 
 ## Owner checks (need SDK/device/store)
 
-- Release build: flutter build appbundle, install, verify Google sync, backend sync, alarm fires after reboot.
+- Release build: tools/build.sh appbundle, install, verify Google sync, backend sync, alarm fires after reboot.
 - Rename com.example.ephemeron to real applicationId AND matching SNOOZE/DONE action strings in AlarmReceiver.kt together.
 - Play Console: USE_EXACT_ALARM declaration (calendar/alarm use case).
 - Auto-backup rules: exclude secure-storage prefs file so tokens never leave device via Google Drive backup; verify prefs file name for pinned flutter_secure_storage version.

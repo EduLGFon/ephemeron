@@ -2,17 +2,17 @@
 // production builds prefer passing them via --dart-define so the source
 // tree stays free of environment-specific values (see README/AGENTS).
 class AppConfig {
+  // Imported at build time from env/*.json by tools/run.sh or tools/build.sh.
+  // Never embed a default id: a deleted client would fail with an opaque
+  // Google "deleted_client" page instead of "not configured for this build".
   static const String androidGoogleClientId = String.fromEnvironment(
     'GOOGLE_ANDROID_CLIENT_ID',
-    defaultValue: '927111009905-06l7pnq8jcqbcig3h71542t5s5a4l4bj.apps.googleusercontent.com',
   );
   static const String webGoogleClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
-    defaultValue: '927111009905-v93shl2b2g8oc71t2kamvlpu3ricvet7.apps.googleusercontent.com',
   );
   static const String linuxGoogleClientId = String.fromEnvironment(
     'GOOGLE_LINUX_CLIENT_ID',
-    defaultValue: '927111009905-bccs4upvlii9kdatl8b6su4d6mtldqki.apps.googleusercontent.com',
   );
   static const String linuxGoogleClientSecret = String.fromEnvironment(
     'GOOGLE_LINUX_CLIENT_SECRET',

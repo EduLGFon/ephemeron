@@ -26,7 +26,16 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
-      - run: flutter build web --release --base-href / --dart-define=BACKEND_BASE_URL=https://api-ephemeron.spotnik.space
+      # OAuth client ids are not committed. Set the repository variable
+      # GOOGLE_WEB_CLIENT_ID (and secret GOOGLE_WEB_CLIENT_SECRET if the client
+      # has one) under Settings -> Secrets and variables -> Actions.
+      - name: Build web
+        working-directory: .
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          GOOGLE_WEB_CLIENT_SECRET: ${{ secrets.GOOGLE_WEB_CLIENT_SECRET }}
+          BACKEND_BASE_URL: https://api-ephemeron.spotnik.space
+        run: tools/build.sh web --base-href /
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:

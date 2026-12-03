@@ -11,8 +11,15 @@ cd app
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs
 flutter gen-l10n
-flutter run
+cd ..
+tools/run.sh linux
 ```
+
+OAuth client JSON files live in `env/` (`android.json`, `linux.json`,
+`web.json`; gitignored). `tools/run.sh` and `tools/build.sh` read them and pass
+the ids to Flutter through `--dart-define-from-file`. Running `flutter run` or
+`flutter build` directly skips them, so Google sign-in stays disabled (or uses
+no id at all). Never add client ids back to `app_config.dart`.
 
 Backend (habits/focus sync) is separate: see `server/README.md` and `docs/DOCKER.md`.
 
@@ -23,7 +30,9 @@ Backend (habits/focus sync) is separate: see `server/README.md` and `docs/DOCKER
 - Tests: `flutter test` (generated entrypoints `test/shard0_test.dart` to `test/shard3_test.dart`; cases in `test/cases/*_case.dart`)
 - Regenerate test runner: `dart run tools/gen_test_runner.dart`
 - Codegen: `dart run build_runner build --delete-conflicting-outputs`
-- Builds: `flutter build appbundle`, `flutter build web --release`, `flutter build linux`, `flutter build windows`
+- Run: `tools/run.sh [android|ios|linux|macos|web|windows] [flutter args]`
+- Builds: `tools/build.sh appbundle`, `tools/build.sh web`, `tools/build.sh linux`, `tools/build.sh windows`
+- Fast APK: `tools/build_apk.sh`; Android dev loop: `tools/run_android.sh`
 
 ## Docs
 

@@ -19,6 +19,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=tools/env_defines.sh
+source "$ROOT/tools/env_defines.sh"
 cd "$ROOT/app"
 
 DEV=0
@@ -38,4 +40,9 @@ if (( DEV )); then
   args+=(--no-tree-shake-icons --android-project-arg=shrink=false)
 fi
 
-exec flutter "${args[@]}" "$@"
+DEFINES_FILE="$(mktemp /tmp/opencode/dart_defines.XXXXXX.json)"
+trap 'rm -f "$DEFINES_FILE"' EXIT
+write_flutter_defines "$DEFINES_FILE"
+report_flutter_defines "$DEFINES_FILE"
+
+flutter "${args[@]}" --dart-define-from-file="$DEFINES_FILE" "$@"

@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# Run Flutter with OAuth credentials read from env/*.json (no Python).
+# Run Flutter with OAuth client ids imported from env/*.json.
 # Usage: tools/run.sh [platform] [flutter args...]
 #   platform: android | ios | linux | macos | web | windows (optional; auto-detected)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=tools/env_defines.sh
+source "$ROOT/tools/env_defines.sh"
+
 cd "$ROOT/app"
 
 PLATFORM=""
@@ -47,20 +50,8 @@ mkdir -p "$ROOT/log" /tmp/opencode
 
 DEFINES_FILE="$(mktemp /tmp/opencode/dart_defines.XXXXXX.json)"
 trap 'rm -f "$DEFINES_FILE"' EXIT
-
-jq -n \
-  --arg android "$(jq -r '.installed.client_id' "$ROOT/env/android.json")" \
-  --arg web "$(jq -r '.web.client_id' "$ROOT/env/web.json")" \
-  --arg web_secret "$(jq -r '.web.client_secret // ""' "$ROOT/env/web.json")" \
-  --arg linux "$(jq -r '.installed.client_id' "$ROOT/env/linux.json")" \
-  --arg linux_secret "$(jq -r '.installed.client_secret // ""' "$ROOT/env/linux.json")" \
-  '{
-    GOOGLE_ANDROID_CLIENT_ID: $android,
-    GOOGLE_WEB_CLIENT_ID: $web,
-    GOOGLE_WEB_CLIENT_SECRET: $web_secret,
-    GOOGLE_LINUX_CLIENT_ID: $linux,
-    GOOGLE_LINUX_CLIENT_SECRET: $linux_secret
-  }' > "$DEFINES_FILE"
+write_flutter_defines "$DEFINES_FILE"
+report_flutter_defines "$DEFINES_FILE"
 
 LOG_FILE="$ROOT/log/$PLATFORM"
 

@@ -18,6 +18,8 @@
 - [ ] New UI platform builds: iOS, macOS, Windows (not run on Linux integration host).
 
 ## Owner / legal / store (open)
+- [ ] GitHub Actions: set repository variable GOOGLE_WEB_CLIENT_ID (and GOOGLE_WEB_CLIENT_SECRET if used) so the Pages build enables Google sign-in.
+- [ ] Confirm env/android.json was renewed for Android; it still contains the previous default client id.
 - [ ] Security review code-level done (docs/SECURITY_REVIEW.md); Play declarations, backup rules, release-build verification are owner checks.
 - [ ] Privacy policy draft done (docs/PRIVACY.md EN/PT); needs lawyer sign-off.
 - [ ] Store assets and staged rollout: owner.

@@ -1,7 +1,7 @@
 # Flatpak packaging for Ephemeron. Build the release bundle on the host,
 # then stage it with flatpak-builder (no Flutter SDK inside the sandbox):
 #
-#   (cd app && flutter build linux --release)
+#   tools/build.sh linux
 #   rm -rf flatpak/bundle && cp -r app/build/linux/x64/release/bundle flatpak/bundle
 #   flatpak-builder --force-clean build-dir flatpak/com.spotnik.ephemeron.yml
 #   flatpak-builder --run build-dir flatpak/com.spotnik.ephemeron.yml ephemeron
