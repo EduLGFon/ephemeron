@@ -18,7 +18,7 @@ import '../support/test_fixtures.dart';
 
 late AppDatabase db;
 
-void _mockPlatformChannels() {
+void _mockPlatformChannels({bool failWakelock = false}) {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   const alarms = MethodChannel('ephemeron/alarms');
@@ -32,8 +32,11 @@ void _mockPlatformChannels() {
   );
   messenger.setMockMessageHandler(
     wakelockToggle,
-    (message) async =>
-        const StandardMessageCodec().encodeMessage(const <Object?>[]),
+    (message) async => const StandardMessageCodec().encodeMessage(
+      failWakelock
+          ? const <Object?>['error', 'no wakelock', null]
+          : const <Object?>[],
+    ),
   );
   // Handlers installed on the default messenger persist across widget tests in
   // this file, so reset them before the next file runs.
@@ -492,6 +495,68 @@ void main() {
       await settle(tester);
     },
   );
+
+  testWidgets('keep screen on reverts and reports platform failure', (
+    WidgetTester tester,
+  ) async {
+    _mockPlatformChannels(failWakelock: true);
+    final repo = FocusRepository(db);
+    await repo.startSession(durationMin: 25);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: FocusScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final chip = find.widgetWithText(AppFilterChip, 'Keep screen on');
+    expect(tester.widget<AppFilterChip>(chip).selected, isFalse);
+
+    await tester.tap(chip);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.widget<AppFilterChip>(chip).selected, isFalse);
+    expect(
+      find.text('Keep screen on is not supported on this device.'),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(Container());
+    await settle(tester);
+  });
+
+  testWidgets('keep screen on actions fit a 600px viewport', (
+    WidgetTester tester,
+  ) async {
+    _mockPlatformChannels();
+    tester.view.physicalSize = const Size(360, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = FocusRepository(db);
+    await repo.startSession(durationMin: 25);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: FocusScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Keep screen on'), findsOneWidget);
+    final finish = find.text('Finish');
+    expect(finish, findsOneWidget);
+    expect(tester.getCenter(finish).dy, lessThan(600));
+    await tester.tap(finish);
+    await tester.pump();
+    expect(find.text('Stop'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    await tester.pumpWidget(Container());
+    await settle(tester);
+  });
 
   testWidgets('running focus keep screen on chip toggles', (
     WidgetTester tester,

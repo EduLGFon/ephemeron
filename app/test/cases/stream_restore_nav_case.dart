@@ -12,7 +12,7 @@ import 'package:ephemeron/features/tasks/presentation/tasks_screen.dart';
 import 'package:ephemeron/features/today/presentation/today_screen.dart';
 import 'package:ephemeron/features/calendar/application/calendar_cache_coordinator.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
-import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -134,6 +134,43 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.containsKey('session.lastTab'), isFalse);
       expect(prefs.getInt('session.navVersion'), 2);
+    } finally {
+      await _unmount(tester, app.db);
+    }
+  });
+
+  testWidgets('number key 6 opens the sixth visible destination', (
+    tester,
+  ) async {
+    _setPhoneView(tester);
+    final app = await _pumpApp(tester, _prefs());
+    try {
+      expect(_location(app.router), '/today');
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit6);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(_location(app.router), '/countdowns');
+    } finally {
+      await _unmount(tester, app.db);
+    }
+  });
+
+  testWidgets('number shortcuts are ignored while editing text', (
+    tester,
+  ) async {
+    _setPhoneView(tester);
+    final app = await _pumpApp(tester, _prefs());
+    try {
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('quick-create-input')),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit6);
+      await tester.pump();
+      expect(_location(app.router), '/today');
     } finally {
       await _unmount(tester, app.db);
     }
