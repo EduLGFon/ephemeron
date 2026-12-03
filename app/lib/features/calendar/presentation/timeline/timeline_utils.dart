@@ -54,9 +54,8 @@ bool timelineIsVisibleDay(DateTime anchor, int dayCount, String dayKeyValue) {
   return false;
 }
 
-bool timelineIsAllDay(OccurrenceCacheData o) {
-  return (o.endUtc - o.startUtc) >= const Duration(hours: 23).inMilliseconds;
-}
+bool timelineIsAllDay(OccurrenceCacheData o) =>
+    isAllDayOccurrence(o.startUtc, o.endUtc);
 
 /// True when the occurrence has fully ended (attended/past).
 /// Synchronous on cached timestamps so styling works with no attendee data.

@@ -17,6 +17,7 @@ class MoreSheet extends StatelessWidget {
     required this.onReorder,
     required this.onSettings,
     this.onWeeklyReview,
+    this.showSettings = true,
   });
 
   /// Destination ids in the More overflow (the tail of the reordered nav
@@ -26,6 +27,7 @@ class MoreSheet extends StatelessWidget {
   final VoidCallback onReorder;
   final VoidCallback onSettings;
   final VoidCallback? onWeeklyReview;
+  final bool showSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -65,12 +67,13 @@ class MoreSheet extends StatelessWidget {
                       context.push('/weekly-review');
                     },
               ),
-              ListTile(
-                key: const ValueKey<String>('more-settings'),
-                leading: const Icon(Icons.settings_outlined),
-                title: const Text('Settings'),
-                onTap: onSettings,
-              ),
+              if (showSettings)
+                ListTile(
+                  key: const ValueKey<String>('more-settings'),
+                  leading: const Icon(Icons.settings_outlined),
+                  title: const Text('Settings'),
+                  onTap: onSettings,
+                ),
               ListTile(
                 key: const ValueKey<String>('more-reorder'),
                 leading: const Icon(Icons.reorder),

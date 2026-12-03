@@ -1,6 +1,116 @@
 // Safe wrapper around flutter_secure_storage. All secrets live here.
+import 'dart:io';
+
+import 'package:dbus/dbus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Linux secret backend selected at startup by [SafeSecureStorage.resolveBackend].
+///
+/// - [keyring]: a Secret Service daemon (or the sandbox portal file backend
+///   used by libsecret 0.21 inside snaps and Flatpak) answered, and a guarded
+///   keyring round-trip succeeded. Tokens persist across restarts.
+/// - [memory]: no usable secret store. Tokens stay in memory only (plus the
+///   SharedPreferences account-list mirror); the auth layer asks the user to
+///   reconnect after a restart.
+enum LinuxSecretBackend { memory, keyring }
+
+/// Decides which Linux secret backend to use. Separated for testability:
+/// unit tests inject fakes instead of touching D-Bus, the sandbox, or the
+/// real keyring.
+class LinuxSecretBackendProbe {
+  const LinuxSecretBackendProbe({this.storage});
+
+  /// Optional plugin instance used by [keyringRoundTrip]. Tests inject a fake
+  /// here; production uses a fresh [FlutterSecureStorage].
+  @visibleForTesting
+  final FlutterSecureStorage? storage;
+
+  /// True inside a snap or Flatpak sandbox. Native Linux uses the Secret
+  /// Service; snaps and Flatpak use libsecret 0.21's portal file backend
+  /// (a per-app master secret plus an encrypted file in the sandbox data dir),
+  /// not the host keyring. Detected via `/.flatpak-info` or `SNAP_NAME`.
+  bool get isSandboxed =>
+      File('/.flatpak-info').existsSync() ||
+      (Platform.environment['SNAP_NAME']?.isNotEmpty ?? false);
+
+  /// True when a Secret Service daemon owns its bus name. Pure D-Bus, never
+  /// touches libsecret. Uses `noAutoStart: true` so a missing daemon is not
+  /// auto-started, and bounds `client.close()` so startup cannot hang.
+  Future<bool> secretServiceAvailable({
+    Duration timeout = const Duration(seconds: 2),
+  }) async {
+    try {
+      final client = DBusClient.session();
+      try {
+        final object = DBusRemoteObject(
+          client,
+          name: 'org.freedesktop.DBus',
+          path: DBusObjectPath('/org/freedesktop/DBus'),
+        );
+        final reply = await object
+            .callMethod('org.freedesktop.DBus', 'NameHasOwner', <DBusValue>[
+              const DBusString('org.freedesktop.secrets'),
+            ], noAutoStart: true)
+            .timeout(timeout);
+        final values = reply.returnValues;
+        final owned = values.isEmpty ? null : values.first;
+        return owned is DBusBoolean && owned.value;
+      } finally {
+        try {
+          await client.close().timeout(const Duration(milliseconds: 500));
+        } catch (_) {
+          // Swallow close errors/timeouts so startup cannot hang on close.
+        }
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Guarded keyring round-trip through the real plugin. Inside sandboxes
+  /// libsecret uses the portal file backend; on native Linux the service must
+  /// already be present. Any failure (locked collection, missing helper,
+  /// timeout) falls back to memory rather than crashing startup. The probe
+  /// key is always deleted in a `finally`, even if the read throws.
+  Future<bool> keyringRoundTrip({
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final probe = storage ?? const FlutterSecureStorage();
+    const key = 'ephemeron.backend.probe';
+    String? read;
+    try {
+      await probe.write(key: key, value: '1').timeout(timeout);
+      read = await probe.read(key: key).timeout(timeout);
+    } catch (_) {
+      // Any failure leaves read != '1'; cleanup still runs.
+    } finally {
+      try {
+        await probe.delete(key: key).timeout(timeout);
+      } catch (_) {
+        // A leftover probe key is namespaced and harmless.
+      }
+    }
+    return read == '1';
+  }
+
+  /// Picks the backend. Native Linux requires the Secret Service first;
+  /// sandboxes (snap/Flatpak) skip that check and rely solely on the guarded
+  /// round-trip. Any failure/timeout resolves to memory.
+  Future<LinuxSecretBackend> selectBackend() async {
+    try {
+      if (!isSandboxed && !await secretServiceAvailable()) {
+        return LinuxSecretBackend.memory;
+      }
+      return await keyringRoundTrip()
+          ? LinuxSecretBackend.keyring
+          : LinuxSecretBackend.memory;
+    } catch (_) {
+      return LinuxSecretBackend.memory;
+    }
+  }
+}
 
 /// Internal token store abstraction.
 ///
@@ -29,7 +139,9 @@ class _SecureStorageTokenStore implements _TokenStore {
   Future<void> delete(String key) => _storage.delete(key: key);
 }
 
-/// Session-only in-memory token store. Nothing is ever written to disk.
+/// Pure in-memory token store. Access/refresh tokens, expiry and user ids are
+/// never written to disk. Account-list keys are handled by the mirror wrapper
+/// on Linux; this store itself touches no SharedPreferences.
 class _MemoryTokenStore implements _TokenStore {
   final Map<String, String> _values = <String, String>{};
 
@@ -47,36 +159,173 @@ class _MemoryTokenStore implements _TokenStore {
   }
 }
 
+/// Mirrors the account-list keys (`google.accounts`, `microsoft.accounts`,
+/// `microsoft.activeAccount`) to SharedPreferences on Linux in both keyring
+/// and memory modes. Wraps the selected token store. Reads prefer the prefs
+/// copy and backfill it from the inner store when missing; writes and deletes
+/// update both. SharedPreferences failures are swallowed (type only, never an
+/// identifier or token).
+class _AccountListMirrorStore implements _TokenStore {
+  _AccountListMirrorStore(this._inner);
+
+  final _TokenStore _inner;
+
+  static const Set<String> _accountListKeys = <String>{
+    'google.accounts',
+    'microsoft.accounts',
+    'microsoft.activeAccount',
+  };
+
+  Future<SharedPreferences?> _prefs() async {
+    try {
+      return await SharedPreferences.getInstance();
+    } catch (e) {
+      debugPrint(
+        'SafeSecureStorage: SharedPreferences unavailable (${e.runtimeType})',
+      );
+      return null;
+    }
+  }
+
+  @override
+  Future<String?> read(String key) async {
+    if (!_accountListKeys.contains(key)) {
+      return _inner.read(key);
+    }
+    final prefs = await _prefs();
+    if (prefs != null && prefs.containsKey(key)) {
+      return prefs.getString(key);
+    }
+    final inner = await _inner.read(key);
+    if (inner != null && prefs != null) {
+      try {
+        await prefs.setString(key, inner);
+      } catch (e) {
+        debugPrint(
+          'SafeSecureStorage: SharedPreferences write failed (${e.runtimeType})',
+        );
+      }
+    }
+    return inner;
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    await _inner.write(key, value);
+    if (_accountListKeys.contains(key)) {
+      final prefs = await _prefs();
+      try {
+        await prefs?.setString(key, value);
+      } catch (e) {
+        debugPrint(
+          'SafeSecureStorage: SharedPreferences write failed (${e.runtimeType})',
+        );
+      }
+    }
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    await _inner.delete(key);
+    if (_accountListKeys.contains(key)) {
+      final prefs = await _prefs();
+      try {
+        await prefs?.remove(key);
+      } catch (e) {
+        debugPrint(
+          'SafeSecureStorage: SharedPreferences delete failed (${e.runtimeType})',
+        );
+      }
+    }
+  }
+}
+
 class SafeSecureStorage {
+  /// Backend chosen by [resolveBackend]. Defaults to memory (today's Linux
+  /// behavior) until resolution runs; tests reset it with [debugResetBackend].
+  static LinuxSecretBackend _linuxBackend = LinuxSecretBackend.memory;
+  static Future<void>? _resolution;
+
+  /// Probes the platform once and remembers the Linux secret backend.
+  /// Safe to call repeatedly and from any isolate entry point; the first
+  /// call wins. Call before the first auth restore: `main()` and the
+  /// background sync dispatcher both do this. Never throws.
+  static Future<void> resolveBackend({LinuxSecretBackendProbe? probe}) =>
+      _resolution ??= _resolve(probe);
+
+  static Future<void> _resolve(LinuxSecretBackendProbe? probe) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.linux) return;
+    try {
+      _linuxBackend = await (probe ?? const LinuxSecretBackendProbe())
+          .selectBackend()
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {
+      _linuxBackend = LinuxSecretBackend.memory;
+    }
+  }
+
+  @visibleForTesting
+  static void debugResetBackend() {
+    assert(() {
+      _resolution = null;
+      _linuxBackend = LinuxSecretBackend.memory;
+      return true;
+    }());
+  }
+
   SafeSecureStorage({FlutterSecureStorage? storage, bool? forceMemory})
     : this._(
         memoryOnly:
             forceMemory ??
-            (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux),
+            (!kIsWeb &&
+                defaultTargetPlatform == TargetPlatform.linux &&
+                _linuxBackend == LinuxSecretBackend.memory),
         storage: storage,
       );
 
   SafeSecureStorage._({required bool memoryOnly, FlutterSecureStorage? storage})
     : _memoryOnly = memoryOnly,
-      _store = memoryOnly
-          ? _MemoryTokenStore()
-          : _SecureStorageTokenStore(storage ?? const FlutterSecureStorage());
+      _store = _wrapStore(memoryOnly, storage);
+
+  static _TokenStore _wrapStore(
+    bool memoryOnly,
+    FlutterSecureStorage? storage,
+  ) {
+    final inner = memoryOnly
+        ? _MemoryTokenStore()
+        : _SecureStorageTokenStore(storage ?? const FlutterSecureStorage());
+    final isLinux = !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
+    if (isLinux) {
+      return _AccountListMirrorStore(inner);
+    }
+    return inner;
+  }
 
   final _TokenStore _store;
   final bool _memoryOnly;
 
   // On Linux desktop, flutter_secure_storage uses libsecret, which talks to
   // the freedesktop Secret Service (org.freedesktop.secrets) over D-Bus. On
-  // headless or minimal Linux systems no Secret Service daemon is running, and
-  // libsecret aborts the whole process with LibsecretError instead of failing
-  // the call. Since there is no safe way to probe for a working keyring yet,
-  // Linux desktop uses a session-only in-memory token store and never touches
-  // FlutterSecureStorage. Nothing is persisted anywhere (no plaintext on
-  // disk); tokens simply do not survive a restart. Non-Linux platforms
-  // delegate to FlutterSecureStorage exactly as before.
+  // headless or minimal Linux systems no Secret Service daemon is running.
+  // flutter_secure_storage_linux >= 3.0.1 returns a catchable PlatformException
+  // instead of aborting the process, so [resolveBackend] probes safely first:
+  // a pure D-Bus `NameHasOwner` check (never libsecret itself) plus, inside
+  // snaps/Flatpak where the secrets bus name is filtered but libsecret uses the
+  // portal file backend transparently, a guarded keyring round-trip. With a
+  // working store Linux behaves exactly like other platforms and tokens persist.
+  // Without one it falls back to an in-memory token store: access/refresh
+  // tokens, expiry and user ids stay in memory only and never touch disk, while
+  // account identifiers (google.accounts, microsoft.accounts,
+  // microsoft.activeAccount) are mirrored to SharedPreferences so the account
+  // list survives a restart; no token or user id is ever persisted. On Linux
+  // the account list is mirrored in both keyring and memory modes. Non-Linux
+  // platforms delegate to FlutterSecureStorage exactly as before.
+  // Account emails may live in SharedPreferences on Linux; tokens, refresh
+  // tokens, expiry and user ids never do.
 
   /// Whether writes are persisted to the platform keyring. False when the
-  /// session-only in-memory store is in use (Linux desktop or forced).
+  /// in-memory store is in use (Linux desktop or forced). Account
+  /// identifiers may still be mirrored to SharedPreferences in that mode.
   bool get isPersistent => !_memoryOnly;
 
   static const _kAccounts = 'google.accounts';

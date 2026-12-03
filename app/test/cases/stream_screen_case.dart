@@ -324,7 +324,7 @@ List<Override> _levelOverrides(
   final range = streamLevelRangeFor(
     level,
     date,
-    firstDayOfWeek: DateTime.monday,
+    firstDayOfWeek: DateTime.sunday,
   );
   return <Override>[
     streamLevelMarksProvider(range).overrideWithValue(

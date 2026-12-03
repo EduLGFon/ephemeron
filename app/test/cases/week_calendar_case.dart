@@ -5,12 +5,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('week starts on Monday unless configured otherwise', () {
+  test('week starts on Sunday unless configured otherwise', () {
     final wednesday = DateTime(2026, 11, 4);
-    expect(weekStartFor(wednesday), DateTime(2026, 11, 2));
+    expect(weekStartFor(wednesday), DateTime(2026, 11, 1));
     expect(
-      weekStartFor(wednesday, weekStartDay: DateTime.sunday),
-      DateTime(2026, 11, 1),
+      weekStartFor(wednesday, weekStartDay: DateTime.monday),
+      DateTime(2026, 11, 2),
     );
   });
 

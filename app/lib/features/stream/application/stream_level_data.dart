@@ -51,7 +51,7 @@ class StreamLevelRange {
 /// than Duration(days:), which would drift across a DST transition.
 DateTime streamWeekStart(
   DateTime date, {
-  int firstDayOfWeek = DateTime.monday,
+  int firstDayOfWeek = DateTime.sunday,
 }) {
   final day = DateTime(date.year, date.month, date.day);
   final offset = (day.weekday - firstDayOfWeek + 7) % 7;
@@ -87,7 +87,7 @@ StreamLevelRange streamYearRange(DateTime date) {
 StreamLevelRange streamLevelRangeFor(
   StreamLevel level,
   DateTime date, {
-  int firstDayOfWeek = DateTime.monday,
+  int firstDayOfWeek = DateTime.sunday,
 }) {
   switch (level) {
     case StreamLevel.day:

@@ -39,7 +39,11 @@ class WeekCalendarDay {
 
 /// Start of the week containing [now] for the configured first weekday
 /// ([weekStartDay] uses Dart's DateTime.monday..sunday constants).
-DateTime weekStartFor(DateTime now, {int weekStartDay = DateTime.monday}) {
+///
+/// The default matches [SettingsRepository.defaultWeekStart] (Sunday).
+/// This file stays free of settings imports so headless widget pushes can
+/// share it; all production callers pass the persisted preference explicitly.
+DateTime weekStartFor(DateTime now, {int weekStartDay = DateTime.sunday}) {
   final day = DateTime(now.year, now.month, now.day);
   final delta = (day.weekday - weekStartDay) % 7;
   return day.subtract(Duration(days: delta));

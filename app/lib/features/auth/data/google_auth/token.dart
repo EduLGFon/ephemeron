@@ -163,7 +163,9 @@ mixin _GoogleAuthToken on _GoogleAuthBase {
   }
 
   /// Desktop keeps its stored refresh-token path; there is no GoogleSignIn
-  /// plugin account object on Linux or Windows.
+  /// plugin account object on Linux or Windows. A definitive invalid_grant
+  /// clears the account's Google tokens and marks reconnect; transient/network
+  /// failures leave the refresh token and banner state untouched.
   Future<String?> _desktopAccessToken(String account) async {
     final cached = _accessTokens[account];
     if (cached != null) {
@@ -181,40 +183,68 @@ mixin _GoogleAuthToken on _GoogleAuthBase {
       return storedAccess;
     }
     final refresh = await _storage.googleRefreshTokenFor(account);
-    if (refresh == null || AppConfig.linuxGoogleClientSecret.isEmpty) {
+    if (refresh == null) {
       return null;
     }
-    final res = await HttpClient()
-        .postUrl(Uri.parse('https://oauth2.googleapis.com/token'))
-        .then((r) async {
-          r.headers.contentType = ContentType(
-            'application',
-            'x-www-form-urlencoded',
-          );
-          final body =
-              'client_id=${Uri.encodeQueryComponent(AppConfig.linuxGoogleClientId)}'
-              '&client_secret=${Uri.encodeQueryComponent(AppConfig.linuxGoogleClientSecret)}'
-              '&refresh_token=${Uri.encodeQueryComponent(refresh)}'
-              '&grant_type=refresh_token';
-          r.write(body);
-          return r.close();
-        });
-    final body = await res.transform(utf8.decoder).join();
-    if (res.statusCode != 200) return null;
-    final json = jsonDecode(body) as Map<String, dynamic>;
-    final newAccess = json['access_token'] as String?;
-    final expiresIn = (json['expires_in'] as num?)?.toInt() ?? 3600;
-    if (newAccess != null) {
-      _accessTokens[account] = newAccess;
-      await _storage.saveGoogleTokensFor(
-        account: account,
-        accessToken: newAccess,
-        expiryMs: DateTime.now()
-            .toUtc()
-            .add(Duration(seconds: expiresIn - 60))
-            .millisecondsSinceEpoch,
-      );
+    final refresher = desktopTokenRefresher;
+    final result = refresher != null
+        ? await refresher(refresh)
+        : await _refreshDesktopToken(refresh);
+    switch (result) {
+      case DesktopTokenRefreshSuccess(:final accessToken, :final expiresInSec):
+        _accessTokens[account] = accessToken;
+        await _storage.saveGoogleTokensFor(
+          account: account,
+          accessToken: accessToken,
+          refreshToken: refresh,
+          expiryMs: DateTime.now()
+              .toUtc()
+              .add(Duration(seconds: expiresInSec - 60))
+              .millisecondsSinceEpoch,
+        );
+        _clearNeedsReconnect(account);
+        return accessToken;
+      case DesktopTokenInvalidGrant():
+        _accessTokens.remove(account);
+        _markNeedsReconnect(account);
+        try {
+          await _storage.clearGoogleFor(account);
+        } catch (_) {
+          // Storage clear failed; reconnect mark is already set.
+        }
+        return null;
+      case DesktopTokenUnavailable():
+        return null;
     }
-    return _accessTokens[account];
+  }
+
+  Future<DesktopTokenRefresh> _refreshDesktopToken(String refreshToken) async {
+    if (AppConfig.linuxGoogleClientSecret.isEmpty) {
+      return const DesktopTokenUnavailable();
+    }
+    final client = HttpClient();
+    try {
+      final req = await client.postUrl(
+        Uri.parse('https://oauth2.googleapis.com/token'),
+      );
+      req.headers.contentType = ContentType(
+        'application',
+        'x-www-form-urlencoded',
+      );
+      final body =
+          'client_id=${Uri.encodeQueryComponent(AppConfig.linuxGoogleClientId)}'
+          '&client_secret=${Uri.encodeQueryComponent(AppConfig.linuxGoogleClientSecret)}'
+          '&refresh_token=${Uri.encodeQueryComponent(refreshToken)}'
+          '&grant_type=refresh_token';
+      req.write(body);
+      final res = await req.close();
+      final responseBody = await res.transform(utf8.decoder).join();
+      return classifyDesktopRefreshResponse(res.statusCode, responseBody);
+    } catch (_) {
+      // PRIVACY: never log tokens, refresh tokens, or response bodies.
+      return const DesktopTokenUnavailable();
+    } finally {
+      client.close(force: true);
+    }
   }
 }

@@ -118,7 +118,7 @@ class StreamLevelAgenda extends ConsumerStatefulWidget {
     super.key,
     required this.level,
     required this.date,
-    this.firstDayOfWeek = DateTime.monday,
+    this.firstDayOfWeek = DateTime.sunday,
     required this.emptyLabel,
     required this.loadingLabel,
     required this.errorLabel,

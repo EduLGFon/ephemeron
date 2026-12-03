@@ -105,7 +105,6 @@ extension _QuickCreatePillFieldSelectors on _QuickCreatePillState {
               label: visual == 0
                   ? strings.priorityNone
                   : strings.priorityLabel(visual),
-              color: visual == 0 ? null : styleForVisualPriority(visual).color,
               key: ValueKey<String>('quick-create-prio-$visual'),
             ),
         ],

@@ -1,0 +1,51 @@
+name: ephemeron
+title: Ephemeron
+base: core24
+version: '1.0.0'
+license: GPL-2.0-only
+summary: Offline-first calendar, tasks, habits and focus.
+description: >
+  Ephemeron is an offline-first productivity app: calendar, tasks, habits,
+  countdowns, focus sessions, notes and lists, with optional Google and
+  Microsoft sync. On Linux, tokens are stored in the libsecret Secret Portal
+  encrypted file backend (per-app master secret in the sandbox data dir),
+  not the host keyring; nothing is uploaded except to the account provider
+  when you sign in.
+confinement: strict
+grade: devel
+# Flip to stable for the first tested release.
+icon: snap/gui/ephemeron.png
+# Snap builds track Flutter stable.
+apps:
+  ephemeron:
+    command: ephemeron
+    extensions: [gnome]
+    plugs:
+      - network
+      - network-bind
+      - home
+    # network-bind: the desktop Google/Microsoft sign-in flow runs a localhost
+    # OAuth loopback server (ports 8085-8095).
+    # libsecret 0.21 uses the Secret Portal file backend when SNAP_NAME is set;
+    # the GNOME extension provides desktop/portal access. No password-manager-
+    # service plug is needed for this storage path.
+parts:
+  ephemeron:
+    plugin: flutter
+    source: app
+    flutter-channel: stable
+    flutter-target: lib/main.dart
+    build-packages:
+      - clang
+      - cmake
+      - ninja-build
+      - pkg-config
+      - libgtk-3-dev
+      - liblzma-dev
+      - libsecret-1-dev
+      - libwebkit2gtk-4.1-dev
+      - libsoup-3.0-dev
+    stage-packages:
+      - libsecret-1-0
+      - libwebkit2gtk-4.1-0
+      - libsoup-3.0-0

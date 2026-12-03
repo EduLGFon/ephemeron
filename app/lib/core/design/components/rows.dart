@@ -44,8 +44,11 @@ class AppTaskRow extends StatelessWidget {
     final scheme = theme.colorScheme;
     final text = theme.textTheme;
     final level = priority.clamp(0, 4).toInt();
+    final priorityStyle = level > 0 ? styleForVisualPriority(level) : null;
     final titleStyle = (dense ? text.bodyMedium : text.titleMedium)?.copyWith(
-      color: completed ? scheme.onSurfaceVariant : scheme.onSurface,
+      color: completed
+          ? scheme.onSurfaceVariant
+          : (overdue ? scheme.error : scheme.onSurface),
       decoration: completed ? TextDecoration.lineThrough : null,
       decorationColor: scheme.onSurfaceVariant,
     );
@@ -60,108 +63,98 @@ class AppTaskRow extends StatelessWidget {
     if (overdue) parts.add('Overdue');
     if (completed) parts.add('Completed');
 
-    return Material(
-      type: MaterialType.transparency,
-      child: Row(
-        children: [
-          _TaskCheckbox(completed: completed, onToggle: onToggle, dense: dense),
-          Expanded(
-            child: Semantics(
-              container: true,
-              button: onTap != null,
-              checked: completed,
-              label: semanticsLabel ?? parts.join(', '),
+    final row = Row(
+      children: [
+        _TaskCheckbox(completed: completed, onToggle: onToggle, dense: dense),
+        Expanded(
+          child: Semantics(
+            container: true,
+            button: onTap != null,
+            checked: completed,
+            label: semanticsLabel ?? parts.join(', '),
+            onTap: onTap,
+            child: InkWell(
               onTap: onTap,
-              child: InkWell(
-                onTap: onTap,
-                excludeFromSemantics: true,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: DsSpace.x48),
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(
-                      DsSpace.x4,
-                      dense ? DsSpace.x8 : DsSpace.x12,
-                      DsSpace.x12,
-                      dense ? DsSpace.x8 : DsSpace.x12,
-                    ),
-                    child: ExcludeSemantics(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (leading != null) ...[
-                            leading!,
-                            const SizedBox(width: DsSpace.x12),
-                          ],
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    if (listColor != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          right: DsSpace.x8,
-                                        ),
-                                        child: _Dot(color: listColor!),
+              excludeFromSemantics: true,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: DsSpace.x48),
+                child: Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    DsSpace.x4,
+                    dense ? DsSpace.x8 : DsSpace.x12,
+                    DsSpace.x12,
+                    dense ? DsSpace.x8 : DsSpace.x12,
+                  ),
+                  child: ExcludeSemantics(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (leading != null) ...[
+                          leading!,
+                          const SizedBox(width: DsSpace.x12),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  if (listColor != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        right: DsSpace.x8,
                                       ),
-                                    Expanded(
-                                      child: Text(
-                                        title,
-                                        style: titleStyle,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                                      child: _Dot(color: listColor!),
                                     ),
-                                  ],
-                                ),
-                                if (subtitle != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 2),
+                                  Expanded(
                                     child: Text(
-                                      subtitle!,
-                                      style: subtitleStyle,
-                                      maxLines: 1,
+                                      title,
+                                      style: titleStyle,
+                                      maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                if (level > 0)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      top: DsSpace.x4,
-                                    ),
-                                    child: Wrap(
-                                      spacing: DsSpace.x12,
-                                      runSpacing: DsSpace.x4,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        _PriorityMark(
-                                          level: level,
-                                          dense: dense,
-                                        ),
-                                      ],
-                                    ),
+                                ],
+                              ),
+                              if (subtitle != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    subtitle!,
+                                    style: subtitleStyle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                              ],
-                            ),
+                                ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
           ),
-          if (trailing != null)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: DsSpace.x4),
-              child: trailing,
-            ),
-        ],
-      ),
+        ),
+        if (trailing != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: DsSpace.x4),
+            child: trailing,
+          ),
+      ],
     );
+    final borderColor = priorityStyle?.foreground(theme.brightness);
+    final decorated = borderColor == null
+        ? row
+        : Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: borderColor, width: 1.5),
+              borderRadius: BorderRadius.circular(DsRadius.r12),
+            ),
+            child: row,
+          );
+    return Material(type: MaterialType.transparency, child: decorated);
   }
 }
 
@@ -803,22 +796,6 @@ class _MetaLabel extends StatelessWidget {
         ),
       ],
     );
-  }
-}
-
-class _PriorityMark extends StatelessWidget {
-  const _PriorityMark({required this.level, required this.dense});
-
-  final int level;
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context) {
-    // Callers pass a visual P number (1 = Max .. 4 = Low). The flag mapping
-    // owns colour, icon and semantics; a name label keeps colour from being
-    // the only signal.
-    final style = styleForVisualPriority(level);
-    return AppPriorityFlag(flag: style.flag, dense: dense, showLabel: true);
   }
 }
 

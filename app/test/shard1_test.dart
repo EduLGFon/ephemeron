@@ -7,6 +7,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/markdown_editing_controller_case.dart'
+    as markdown_editing_controller;
 import 'cases/matrix_case.dart' as matrix;
 import 'cases/matrix_layout_case.dart' as matrix_layout;
 import 'cases/matrix_planned_case.dart' as matrix_planned;
@@ -65,7 +67,6 @@ import 'cases/stream_countdown_math_case.dart' as stream_countdown_math;
 import 'cases/stream_culler_case.dart' as stream_culler;
 import 'cases/stream_day_cache_case.dart' as stream_day_cache;
 import 'cases/stream_day_canvas_case.dart' as stream_day_canvas;
-import 'cases/stream_day_controller_case.dart' as stream_day_controller;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -102,6 +103,7 @@ const _allCases = <String>{
   'design_foundation_case.dart',
   'device_calendar_import_case.dart',
   'dirty_guard_case.dart',
+  'ephemeron_brand_case.dart',
   'event_editor_time_case.dart',
   'event_rsvp_case.dart',
   'event_scope_case.dart',
@@ -313,6 +315,7 @@ void main() {
     );
   });
 
+  group('markdown_editing_controller', markdown_editing_controller.main);
   group('matrix', matrix.main);
   group('matrix_layout', matrix_layout.main);
   group('matrix_planned', matrix_planned.main);
@@ -370,7 +373,6 @@ void main() {
   group('stream_culler', stream_culler.main);
   group('stream_day_cache', stream_day_cache.main);
   group('stream_day_canvas', stream_day_canvas.main);
-  group('stream_day_controller', stream_day_controller.main);
 }
 
 Set<String> _caseFilesOnDisk() {

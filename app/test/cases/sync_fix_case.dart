@@ -106,6 +106,46 @@ class _RecoveringAuth extends GoogleAuth {
   Future<String?> restore() async => null;
 }
 
+/// Mimics a revoked refresh grant: the 401 invalidation leaves no usable
+/// token and marks the account for reconnection in the same sync run.
+class _RevokedAuth extends GoogleAuth {
+  _RevokedAuth(this.account, String token) : _token = token;
+
+  final String account;
+  String? _token;
+  final List<String> reconnect = [];
+  final Map<String, int> acquisitions = {};
+  final Map<String, int> invalidations = {};
+
+  @override
+  List<String> get accounts => [account];
+
+  @override
+  List<String> get accountsNeedingReconnect => List.unmodifiable(reconnect);
+
+  @override
+  Future<String?> accessToken() async =>
+      throw StateError('global accessToken must not be used');
+
+  @override
+  Future<String?> accessTokenFor(String email) async {
+    acquisitions[email] = (acquisitions[email] ?? 0) + 1;
+    return _token;
+  }
+
+  @override
+  Future<void> invalidateAccessTokenFor(String email) async {
+    invalidations[email] = (invalidations[email] ?? 0) + 1;
+    // invalid_grant: no silent refresh is possible and the auth layer marks
+    // this account for reconnection immediately.
+    _token = null;
+    reconnect.add(email);
+  }
+
+  @override
+  Future<String?> restore() async => null;
+}
+
 void main() {
   late AppDatabase db;
   setUpAll(() => db = newTestDb());
@@ -210,5 +250,44 @@ void main() {
     // assert on the observed request and the drained outbox, not the row.
     expect(pushesWithFreshToken, isNotEmpty);
     expect(await db.select(db.outbox).get(), isEmpty);
+  });
+
+  test('revoked refresh after 401 reports auth failure in the same run', () async {
+    await _seedQueuedEvent(db);
+    const account = 'a@example.com';
+    final auth = _RevokedAuth(account, 'stale-a');
+
+    final result = await http.runWithClient(
+      () => syncGoogleAccount(
+        db: db,
+        auth: auth,
+        account: account,
+        signedInAccounts: const [account],
+      ),
+      () => MockClient((request) async {
+        if (request.headers['Authorization'] == 'Bearer stale-a') {
+          return http.Response('{"error":{"code":401}}', 401);
+        }
+        if (request.method == 'POST' || request.method == 'PATCH') {
+          return http.Response('{"id":"remote-1","etag":"e1"}', 200);
+        }
+        if (request.url.path.contains('/calendarList')) {
+          return http.Response(
+            '{"items":[{"id":"r1","summary":"Calendar","accessRole":"owner"}]}',
+            200,
+          );
+        }
+        return http.Response('{"items":[]}', 200);
+      }),
+    );
+
+    expect(auth.invalidations[account], 1);
+    expect(auth.acquisitions[account], 2);
+    expect(auth.accountsNeedingReconnect, contains(account));
+    expect(result.attempted, isTrue);
+    expect(result.skipped, isFalse);
+    expect(result.authFailure, isTrue);
+    expect(result.status, SyncStatus.error);
+    expect(result.errorKind, SyncErrorKind.auth);
   });
 }

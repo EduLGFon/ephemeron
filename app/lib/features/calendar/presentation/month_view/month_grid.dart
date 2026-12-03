@@ -1,17 +1,24 @@
 part of '../month_view.dart';
 
 class _WeekdayHeader extends StatelessWidget {
-  const _WeekdayHeader();
+  const _WeekdayHeader({required this.weekStart});
+
+  /// First weekday of the grid; the labels rotate to match it.
+  final int weekStart;
 
   @override
   Widget build(BuildContext context) {
     const names = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final offset = (weekStart - DateTime.monday) % names.length;
     return Row(
       children: [
-        for (final n in names)
+        for (var i = 0; i < names.length; i++)
           Expanded(
             child: Center(
-              child: Text(n, style: Theme.of(context).textTheme.labelSmall),
+              child: Text(
+                names[(i + offset) % names.length],
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
             ),
           ),
       ],

@@ -8,6 +8,7 @@ import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_fixtures.dart';
 
@@ -35,7 +36,21 @@ class _MutableMicrosoftAccounts extends MicrosoftAccountsNotifier {
   void replace(List<String> next) => state = List<String>.from(next);
 }
 
+class _MutableMicrosoftReconnectAccounts
+    extends MicrosoftReconnectAccountsNotifier {
+  _MutableMicrosoftReconnectAccounts(this.initial);
+
+  final List<String> initial;
+
+  @override
+  List<String> build() => List<String>.from(initial);
+}
+
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
   testWidgets('backend sign-in shows sync controls', (
     WidgetTester tester,
   ) async {
@@ -375,4 +390,47 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('microsoft account needing reconnect shows a reconnect action', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        backendAuthProvider.overrideWithValue(
+          BackendAuth(client: FakeBackend(), tokenStore: MemoryTokenStore()),
+        ),
+        microsoftAccountsProvider.overrideWith(
+          () => _MutableMicrosoftAccounts(const <String>['user@example.com']),
+        ),
+        microsoftReconnectAccountsProvider.overrideWith(
+          () => _MutableMicrosoftReconnectAccounts(const <String>[
+            'user@example.com',
+          ]),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: AuthScreen()),
+      ),
+    );
+    await settle(tester);
+
+    expect(
+      find.byKey(const ValueKey('microsoft-account-user@example.com')),
+      findsOneWidget,
+    );
+    expect(find.text('Reconnect required'), findsOneWidget);
+    expect(find.byIcon(Icons.refresh), findsOneWidget);
+    expect(find.byTooltip('Reconnect'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await db.close();
+    await tester.pumpWidget(Container());
+    await tester.pump();
+  });
 }

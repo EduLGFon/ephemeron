@@ -70,6 +70,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         ref.invalidate(calendarCacheCoordinatorProvider);
       });
     }, fireImmediately: true);
+    // The first day of week lives in settings. Apply it whenever the settings
+    // repository reloads so a change made in Settings reaches the month grid
+    // without restarting the app. fireImmediately covers cold start: the root
+    // already keeps settingsRepositoryProvider resolved, so the listener would
+    // otherwise never fire and a persisted non-Sunday weekStart would be lost.
+    ref.listenManual(settingsRepositoryProvider, (_, next) {
+      next.whenData((repo) => _applyWeekStart(repo.weekStart));
+    }, fireImmediately: true);
     _scheduleRebuild();
     // Safety net: if session restore never reports completion, unblock the
     // normal rebuild path instead of leaving the calendar empty. The build is
@@ -166,6 +174,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           child: const YearView(),
         );
     }
+  }
+
+  void _applyWeekStart(int weekStart) {
+    if (_disposed || !mounted) return;
+    ref.read(calendarStateProvider.notifier).setWeekStart(weekStart);
+    _scheduleRebuild();
   }
 
   void _scheduleRebuild() {

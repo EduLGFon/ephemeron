@@ -33,7 +33,7 @@ class StreamLevelHost extends ConsumerStatefulWidget {
     super.key,
     required this.level,
     required this.date,
-    this.firstDayOfWeek = DateTime.monday,
+    this.firstDayOfWeek = DateTime.sunday,
     required this.dayHeaderBuilder,
     required this.daySemanticsLabel,
     required this.monthDaySemanticsLabel,

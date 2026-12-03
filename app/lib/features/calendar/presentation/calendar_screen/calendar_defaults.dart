@@ -32,5 +32,6 @@ CalendarWindow? freshInstallCalendarWindow(
     anchor: current.anchor,
     view: week ? CalendarViewKind.multiDay : CalendarViewKind.day,
     dayCount: week ? 7 : 1,
+    weekStart: current.weekStart,
   );
 }

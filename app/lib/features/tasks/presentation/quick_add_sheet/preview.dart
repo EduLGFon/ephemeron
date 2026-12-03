@@ -24,7 +24,7 @@ class _QuickAddPreview extends StatelessWidget {
     final title = p?.title.trim() ?? '';
     final chips = <Widget>[];
     void add(
-      IconData icon,
+      IconData? icon,
       String label, {
       bool muted = false,
       Color? iconColor,
@@ -62,12 +62,7 @@ class _QuickAddPreview extends StatelessWidget {
         if (listName != null) add(Icons.list_alt, listName);
         if (p != null && p.priority > 0) {
           final style = styleForStoredPriority(p.priority);
-          add(
-            style.icon,
-            style.label,
-            iconColor: style.foreground(Theme.of(context).brightness),
-            semanticLabel: 'Priority ${style.label}',
-          );
+          add(null, style.label, semanticLabel: 'Priority ${style.label}');
         }
         if (p != null && p.tags.isNotEmpty) {
           add(Icons.sell_outlined, p.tags.map((tag) => '#$tag').join(' '));
@@ -145,7 +140,7 @@ class _PreviewChip extends StatelessWidget {
     this.semanticLabel,
   });
 
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final bool muted;
   final Color? iconColor;
@@ -171,13 +166,15 @@ class _PreviewChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(
-            icon,
-            size: DsIcon.sm,
-            color: iconColor ?? scheme.onSurfaceVariant,
-          ),
+          if (icon != null) ...<Widget>[
+            Icon(
+              icon!,
+              size: DsIcon.sm,
+              color: iconColor ?? scheme.onSurfaceVariant,
+            ),
+            if (showLabel) const SizedBox(width: DsSpace.x4),
+          ],
           if (showLabel) ...<Widget>[
-            const SizedBox(width: DsSpace.x4),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 220),
               child: Text(

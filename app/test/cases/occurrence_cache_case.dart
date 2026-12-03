@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' hide isNull;
+import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -880,5 +881,33 @@ void main() {
       windowEndUtc: windowEndUtc,
     );
     expect((await db.select(db.occurrenceCache).get()).length, 1);
+  });
+
+  test('all-day row keeps a date key and a 23h59m cached span', () async {
+    await _cal(db);
+    await _event(
+      db,
+      id: 'tomorrow-all-day',
+      startDate: '2026-11-19',
+      endDate: '2026-11-20',
+      isAllDay: true,
+    );
+    final repo = OccurrenceRepository(db);
+    await repo.rebuildWindow(
+      windowStartUtc: DateTime.utc(2026, 11, 18),
+      windowEndUtc: DateTime.utc(2026, 11, 21),
+    );
+    final rows = await repo.occurrencesForDay('2026-11-19');
+    expect(rows, hasLength(1));
+    expect(rows.single.dayKey, '2026-11-19');
+    expect(
+      rows.single.startUtc,
+      DateTime.utc(2026, 11, 19).millisecondsSinceEpoch,
+    );
+    expect(rows.single.endUtc - rows.single.startUtc, msPerDay - 1);
+    expect(
+      isAllDayOccurrence(rows.single.startUtc, rows.single.endUtc),
+      isTrue,
+    );
   });
 }

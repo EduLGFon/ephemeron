@@ -258,9 +258,11 @@ class _WeeklyReviewBody extends ConsumerWidget {
         tasks: overdue,
         day: day,
       );
+      // The widget may have been unmounted while the (async) reschedule ran;
+      // its Ref is disposed by then, so guard before touching it again.
+      if (!context.mounted) return;
       ref.invalidate(weeklyReviewProvider);
       ref.invalidate(openTasksProvider(null));
-      if (!context.mounted) return;
       if (result.failed == 0) {
         showAppSnackBar(
           context,
@@ -273,9 +275,9 @@ class _WeeklyReviewBody extends ConsumerWidget {
         );
       }
     } catch (_) {
+      if (!context.mounted) return;
       ref.invalidate(weeklyReviewProvider);
       ref.invalidate(openTasksProvider(null));
-      if (!context.mounted) return;
       showAppSnackBar(
         context,
         'Could not reschedule overdue tasks. Please try again.',

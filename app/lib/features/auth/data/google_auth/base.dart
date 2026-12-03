@@ -5,6 +5,7 @@ abstract class _GoogleAuthBase {
     SafeSecureStorage? storage,
     this.silentAuthorizer,
     this.initializePlatform,
+    this.desktopTokenRefresher,
   }) : _storage = storage ?? SafeSecureStorage();
 
   final SafeSecureStorage _storage;
@@ -15,6 +16,11 @@ abstract class _GoogleAuthBase {
 
   /// Test hook: replaces plugin initialization.
   final Future<void> Function()? initializePlatform;
+
+  /// Test hook: replaces the desktop refresh-token exchange.
+  @visibleForTesting
+  final Future<DesktopTokenRefresh> Function(String refreshToken)?
+  desktopTokenRefresher;
 
   bool _initialized = false;
 

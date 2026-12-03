@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/config/safe_storage.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../data/remote/backend_sync_api.dart';
 import '../../../data/services/headless_widget_push.dart';
@@ -26,6 +27,7 @@ void backgroundSyncDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     if (task != _taskName) return true;
     try {
+      await SafeSecureStorage.resolveBackend();
       final db = AppDatabase();
       try {
         final googleAuth = GoogleAuth();

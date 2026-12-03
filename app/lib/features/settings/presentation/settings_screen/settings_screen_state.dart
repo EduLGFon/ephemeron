@@ -25,7 +25,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _dynamicColor = false;
   String _uiDensity = 'comfortable';
   bool _time24h = true;
-  int _weekStart = DateTime.monday;
+  int _weekStart = SettingsRepository.defaultWeekStart;
   bool _focusDnd = false;
   @override
   void initState() {

@@ -34,7 +34,7 @@ class YearView extends StatefulWidget {
     required this.daySemanticsLabel,
     required this.habitStreakSemanticsLabel,
     this.emptyLabel,
-    this.firstDayOfWeek = DateTime.monday,
+    this.firstDayOfWeek = DateTime.sunday,
     this.visibleMonthStart,
     this.visibleMonthEnd,
     this.onDateTap,

@@ -11,14 +11,20 @@ On Debian/Ubuntu:
 
 ```
 sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev \
-  liblzma-dev libsecret-1-dev
+  liblzma-dev libsecret-1-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev
 ```
 
 - `clang`, `cmake`, `ninja-build`, `libgtk-3-dev`: required by the GTK runner.
-- `libsecret-1-dev`: optional; lets `flutter_secure_storage` use the Secret
-  Service when one is running. Without it, or on a headless host with no
-  Secret Service, token storage is memory-only and sign-in features are
-  disabled. Tokens are never written to a plaintext file.
+- `libsecret-1-dev`: required. `flutter_secure_storage_linux` links against
+  libsecret; without it the Linux build fails at CMake.
+- `libwebkit2gtk-4.1-dev`, `libsoup-3.0-dev`: required build-time
+  dependencies of the transitive `flutter_web_auth_2` / `desktop_webview_window`
+  plugin, even though desktop Microsoft/Google sign-in uses an external
+  browser and a localhost loopback (not an embedded webview). Without them the
+  Linux build fails at CMake configure with "webkit2gtk-4.0/4.1 not found".
+
+On Arch/CachyOS install `webkit2gtk-4.1` (and `libsoup3`) instead of the
+Debian package names above, plus `libsecret`.
 
 ## Run and build
 
@@ -37,19 +43,92 @@ The debug bundle is written to
 
 ## Headless hosts and CI
 
-The GTK runner needs an X display. Start a virtual display and a system bus
-before launching the bundle:
+The GTK runner needs an X display. For a headless session, start a session
+bus (not a system bus) and a virtual display before launching the bundle:
 
 ```
-dbus-daemon --system --fork
 Xvfb :99 -screen 0 1280x800x24 &
 export DISPLAY=:99
-mkdir -p "$HOME/Documents"
-app/build/linux/x64/debug/bundle/ephemeron
+dbus-run-session -- app/build/linux/x64/debug/bundle/ephemeron
 ```
+
+You can also set `DBUS_SESSION_BUS_ADDRESS` instead of using
+`dbus-run-session`. Without a session bus the app uses memory-only token
+storage. `dbus-daemon --system` is not sufficient: the probe and the keyring
+use the session bus.
 
 A writable documents directory is optional. The database directory resolver
 tries XDG documents, then the application support directory, then
 `<systemTemp>/ephemeron`, creating the chosen directory before opening the
 database. Battery status is not queried on Linux, so a missing UPower dbus
 service cannot raise an exception during startup.
+
+## Token storage on Linux
+
+At startup the app resolves a secret backend once:
+
+1. Native Linux (no sandbox): a pure D-Bus `NameHasOwner` check for
+   `org.freedesktop.secrets` runs before any plugin call. If a Secret
+   Service owns the name and a guarded keyring round-trip succeeds, tokens
+   persist in that keyring via `flutter_secure_storage`.
+2. Snap and Flatpak: libsecret 0.21 selects its Secret Portal file backend
+   whenever `SNAP_NAME` is set or `/.flatpak-info` exists. The per-app
+   master secret comes from the Secret portal and the encrypted file lives
+   in the app's sandbox data directory (Flatpak: under
+   `~/.var/app/com.spotnik.ephemeron`; snap: under the snap user data). This
+   is not the host keyring. The snap needs no `password-manager-service`
+   plug; the Flatpak deliberately omits `--talk-name=org.freedesktop.secrets`.
+   In sandboxes the guarded round-trip is used (no `NameHasOwner` check).
+3. Otherwise (headless, no bus, locked keyring, or any failure/timeout):
+   memory-only tokens.
+
+`flutter_secure_storage_linux` >= 3.0.1 surfaces catchable errors instead of
+aborting; the probe falls back to memory on any failure or timeout. The
+process is not guaranteed to never abort inside libsecret; the probe only
+reduces the risk.
+
+Memory fallback: access/refresh tokens, expiry timestamps and user ids stay
+in memory only. Account identifiers (Google/Microsoft account email lists
+and the Microsoft active-account marker) are always mirrored to
+`SharedPreferences` on Linux in both keyring and memory modes, so a backend
+change keeps the account list and the next start can prompt reconnect. Tokens
+are never in `SharedPreferences`.
+
+Reconnect: Google desktop accounts with no usable token and no refresh token
+are marked for reconnect; a revoked refresh token (`invalid_grant`) clears
+that account's Google tokens and marks it; transient or network failures do
+not. Microsoft accounts on Linux/Windows with no usable token and no refresh
+token are marked and the Microsoft section shows "Reconnect required". The
+Google banner is global.
+
+See `PRIVACY.md` for what persists where.
+
+## Snap
+
+`snap/snapcraft.yaml` builds a strictly confined snap (`flutter` plugin).
+The GNOME extension supplies the desktop plugs. `network-bind` is for the
+8085-8095 Google loopback. No `password-manager-service` plug is needed:
+on snap, libsecret 0.21 uses the Secret Portal file backend, with the
+per-app master secret from the portal and an encrypted file under the snap
+user data directory (not the host keyring). Icon at `snap/gui/ephemeron.png`.
+
+## Flatpak
+
+`flatpak/com.spotnik.ephemeron.yml` stages the prebuilt release bundle
+(built on the host with `flutter build linux --release`) together with a
+launcher, desktop file, metainfo and a 256x256 icon. Runtime
+`org.gnome.Platform//50`; bump the runtime when it goes end-of-life. Build
+and test locally:
+
+```
+(cd app && flutter build linux --release)
+rm -rf flatpak/bundle && cp -r app/build/linux/x64/release/bundle flatpak/bundle
+(cd flatpak && flatpak-builder --force-clean build-dir com.spotnik.ephemeron.yml)
+(cd flatpak && flatpak-builder --run build-dir com.spotnik.ephemeron.yml ephemeron)
+```
+
+`flatpak/bundle/` and `flatpak/build-dir/` are local build artifacts and must
+never be committed. On Flatpak, libsecret 0.21 uses the Secret Portal file
+backend (per-app master secret, encrypted file under
+`~/.var/app/com.spotnik.ephemeron`), not the host keyring; the Flatpak
+deliberately omits `--talk-name=org.freedesktop.secrets`.

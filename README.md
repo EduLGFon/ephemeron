@@ -32,3 +32,7 @@ Backend (habits/focus sync) is separate: see `server/README.md` and `docs/DOCKER
 - `docs/UI_REBIRTH.md` - UI design system, adaptive shell and verification report.
 - `docs/LINUX.md` - Linux desktop prerequisites, run/build commands and headless notes.
 - `docs/` - feature specs, API, deploy, privacy, security, TODO, progress.
+
+## License
+
+GPL-2.0-only. See [LICENSE](LICENSE).

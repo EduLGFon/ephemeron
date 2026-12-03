@@ -1,3 +1,4 @@
+import 'package:ephemeron/core/design/components/app_wheel.dart';
 import 'package:ephemeron/core/design/components/rows.dart';
 import 'package:ephemeron/core/design/components/visuals.dart';
 import 'package:ephemeron/core/design/theme.dart';
@@ -124,7 +125,7 @@ void main() {
       date.style?.color,
       Theme.of(tester.element(find.byType(AppTaskRow))).colorScheme.error,
     );
-    expect(find.byIcon(Icons.flag), findsOneWidget);
+    expect(find.byIcon(Icons.flag), findsNothing);
     expect(
       find.byWidgetPredicate(
         (w) => w is Text && RegExp(r'^P[1-4]$').hasMatch(w.data ?? ''),
@@ -142,6 +143,49 @@ void main() {
       findsNothing,
     );
     expect(find.text('Overdue'), findsNothing);
+  });
+
+  testWidgets('priority row draws colored border, no flag, overdue title red', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        const AppTaskRow(
+          title: 'Overdue high',
+          subtitle: 'Due yesterday',
+          priority: 1, // visual P1 / stored Max
+          overdue: true,
+        ),
+      ),
+    );
+    await settle(tester);
+
+    expect(find.byIcon(Icons.flag), findsNothing);
+    final title = tester.widget<Text>(find.text('Overdue high'));
+    final scheme = Theme.of(tester.element(find.byType(AppTaskRow)))
+        .colorScheme;
+    expect(title.style?.color, scheme.error);
+    final date = tester.widget<Text>(find.text('Due yesterday'));
+    expect(date.style?.color, scheme.error);
+
+    final decorated = tester
+        .widgetList<Container>(
+          find.descendant(
+            of: find.byType(AppTaskRow),
+            matching: find.byType(Container),
+          ),
+        )
+        .where((c) => c.decoration is BoxDecoration)
+        .map((c) => c.decoration! as BoxDecoration)
+        .where((d) => d.border is Border)
+        .toList();
+    expect(decorated, isNotEmpty);
+    final border = decorated.first.border! as Border;
+    expect(border.top.width, 1.5);
+    expect(
+      border.top.color,
+      styleForVisualPriority(1).foreground(Brightness.light),
+    );
   });
 
   testWidgets('checkbox tap does not also fire the row tap', (tester) async {

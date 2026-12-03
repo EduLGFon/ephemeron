@@ -43,6 +43,7 @@ import 'cases/design_data_components_case.dart' as design_data_components;
 import 'cases/design_foundation_case.dart' as design_foundation;
 import 'cases/device_calendar_import_case.dart' as device_calendar_import;
 import 'cases/dirty_guard_case.dart' as dirty_guard;
+import 'cases/ephemeron_brand_case.dart' as ephemeron_brand;
 import 'cases/event_editor_time_case.dart' as event_editor_time;
 import 'cases/event_rsvp_case.dart' as event_rsvp;
 import 'cases/event_scope_case.dart' as event_scope;
@@ -73,8 +74,6 @@ import 'cases/l10n_case.dart' as l10n;
 import 'cases/linux_boot_case.dart' as linux_boot;
 import 'cases/loading_case.dart' as loading;
 import 'cases/log_hygiene_case.dart' as log_hygiene;
-import 'cases/markdown_editing_controller_case.dart'
-    as markdown_editing_controller;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -111,6 +110,7 @@ const _allCases = <String>{
   'design_foundation_case.dart',
   'device_calendar_import_case.dart',
   'dirty_guard_case.dart',
+  'ephemeron_brand_case.dart',
   'event_editor_time_case.dart',
   'event_rsvp_case.dart',
   'event_scope_case.dart',
@@ -356,6 +356,7 @@ void main() {
   group('design_foundation', design_foundation.main);
   group('device_calendar_import', device_calendar_import.main);
   group('dirty_guard', dirty_guard.main);
+  group('ephemeron_brand', ephemeron_brand.main);
   group('event_editor_time', event_editor_time.main);
   group('event_rsvp', event_rsvp.main);
   group('event_scope', event_scope.main);
@@ -386,7 +387,6 @@ void main() {
   group('linux_boot', linux_boot.main);
   group('loading', loading.main);
   group('log_hygiene', log_hygiene.main);
-  group('markdown_editing_controller', markdown_editing_controller.main);
 }
 
 Set<String> _caseFilesOnDisk() {

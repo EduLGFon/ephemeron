@@ -21,6 +21,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_fixtures.dart';
 
+import 'package:ephemeron/features/settings/application/settings_providers.dart';
+import 'package:ephemeron/features/settings/data/settings_repository.dart';
+
 Future<void> _seed(
   AppDatabase db,
   List<({String id, String title, DateTime day, int hour})> events, {
@@ -100,9 +103,14 @@ class _FixedWindow extends CalendarState {
 Future<void> _pumpMonth(
   WidgetTester tester,
   AppDatabase db,
-  DateTime anchor,
-) async {
-  final window = CalendarWindow(anchor: anchor, view: CalendarViewKind.month);
+  DateTime anchor, {
+  int weekStart = SettingsRepository.defaultWeekStart,
+}) async {
+  final window = CalendarWindow(
+    anchor: anchor,
+    view: CalendarViewKind.month,
+    weekStart: weekStart,
+  );
   await OccurrenceRepository(
     db,
   ).rebuildWindow(windowStartUtc: window.fromUtc, windowEndUtc: window.toUtc);
@@ -131,6 +139,59 @@ Future<void> _tearDown(WidgetTester tester) async {
   await tester.pumpWidget(Container());
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
+}
+
+/// The production weekday header row rendered by _WeekdayHeader.
+///
+/// Scoped finds collect the 7 labels IN ORDER instead of scanning every Text
+/// in the tree (which also picks up stale or unrelated text).
+Finder _weekdayHeaderRow() => find
+    .descendant(
+      of: find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == '_WeekdayHeader',
+      ),
+      matching: find.byType(Row),
+    )
+    .first;
+
+List<String> _weekdayHeaderLabels(WidgetTester tester) {
+  final headerRow = _weekdayHeaderRow();
+  return tester
+      .widgetList<Text>(
+        find.descendant(of: headerRow, matching: find.byType(Text)),
+      )
+      .map((t) => t.data ?? '')
+      .toList();
+}
+
+/// Ordered day-number labels for the 42 cells in the month grid.
+///
+/// Scoped to keyed cells (month-day-...) inside MonthView, reading the
+/// production month-day-number-... label, so a day number appearing both as
+/// a lead cell and later in the month is not double-counted.
+List<String> _gridCellDayNumbers(WidgetTester tester) {
+  final cells = find.descendant(
+    of: find.byType(MonthView),
+    matching: find.byWidgetPredicate((w) {
+      if (w is! Expanded) return false;
+      final k = w.key;
+      return k is ValueKey<String> && k.value.startsWith('month-day-');
+    }),
+  );
+  final cellKeys = tester
+      .widgetList<Expanded>(cells)
+      .map((e) => (e.key! as ValueKey<String>).value)
+      .toList();
+  final numbers = <String>[];
+  for (final cellKey in cellKeys) {
+    final dayKey = cellKey.substring('month-day-'.length);
+    final numberFinder = find.descendant(
+      of: find.byKey(Key('month-day-number-$dayKey')),
+      matching: find.byType(Text),
+    );
+    numbers.add(tester.widget<Text>(numberFinder.first).data ?? '');
+  }
+  return numbers;
 }
 
 void main() {
@@ -423,6 +484,112 @@ void main() {
     expect(find.text('Standup'), findsOneWidget);
     await _tearDown(tester);
   });
+
+  testWidgets(
+    'month-grid weekday headers honor full order: Sunday-first vs Monday-first differ',
+    (WidgetTester tester) async {
+      final now = DateTime.now();
+
+      // --- Sunday week start: headers in order are ['S','M','T','W','T','F','S'] ---
+      await _pumpMonth(tester, db, now, weekStart: DateTime.sunday);
+      // Re-pump to ensure widget tree is fully settled before collecting headers.
+      await tester.pump();
+      // Scope to the weekday header row; collect the 7 labels IN ORDER.
+      final sundayHeaders = _weekdayHeaderLabels(tester);
+      expect(sundayHeaders, hasLength(7));
+      expect(sundayHeaders, const ['S', 'M', 'T', 'W', 'T', 'F', 'S']);
+
+      // Unmount so the next ProviderScope creates a fresh container.
+      await tester.pumpWidget(Container());
+      await tester.pump();
+
+      // --- Monday week start: headers in order are ['M','T','W','T','F','S','S'] ---
+      await _pumpMonth(tester, db, now, weekStart: DateTime.monday);
+      // Re-pump to ensure widget tree is fully settled before collecting headers.
+      await tester.pump();
+      final mondayHeaders = _weekdayHeaderLabels(tester);
+      expect(mondayHeaders, hasLength(7));
+      expect(mondayHeaders, const ['M', 'T', 'W', 'T', 'F', 'S', 'S']);
+
+      // DISCRIMINATION CHECK: the two full lists must differ (first element 'S' vs 'M').
+      expect(sundayHeaders, isNot(mondayHeaders));
+      expect(sundayHeaders.first, 'S');
+      expect(mondayHeaders.first, 'M');
+      await _tearDown(tester);
+    },
+  );
+
+  testWidgets('month-grid lead placement: Dec 2026 concrete dates differ', (
+    WidgetTester tester,
+  ) async {
+    // December 2026: Dec 1 = Tuesday (Dart weekday=2).
+    final anchor = DateTime(2026, 12, 1);
+
+    // --- Sunday weekStart: grid starts Nov 29 (Sunday) ---
+    await _pumpMonth(tester, db, anchor, weekStart: DateTime.sunday);
+    // Scope to grid cells; a lead '29' and a later '29' are distinct.
+    expect(_gridCellDayNumbers(tester).first, '29');
+    expect(_gridCellDayNumbers(tester)[6], '5');
+
+    // Unmount so the next ProviderScope creates a fresh container.
+    await tester.pumpWidget(Container());
+    await tester.pump();
+
+    // --- Monday weekStart: grid starts Nov 30 (Monday) ---
+    await _pumpMonth(tester, db, anchor, weekStart: DateTime.monday);
+    expect(_gridCellDayNumbers(tester).first, '30');
+    expect(_gridCellDayNumbers(tester)[6], '6');
+
+    // DISCRIMINATION: the two configurations produce different first cells
+    // ('29' vs '30') and different last-first-row cells ('5' vs '6').
+    // If weekStart were ignored, both would show the same first cell date.
+    // (Verified by swapping weekStart -> test goes red; see run log.)
+    await _tearDown(tester);
+  });
+
+  testWidgets(
+    'cold-start: resolved settings provider applies Monday weekStart via real CalendarScreen',
+    (WidgetTester tester) async {
+      // Pre-seed SharedPreferences with calendar.weekStart=Monday.
+      SharedPreferences.setMockInitialValues({
+        'calendar.weekStart': DateTime.monday, // Monday = 1
+        'calendar.view': 'month', // render MonthView weekday header
+      });
+
+      // Let the REAL settingsRepositoryProvider resolve: no fake repository,
+      // no manual SettingsRepository; cold-start from mocked SharedPreferences.
+      // Pump the REAL CalendarScreen exactly as calendar_screen_ui_case.dart
+      // does. We do NOT override calendarStateProvider.
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          child: const MaterialApp(home: CalendarScreen()),
+        ),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(CalendarScreen)),
+      );
+      container.read(initialRestoreDoneProvider.notifier).markDone();
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      // Assert the applied window weekStart == Monday.
+      final window = container.read(calendarStateProvider);
+      expect(window.weekStart, DateTime.monday);
+
+      // The REAL settings provider resolves Monday from seeded prefs.
+      final repo = await container.read(settingsRepositoryProvider.future);
+      expect(repo.weekStart, DateTime.monday);
+
+      // Assert the first header label == 'M' (Monday-first rotation).
+      final headerLabels = _weekdayHeaderLabels(tester);
+      expect(headerLabels, hasLength(7));
+      expect(headerLabels.first, 'M');
+
+      await _tearDown(tester);
+    },
+  );
 
   test('switching to the month view resets the anchor to today', () {
     final container = ProviderContainer();

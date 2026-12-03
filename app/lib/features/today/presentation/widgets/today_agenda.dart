@@ -34,7 +34,7 @@ class TodayAgenda extends StatelessWidget {
   final ValueChanged<Task> onToggleTask;
 
   bool _isAllDay(OccurrenceCacheData event) =>
-      event.endUtc - event.startUtc >= msPerDay;
+      isAllDayOccurrence(event.startUtc, event.endUtc);
 
   @override
   Widget build(BuildContext context) {

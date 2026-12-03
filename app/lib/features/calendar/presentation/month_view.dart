@@ -66,7 +66,7 @@ class _MonthViewState extends ConsumerState<MonthView> {
     final anchor = window.anchor;
     final selectedDay = DateTime(anchor.year, anchor.month, anchor.day);
     final first = DateTime(anchor.year, anchor.month, 1);
-    final lead = (first.weekday - DateTime.monday + 7) % 7;
+    final lead = (first.weekday - window.weekStart + 7) % 7;
     final start = first.subtract(Duration(days: lead));
     final days = List.generate(42, (i) => start.add(Duration(days: i)));
 
@@ -109,7 +109,7 @@ class _MonthViewState extends ConsumerState<MonthView> {
                       )
                     else if (loading)
                       const LinearProgressIndicator(minHeight: 2),
-                    const _WeekdayHeader(),
+                    _WeekdayHeader(weekStart: window.weekStart),
                     for (var week = 0; week < 6; week++)
                       Expanded(
                         child: Row(

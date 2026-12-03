@@ -68,7 +68,7 @@ void main() {
         findsOneWidget,
       );
     }
-    expect(find.byIcon(Icons.flag), findsWidgets);
+    expect(find.byIcon(Icons.flag), findsNothing);
     expect(find.byIcon(Icons.flag_outlined), findsNothing);
     expect(
       find.byWidgetPredicate(

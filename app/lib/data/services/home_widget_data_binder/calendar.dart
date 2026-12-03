@@ -44,7 +44,7 @@ extension HomeWidgetDataBinderCalendar on HomeWidgetDataBinder {
     })
   >
   _weekCalendarData() async {
-    var firstDay = DateTime.monday;
+    var firstDay = DateTime.sunday;
     try {
       final settings = await ref.read(settingsRepositoryProvider.future);
       firstDay = settings.weekStart;
@@ -138,7 +138,7 @@ extension HomeWidgetDataBinderCalendar on HomeWidgetDataBinder {
   Future<DateTime> shiftWeekWidgetAnchor(int direction) async {
     final options = await WeekWidgetOptions.load();
     final dayCount = WeekWidgetOptions.sanitizeDayCount(options.dayCount);
-    var firstDay = DateTime.monday;
+    var firstDay = DateTime.sunday;
     try {
       final settings = await ref.read(settingsRepositoryProvider.future);
       firstDay = settings.weekStart;

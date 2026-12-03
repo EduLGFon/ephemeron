@@ -24,9 +24,20 @@ class _MicrosoftSectionState extends ConsumerState<_MicrosoftSection> {
       _error = null;
     });
     try {
-      await ref.read(microsoftAccountProvider.notifier).signIn();
+      // Safety net: the auth layer times out at 5 min, but never leave
+      // the button disabled indefinitely if the browser flow hangs.
+      await ref
+          .read(microsoftAccountProvider.notifier)
+          .signIn()
+          .timeout(const Duration(minutes: 6));
     } on MicrosoftAuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _error = 'Microsoft sign-in timed out. Please try again.',
+        );
+      }
     } catch (e) {
       if (mounted) setState(() => _error = 'Microsoft sign-in failed: $e');
     } finally {
@@ -38,6 +49,7 @@ class _MicrosoftSectionState extends ConsumerState<_MicrosoftSection> {
   Widget build(BuildContext context) {
     final clientId = AppConfig.microsoftClientId;
     final accounts = ref.watch(microsoftAccountsProvider);
+    final reconnecting = ref.watch(microsoftReconnectAccountsProvider);
     final active = ref.watch(microsoftAccountProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -75,22 +87,54 @@ class _MicrosoftSectionState extends ConsumerState<_MicrosoftSection> {
                         PressableScale(
                           child: FilledButton(
                             onPressed: _busy ? null : _signIn,
-                            child: const Text('Sign in with Microsoft'),
+                            child: Text(
+                              _busy
+                                  ? 'Waiting for browser…'
+                                  : 'Sign in with Microsoft',
+                            ),
                           ),
-                        )
-                      else ...[
+                        ),
+                      if (_busy) ...[
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Complete sign-in in the browser window, then return here.',
+                        ),
+                      ],
+                      if (accounts.isNotEmpty) ...[
                         for (final a in accounts)
                           ListTile(
                             key: ValueKey('microsoft-account-$a'),
                             title: Text(a),
                             subtitle: Text(
-                              a == active ? 'Active' : 'Connected to Microsoft',
+                              reconnecting.contains(a)
+                                  ? 'Reconnect required'
+                                  : a == active
+                                  ? 'Active'
+                                  : 'Connected to Microsoft',
+                              style: reconnecting.contains(a)
+                                  ? TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .error,
+                                    )
+                                  : null,
                             ),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.logout),
-                              onPressed: () => ref
-                                  .read(microsoftAccountProvider.notifier)
-                                  .signOut(a),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (reconnecting.contains(a))
+                                  IconButton(
+                                    icon: const Icon(Icons.refresh),
+                                    tooltip: 'Reconnect',
+                                    onPressed: _busy ? null : _signIn,
+                                  ),
+                                IconButton(
+                                  icon: const Icon(Icons.logout),
+                                  onPressed: () => ref
+                                      .read(microsoftAccountProvider.notifier)
+                                      .signOut(a),
+                                ),
+                              ],
                             ),
                             onTap: () => ref
                                 .read(microsoftAccountProvider.notifier)

@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:ephemeron/core/time/time.dart';
 
-import '../../../core/design/components/app_wheel.dart';
 import '../../../core/design/components/rows.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/ui/app_feedback.dart';
@@ -72,13 +71,7 @@ class _MatrixTaskRowContent extends ConsumerWidget {
       title: task.title,
       subtitle: _dueLabel(context),
       listColor: list == null ? null : taskListColor(list!),
-      leading: task.priority > 0
-          ? AppPriorityFlag(
-              flag: priorityFlag(task.priority),
-              dense: true,
-              showLabel: false,
-            )
-          : null,
+      priority: visualPriority(task.priority),
       overdue: _isLate(),
       dense: true,
       onTap: readOnly ? null : () => showTaskEditor(context, task: task),

@@ -495,6 +495,67 @@ void main() {
     );
   });
 
+  testWidgets('reschedule completing after unmount does not throw', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = _FakeTaskRepository(db);
+    final pending = Completer<({int rescheduled, int failed})>();
+    final summary = WeeklyReviewSummary(
+      windowStart: DateTime(2026, 11, 22),
+      windowEnd: DateTime(2026, 11, 28, 23, 59, 59, 999),
+      completedTasks: const <Task>[],
+      habitCompliance: const <WeeklyReviewHabitCompliance>[],
+      focusByDay: List<WeeklyReviewDayFocus>.generate(
+        7,
+        (index) => WeeklyReviewDayFocus(
+          day: DateTime(2026, 11, 22 + index),
+          minutes: 0,
+        ),
+      ),
+      overdueTasks: [
+        _task(id: 'o1', title: 'Overdue 1', dueDate: '2026-11-20'),
+      ],
+      unscheduledTasks: const <Task>[],
+      upcomingEvents: const <OccurrenceCacheData>[],
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const WeeklyReviewScreen(),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          weeklyReviewProvider.overrideWith((ref) async => summary),
+          taskRepositoryProvider.overrideWithValue(repo),
+          weeklyReviewRescheduleProvider.overrideWith(
+            (ref) => _HangingReschedule(ref, pending.future),
+          ),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Move to tomorrow'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move to tomorrow'));
+    await tester.pump();
+    // Unmount the review screen while the reschedule is still in flight.
+    // The disposed Ref must not be touched when the future completes.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    pending.complete((rescheduled: 1, failed: 0));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('screen settles when occurrence rebuild never completes', (
     tester,
   ) async {
@@ -755,6 +816,18 @@ class _FailingFocusRepository extends FocusRepository {
   Future<int> totalFocusMinutes(int fromUtc, int toUtc) async {
     throw StateError('focus unavailable');
   }
+}
+
+class _HangingReschedule extends WeeklyReviewReschedule {
+  _HangingReschedule(super._ref, this._pending);
+
+  final Future<({int rescheduled, int failed})> _pending;
+
+  @override
+  Future<({int rescheduled, int failed})> rescheduleOverdue({
+    required List<Task> tasks,
+    required DateTime day,
+  }) => _pending;
 }
 
 class _ThrowingReschedule extends WeeklyReviewReschedule {

@@ -98,6 +98,19 @@ ephemeron_db*
 
 *.log
 log/*
+
+# Snapcraft build outputs
+/parts
+/stage
+/prime
+/*.snap
+
+# Flatpak local staging (prebuilt bundle + builder state)
+/build-dir/
+/.flatpak-builder/
+flatpak/bundle/
+flatpak/build-dir/
+flatpak/.flatpak-builder/
 # Compile-time credentials config
 secrets.json
 env/android.json

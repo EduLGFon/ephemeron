@@ -17,7 +17,7 @@ Future<void> pushAllHeadlessWidgets(AppDatabase db) async {
   await rebuildOccurrenceWindowHeadless(db);
   try {
     final prefs = await SharedPreferences.getInstance();
-    final firstDay = prefs.getInt('calendar.weekStart') ?? DateTime.monday;
+    final firstDay = prefs.getInt('calendar.weekStart') ?? DateTime.sunday;
     final now = DateTime.now();
     final start = weekStartFor(now, weekStartDay: firstDay);
     final end = start.add(const Duration(days: 7));

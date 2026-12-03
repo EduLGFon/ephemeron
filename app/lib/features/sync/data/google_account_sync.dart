@@ -135,8 +135,25 @@ Future<GoogleAccountSyncResult> syncGoogleAccount({
     try {
       final fresh = await auth.accessTokenFor(account);
       if (fresh == null) {
-        // The silent refresh is transient/unavailable; do not claim the
-        // account needs reconnection. The next sync retries.
+        // A null refresh can also mean a revoked grant: the auth layer marks
+        // the account for reconnection during invalidation (invalid_grant).
+        // Report that as an auth failure in this same run instead of a
+        // transient offline skip that clears the reconnect banner.
+        final denied = auth.accountsNeedingReconnect.any(
+          (email) => isSameAccountEmail(email, account),
+        );
+        if (denied) {
+          debugPrint('[sync] Google account needs reconnect');
+          return const GoogleAccountSyncResult(
+            attempted: true,
+            skipped: false,
+            authFailure: true,
+            status: SyncStatus.error,
+            errorKind: SyncErrorKind.auth,
+          );
+        }
+        // Otherwise the silent refresh is transient/unavailable; do not
+        // claim the account needs reconnection. The next sync retries.
         debugPrint('[sync] Google token refresh unavailable; will retry');
         return const GoogleAccountSyncResult(
           attempted: true,

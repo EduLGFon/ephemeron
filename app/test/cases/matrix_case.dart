@@ -69,15 +69,11 @@ void main() {
     expect(_inField('p2', 'P2 task'), findsOneWidget);
     expect(_inField('p3', 'P3 task'), findsOneWidget);
     expect(_inField('p4', 'P4 task'), findsOneWidget);
-    expect(find.byIcon(Icons.flag), findsWidgets);
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Text &&
-            const {'Max', 'High', 'Medium', 'Low'}.contains(w.data ?? ''),
-      ),
-      findsWidgets,
-    );
+    expect(find.byIcon(Icons.flag), findsNothing);
+    expect(find.text('Max'), findsWidgets);
+    expect(find.text('High'), findsWidgets);
+    expect(find.text('Medium'), findsWidgets);
+    expect(find.text('Low'), findsWidgets);
     expect(_inTray('No priority task'), findsOneWidget);
     expect(_count('p1'), '1');
     expect(_count('p2'), '1');
@@ -101,6 +97,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(_inField('p1', 'P1 task'), findsOneWidget);
     expect(find.text('Do first'), findsNothing);
+
+    await _dispose(tester, db);
+  });
+
+  testWidgets('matrix rows and priority headers show no flag icon', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final repo = TaskRepository(db);
+    await repo.createTask(title: 'P1 task', priority: 4);
+    await _pumpMatrix(tester, db);
+    await tester.tap(find.text('Priority'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byIcon(Icons.flag), findsNothing);
+    expect(find.text('Max'), findsWidgets);
+    expect(_inField('p1', 'P1 task'), findsOneWidget);
 
     await _dispose(tester, db);
   });

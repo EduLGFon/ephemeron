@@ -273,9 +273,10 @@ mixin _TaskEditorSections on _TaskEditorStateBase {
 }
 
 // Vertical wheels for the editor. The priority palette is shared from
-// core/design/components/app_wheel.dart; no in-file duplicate. Renders shared
-// AppPriorityFlag + style; label beside colour so status never depends on
-// colour alone. Stored 4 Max, 3 High, 2 Medium, 1 Low, 0 Unclassified.
+// core/design/components/app_wheel.dart; no in-file duplicate. Rows are
+// text-only (no flag or colour dot); the AA-safe palette colour tints the
+// label so the selected priority stays readable. Stored 4 Max, 3 High,
+// 2 Medium, 1 Low, 0 Unclassified.
 class _PriorityWheel extends StatelessWidget {
   const _PriorityWheel({required this.value, required this.onChanged});
 
@@ -314,8 +315,21 @@ class _PriorityWheel extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    AppPriorityFlag(flag: style.flag, showLabel: true),
-                    const Spacer(),
+                    Expanded(
+                      child: Text(
+                        style.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            (Theme.of(context).textTheme.bodyMedium ??
+                                    const TextStyle())
+                                .copyWith(
+                                  color: style.foreground(
+                                    Theme.of(context).brightness,
+                                  ),
+                                ),
+                      ),
+                    ),
                     if (selected)
                       Icon(Icons.check, size: 18, color: scheme.primary),
                   ],

@@ -1,6 +1,8 @@
 // Adaptive navigation shell. One LayoutBuilder decides the layout for the
 // whole navigation chrome, publishes it through AppLayoutScope, and never
-// re-measures inside branch screens.
+// re-measures inside branch screens. On large screens as many destination
+// buttons as fit are shown; the rest move to the More overflow.
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/layout.dart';
@@ -9,8 +11,12 @@ import '../../core/design/tokens.dart';
 import '../../core/ui/app_motion.dart';
 import '../../core/time/device_date_format.dart';
 import 'destinations.dart';
+import 'ephemeron_brand_mark.dart';
+import 'modal_visibility.dart';
 import 'quick_create_pill.dart';
 
+/// Adaptive navigation bar for switching between screens. [name] names the
+/// bar for assistive technology; every destination keeps its own label.
 class AdaptiveShell extends StatelessWidget {
   const AdaptiveShell({
     super.key,
@@ -20,9 +26,13 @@ class AdaptiveShell extends StatelessWidget {
     required this.secondary,
     required this.onDestinationSelected,
     required this.onMore,
+    this.onMoreHidden,
     required this.onSettings,
     this.onSearch,
   });
+
+  /// Semantic name of the navigation bar.
+  static const String name = 'Screens bar';
 
   final int currentIndex;
   final Widget content;
@@ -34,10 +44,16 @@ class AdaptiveShell extends StatelessWidget {
   final List<int> secondary;
   final ValueChanged<int> onDestinationSelected;
   final VoidCallback onMore;
+  final void Function(List<int> hidden, bool showSettings)? onMoreHidden;
   final VoidCallback onSettings;
   final VoidCallback? onSearch;
 
   int get _primarySlot => primary.indexOf(currentIndex);
+
+  /// All destination ids in persisted order. Large-screen layouts are not
+  /// capped at [AppDestination.barSlotCount]; they show as many buttons as
+  /// fit and keep the rest in More.
+  List<int> get _orderedDestinations => <int>[...primary, ...secondary];
 
   /// Compact widths below this value cannot fit six labelled destinations.
   static const double _compactLabelMinWidth = 360;
@@ -45,6 +61,12 @@ class AdaptiveShell extends StatelessWidget {
   /// Compact text scaling above this value cannot fit six labelled
   /// destinations. The reference size is the label's 12dp base height.
   static const double _compactLabelMaxScaledHeight = 18;
+
+  /// Vertical space one labelled destination occupies on a large-screen bar.
+  static const double _largeScreenNavSlotExtent = 72;
+
+  /// Trailing large-screen slots reserved after destinations: More + Settings.
+  static const int _largeScreenReservedSlots = 2;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +86,11 @@ class AdaptiveShell extends StatelessWidget {
                 constraints,
                 routeCurrent,
               ),
-              AppLayout.medium => _buildMedium(context, routeCurrent),
+              AppLayout.medium => _buildMedium(
+                context,
+                constraints,
+                routeCurrent,
+              ),
               AppLayout.expanded => _buildExpanded(context, routeCurrent),
             },
           );
@@ -73,7 +99,12 @@ class AdaptiveShell extends StatelessWidget {
     );
   }
 
-  Widget _pill() => const QuickCreatePill();
+  Widget _nameBar(Widget child) => Semantics(
+    label: name,
+    container: true,
+    explicitChildNodes: true,
+    child: child,
+  );
 
   Widget _buildCompact(
     BuildContext context,
@@ -92,78 +123,123 @@ class AdaptiveShell extends StatelessWidget {
         : NavigationDestinationLabelBehavior.alwaysShow;
     return Scaffold(
       body: content,
-      floatingActionButton: routeCurrent ? _pill() : null,
+      floatingActionButton: _PillFab(show: routeCurrent),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       // NavigationBar wraps its content in a bottom SafeArea, so the selection
       // indicator stays above the system gesture inset.
-      bottomNavigationBar: NavigationBar(
-        labelBehavior: labelBehavior,
-        selectedIndex: slot >= 0 ? slot : primary.length,
-        onDestinationSelected: (index) {
-          if (index >= primary.length) {
-            onMore();
-          } else {
-            onDestinationSelected(primary[index]);
-          }
-        },
-        destinations: <Widget>[
-          for (var i = 0; i < primary.length; i++)
-            NavigationDestination(
-              key: ValueKey<String>('shell-dest-${primary[i]}'),
-              icon: Icon(AppDestination.byId(primary[i]).icon),
-              label: AppDestination.byId(primary[i]).title,
-              tooltip: '${AppDestination.byId(primary[i]).title} (${i + 1})',
+      bottomNavigationBar: _nameBar(
+        NavigationBar(
+          labelBehavior: labelBehavior,
+          selectedIndex: slot >= 0 ? slot : primary.length,
+          onDestinationSelected: (index) {
+            if (index >= primary.length) {
+              final hidden = moreHiddenDestinationIds(
+                AppLayout.compact,
+                _orderedDestinations,
+                primaryCount: primary.length,
+              );
+              if (onMoreHidden != null) {
+                onMoreHidden!(hidden, true);
+              } else {
+                onMore();
+              }
+            } else {
+              onDestinationSelected(primary[index]);
+            }
+          },
+          destinations: <Widget>[
+            for (var i = 0; i < primary.length; i++)
+              NavigationDestination(
+                key: ValueKey<String>('shell-dest-${primary[i]}'),
+                icon: Icon(AppDestination.byId(primary[i]).icon),
+                label: AppDestination.byId(primary[i]).title,
+                tooltip: '${AppDestination.byId(primary[i]).title} (${i + 1})',
+              ),
+            const NavigationDestination(
+              key: ValueKey<String>('shell-more'),
+              icon: Icon(Icons.more_horiz),
+              label: 'More',
+              tooltip: 'More (C)',
             ),
-          const NavigationDestination(
-            key: ValueKey<String>('shell-more'),
-            icon: Icon(Icons.more_horiz),
-            label: 'More',
-            tooltip: 'More (C)',
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildMedium(BuildContext context, bool routeCurrent) {
-    final slot = _primarySlot;
+  Widget _buildMedium(
+    BuildContext context,
+    BoxConstraints constraints,
+    bool routeCurrent,
+  ) {
+    final ordered = _orderedDestinations;
+    final total = ordered.length;
+    // Show as many screen buttons as fit in the available bar height; the
+    // rest stay reachable through More. Reserve room for More + Settings.
+    final mediaPadding = MediaQuery.paddingOf(context);
+    final available =
+        constraints.maxHeight - mediaPadding.vertical - DsSpace.x16;
+    final slotCount = screensBarSlotCount(available, total);
+    final visible = ordered.take(slotCount).toList(growable: false);
+    final slot = visible.indexOf(currentIndex);
+    // More is only a destination when some screens do not fit; when every
+    // screen is already on the rail it would just duplicate visible tabs.
+    final showMore = slotCount < total;
+    final moreIndex = visible.length;
+    final settingsIndex = showMore ? moreIndex + 1 : moreIndex;
     return Scaffold(
       body: Row(
         children: <Widget>[
-          NavigationRail(
-            selectedIndex: slot >= 0 ? slot : primary.length,
-            labelType: NavigationRailLabelType.all,
-            minWidth: 80,
-            onDestinationSelected: (index) {
-              if (index == primary.length) {
-                onMore();
-              } else if (index == primary.length + 1) {
-                onSettings();
-              } else {
-                onDestinationSelected(primary[index]);
-              }
-            },
-            destinations: <NavigationRailDestination>[
-              for (final id in primary)
-                NavigationRailDestination(
-                  icon: Icon(AppDestination.byId(id).icon),
-                  label: Text(AppDestination.byId(id).title),
+          _nameBar(
+            NavigationRail(
+              selectedIndex: slot >= 0 ? slot : moreIndex,
+              labelType: NavigationRailLabelType.all,
+              minWidth: 80,
+              // If rounding ever lets one extra slot through, scroll instead
+              // of overflowing; hidden screens stay reachable through More.
+              scrollable: true,
+              onDestinationSelected: (index) {
+                if (showMore && index == moreIndex) {
+                  final hidden = moreHiddenDestinationIds(
+                    AppLayout.medium,
+                    ordered,
+                    primaryCount: primary.length,
+                    availableHeight: available,
+                  );
+                  if (onMoreHidden != null) {
+                    onMoreHidden!(hidden, false);
+                  } else {
+                    onMore();
+                  }
+                } else if (index == settingsIndex) {
+                  onSettings();
+                } else {
+                  onDestinationSelected(visible[index]);
+                }
+              },
+              destinations: <NavigationRailDestination>[
+                for (final id in visible)
+                  NavigationRailDestination(
+                    icon: Icon(AppDestination.byId(id).icon),
+                    label: Text(AppDestination.byId(id).title),
+                  ),
+                if (showMore)
+                  const NavigationRailDestination(
+                    icon: Icon(Icons.more_horiz),
+                    label: Text('More'),
+                  ),
+                const NavigationRailDestination(
+                  icon: Icon(Icons.settings_outlined),
+                  label: Text('Settings'),
                 ),
-              const NavigationRailDestination(
-                icon: Icon(Icons.more_horiz),
-                label: Text('More'),
-              ),
-              const NavigationRailDestination(
-                icon: Icon(Icons.settings_outlined),
-                label: Text('Settings'),
-              ),
-            ],
+              ],
+            ),
           ),
           const VerticalDivider(width: 1),
           Expanded(child: content),
         ],
       ),
-      floatingActionButton: routeCurrent ? _pill() : null,
+      floatingActionButton: _PillFab(show: routeCurrent),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }
@@ -174,24 +250,29 @@ class AdaptiveShell extends StatelessWidget {
         children: <Widget>[
           SizedBox(
             width: 240,
-            child: _Sidebar(
-              currentIndex: currentIndex,
-              primary: primary,
-              secondary: secondary,
-              onDestinationSelected: onDestinationSelected,
-              onSettings: onSettings,
-              onSearch: onSearch,
+            child: _nameBar(
+              _Sidebar(
+                currentIndex: currentIndex,
+                primary: primary,
+                secondary: secondary,
+                onDestinationSelected: onDestinationSelected,
+                onSettings: onSettings,
+                onSearch: onSearch,
+              ),
             ),
           ),
           const VerticalDivider(width: 1),
           Expanded(child: content),
         ],
       ),
-      floatingActionButton: routeCurrent ? _pill() : null,
+      floatingActionButton: _PillFab(show: routeCurrent),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }
 }
+
+/// Friendly alias; canonical name is [AdaptiveShell].
+typedef ScreensBar = AdaptiveShell;
 
 class _Sidebar extends StatelessWidget {
   const _Sidebar({
@@ -228,6 +309,8 @@ class _Sidebar extends StatelessWidget {
             ),
             child: Row(
               children: <Widget>[
+                const EphemeronBrandMark(size: 48),
+                const SizedBox(width: DsSpace.x12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -267,9 +350,11 @@ class _Sidebar extends StatelessWidget {
           const Divider(height: 1),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: DsSpace.x8,
-                vertical: DsSpace.x8,
+              padding: const EdgeInsets.fromLTRB(
+                DsSpace.x8,
+                DsSpace.x16,
+                DsSpace.x8,
+                DsSpace.x8,
               ),
               children: <Widget>[
                 for (final id in primary)
@@ -428,5 +513,82 @@ class _SidebarAction extends StatelessWidget {
         child: tile,
       ),
     );
+  }
+}
+
+/// Shell FAB slot for the quick-create pill.
+///
+/// Visible only while the shell route is current AND no modal (sheet,
+/// dialog, menu) is open on any Navigator. Branch screens open sheets on
+/// their nested Navigator without flipping the shell route's isCurrent, so
+/// isCurrent alone lets the pill float over branch sheets. Watches
+/// [modalVisibilityProvider], which a [ModalRouteObserver] on every GoRouter
+/// Navigator keeps current. Hiding (not just dimming) also removes the
+/// pill's dismiss barrier from the hit-test path above covered content.
+class _PillFab extends ConsumerWidget {
+  const _PillFab({required this.show});
+
+  final bool show;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!show) return const SizedBox.shrink();
+    if (ref.watch(modalVisibilityProvider)) {
+      return const SizedBox.shrink();
+    }
+    return const QuickCreatePill();
+  }
+}
+
+/// Number of destination buttons that fit on a large-screen navigation bar
+/// with [availableHeight] space, out of [total]. Mirrors the layout: every
+/// slot occupies [_largeScreenNavSlotExtent], room is reserved for the
+/// trailing More + Settings slots, and at least one destination is kept.
+/// Clamped to [total]; returns 0 when [total] is 0. Pure for testing.
+int screensBarSlotCount(double availableHeight, int total) {
+  if (total <= 0) return 0;
+  if ((total + 1) * AdaptiveShell._largeScreenNavSlotExtent <=
+      availableHeight) {
+    return total;
+  }
+  final reserved =
+      AdaptiveShell._largeScreenReservedSlots *
+      AdaptiveShell._largeScreenNavSlotExtent;
+  final fitting =
+      ((availableHeight - reserved) / AdaptiveShell._largeScreenNavSlotExtent)
+          .floor();
+  return fitting.clamp(1, total).toInt();
+}
+
+List<int> legacyMoreHiddenIds({
+  required List<int> secondary,
+  required List<int> primary,
+  required AppLayout layout,
+  required double availableHeight,
+}) {
+  final ordered = <int>[...primary, ...secondary];
+  return moreHiddenDestinationIds(
+    layout,
+    ordered,
+    primaryCount: primary.length,
+    availableHeight: availableHeight,
+  );
+}
+
+List<int> moreHiddenDestinationIds(
+  AppLayout layout,
+  List<int> ordered, {
+  int primaryCount = 5,
+  double availableHeight = 0,
+}) {
+  switch (layout) {
+    case AppLayout.compact:
+      if (ordered.length <= primaryCount) return const <int>[];
+      return List<int>.from(ordered.skip(primaryCount));
+    case AppLayout.medium:
+      final slotCount = screensBarSlotCount(availableHeight, ordered.length);
+      return List<int>.from(ordered.skip(slotCount));
+    case AppLayout.expanded:
+      return const <int>[];
   }
 }

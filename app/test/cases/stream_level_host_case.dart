@@ -40,7 +40,7 @@ Widget _hostApp({
   required DateTime date,
   required StreamLevelMarks marks,
   List<Override> overrides = const <Override>[],
-  int firstDayOfWeek = DateTime.monday,
+  int firstDayOfWeek = DateTime.sunday,
   List<MonthHabitStreak>? habitStreaks,
   List<YearHabitStreak>? yearHabitStreaks,
   void Function(DateTime date)? onDayTap,
@@ -123,6 +123,8 @@ void main() {
       _hostApp(
         level: StreamLevel.week,
         date: date,
+        // Tap coordinates below assume this layout.
+        firstDayOfWeek: DateTime.monday,
         marks: _marks([
           _mark('a', DateTime(2026, 11, 17, 9)),
           _mark('b', DateTime(2026, 11, 17, 11)),
@@ -319,7 +321,7 @@ void main() {
     expect(find.byType(YearView), findsOneWidget);
     final view = tester.widget<YearView>(find.byType(YearView));
     expect(view.year, 2026);
-    expect(view.firstDayOfWeek, DateTime.monday);
+    expect(view.firstDayOfWeek, DateTime.sunday);
     expect(view.dayCounts[yearDayKey(DateTime(2026, 1, 2))], 2);
     expect(view.dayCounts[yearDayKey(DateTime(2026, 12, 31))], 1);
     expect(view.dayCounts[yearDayKey(DateTime(2026, 2, 1))], 0);

@@ -1,0 +1,175 @@
+import 'dart:async';
+
+import 'package:ephemeron/app/shell/adaptive_shell.dart';
+import 'package:ephemeron/app/shell/ephemeron_brand_mark.dart';
+import 'package:ephemeron/core/design/components/app_headers.dart';
+import 'package:ephemeron/core/design/components/black_hole_mark.dart';
+import 'package:ephemeron/features/sync/application/sync_providers.dart';
+import 'package:ephemeron/features/sync/data/sync_engine.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:ephemeron/core/design/layout.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('brand mark triggers sync once and ignores while pending', (
+    tester,
+  ) async {
+    final completer = Completer<void>();
+    var count = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          syncAllProvider.overrideWithValue(() {
+            count++;
+            return completer.future;
+          }),
+          combinedSyncStatusProvider.overrideWithValue(SyncStatus.synced),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: Center(child: EphemeronBrandMark(size: 32))),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byType(EphemeronBrandMark));
+    await tester.pump();
+    expect(count, 1);
+
+    await tester.tap(find.byType(EphemeronBrandMark));
+    await tester.pump();
+    expect(count, 1);
+
+    completer.complete();
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.byType(EphemeronBrandMark));
+    await tester.pump();
+    expect(count, 2);
+  });
+
+  testWidgets('black hole mark paints without exceptions when animating', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(child: BlackHoleMark(size: 32, animating: true)),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('black hole mark is static when not animating', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(child: BlackHoleMark(size: 32, animating: false)),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact page header shows mark unless leading is present', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(400, 800)),
+            child: AppLayoutScope(
+              layout: AppLayout.compact,
+              child: EphemeronBrandScope(
+                mark: const SizedBox(key: Key('mark'), width: 10, height: 10),
+                child: Scaffold(
+                  body: Column(
+                    children: <Widget>[
+                      AppPageHeader(title: const Text('Title')),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('mark')), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(400, 800)),
+            child: AppLayoutScope(
+              layout: AppLayout.compact,
+              child: EphemeronBrandScope(
+                mark: const SizedBox(key: Key('mark'), width: 10, height: 10),
+                child: const Scaffold(
+                  body: AppPageHeader(
+                    title: Text('Title'),
+                    leading: BackButton(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('mark')), findsNothing);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(400, 800)),
+            child: AppLayoutScope(
+              layout: AppLayout.expanded,
+              child: EphemeronBrandScope(
+                mark: const SizedBox(key: Key('mark'), width: 10, height: 10),
+                child: const Scaffold(
+                  body: AppPageHeader(title: Text('Title')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('mark')), findsNothing);
+  });
+
+  testWidgets('expanded adaptive shell contains brand mark', (tester) async {
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(1000, 900)),
+            child: AdaptiveShell(
+              currentIndex: 0,
+              content: const Center(child: Text('Body')),
+              primary: const <int>[0, 1, 2, 3, 4],
+              secondary: const <int>[5, 6, 7],
+              onDestinationSelected: (_) {},
+              onMore: () {},
+              onSettings: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(EphemeronBrandMark), findsOneWidget);
+  });
+}

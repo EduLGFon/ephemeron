@@ -92,8 +92,15 @@ void main() {
   });
 
   group('streamWeekStart', () {
-    test('Monday-first week', () {
-      expect(streamWeekStart(DateTime(2026, 11, 18)), DateTime(2026, 11, 16));
+    test('Sunday-first week by default', () {
+      expect(streamWeekStart(DateTime(2026, 11, 18)), DateTime(2026, 11, 15));
+      expect(
+        streamWeekStart(
+          DateTime(2026, 11, 18),
+          firstDayOfWeek: DateTime.monday,
+        ),
+        DateTime(2026, 11, 16),
+      );
     });
 
     test('Sunday-first week', () {
@@ -107,7 +114,14 @@ void main() {
     });
 
     test('week crossing a month boundary', () {
-      expect(streamWeekStart(DateTime(2026, 12, 31)), DateTime(2026, 12, 28));
+      expect(streamWeekStart(DateTime(2026, 12, 31)), DateTime(2026, 12, 27));
+      expect(
+        streamWeekStart(
+          DateTime(2026, 12, 31),
+          firstDayOfWeek: DateTime.monday,
+        ),
+        DateTime(2026, 12, 28),
+      );
       expect(
         streamWeekStart(DateTime(2026, 1, 1), firstDayOfWeek: DateTime.sunday),
         DateTime(2025, 12, 28),
@@ -115,32 +129,33 @@ void main() {
     });
 
     test('DST transition week stays a local calendar week', () {
-      // America/New_York springs forward on 2026-03-08.
+      // America/New_York springs forward on 2026-03-08, a Sunday, so the
+      // Sunday-first week starts exactly on the transition day.
       final range = streamLevelRangeFor(StreamLevel.week, DateTime(2026, 3, 8));
       expect(range.level, StreamLevel.week);
-      expect(range.start, DateTime(2026, 3, 2));
-      expect(range.end, DateTime(2026, 3, 9));
+      expect(range.start, DateTime(2026, 3, 8));
+      expect(range.end, DateTime(2026, 3, 15));
       final spansDst =
-          DateTime(2026, 3, 2).timeZoneOffset !=
-          DateTime(2026, 3, 9).timeZoneOffset;
+          DateTime(2026, 3, 8).timeZoneOffset !=
+          DateTime(2026, 3, 15).timeZoneOffset;
       // Adding 7 * 24h would land on 01:00 the next day in a DST zone.
       expect(range.end.difference(range.start).inHours, spansDst ? 167 : 168);
     });
 
     test('week range honors firstDayOfWeek', () {
-      final monday = streamLevelRangeFor(
-        StreamLevel.week,
-        DateTime(2026, 11, 18),
-      );
       final sunday = streamLevelRangeFor(
         StreamLevel.week,
         DateTime(2026, 11, 18),
-        firstDayOfWeek: DateTime.sunday,
       );
-      expect(monday.start, DateTime(2026, 11, 16));
-      expect(monday.end, DateTime(2026, 11, 23));
+      final monday = streamLevelRangeFor(
+        StreamLevel.week,
+        DateTime(2026, 11, 18),
+        firstDayOfWeek: DateTime.monday,
+      );
       expect(sunday.start, DateTime(2026, 11, 15));
       expect(sunday.end, DateTime(2026, 11, 22));
+      expect(monday.start, DateTime(2026, 11, 16));
+      expect(monday.end, DateTime(2026, 11, 23));
     });
   });
 

@@ -9,7 +9,7 @@ Widget _app({
   required int year,
   Map<String, int> dayCounts = const <String, int>{},
   List<YearHabitStreak> habitStreaks = const <YearHabitStreak>[],
-  int firstDayOfWeek = DateTime.monday,
+  int firstDayOfWeek = DateTime.sunday,
   int? visibleStart,
   int? visibleEnd,
   String? emptyLabel,
@@ -319,6 +319,8 @@ void main() {
       _app(
         year: 2026,
         habitStreaks: const <YearHabitStreak>[streak],
+        // Geometry above is computed Monday-first.
+        firstDayOfWeek: DateTime.monday,
         onDateTap: (date) => tappedDate = date,
         onHabitTap: (id) => tappedHabit = id,
       ),

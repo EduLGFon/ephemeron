@@ -32,11 +32,16 @@ TodayPlanSnapshot buildTodayPlanSnapshot({
   required DateTime day,
   DayPlanWindow window = todayPlanWindow,
 }) {
+  final planWindow = _effectiveWindow(day, window);
   final busy = busyIntervalsFromOccurrences(occurrences, day);
-  final merged = mergeBusyIntervals(busy, window);
+  final merged = mergeBusyIntervals(busy, planWindow ?? todayPlanWindow);
   final busyMinutes = merged.fold<int>(0, (sum, i) => sum + i.$2 - i.$1);
-  final plannedTaskMinutes = _plannedTaskMinutes(tasks, day, window);
-  final freeMinutes = window.durationMinutes - busyMinutes;
+  final plannedTaskMinutes = planWindow == null
+      ? 0
+      : _plannedTaskMinutes(tasks, day, planWindow);
+  final freeMinutes = planWindow == null
+      ? 0
+      : planWindow.durationMinutes - busyMinutes;
   return TodayPlanSnapshot(
     plannedTaskMinutes: plannedTaskMinutes,
     freeMinutes: freeMinutes < 0 ? 0 : freeMinutes,
@@ -49,6 +54,8 @@ List<TodayPlanSuggestion> suggestTodayPlan({
   required DateTime day,
   DayPlanWindow window = todayPlanWindow,
 }) {
+  final planWindow = _effectiveWindow(day, window);
+  if (planWindow == null) return const <TodayPlanSuggestion>[];
   final busy = busyIntervalsFromOccurrences(occurrences, day);
   final candidates = tasks
       .where(canScheduleInPlanBatch)
@@ -60,7 +67,7 @@ List<TodayPlanSuggestion> suggestTodayPlan({
       for (final task in sorted)
         PlanTask(id: task.id, durationMin: planDurationMinutes(task)),
     ],
-    window: window,
+    window: planWindow,
   );
   final byId = {for (final task in sorted) task.id: task};
   return [
@@ -80,11 +87,12 @@ PlannedSlot? suggestNextFreeSlot({
   required DateTime day,
   DayPlanWindow window = todayPlanWindow,
 }) {
-  final busy = busyIntervalsFromOccurrences(occurrences, day);
+  final planWindow = _effectiveWindow(day, window);
+  if (planWindow == null) return null;
   final result = const DayPlanner().plan(
-    busyIntervals: busy,
+    busyIntervals: busyIntervalsFromOccurrences(occurrences, day),
     tasks: [PlanTask(id: task.id, durationMin: planDurationMinutes(task))],
-    window: window,
+    window: planWindow,
   );
   if (result.placements.isEmpty) return null;
   return result.placements.first;
@@ -123,6 +131,16 @@ String planMinuteToIso(DateTime day, int minute) {
   return '${planDayKey(dt)}T$h:$min';
 }
 
+// The plan starts no earlier than the plan day's own time, so a day
+// snapshot taken later in the day only counts the remaining working window.
+// Returns null when no working window remains today.
+DayPlanWindow? _effectiveWindow(DateTime day, DayPlanWindow window) {
+  final nowMinute = day.hour * 60 + day.minute;
+  final start = window.startMinute > nowMinute ? window.startMinute : nowMinute;
+  if (start >= window.endMinute) return null;
+  return DayPlanWindow(startMinute: start, endMinute: window.endMinute);
+}
+
 List<BusyInterval> busyIntervalsFromOccurrences(
   List<OccurrenceCacheData> occurrences,
   DateTime day,
@@ -139,11 +157,9 @@ List<BusyInterval> busyIntervalsFromOccurrences(
     final isAllDay =
         duration >= msPerDay - const Duration(hours: 2).inMilliseconds;
     if (isAllDay) {
-      // All-day calendar events block the working window. All-day task
-      // occurrences (due/planned-date projections) are not busy blocks.
-      if (occ.sourceType != 'task') {
-        intervals.add(const BusyInterval(startMinute: 0, endMinute: 24 * 60));
-      }
+      // All-day events are date-level, not timed blocks, so they must not
+      // consume the 09:00-18:00 working window. Task projections are
+      // date-level too and stay excluded from busy intervals.
       continue;
     }
 

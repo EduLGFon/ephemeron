@@ -5,6 +5,7 @@ import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../settings/application/settings_providers.dart';
+import '../../settings/data/settings_repository.dart';
 import '../../tasks/application/tasks_providers.dart';
 import '../application/calendar_cache_coordinator.dart';
 import '../application/calendar_providers.dart';
@@ -41,11 +42,13 @@ class CalendarSettingsScreen extends ConsumerStatefulWidget {
 class _CalendarSettingsScreenState
     extends ConsumerState<CalendarSettingsScreen> {
   late Future<bool> _hasMappings;
+  int _weekStartDay = SettingsRepository.defaultWeekStart;
 
   @override
   void initState() {
     super.initState();
     _hasMappings = _service.hasMappings();
+    _loadWeekStart();
   }
 
   DeviceCalendarImportService get _service =>
@@ -114,43 +117,36 @@ class _CalendarSettingsScreenState
           const Divider(),
           ListTile(
             title: const Text('Week starts on'),
-            trailing: FutureBuilder<int>(
-              future: _weekStart(),
-              builder: (ctx, snap) => DropdownButton<int>(
-                value: snap.data ?? DateTime.monday,
-                items: [
+            trailing: DropdownButton<int>(
+              value: _weekStartDay,
+              items: [
+                for (
+                  var weekday = DateTime.monday;
+                  weekday <= DateTime.sunday;
+                  weekday++
+                )
                   DropdownMenuItem(
-                    value: DateTime.monday,
+                    value: weekday,
+                    // 2024-01-01 is a Monday, so the offset lands on the
+                    // matching day for the device locale and date symbols.
                     child: Text(
-                      DeviceDateFormat.eeee(ctx).format(DateTime(2024, 1, 1)),
+                      DeviceDateFormat.eeee(context)
+                          .format(DateTime(2024, 1, weekday)),
                     ),
                   ),
-                  DropdownMenuItem(
-                    value: DateTime.sunday,
-                    child: Text(
-                      DeviceDateFormat.eeee(ctx).format(DateTime(2024, 1, 7)),
-                    ),
-                  ),
-                  DropdownMenuItem(
-                    value: DateTime.saturday,
-                    child: Text(
-                      DeviceDateFormat.eeee(ctx).format(DateTime(2024, 1, 6)),
-                    ),
-                  ),
-                ],
-                onChanged: (v) async {
-                  if (v == null) return;
-                  final repo = await ref.read(
-                    settingsRepositoryProvider.future,
-                  );
-                  await repo.setWeekStart(v);
-                  if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      const SnackBar(content: Text('Week start saved')),
-                    );
-                  }
-                },
-              ),
+              ],
+              onChanged: (v) async {
+                if (v == null) return;
+                setState(() => _weekStartDay = v);
+                final messenger = ScaffoldMessenger.of(context);
+                final repo = await ref.read(settingsRepositoryProvider.future);
+                await repo.setWeekStart(v);
+                if (!mounted) return;
+                ref.invalidate(settingsRepositoryProvider);
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('Week start saved')),
+                );
+              },
             ),
           ),
         ],
@@ -158,9 +154,14 @@ class _CalendarSettingsScreenState
     );
   }
 
-  Future<int> _weekStart() async {
-    final repo = await ref.read(settingsRepositoryProvider.future);
-    return repo.weekStart;
+  Future<void> _loadWeekStart() async {
+    try {
+      final repo = await ref.read(settingsRepositoryProvider.future);
+      if (!mounted) return;
+      setState(() => _weekStartDay = repo.weekStart);
+    } catch (_) {
+      // The default is still usable when preferences cannot be read.
+    }
   }
 
   Future<void> _importDeviceCalendars() async {

@@ -109,6 +109,11 @@ final microsoftAccountsProvider =
       MicrosoftAccountsNotifier.new,
     );
 
+final microsoftReconnectAccountsProvider =
+    NotifierProvider<MicrosoftReconnectAccountsNotifier, List<String>>(
+      MicrosoftReconnectAccountsNotifier.new,
+    );
+
 class MicrosoftAccountNotifier extends Notifier<String?> {
   @override
   String? build() {
@@ -120,18 +125,21 @@ class MicrosoftAccountNotifier extends Notifier<String?> {
     try {
       state = await ref.read(microsoftAuthProvider).restore();
       ref.read(microsoftAccountsProvider.notifier).refresh();
+      ref.read(microsoftReconnectAccountsProvider.notifier).refresh();
     } catch (_) {}
   }
 
   Future<void> signIn() async {
     state = await ref.read(microsoftAuthProvider).signIn();
     ref.read(microsoftAccountsProvider.notifier).refresh();
+    ref.read(microsoftReconnectAccountsProvider.notifier).refresh();
   }
 
   Future<void> signOut([String? account]) async {
     await ref.read(microsoftAuthProvider).signOut(account);
     state = ref.read(microsoftAuthProvider).activeEmail;
     ref.read(microsoftAccountsProvider.notifier).refresh();
+    ref.read(microsoftReconnectAccountsProvider.notifier).refresh();
   }
 
   Future<void> setActive(String email) async {
@@ -145,5 +153,13 @@ class MicrosoftAccountsNotifier extends Notifier<List<String>> {
   List<String> build() => const [];
   void refresh() {
     state = ref.read(microsoftAuthProvider).accounts;
+  }
+}
+
+class MicrosoftReconnectAccountsNotifier extends Notifier<List<String>> {
+  @override
+  List<String> build() => const [];
+  void refresh() {
+    state = ref.read(microsoftAuthProvider).accountsNeedingReconnect;
   }
 }

@@ -109,6 +109,7 @@ final todayTasksProvider = Provider<AsyncValue<TodayTaskBuckets>>((ref) {
 final todayOccurrencesProvider = Provider<AsyncValue<List<OccurrenceCacheData>>>(
   (ref) {
     final range = ref.watch(todayRangeProvider);
+    final today = ref.watch(todayKeyProvider);
     ref.listen<bool>(occurrenceDirtyProvider, (previous, dirty) {
       // External writes may delete rows the coordinator still counts as built.
       if (dirty) ref.invalidate(calendarCacheCoordinatorProvider);
@@ -123,6 +124,14 @@ final todayOccurrencesProvider = Provider<AsyncValue<List<OccurrenceCacheData>>>
         .whenData(
           (rows) => rows
               .where((row) => row.sourceType != 'task')
+              // All-day rows start at UTC midnight, which can fall inside
+              // yesterday or tomorrow in local time. The cache dayKey is the
+              // date-only value, so it is the only safe boundary for Today.
+              .where(
+                (row) =>
+                    !isAllDayOccurrence(row.startUtc, row.endUtc) ||
+                    row.dayKey == today,
+              )
               .toList(growable: false),
         );
   },

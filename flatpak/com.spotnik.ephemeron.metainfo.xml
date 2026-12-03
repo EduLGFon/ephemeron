@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.spotnik.ephemeron</id>
+  <name>Ephemeron</name>
+  <summary>Offline-first calendar, tasks, habits and focus</summary>
+  <developer id="com.spotnik">
+    <name>Ephemeron</name>
+  </developer>
+  <description>
+    <p>Ephemeron is an offline-first productivity app: calendar, tasks,
+    habits, countdowns, focus sessions, notes and lists, with optional
+    Google and Microsoft sync. In the Flatpak build, tokens are stored
+    in the libsecret Secret Portal encrypted file backend, not the host
+    keyring.</p>
+  </description>
+  <launchable type="desktop-id">com.spotnik.ephemeron.desktop</launchable>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-only</project_license>
+  <url type="homepage">https://github.com/EduLGFon/ephemeron</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-02"/>
+  </releases>
+</component>

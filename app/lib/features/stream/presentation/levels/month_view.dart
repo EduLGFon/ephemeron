@@ -42,7 +42,7 @@ class MonthView extends StatefulWidget {
     this.cellHeight,
     this.visibleStartDay,
     this.visibleEndDay,
-    this.firstDayOfWeek = DateTime.monday,
+    this.firstDayOfWeek = DateTime.sunday,
     this.onDateTap,
     this.onHabitTap,
     this.onCulledCount,

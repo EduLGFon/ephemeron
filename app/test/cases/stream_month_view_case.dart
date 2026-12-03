@@ -88,6 +88,9 @@ void main() {
             child: MonthView(
               month: DateTime(2026, 1, 1),
               cellSize: 40,
+              // Tap coordinates assume this layout; week-start
+              // coverage lives in the dedicated firstDayOfWeek tests.
+              firstDayOfWeek: DateTime.monday,
               daySemanticsLabel: (day, count) => 'Day $day: $count',
               streakSemanticsLabel: (s, firstDay, lastDay) =>
                   '${s.habitId}: ${s.streakLabel}',
@@ -221,6 +224,9 @@ void main() {
             child: MonthView(
               month: DateTime(2026, 1, 1),
               cellSize: 40,
+              // Tap coordinates assume this layout; week-start
+              // coverage lives in the dedicated firstDayOfWeek tests.
+              firstDayOfWeek: DateTime.monday,
               daySemanticsLabel: (day, count) => 'Day $day: $count',
               streakSemanticsLabel: (s, firstDay, lastDay) =>
                   '${s.habitId}: ${s.streakLabel} $firstDay-$lastDay',
@@ -264,6 +270,9 @@ void main() {
             child: MonthView(
               month: DateTime(2026, 1, 1),
               cellSize: 40,
+              // Tap coordinates assume this layout; week-start
+              // coverage lives in the dedicated firstDayOfWeek tests.
+              firstDayOfWeek: DateTime.monday,
               daySemanticsLabel: (day, count) => 'Day $day: $count',
               streakSemanticsLabel: (s, firstDay, lastDay) =>
                   '${s.habitId}: ${s.streakLabel}',
@@ -292,6 +301,9 @@ void main() {
             child: MonthView(
               month: DateTime(2026, 1, 1),
               cellSize: 40,
+              // Tap coordinates assume this layout; week-start
+              // coverage lives in the dedicated firstDayOfWeek tests.
+              firstDayOfWeek: DateTime.monday,
               daySemanticsLabel: (day, count) => 'Day $day: $count',
               streakSemanticsLabel: (s, firstDay, lastDay) =>
                   '${s.habitId}: ${s.streakLabel}',
@@ -325,6 +337,9 @@ void main() {
             child: MonthView(
               month: DateTime(2026, 1, 1),
               cellSize: 40,
+              // Tap coordinates assume this layout; week-start
+              // coverage lives in the dedicated firstDayOfWeek tests.
+              firstDayOfWeek: DateTime.monday,
               daySemanticsLabel: (day, count) => 'Day $day: $count',
               streakSemanticsLabel: (s, firstDay, lastDay) =>
                   '${s.habitId}: ${s.streakLabel}',
@@ -357,6 +372,9 @@ void main() {
             child: MonthView(
               month: DateTime(2026, 1, 1),
               cellSize: 40,
+              // Tap coordinates assume this layout; week-start
+              // coverage lives in the dedicated firstDayOfWeek tests.
+              firstDayOfWeek: DateTime.monday,
               daySemanticsLabel: (day, count) => 'Day $day: $count',
               streakSemanticsLabel: (s, firstDay, lastDay) =>
                   '${s.habitId}: ${s.streakLabel}',

@@ -13,6 +13,8 @@ import '../../../../core/ui/app_feedback.dart';
 import '../../../../core/ui/app_sheet.dart';
 import '../../habits/application/habits_providers.dart' show habitByIdProvider;
 import '../../habits/presentation/habit_editor_sheet.dart' show showHabitEditor;
+import '../../settings/application/settings_providers.dart';
+import '../../settings/data/settings_repository.dart';
 import '../../sync/application/sync_providers.dart' show syncAllProvider;
 import '../application/stream_command_actions.dart';
 import '../application/stream_day_cache_scope.dart';
@@ -204,6 +206,7 @@ class _StreamScreenState extends ConsumerState<StreamScreen> {
     required StreamRouteParams params,
     required DateTime now,
     required AppLocalizations l,
+    required int weekStart,
   }) {
     if (level == StreamLevel.day) {
       return StreamDayCacheScope(
@@ -236,7 +239,7 @@ class _StreamScreenState extends ConsumerState<StreamScreen> {
     return StreamLevelHost(
       level: level,
       date: params.date,
-      firstDayOfWeek: DateTime.monday,
+      firstDayOfWeek: weekStart,
       dayHeaderBuilder: (_, day) => _weekdayShort(l, day.weekday),
       daySemanticsLabel: (_, day) => l.streamWeekDaySemantics(
         _weekdayShort(l, day.weekday),
@@ -302,11 +305,12 @@ class _StreamScreenState extends ConsumerState<StreamScreen> {
     required StreamLevel level,
     required StreamRouteParams params,
     required AppLocalizations l,
+    required int weekStart,
   }) {
     return StreamLevelAgenda(
       level: level,
       date: params.date,
-      firstDayOfWeek: DateTime.monday,
+      firstDayOfWeek: weekStart,
       emptyLabel: l.streamLevelEmpty,
       loadingLabel: l.streamLevelLoading,
       errorLabel: l.streamLevelError,
@@ -351,6 +355,7 @@ class _StreamScreenState extends ConsumerState<StreamScreen> {
     required StreamRouteParams params,
     required DateTime now,
     required AppLocalizations l,
+    required int weekStart,
   }) {
     return ValueListenableBuilder<bool>(
       valueListenable: _agendaOpen,
@@ -364,8 +369,19 @@ class _StreamScreenState extends ConsumerState<StreamScreen> {
           _agendaToggle(l, agendaOpen),
           Expanded(
             child: agendaOpen
-                ? _agendaFor(level: level, params: params, l: l)
-                : _bodyFor(level: level, params: params, now: now, l: l),
+                ? _agendaFor(
+                    level: level,
+                    params: params,
+                    l: l,
+                    weekStart: weekStart,
+                  )
+                : _bodyFor(
+                    level: level,
+                    params: params,
+                    now: now,
+                    l: l,
+                    weekStart: weekStart,
+                  ),
           ),
         ],
       ),
@@ -485,6 +501,14 @@ class _StreamScreenState extends ConsumerState<StreamScreen> {
     final syncLabel =
         widget.syncLabel ??
         (widget.syncStatus == null ? _syncLabel(l, syncStatus) : null);
+    // The week starts on the persisted first weekday (Sunday by default);
+    // watching the repository rebuilds Stream when the setting changes.
+    final weekStart = ref
+        .watch(settingsRepositoryProvider)
+        .maybeWhen(
+          data: (repo) => repo.weekStart,
+          orElse: () => SettingsRepository.defaultWeekStart,
+        );
     final header = Semantics(
       container: true,
       explicitChildNodes: true,
@@ -506,7 +530,13 @@ class _StreamScreenState extends ConsumerState<StreamScreen> {
     // Focus control mounts at screen level inside the chrome row under the
     // header (see _agendaToggle): entry button when idle, elapsed pill while
     // a session runs, never floating over interactive canvas chrome.
-    final body = _levelBody(level: level, params: params, now: now, l: l);
+    final body = _levelBody(
+      level: level,
+      params: params,
+      now: now,
+      l: l,
+      weekStart: weekStart,
+    );
     final dock = StreamDockHost(now: now, locale: _captureLocale(context));
 
     return Theme(

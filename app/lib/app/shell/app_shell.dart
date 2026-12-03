@@ -41,6 +41,8 @@ import '../../data/services/home_widget_data_binder.dart';
 import '../../data/services/week_widget_options.dart';
 import '../../data/services/week_calendar_data.dart';
 import 'adaptive_shell.dart';
+import 'ephemeron_brand_mark.dart';
+import '../../core/design/layout.dart';
 import 'destinations.dart';
 import '../../features/tasks/application/tasks_providers.dart';
 import '../../features/habits/application/habits_providers.dart';
@@ -273,15 +275,25 @@ class _AppShellState extends ConsumerState<AppShell>
               Expanded(
                 child: SearchActionScope(
                   onSearch: _openSearch,
-                  child: AdaptiveShell(
-                    currentIndex: widget.navigationShell.currentIndex,
-                    content: widget.navigationShell,
-                    primary: primary,
-                    secondary: secondary,
-                    onDestinationSelected: _onDestinationSelected,
-                    onMore: () => _showMore(context, secondary),
-                    onSettings: _openSettings,
-                    onSearch: _openSearch,
+                  child: EphemeronBrandScope(
+                    mark: const EphemeronBrandMark(size: 32),
+                    child: AdaptiveShell(
+                      currentIndex: widget.navigationShell.currentIndex,
+                      content: widget.navigationShell,
+                      primary: primary,
+                      secondary: secondary,
+                      onDestinationSelected: _onDestinationSelected,
+                      onMore: () => _showMore(
+                        context,
+                        _moreHiddenIds(primary, secondary),
+                        null,
+                        true,
+                      ),
+                      onMoreHidden: (hidden, showSettings) =>
+                          _showMore(context, hidden, null, showSettings),
+                      onSettings: _openSettings,
+                      onSearch: _openSearch,
+                    ),
                   ),
                 ),
               ),

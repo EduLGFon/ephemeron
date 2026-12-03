@@ -78,7 +78,8 @@ class TodayStrings {
   }
 
   String _minutes(int value) {
-    if (value <= 1) return '1 min';
+    if (value <= 0) return '0 min';
+    if (value == 1) return '1 min';
     if (value < 60) return '$value min';
     final hours = value ~/ 60;
     final minutes = value % 60;

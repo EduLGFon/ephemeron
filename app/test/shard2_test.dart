@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_day_controller_case.dart' as stream_day_controller;
 import 'cases/stream_day_gestures_case.dart' as stream_day_gestures;
 import 'cases/stream_drag_overlay_case.dart' as stream_drag_overlay;
 import 'cases/stream_focus_band_case.dart' as stream_focus_band;
@@ -86,6 +87,7 @@ const _allCases = <String>{
   'design_foundation_case.dart',
   'device_calendar_import_case.dart',
   'dirty_guard_case.dart',
+  'ephemeron_brand_case.dart',
   'event_editor_time_case.dart',
   'event_rsvp_case.dart',
   'event_scope_case.dart',
@@ -297,6 +299,7 @@ void main() {
     );
   });
 
+  group('stream_day_controller', stream_day_controller.main);
   group('stream_day_gestures', stream_day_gestures.main);
   group('stream_drag_overlay', stream_drag_overlay.main);
   group('stream_focus_band', stream_focus_band.main);

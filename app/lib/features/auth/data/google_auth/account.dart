@@ -43,6 +43,25 @@ mixin _GoogleAuthAccount on _GoogleAuthBase {
         } catch (_) {
           // One account's plugin/storage failure must not block the others.
         }
+        // Desktop has no platform token cache: without a usable token and
+        // without a stored refresh token, no background retry can ever
+        // succeed until the user signs in again. Mark the account so the
+        // UI asks for reconnection instead of listing it as connected
+        // while every sync silently reports offline. A stored refresh
+        // token means a later retry may still succeed, so that case stays
+        // untouched (transient). Mobile keeps its plugin silent path, so
+        // this only applies where tokens cannot outlive the process.
+        if (_accessTokens[account] == null &&
+            (defaultTargetPlatform == TargetPlatform.linux ||
+                defaultTargetPlatform == TargetPlatform.windows)) {
+          try {
+            if (await _storage.googleRefreshTokenFor(account) == null) {
+              _markNeedsReconnect(account);
+            }
+          } catch (_) {
+            // Storage failure is ambiguous; leave the banner state alone.
+          }
+        }
       }
     } catch (e) {
       // Log only the type: plugin error text may contain account identifiers.

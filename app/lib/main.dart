@@ -12,6 +12,7 @@ import 'core/design/theme.dart';
 import 'core/platform/system_accent.dart';
 import 'core/platform/system_launcher.dart';
 import 'core/power/power_saving_providers.dart';
+import 'core/config/safe_storage.dart';
 import 'core/security/app_lock.dart';
 import 'core/security/app_lock_screen.dart';
 import 'core/theme/theme_tokens.dart';
@@ -25,6 +26,10 @@ import 'features/settings/data/backup_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Pick the Linux secret backend (keyring, portal-backed keyring, or
+  // memory-only fallback) before any auth restore touches the store.
+  // Never throws; the memory fallback keeps startup safe on any host.
+  await SafeSecureStorage.resolveBackend();
   // Do not block the first frame on a platform-channel round trip.
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   final container = ProviderContainer();

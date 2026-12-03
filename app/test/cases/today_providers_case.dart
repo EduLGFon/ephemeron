@@ -1,4 +1,6 @@
+import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/features/calendar/application/calendar_cache_coordinator.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/features/today/application/today_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +33,24 @@ Task _task({
     createdAt: 0,
     updatedAt: 0,
     dirty: false,
+  );
+}
+
+OccurrenceCacheData _occurrence({
+  required String id,
+  required String dayKey,
+  required int startUtc,
+  required int endUtc,
+  String sourceType = 'event',
+}) {
+  return OccurrenceCacheData(
+    id: id,
+    eventId: id,
+    title: id,
+    startUtc: startUtc,
+    endUtc: endUtc,
+    dayKey: dayKey,
+    sourceType: sourceType,
   );
 }
 
@@ -125,5 +145,84 @@ void main() {
     final buckets = container.read(todayTasksProvider).requireValue;
     expect(buckets.today.single.id, 'today');
     expect(buckets.overdue.single.id, 'overdue');
+  });
+
+  test('23h59m materialized span is an all-day occurrence', () {
+    final start = DateTime.utc(2026, 11, 18).millisecondsSinceEpoch;
+    expect(isAllDayOccurrence(start, start + msPerDay - 1), isTrue);
+    expect(
+      isAllDayOccurrence(
+        start,
+        start + const Duration(hours: 23).inMilliseconds,
+      ),
+      isTrue,
+    );
+    expect(
+      isAllDayOccurrence(
+        start,
+        start + const Duration(hours: 22, minutes: 59).inMilliseconds,
+      ),
+      isFalse,
+    );
+    expect(
+      isAllDayOccurrence(
+        start,
+        start + const Duration(minutes: 30).inMilliseconds,
+      ),
+      isFalse,
+    );
+  });
+
+  test('all-day rows from another local day are excluded from Today', () async {
+    final now = DateTime(2026, 11, 18, 9, 30);
+    final todayStartUtc = DateTime.utc(2026, 11, 18).millisecondsSinceEpoch;
+    final tomorrowStartUtc = DateTime.utc(2026, 11, 19).millisecondsSinceEpoch;
+    final rows = <OccurrenceCacheData>[
+      _occurrence(
+        id: 'all-today',
+        dayKey: _today,
+        startUtc: todayStartUtc,
+        endUtc: todayStartUtc + msPerDay - 1,
+      ),
+      // At UTC-3 this row starts at 21:00 on the local day before its
+      // date-only key, so a UTC epoch range cannot be used as its boundary.
+      _occurrence(
+        id: 'all-tomorrow',
+        dayKey: _tomorrow,
+        startUtc: tomorrowStartUtc,
+        endUtc: tomorrowStartUtc + msPerDay - 1,
+      ),
+      _occurrence(
+        id: 'timed-tomorrow',
+        dayKey: _tomorrow,
+        startUtc: tomorrowStartUtc + msPerHour,
+        endUtc: tomorrowStartUtc + 2 * msPerHour,
+      ),
+      _occurrence(
+        id: 'task-today',
+        dayKey: _today,
+        startUtc: todayStartUtc + msPerHour,
+        endUtc: todayStartUtc + 2 * msPerHour,
+        sourceType: 'task',
+      ),
+    ];
+    final container = ProviderContainer(
+      overrides: [
+        deviceNowProvider.overrideWithValue(() => now),
+        calendarRangeOccurrencesProvider.overrideWith(
+          (ref, range) => Stream<List<OccurrenceCacheData>>.value(rows),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(todayOccurrencesProvider, (_, _) {});
+    addTearDown(sub.close);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    final result = container.read(todayOccurrencesProvider).requireValue;
+    expect(result.map((row) => row.id).toList(), <String>[
+      'all-today',
+      'timed-tomorrow',
+    ]);
   });
 }

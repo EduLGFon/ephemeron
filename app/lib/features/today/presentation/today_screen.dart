@@ -15,6 +15,7 @@ import '../../../core/design/layout.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/ui/app_motion.dart';
 import '../../../core/time/device_date_format.dart';
+import '../../../core/time/time.dart';
 import '../../../core/ui/app_feedback.dart';
 import '../../../core/ui/app_sheet.dart';
 import '../../../core/ui/app_skeleton.dart';
@@ -146,10 +147,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           occurrences: allOccurrences.value ?? const <OccurrenceCacheData>[],
           tasks: openTasks.value ?? const <Task>[],
         ),
-        onSettings: () => _open('/settings'),
-        onSearch: () => _open('/search'),
-        onOpenDestination: (branch) =>
-            _open(AppDestination.pathForBranch(branch)),
       ),
       child: hasError
           ? AppErrorState(
@@ -356,9 +353,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   ) {
     final nowMs = now.millisecondsSinceEpoch;
     for (final event in events) {
-      if (event.endUtc - event.startUtc >= Duration.millisecondsPerDay) {
-        continue;
-      }
+      if (isAllDayOccurrence(event.startUtc, event.endUtc)) continue;
       if (event.startUtc <= nowMs && event.endUtc > nowMs) return event;
     }
     return null;
@@ -371,9 +366,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final nowMs = now.millisecondsSinceEpoch;
     OccurrenceCacheData? best;
     for (final event in events) {
-      if (event.endUtc - event.startUtc >= Duration.millisecondsPerDay) {
-        continue;
-      }
+      if (isAllDayOccurrence(event.startUtc, event.endUtc)) continue;
       if (event.startUtc <= nowMs) continue;
       if (best == null || event.startUtc < best.startUtc) best = event;
     }

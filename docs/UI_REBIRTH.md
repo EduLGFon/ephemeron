@@ -83,8 +83,7 @@ Destinations and paths (`app/lib/app/shell/destinations.dart`):
 - Expanded `>=840dp`: labelled 240dp sidebar with a brand/date block, primary
   and secondary destinations, Settings at the footer, and content capped at
   1100dp and centered.
-- The More sheet contains search, create actions, secondary destinations,
-  Stream only when enabled, Settings and primary-destination reorder. Shortcuts
+- The More sheet contains search, create actions, primary-destination reorder, and only the destinations hidden from the active nav; Settings appears when the active nav does not already expose it. Stream appears only when enabled. Shortcuts
   are N, `/` and Ctrl/Cmd+K, Esc, digits 1-5, T, and calendar arrows while not
   editing text.
 - Legacy `/tab0..7` routes map to the new paths, `/widget*` opens Calendar, `/`
@@ -174,6 +173,13 @@ data is hard-deleted.
   owner checks.
 - Reduce motion is honoured (MediaQuery and the persisted setting), and dates,
   times and numbers use `intl`/`DeviceDateFormat` with the 12/24h preference.
+
+## 2026-12-03 refinements
+
+- Priority: task rows use a 1.5 px rounded priority-colour border (stored 4/Max #B71C1C dark red, 3/High #8D6E00 dark yellow, 2/Medium #006064 dark cyan, 1/Low and 0/Unclassified grey #757575). Flag icons, names and the selector colour dot are gone from task surfaces; selectors are text-only. Overdue, not completed task titles use `colorScheme.error`. `AppPriorityFlag` remains only as a compatibility component.
+- Today: Plan day ignores all-day calendar events for the 09:00-18:00 working window and clamps the effective window to the current time, so it never suggests past slots; zero minutes render as `0 min`. All-day occurrences use a shared >=23h predicate; tomorrow's all-day rows are excluded from Today by materialized `dayKey == todayKey`; all-day events are never the Now/Next hero. The Today header no longer duplicates Settings/More; it keeps Plan day and the sync indicator.
+- Adaptive shell: the medium rail shows as many destinations as fit in the available height and hides More when all destinations fit with Settings; otherwise More appears. The More sheet lists only destinations hidden from the active nav and does not duplicate Settings where the rail/sidebar already shows it. The expanded sidebar keeps all destinations.
+- Brand mark: the expanded sidebar and compact/medium screen titles show the Ephemeron mark (not on pushed screens with a back leading). Tapping it forces a full `syncAllProvider` sync; a local busy guard plus the combined sync status ignores a second tap until the current sync completes. A flat `CustomPainter` black-hole accretion flow animates only while syncing, is static at idle, uses no blur/ShaderMask/BackdropFilter, honours reduced motion, and keeps a 48 dp target.
 
 ## Verification
 

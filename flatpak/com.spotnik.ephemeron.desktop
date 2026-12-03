@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Ephemeron
+Comment=Offline-first calendar, tasks, habits and focus
+Exec=ephemeron
+Icon=com.spotnik.ephemeron
+Terminal=false
+Type=Application
+Categories=Office;Calendar;ProjectManagement;
+StartupWMClass=ephemeron

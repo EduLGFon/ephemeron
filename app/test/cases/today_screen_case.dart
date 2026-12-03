@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:ephemeron/core/db/db_provider.dart';
+import 'package:ephemeron/core/design/components/rows.dart';
 import 'package:ephemeron/core/design/layout.dart';
 import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
@@ -54,6 +55,21 @@ OccurrenceCacheData _event(_Fixture fixture) {
     title: 'Standup',
     startUtc: start.toUtc().millisecondsSinceEpoch,
     endUtc: end.toUtc().millisecondsSinceEpoch,
+    dayKey: fixture.todayKey,
+    sourceType: 'event',
+  );
+}
+
+OccurrenceCacheData _allDayEvent(_Fixture fixture) {
+  // Date-only events are cached from UTC midnight to one ms before the next
+  // midnight, so the span is 23h59m59.999s rather than a full 24h.
+  final start = fixture.now.toUtc().millisecondsSinceEpoch - msPerHour;
+  return OccurrenceCacheData(
+    id: 'occ-all-day',
+    eventId: 'event-all-day',
+    title: 'Conference',
+    startUtc: start,
+    endUtc: start + msPerDay - 1,
     dayKey: fixture.todayKey,
     sourceType: 'event',
   );
@@ -596,13 +612,7 @@ void main() {
         ],
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: TodayHeader(
-            now: now,
-            syncState: AppSyncState.synced,
-            onSettings: () {},
-            onSearch: () {},
-            onOpenDestination: (_) {},
-          ),
+          body: TodayHeader(now: now, syncState: AppSyncState.synced),
         ),
       );
     }
@@ -632,9 +642,6 @@ void main() {
           body: TodayHeader(
             now: now,
             syncState: AppSyncState.synced,
-            onSettings: () {},
-            onSearch: () {},
-            onOpenDestination: (_) {},
             plannedTaskMinutes: planned,
             freeMinutes: free,
           ),
@@ -681,13 +688,7 @@ void main() {
             ],
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: TodayHeader(
-                now: now,
-                syncState: state,
-                onSettings: () {},
-                onSearch: () {},
-                onOpenDestination: (_) {},
-              ),
+              body: TodayHeader(now: now, syncState: state),
             ),
           ),
         );
@@ -775,5 +776,64 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await settle(tester);
+  });
+
+  testWidgets('all-day occurrence is dated, never a Now or Next hero', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(400, 800));
+    final fixture = _fixture(db);
+    final allDay = _allDayEvent(fixture);
+
+    await tester.pumpWidget(
+      _app(fixture: fixture, occurrences: <OccurrenceCacheData>[allDay]),
+    );
+    await _settle(tester);
+
+    // The 23h59m cached span must still be treated as an all-day row.
+    final row = tester.widget<AppEventRow>(
+      find.byKey(ValueKey<String>('today-event-${allDay.id}')),
+    );
+    expect(row.timeLabel, 'All day');
+    expect(find.text('All day'), findsOneWidget);
+    // A date-level event has no clock slot in the Now/Next hero.
+    expect(find.text('NOW'), findsNothing);
+    expect(find.text('NEXT'), findsNothing);
+    expect(find.byKey(const ValueKey<String>('hero-clear')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+  });
+
+  testWidgets('header keeps Plan day and sync but no Settings or More', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: TodayHeader(
+            now: DateTime(2026, 1, 1, 9, 30),
+            syncState: AppSyncState.synced,
+            onPlanDay: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.byKey(const ValueKey<String>('today-plan-day')),
+      findsOneWidget,
+    );
+    expect(find.byType(AppSyncIndicator), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('today-settings')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('today-more')), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

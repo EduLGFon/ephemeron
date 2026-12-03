@@ -37,4 +37,23 @@ void main() {
     expect(repo.taskSort, 'name');
     expect(repo.taskListSort, 'created');
   });
+
+  test(
+    'weekStart defaults to Sunday and explicit Monday persists/round-trips',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repo = SettingsRepository(prefs);
+
+      // Default is Sunday.
+      expect(repo.weekStart, DateTime.sunday);
+
+      // Explicit Monday persists.
+      await repo.setWeekStart(DateTime.monday);
+      expect(repo.weekStart, DateTime.monday);
+
+      // Round-trip: prefs retain the explicit Monday value.
+      expect(prefs.getInt('calendar.weekStart'), DateTime.monday);
+    },
+  );
 }

@@ -1,9 +1,12 @@
 // SafeSecureStorage suite: token-store abstraction, Linux session-only
 // memory mode, delegation to flutter_secure_storage, unchanged key format.
+import 'dart:async';
+
 import 'package:ephemeron/core/config/safe_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Fake FlutterSecureStorage recording every call; never touches a platform.
 class FakeFlutterSecureStorage extends FlutterSecureStorage {
@@ -66,8 +69,13 @@ class FakeFlutterSecureStorage extends FlutterSecureStorage {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
   tearDown(() {
     debugDefaultTargetPlatformOverride = null;
+    SafeSecureStorage.debugResetBackend();
   });
 
   group('Linux desktop memory-only mode', () {
@@ -138,19 +146,33 @@ void main() {
       expect(s.isPersistent, isFalse);
     });
 
-    test('memory mode does not read pre-seeded underlying values', () async {
+    test('memory mode reads account-list keys from SharedPreferences but not '
+        'underlying secure-storage values', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'google.accounts': 'seeded@example.com',
+        'microsoft.accounts': 'ms@example.com',
+        'microsoft.activeAccount': 'ms@example.com',
+      });
       final fake = FakeFlutterSecureStorage()
-        ..values['google.accounts'] = 'seeded@example.com'
-        ..values['backend.accessToken'] = 'seeded';
+        ..values['google.accounts'] = 'stale@example.com'
+        ..values['backend.accessToken'] = 'seeded'
+        ..values['google.seeded@example.com.accessToken'] = 'seeded-token';
       final s = SafeSecureStorage(storage: fake);
 
-      expect(await s.googleAccounts(), isEmpty);
+      // Account-list keys are mirrored to SharedPreferences and survive.
+      expect(await s.googleAccounts(), ['seeded@example.com']);
+      expect(await s.microsoftAccounts(), ['ms@example.com']);
+      expect(await s.microsoftActiveAccount(), 'ms@example.com');
+
+      // Secrets and non-account identifiers are never read from disk.
       expect(await s.backendAccessToken, isNull);
+      expect(await s.googleAccessTokenFor('seeded@example.com'), isNull);
       expect(fake.totalCalls, 0);
     });
 
-    test('no plaintext persistence: a fresh instance starts empty', () async {
+    test('no plaintext token persistence: a fresh instance restores account '
+        'lists but not tokens, expiry, or user ids', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       final fake = FakeFlutterSecureStorage();
       final first = SafeSecureStorage(storage: fake);
@@ -158,13 +180,84 @@ void main() {
       await first.saveGoogleTokensFor(
         account: 'a@example.com',
         accessToken: 'AT',
+        refreshToken: 'RT',
         expiryMs: 1,
+      );
+      await first.saveGoogleUserIdFor(account: 'a@example.com', userId: 'u1');
+      await first.saveMicrosoftAccounts(['a@example.com']);
+      await first.saveMicrosoftActiveAccount('a@example.com');
+      await first.saveMicrosoftTokensFor(
+        account: 'a@example.com',
+        accessToken: 'mA',
+        refreshToken: 'mR',
+        expiryMs: 2,
       );
 
       final second = SafeSecureStorage(storage: fake);
-      expect(await second.googleAccounts(), isEmpty);
+      // Account identifiers survive restart via SharedPreferences.
+      expect(await second.googleAccounts(), ['a@example.com']);
+      expect(await second.microsoftAccounts(), ['a@example.com']);
+      expect(await second.microsoftActiveAccount(), 'a@example.com');
+
+      // Secrets and user ids never survive restart.
       expect(await second.googleAccessTokenFor('a@example.com'), isNull);
+      expect(await second.googleRefreshTokenFor('a@example.com'), isNull);
+      expect(await second.googleExpiryMsFor('a@example.com'), isNull);
+      expect(await second.googleUserIdFor('a@example.com'), isNull);
+      expect(await second.microsoftAccessTokenFor('a@example.com'), isNull);
+      expect(await second.microsoftRefreshTokenFor('a@example.com'), isNull);
+      expect(await second.microsoftExpiryMsFor('a@example.com'), isNull);
       expect(fake.totalCalls, 0);
+    });
+
+    test('account list survives a fresh instance when SharedPreferences holds '
+        'account keys (Linux memory-only)', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'google.accounts': 'a@example.com,b@example.com',
+        'microsoft.accounts': 'ms@example.com',
+        'microsoft.activeAccount': 'ms@example.com',
+      });
+      final fake = FakeFlutterSecureStorage();
+      final s = SafeSecureStorage(storage: fake);
+
+      expect(s.isPersistent, isFalse);
+      expect(await s.googleAccounts(), ['a@example.com', 'b@example.com']);
+      expect(await s.microsoftAccounts(), ['ms@example.com']);
+      expect(await s.microsoftActiveAccount(), 'ms@example.com');
+      expect(fake.totalCalls, 0);
+      expect(fake.values, isEmpty);
+    });
+
+    test('tokens, expiry, and user ids do not survive a fresh instance in '
+        'Linux memory-only mode', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      final fake = FakeFlutterSecureStorage();
+      final first = SafeSecureStorage(storage: fake);
+      await first.saveGoogleAccounts(['a@example.com']);
+      await first.saveGoogleTokensFor(
+        account: 'a@example.com',
+        accessToken: 'AT',
+        refreshToken: 'RT',
+        expiryMs: 123,
+      );
+      await first.saveGoogleUserIdFor(account: 'a@example.com', userId: 'u1');
+
+      // Simulate restart: new SafeSecureStorage instance, same process
+      // SharedPreferences mock retains values written by account-list mirror.
+      final second = SafeSecureStorage(storage: fake);
+      expect(await second.googleAccounts(), ['a@example.com']);
+      expect(await second.googleAccessTokenFor('a@example.com'), isNull);
+      expect(await second.googleRefreshTokenFor('a@example.com'), isNull);
+      expect(await second.googleExpiryMsFor('a@example.com'), isNull);
+      expect(await second.googleUserIdFor('a@example.com'), isNull);
+      // No token material in FlutterSecureStorage or SharedPreferences.
+      expect(fake.values, isEmpty);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('google.a@example.com.accessToken'), isNull);
+      expect(prefs.getString('google.a@example.com.refreshToken'), isNull);
+      expect(prefs.getString('google.a@example.com.expiryMs'), isNull);
+      expect(prefs.getString('google.a@example.com.userId'), isNull);
     });
   });
 
@@ -191,7 +284,6 @@ void main() {
       expect(fake.writeLog, isNotEmpty);
       expect(fake.values['google.accounts'], 'a@example.com');
       expect(await s.googleAccounts(), ['a@example.com']);
-      expect(fake.readLog, contains('google.accounts'));
     });
   });
 
@@ -284,6 +376,46 @@ void main() {
 
       expect(await s.googleAccounts(), isEmpty);
       expect(fake.values, isEmpty);
+    });
+
+    test('Linux secure-storage path persists via FlutterSecureStorage and '
+        'mirrors only the account list to SharedPreferences', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      await SafeSecureStorage.resolveBackend(
+        probe: _StubProbe(LinuxSecretBackend.keyring),
+      );
+      final fake = FakeFlutterSecureStorage();
+      final s = SafeSecureStorage(storage: fake);
+
+      expect(s.isPersistent, isTrue);
+      await s.saveGoogleAccounts(['a@example.com']);
+      await s.saveGoogleTokensFor(
+        account: 'a@example.com',
+        accessToken: 'AT',
+        refreshToken: 'RT',
+        expiryMs: 1,
+      );
+      await s.saveGoogleUserIdFor(account: 'a@example.com', userId: 'u1');
+
+      // All values go through FlutterSecureStorage.
+      expect(fake.values['google.accounts'], 'a@example.com');
+      expect(fake.values['google.a@example.com.accessToken'], 'AT');
+      expect(fake.totalCalls, greaterThan(0));
+
+      // Only the account list is mirrored to SharedPreferences on Linux.
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('google.accounts'), 'a@example.com');
+      expect(prefs.getString('google.a@example.com.accessToken'), isNull);
+      expect(prefs.getString('google.a@example.com.refreshToken'), isNull);
+      expect(prefs.getString('google.a@example.com.userId'), isNull);
+
+      // Fresh instance reads from secure storage (fake), not SharedPreferences.
+      final second = SafeSecureStorage(storage: fake);
+      expect(await second.googleAccounts(), ['a@example.com']);
+      expect(await second.googleAccessTokenFor('a@example.com'), 'AT');
+      expect(await second.googleRefreshTokenFor('a@example.com'), 'RT');
+      expect(await second.googleUserIdFor('a@example.com'), 'u1');
     });
   });
 
@@ -388,4 +520,369 @@ void main() {
       expect(await s.googleRefreshTokenFor('a@example.com'), isNull);
     });
   });
+
+  group('Linux backend resolution', () {
+    test('unresolved backend stays memory-only', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      expect(SafeSecureStorage().isPersistent, isFalse);
+    });
+
+    test(
+      'keyring probe result switches new instances to persistent storage',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        await SafeSecureStorage.resolveBackend(
+          probe: _StubProbe(LinuxSecretBackend.keyring),
+        );
+        expect(SafeSecureStorage().isPersistent, isTrue);
+      },
+    );
+
+    test('memory probe result keeps memory-only storage', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      await SafeSecureStorage.resolveBackend(
+        probe: _StubProbe(LinuxSecretBackend.memory),
+      );
+      expect(SafeSecureStorage().isPersistent, isFalse);
+    });
+
+    test('probe failure falls back to memory without throwing', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      await SafeSecureStorage.resolveBackend(probe: _ThrowingProbe());
+      expect(SafeSecureStorage().isPersistent, isFalse);
+    });
+
+    test('the first resolution wins; later calls are ignored', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      await SafeSecureStorage.resolveBackend(
+        probe: _StubProbe(LinuxSecretBackend.keyring),
+      );
+      await SafeSecureStorage.resolveBackend(
+        probe: _StubProbe(LinuxSecretBackend.memory),
+      );
+      expect(SafeSecureStorage().isPersistent, isTrue);
+    });
+  });
+
+  group('Linux secret backend probe decision table', () {
+    test('native + no service => memory, round-trip not called', () async {
+      final calls = <String>[];
+      final probe = _DecisionProbe(
+        sandboxed: false,
+        service: false,
+        roundTrip: true,
+        calls: calls,
+      );
+      expect(await probe.selectBackend(), LinuxSecretBackend.memory);
+      expect(calls, ['service']);
+      expect(calls.contains('roundtrip'), isFalse);
+    });
+
+    test('native + service + round-trip true => keyring', () async {
+      final calls = <String>[];
+      final probe = _DecisionProbe(
+        sandboxed: false,
+        service: true,
+        roundTrip: true,
+        calls: calls,
+      );
+      expect(await probe.selectBackend(), LinuxSecretBackend.keyring);
+      expect(calls, ['service', 'roundtrip']);
+    });
+
+    test('native + service + round-trip false => memory', () async {
+      final probe = _DecisionProbe(
+        sandboxed: false,
+        service: true,
+        roundTrip: false,
+        calls: <String>[],
+      );
+      expect(await probe.selectBackend(), LinuxSecretBackend.memory);
+    });
+
+    test('native + round-trip throws => memory', () async {
+      final probe = _DecisionProbe(
+        sandboxed: false,
+        service: true,
+        roundTrip: false,
+        throwsOnRoundTrip: true,
+        calls: <String>[],
+      );
+      expect(await probe.selectBackend(), LinuxSecretBackend.memory);
+    });
+
+    test(
+      'sandboxed + service not called + round-trip true => keyring',
+      () async {
+        final calls = <String>[];
+        final probe = _DecisionProbe(
+          sandboxed: true,
+          service: false,
+          roundTrip: true,
+          calls: calls,
+        );
+        expect(await probe.selectBackend(), LinuxSecretBackend.keyring);
+        expect(calls, ['roundtrip']);
+        expect(calls.contains('service'), isFalse);
+      },
+    );
+
+    test('sandboxed + round-trip false => memory', () async {
+      final probe = _DecisionProbe(
+        sandboxed: true,
+        service: false,
+        roundTrip: false,
+        calls: <String>[],
+      );
+      expect(await probe.selectBackend(), LinuxSecretBackend.memory);
+    });
+  });
+
+  group('resolveBackend concurrency', () {
+    test('second caller awaits the same future', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      final completer = Completer<LinuxSecretBackend>();
+      final firstProbe = _CompleterProbe(completer);
+      final secondProbe = _StubProbe(LinuxSecretBackend.memory);
+
+      var secondCompleted = false;
+      final f1 = SafeSecureStorage.resolveBackend(probe: firstProbe);
+      final f2 = SafeSecureStorage.resolveBackend(probe: secondProbe);
+      f2.then((_) => secondCompleted = true);
+
+      await Future<void>.microtask(() {});
+      expect(secondCompleted, isFalse);
+
+      completer.complete(LinuxSecretBackend.keyring);
+      await f1;
+      await f2;
+
+      expect(SafeSecureStorage().isPersistent, isTrue);
+    });
+  });
+
+  group('resolveBackend non-Linux', () {
+    test('does not call probe and uses secure store', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final probe = _CountingProbe();
+      await SafeSecureStorage.resolveBackend(probe: probe);
+      expect(probe.calls, 0);
+
+      final fake = FakeFlutterSecureStorage();
+      expect(SafeSecureStorage(storage: fake).isPersistent, isTrue);
+    });
+  });
+
+  group('account list mirror both ways', () {
+    test('keyring-mode write readable by forceMemory instance', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final fake = FakeFlutterSecureStorage();
+      final keyring = SafeSecureStorage(storage: fake, forceMemory: false);
+      await keyring.saveGoogleAccounts(['a@example.com']);
+      await keyring.saveMicrosoftAccounts(['b@example.com']);
+      await keyring.saveMicrosoftActiveAccount('b@example.com');
+      await keyring.saveGoogleTokensFor(
+        account: 'a@example.com',
+        accessToken: 'AT',
+        refreshToken: 'RT',
+        expiryMs: 1,
+      );
+
+      final memory = SafeSecureStorage(
+        storage: FakeFlutterSecureStorage(),
+        forceMemory: true,
+      );
+      expect(await memory.googleAccounts(), ['a@example.com']);
+      expect(await memory.microsoftAccounts(), ['b@example.com']);
+      expect(await memory.microsoftActiveAccount(), 'b@example.com');
+      expect(await memory.googleAccessTokenFor('a@example.com'), isNull);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('google.accounts'), 'a@example.com');
+      expect(prefs.getString('microsoft.accounts'), 'b@example.com');
+      expect(prefs.getString('microsoft.activeAccount'), 'b@example.com');
+      expect(prefs.getString('google.a@example.com.accessToken'), isNull);
+      expect(prefs.getString('google.a@example.com.refreshToken'), isNull);
+    });
+
+    test('backfills SharedPreferences from inner store on read', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final fake = FakeFlutterSecureStorage()
+        ..values['google.accounts'] = 'inner@example.com'
+        ..values['microsoft.accounts'] = 'ms@example.com'
+        ..values['microsoft.activeAccount'] = 'ms@example.com';
+      final s = SafeSecureStorage(storage: fake, forceMemory: false);
+
+      expect(await s.googleAccounts(), ['inner@example.com']);
+      expect(await s.microsoftAccounts(), ['ms@example.com']);
+      expect(await s.microsoftActiveAccount(), 'ms@example.com');
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('google.accounts'), 'inner@example.com');
+      expect(prefs.getString('microsoft.accounts'), 'ms@example.com');
+      expect(prefs.getString('microsoft.activeAccount'), 'ms@example.com');
+
+      for (final key in <String>[
+        'google.inner@example.com.accessToken',
+        'google.inner@example.com.refreshToken',
+        'google.inner@example.com.expiryMs',
+        'google.inner@example.com.userId',
+        'microsoft.ms@example.com.accessToken',
+        'microsoft.ms@example.com.refreshToken',
+        'microsoft.ms@example.com.expiryMs',
+      ]) {
+        expect(prefs.getString(key), isNull);
+      }
+    });
+
+    test('memory-mode write readable by keyring instance', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final memory = SafeSecureStorage(forceMemory: true);
+      await memory.saveGoogleAccounts(['m@example.com']);
+      await memory.saveMicrosoftAccounts(['n@example.com']);
+      await memory.saveMicrosoftActiveAccount('n@example.com');
+
+      final fake = FakeFlutterSecureStorage();
+      final keyring = SafeSecureStorage(storage: fake, forceMemory: false);
+      expect(await keyring.googleAccounts(), ['m@example.com']);
+      expect(await keyring.microsoftAccounts(), ['n@example.com']);
+      expect(await keyring.microsoftActiveAccount(), 'n@example.com');
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('google.accounts'), 'm@example.com');
+      expect(prefs.getString('google.m@example.com.accessToken'), isNull);
+    });
+  });
+
+  group('round-trip cleanup', () {
+    test('mismatched read returns false and deletes probe key', () async {
+      final fake = _MismatchedReadStorage();
+      final probe = LinuxSecretBackendProbe(storage: fake);
+      final result = await probe.keyringRoundTrip();
+      expect(result, isFalse);
+      expect(fake.deleteLog, contains('ephemeron.backend.probe'));
+    });
+
+    test('successful write/read/delete returns true', () async {
+      final fake = FakeFlutterSecureStorage();
+      final probe = LinuxSecretBackendProbe(storage: fake);
+      final result = await probe.keyringRoundTrip();
+      expect(result, isTrue);
+      expect(fake.deleteLog, contains('ephemeron.backend.probe'));
+      expect(fake.values.containsKey('ephemeron.backend.probe'), isFalse);
+    });
+
+    test('throwing read returns false', () async {
+      final fake = _ThrowingReadStorage();
+      final probe = LinuxSecretBackendProbe(storage: fake);
+      final result = await probe.keyringRoundTrip();
+      expect(result, isFalse);
+      expect(fake.deleteLog, contains('ephemeron.backend.probe'));
+    });
+  });
+}
+
+class _StubProbe extends LinuxSecretBackendProbe {
+  _StubProbe(this._result);
+
+  final LinuxSecretBackend _result;
+
+  @override
+  Future<LinuxSecretBackend> selectBackend() async => _result;
+}
+
+class _ThrowingProbe extends LinuxSecretBackendProbe {
+  @override
+  Future<LinuxSecretBackend> selectBackend() async {
+    throw StateError('probe failed');
+  }
+}
+
+class _DecisionProbe extends LinuxSecretBackendProbe {
+  _DecisionProbe({
+    required this.sandboxed,
+    required this.service,
+    required this.roundTrip,
+    required this.calls,
+    this.throwsOnRoundTrip = false,
+  });
+
+  final bool sandboxed;
+  final bool service;
+  final bool roundTrip;
+  final bool throwsOnRoundTrip;
+  final List<String> calls;
+
+  @override
+  bool get isSandboxed => sandboxed;
+
+  @override
+  Future<bool> secretServiceAvailable({
+    Duration timeout = const Duration(seconds: 2),
+  }) async {
+    calls.add('service');
+    return service;
+  }
+
+  @override
+  Future<bool> keyringRoundTrip({
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    calls.add('roundtrip');
+    if (throwsOnRoundTrip) throw StateError('boom');
+    return roundTrip;
+  }
+}
+
+class _CompleterProbe extends LinuxSecretBackendProbe {
+  _CompleterProbe(this.completer);
+
+  final Completer<LinuxSecretBackend> completer;
+
+  @override
+  Future<LinuxSecretBackend> selectBackend() => completer.future;
+}
+
+class _CountingProbe extends LinuxSecretBackendProbe {
+  int calls = 0;
+
+  @override
+  Future<LinuxSecretBackend> selectBackend() async {
+    calls++;
+    return LinuxSecretBackend.memory;
+  }
+}
+
+class _MismatchedReadStorage extends FakeFlutterSecureStorage {
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    readLog.add(key);
+    return '0';
+  }
+}
+
+class _ThrowingReadStorage extends FakeFlutterSecureStorage {
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    throw StateError('read boom');
+  }
 }

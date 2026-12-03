@@ -1,3 +1,5 @@
+import 'package:ephemeron/app/shell/adaptive_shell.dart';
+import 'package:ephemeron/core/design/layout.dart';
 import 'package:ephemeron/app/shell/more_sheet.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -144,5 +146,40 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final repo = SettingsRepository(await SharedPreferences.getInstance());
     expect(repo.navOrderV2, <int>[0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  test('legacy more hidden ids keep secondary/primary order', () {
+    final compact = legacyMoreHiddenIds(
+      secondary: const <int>[5, 6, 7],
+      primary: const <int>[0, 1, 2, 3, 4],
+      layout: AppLayout.compact,
+      availableHeight: 1000,
+    );
+    expect(compact, <int>[5, 6, 7]);
+
+    final expanded = legacyMoreHiddenIds(
+      secondary: const <int>[5, 6, 7],
+      primary: const <int>[0, 1, 2, 3, 4],
+      layout: AppLayout.expanded,
+      availableHeight: 1000,
+    );
+    expect(expanded, isEmpty);
+
+    final mediumTall = legacyMoreHiddenIds(
+      secondary: const <int>[5, 6, 7],
+      primary: const <int>[0, 1, 2, 3, 4],
+      layout: AppLayout.medium,
+      availableHeight: 1000,
+    );
+    expect(mediumTall, isEmpty);
+
+    final mediumShort = legacyMoreHiddenIds(
+      secondary: const <int>[5, 6, 7],
+      primary: const <int>[0, 1, 2, 3, 4],
+      layout: AppLayout.medium,
+      availableHeight: 300,
+    );
+    expect(mediumShort, isNot(containsAll(<int>[0, 1, 2, 3, 4])));
+    expect(mediumShort.toSet().length, mediumShort.length);
   });
 }

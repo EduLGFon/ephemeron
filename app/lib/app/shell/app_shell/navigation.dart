@@ -72,12 +72,40 @@ extension _AppShellNavigation on _AppShellState {
     });
   }
 
+  List<int> _moreHiddenIds(List<int> primary, List<int> secondary) {
+    final width = MediaQuery.sizeOf(context).width;
+    final layout = layoutForWidth(width);
+    double availableHeight = 0;
+    if (layout == AppLayout.medium) {
+      final mq = MediaQuery.of(context);
+      availableHeight =
+          MediaQuery.sizeOf(context).height - mq.padding.vertical - 16.0;
+    }
+    return legacyMoreHiddenIds(
+      secondary: secondary,
+      primary: primary,
+      layout: layout,
+      availableHeight: availableHeight,
+    );
+  }
+
   void _showMore(
-    BuildContext context,
-    List<int> secondary, [
-    // ignore: avoid_unused_parameters
-    List<int>? navOrder,
+    BuildContext context, [
+    List<int>? first,
+    List<int>? second,
+    bool? showSettings,
   ]) {
+    final List<int> hidden;
+    bool resolvedShowSettings;
+    if (second != null && first != null) {
+      // Legacy call site: secondary + primary destination lists.
+      hidden = _moreHiddenIds(second, first);
+      final layout = layoutForWidth(MediaQuery.sizeOf(context).width);
+      resolvedShowSettings = showSettings ?? (layout == AppLayout.compact);
+    } else {
+      hidden = first ?? const <int>[];
+      resolvedShowSettings = showSettings ?? true;
+    }
     Future<void> record(String route) async {
       try {
         final repo = await ref.read(settingsRepositoryProvider.future);
@@ -89,7 +117,7 @@ extension _AppShellNavigation on _AppShellState {
       context,
       builder: (ctx) => EscapeToClose(
         child: MoreSheet(
-          secondary: secondary,
+          secondary: hidden,
           onSelected: (idx) {
             Navigator.of(ctx).pop();
             _onDestinationSelected(idx);
@@ -103,6 +131,7 @@ extension _AppShellNavigation on _AppShellState {
             context.push('/settings');
             record('/settings');
           },
+          showSettings: resolvedShowSettings,
         ),
       ),
     );

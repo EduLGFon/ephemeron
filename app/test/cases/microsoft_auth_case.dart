@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:ephemeron/core/config/safe_storage.dart';
 import 'package:ephemeron/features/auth/data/microsoft_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -90,6 +91,15 @@ MicrosoftAuth _auth({
 }
 
 void main() {
+  setUp(() {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+  });
+
+  tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+    SafeSecureStorage.debugResetBackend();
+  });
+
   test('sign-in success persists token and account', () async {
     final storage = FakeStorage();
     final client = MockClient((req) async {
@@ -314,4 +324,136 @@ void main() {
       containsAll(['a@example.com', 'c@example.com']),
     );
   });
+
+  test('linux restore marks an account with no stored credentials', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final storage = FakeStorage();
+    await storage.saveMicrosoftAccounts(['user@example.com']);
+    final auth = MicrosoftAuth(
+      storage: storage,
+      httpClient: MockClient((req) async => http.Response('{}', 200)),
+    );
+
+    await auth.restore();
+
+    expect(auth.accounts, ['user@example.com']);
+    expect(auth.accountsNeedingReconnect, ['user@example.com']);
+  });
+
+  test('linux restore with a stored refresh token does not mark', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final storage = FakeStorage();
+    await storage.saveMicrosoftAccounts(['user@example.com']);
+    await storage.saveMicrosoftTokensFor(
+      account: 'user@example.com',
+      accessToken: 'expired',
+      refreshToken: 'stored-refresh',
+      expiryMs: DateTime.now().toUtc().millisecondsSinceEpoch - 1000,
+    );
+    final auth = MicrosoftAuth(
+      storage: storage,
+      httpClient: MockClient((req) async => http.Response('{}', 200)),
+    );
+
+    await auth.restore();
+
+    expect(auth.accountsNeedingReconnect, isEmpty);
+  });
+
+  test('linux restore with an unexpired access token does not mark', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final storage = FakeStorage();
+    await storage.saveMicrosoftAccounts(['user@example.com']);
+    await storage.saveMicrosoftTokensFor(
+      account: 'user@example.com',
+      accessToken: 'usable-access',
+      expiryMs: DateTime.now().toUtc().millisecondsSinceEpoch + 3600000,
+    );
+    final auth = MicrosoftAuth(
+      storage: storage,
+      httpClient: MockClient((req) async => http.Response('{}', 200)),
+    );
+
+    await auth.restore();
+
+    expect(auth.accountsNeedingReconnect, isEmpty);
+  });
+
+  test('android restore with no tokens does not mark', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final storage = FakeStorage();
+    await storage.saveMicrosoftAccounts(['user@example.com']);
+    final auth = MicrosoftAuth(
+      storage: storage,
+      httpClient: MockClient((req) async => http.Response('{}', 200)),
+    );
+
+    await auth.restore();
+
+    expect(auth.accounts, ['user@example.com']);
+    expect(auth.accountsNeedingReconnect, isEmpty);
+  });
+
+  test('successful sign-in clears a mark from restore', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final storage = FakeStorage();
+    await storage.saveMicrosoftAccounts(['user@example.com']);
+    final client = MockClient((req) async {
+      if (req.url.path.contains('/token')) {
+        return http.Response(
+          jsonEncode({
+            'access_token': 'new-access',
+            'refresh_token': 'new-refresh',
+            'expires_in': 3600,
+            'token_type': 'Bearer',
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response(
+        jsonEncode({'mail': 'user@example.com', 'userPrincipalName': 'upn'}),
+        200,
+      );
+    });
+    final auth = _auth(storage: storage, client: client);
+
+    await auth.restore();
+    expect(auth.accountsNeedingReconnect, ['user@example.com']);
+
+    // Use the injected launcher path; desktop would open a real browser.
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(await auth.signIn(), 'user@example.com');
+    expect(auth.accountsNeedingReconnect, isEmpty);
+  });
+
+  test(
+    'transient refresh failure leaves a refresh-token account unmarked',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      final storage = FakeStorage();
+      await storage.saveMicrosoftAccounts(['user@example.com']);
+      await storage.saveMicrosoftTokensFor(
+        account: 'user@example.com',
+        accessToken: 'expired',
+        refreshToken: 'stored-refresh',
+        expiryMs: DateTime.now().toUtc().millisecondsSinceEpoch - 1000,
+      );
+      final client = MockClient((req) async {
+        if (req.url.path.contains('/token')) {
+          return http.Response(
+            jsonEncode({'error': 'invalid_grant'}),
+            400,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('{}', 200);
+      });
+      final auth = MicrosoftAuth(storage: storage, httpClient: client);
+
+      await auth.restore();
+      expect(await auth.accessTokenFor('user@example.com'), isNull);
+      expect(auth.accountsNeedingReconnect, isEmpty);
+    },
+  );
 }

@@ -1,9 +1,8 @@
-// Today header: greeting, large date, sync state and the two global entries
-// (Settings, More). Works at 320dp and 200% text because AppPageHeader stacks
-// its actions on narrow widths.
+// Today header: greeting, large date, sync state and Plan day. Global entries
+// (Settings, More) live in the shell. Works at 320dp and 200% text because
+// AppPageHeader stacks its actions on narrow widths.
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/shell/destinations.dart';
 import '../../../../core/design/components/app_buttons.dart';
 import '../../../../core/design/components/app_headers.dart';
 import '../../../../core/design/components/sync_indicator.dart';
@@ -18,9 +17,6 @@ class TodayHeader extends StatelessWidget {
     super.key,
     required this.now,
     required this.syncState,
-    required this.onSettings,
-    required this.onSearch,
-    required this.onOpenDestination,
     this.plannedTaskMinutes,
     this.freeMinutes,
     this.onPlanDay,
@@ -28,9 +24,6 @@ class TodayHeader extends StatelessWidget {
 
   final DateTime now;
   final AppSyncState syncState;
-  final VoidCallback onSettings;
-  final VoidCallback onSearch;
-  final ValueChanged<int> onOpenDestination;
   final int? plannedTaskMinutes;
   final int? freeMinutes;
   final VoidCallback? onPlanDay;
@@ -123,31 +116,6 @@ class TodayHeader extends StatelessWidget {
               tooltip: strings.syncTooltip,
             ),
           ),
-        ),
-        AppIconButton(
-          key: const ValueKey<String>('today-settings'),
-          icon: Icons.settings_outlined,
-          tooltip: strings.settingsTooltip,
-          semanticLabel: strings.settingsTooltip,
-          onPressed: onSettings,
-        ),
-        PopupMenuButton<int>(
-          key: const ValueKey<String>('today-more'),
-          tooltip: strings.moreTooltip,
-          icon: const Icon(Icons.more_horiz),
-          onSelected: (value) {
-            onOpenDestination(value);
-          },
-          itemBuilder: (context) => <PopupMenuEntry<int>>[
-            for (final id in AppDestination.secondaryIds)
-              PopupMenuItem<int>(
-                value: id,
-                child: ListTile(
-                  leading: Icon(AppDestination.byId(id).icon),
-                  title: Text(AppDestination.byId(id).title),
-                ),
-              ),
-          ],
         ),
       ],
     );

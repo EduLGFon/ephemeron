@@ -12,6 +12,7 @@ import 'package:ephemeron/features/calendar/application/calendar_providers.dart'
 import 'package:ephemeron/features/calendar/presentation/task_action_sheet.dart';
 import 'package:ephemeron/features/today/application/today_plan.dart';
 import 'package:ephemeron/features/today/application/today_providers.dart';
+import 'package:ephemeron/features/today/presentation/today_strings.dart';
 import 'package:ephemeron/features/today/presentation/today_screen.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
@@ -210,79 +211,79 @@ void main() {
   });
 
   group('today plan helpers', () {
-    test(
-      'all-day event makes day busy and excludes planned/completed tasks',
-      () {
-        final day = DateTime(2026, 11, 18);
-        final snapshot = buildTodayPlanSnapshot(
-          occurrences: [
-            _occurrence(
-              id: 'all-day',
-              start: DateTime(2026, 11, 18),
-              end: DateTime(2026, 11, 19),
-            ),
-          ],
-          tasks: [
-            _task(
-              id: 'planned',
-              title: 'Planned',
-              plannedDate: '2026-11-18',
-              plannedStart: '2026-11-18T09:00',
-              plannedEnd: '2026-11-18T10:00',
-              durationMin: 60,
-            ),
-            _task(
-              id: 'done',
-              title: 'Done',
-              dueDate: '2026-11-18',
-              completedAt: 1,
-            ),
-            _task(
-              id: 'todo',
-              title: 'Todo',
-              dueDate: '2026-11-18',
-              durationMin: 30,
-            ),
-          ],
-          day: day,
-        );
-        expect(snapshot.freeMinutes, 0);
-        expect(snapshot.plannedTaskMinutes, 60);
+    test('all-day event does not block the working window', () {
+      final day = DateTime(2026, 11, 18);
+      final snapshot = buildTodayPlanSnapshot(
+        occurrences: [
+          _occurrence(
+            id: 'all-day',
+            start: DateTime(2026, 11, 18),
+            end: DateTime(2026, 11, 19),
+          ),
+        ],
+        tasks: [
+          _task(
+            id: 'planned',
+            title: 'Planned',
+            plannedDate: '2026-11-18',
+            plannedStart: '2026-11-18T09:00',
+            plannedEnd: '2026-11-18T10:00',
+            durationMin: 60,
+          ),
+          _task(
+            id: 'done',
+            title: 'Done',
+            dueDate: '2026-11-18',
+            completedAt: 1,
+          ),
+          _task(
+            id: 'todo',
+            title: 'Todo',
+            dueDate: '2026-11-18',
+            durationMin: 30,
+          ),
+        ],
+        day: day,
+      );
+      expect(snapshot.freeMinutes, 540);
+      expect(snapshot.plannedTaskMinutes, 60);
 
-        final suggestions = suggestTodayPlan(
-          occurrences: [
-            _occurrence(
-              id: 'all-day',
-              start: DateTime(2026, 11, 18),
-              end: DateTime(2026, 11, 19),
-            ),
-          ],
-          tasks: [
-            _task(
-              id: 'planned',
-              title: 'Planned',
-              plannedDate: '2026-11-18',
-              plannedStart: '2026-11-18T09:00',
-              plannedEnd: '2026-11-18T10:00',
-            ),
-            _task(
-              id: 'done',
-              title: 'Done',
-              dueDate: '2026-11-18',
-              completedAt: 1,
-            ),
-            _task(
-              id: 'todo',
-              title: 'Todo',
-              dueDate: '2026-11-18',
-              durationMin: 30,
-            ),
-          ],
-          day: day,
-        );
-        expect(suggestions, isEmpty);
-      },
-    );
+      final suggestions = suggestTodayPlan(
+        occurrences: [
+          _occurrence(
+            id: 'all-day',
+            start: DateTime(2026, 11, 18),
+            end: DateTime(2026, 11, 19),
+          ),
+        ],
+        tasks: [
+          _task(
+            id: 'planned',
+            title: 'Planned',
+            plannedDate: '2026-11-18',
+            plannedStart: '2026-11-18T09:00',
+            plannedEnd: '2026-11-18T10:00',
+          ),
+          _task(
+            id: 'done',
+            title: 'Done',
+            dueDate: '2026-11-18',
+            completedAt: 1,
+          ),
+          _task(
+            id: 'todo',
+            title: 'Todo',
+            dueDate: '2026-11-18',
+            durationMin: 30,
+          ),
+        ],
+        day: day,
+      );
+      expect(suggestions, hasLength(1));
+      expect(suggestions.single.task.id, 'todo');
+      expect(suggestions.single.startMinute, 9 * 60);
+      expect(suggestions.single.endMinute, 9 * 60 + 30);
+    });
 
     test(
       'due-date-only task occurrence does not block and yields exact free slot',
@@ -406,6 +407,112 @@ void main() {
       expect(slot, isNotNull);
       expect(slot!.startMinute, 9 * 60);
     });
+
+    test('timed event still blocks the working window', () {
+      final day = DateTime(2026, 11, 18);
+      final snapshot = buildTodayPlanSnapshot(
+        occurrences: [
+          _occurrence(
+            id: 'meeting',
+            start: DateTime(2026, 11, 18, 10),
+            end: DateTime(2026, 11, 18, 11),
+          ),
+        ],
+        tasks: [
+          _task(
+            id: 'todo',
+            title: 'Todo',
+            dueDate: '2026-11-18',
+            durationMin: 30,
+          ),
+        ],
+        day: day,
+      );
+      expect(snapshot.freeMinutes, 480);
+      expect(snapshot.plannedTaskMinutes, 0);
+    });
+
+    test('plan window clamps to the remaining minutes of the day', () {
+      final atStart = buildTodayPlanSnapshot(
+        occurrences: const <OccurrenceCacheData>[],
+        tasks: const <Task>[],
+        day: DateTime(2026, 11, 18, 9, 0),
+      );
+      expect(atStart.freeMinutes, 540);
+
+      final midday = buildTodayPlanSnapshot(
+        occurrences: const <OccurrenceCacheData>[],
+        tasks: const <Task>[],
+        day: DateTime(2026, 11, 18, 12, 0),
+      );
+      expect(midday.freeMinutes, 360);
+
+      final late = buildTodayPlanSnapshot(
+        occurrences: const <OccurrenceCacheData>[],
+        tasks: const <Task>[],
+        day: DateTime(2026, 11, 18, 17, 30),
+      );
+      expect(late.freeMinutes, 30);
+
+      final pastEnd = buildTodayPlanSnapshot(
+        occurrences: const <OccurrenceCacheData>[],
+        tasks: const <Task>[],
+        day: DateTime(2026, 11, 18, 18, 30),
+      );
+      expect(pastEnd.freeMinutes, 0);
+    });
+
+    test('suggestions respect the remaining window from the plan day', () {
+      final middaySlot = suggestNextFreeSlot(
+        occurrences: const <OccurrenceCacheData>[],
+        task: _task(id: 't1', title: 'T', durationMin: 30),
+        day: DateTime(2026, 11, 18, 12, 0),
+      );
+      expect(middaySlot, isNotNull);
+      final middayPlacement = middaySlot!;
+      expect(middayPlacement.startMinute, 12 * 60);
+      expect(middayPlacement.endMinute, 12 * 60 + 30);
+
+      final lateSlot = suggestNextFreeSlot(
+        occurrences: const <OccurrenceCacheData>[],
+        task: _task(id: 't1', title: 'T', durationMin: 30),
+        day: DateTime(2026, 11, 18, 17, 30),
+      );
+      expect(lateSlot, isNotNull);
+      final latePlacement = lateSlot!;
+      expect(latePlacement.startMinute, 17 * 60 + 30);
+      expect(latePlacement.endMinute, 18 * 60);
+
+      final pastEndSlot = suggestNextFreeSlot(
+        occurrences: const <OccurrenceCacheData>[],
+        task: _task(id: 't1', title: 'T', durationMin: 30),
+        day: DateTime(2026, 11, 18, 18, 30),
+      );
+      expect(pastEndSlot, isNull);
+    });
+  });
+
+  group('TodayStrings minutes', () {
+    final strings = const TodayStrings();
+
+    test('planned and free minute labels handle zero and sub-hour values', () {
+      expect(strings.plannedMinutes(0), '0 min planned');
+      expect(strings.freeMinutesLabel(0), '0 min free');
+      expect(strings.plannedMinutes(1), '1 min planned');
+      expect(strings.freeMinutesLabel(1), '1 min free');
+      expect(strings.plannedMinutes(59), '59 min planned');
+      expect(strings.freeMinutesLabel(59), '59 min free');
+    });
+
+    test(
+      'planned and free minute labels format hour and hour-minute values',
+      () {
+        expect(strings.plannedMinutes(60), '1 h planned');
+        expect(strings.freeMinutesLabel(60), '1 h free');
+        expect(strings.plannedMinutes(61), '1 h 1 min planned');
+        expect(strings.freeMinutesLabel(90), '1 h 30 min free');
+      },
+    );
   });
 
   group('TodayScreen plan day', () {

@@ -7,6 +7,22 @@ import '../tokens.dart';
 import '../typography.dart';
 import 'app_buttons.dart';
 
+class EphemeronBrandScope extends InheritedWidget {
+  const EphemeronBrandScope({
+    super.key,
+    required this.mark,
+    required super.child,
+  });
+
+  final Widget mark;
+
+  static EphemeronBrandScope? maybeOf(BuildContext c) =>
+      c.dependOnInheritedWidgetOfExactType<EphemeronBrandScope>();
+
+  @override
+  bool updateShouldNotify(EphemeronBrandScope old) => old.mark != mark;
+}
+
 class SearchActionScope extends InheritedWidget {
   // ignore: use_key_in_widget_constructors
   const SearchActionScope({required this.onSearch, required super.child});
@@ -50,7 +66,10 @@ class AppPageHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final layout = AppLayoutScope.maybeOf(context) ?? AppLayout.compact;
+    final brandScope = EphemeronBrandScope.maybeOf(context);
     final scope = SearchActionScope.maybeOf(context);
+    final showBrandMark =
+        brandScope != null && layout != AppLayout.expanded && leading == null;
     final searchButton =
         (scope != null && showSearch && layout != AppLayout.expanded)
         ? AppIconButton(
@@ -110,6 +129,10 @@ class AppPageHeader extends StatelessWidget {
                       leadingWidget,
                       const SizedBox(width: DsSpace.x12),
                     ],
+                    if (showBrandMark) ...<Widget>[
+                      brandScope.mark,
+                      const SizedBox(width: DsSpace.x12),
+                    ],
                     Expanded(child: titleBlock),
                     if (searchButton != null) ...<Widget>[
                       const SizedBox(width: DsSpace.x8),
@@ -133,6 +156,10 @@ class AppPageHeader extends StatelessWidget {
             children: <Widget>[
               if (leadingWidget != null) ...<Widget>[
                 leadingWidget,
+                const SizedBox(width: DsSpace.x12),
+              ],
+              if (showBrandMark) ...<Widget>[
+                brandScope.mark,
                 const SizedBox(width: DsSpace.x12),
               ],
               Expanded(child: titleBlock),

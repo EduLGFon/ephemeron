@@ -225,27 +225,17 @@ class _FieldHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: p != null && p > 0
-              ? Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Semantics(
-                    label: title,
-                    child: AppPriorityFlag(
-                      flag: priorityFlag(p),
-                      label: title,
-                      showLabel: true,
-                    ),
-                  ),
-                )
-              : Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: p != null && p > 0
+                  ? styleForStoredPriority(p).foreground(theme.brightness)
+                  : scheme.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
         const SizedBox(width: DsSpace.x8),
         Text(

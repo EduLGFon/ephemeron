@@ -83,7 +83,7 @@ YearMonthData buildYearMonthData({
   required int month,
   required Map<String, int> dayCounts,
   int? maxCount,
-  int firstDayOfWeek = DateTime.monday,
+  int firstDayOfWeek = DateTime.sunday,
 }) {
   final max = maxCount ?? yearMaxDayCount(year, dayCounts);
   final denominator = max <= 0 ? 1 : max;

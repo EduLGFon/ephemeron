@@ -1291,19 +1291,23 @@ void main() {
       expect(_isRed(stored.color), isTrue, reason: 'P1 swatch must be red');
     });
 
-    test('red Max, amber High, green Medium, blue Low, gray Unclassified', () {
+    test('dark red Max, dark yellow High, dark cyan Medium, gray Low', () {
       // Exact accessible swatch hex per shared contract.
-      expect(priorityFlagStyle(PriorityFlag.p1).color.toARGB32(), 0xFFD32F2F);
-      expect(priorityFlagStyle(PriorityFlag.p2).color.toARGB32(), 0xFFF9A825);
-      expect(priorityFlagStyle(PriorityFlag.p3).color.toARGB32(), 0xFF2E7D32);
-      expect(priorityFlagStyle(PriorityFlag.p4).color.toARGB32(), 0xFF1565C0);
+      expect(priorityFlagStyle(PriorityFlag.p1).color.toARGB32(), 0xFFB71C1C);
+      expect(priorityFlagStyle(PriorityFlag.p2).color.toARGB32(), 0xFF8D6E00);
+      expect(priorityFlagStyle(PriorityFlag.p3).color.toARGB32(), 0xFF006064);
+      expect(priorityFlagStyle(PriorityFlag.p4).color.toARGB32(), 0xFF757575);
       expect(priorityFlagStyle(PriorityFlag.none).color.toARGB32(), 0xFF757575);
       // Semantic hue checks, not tied to exact hex.
       expect(_isRed(priorityFlagStyle(PriorityFlag.p1).color), isTrue);
-      expect(_isAmber(priorityFlagStyle(PriorityFlag.p2).color), isTrue);
-      expect(_isGreen(priorityFlagStyle(PriorityFlag.p3).color), isTrue);
-      expect(_isBlue(priorityFlagStyle(PriorityFlag.p4).color), isTrue);
+      expect(_isDarkYellow(priorityFlagStyle(PriorityFlag.p2).color), isTrue);
+      expect(_isDarkCyan(priorityFlagStyle(PriorityFlag.p3).color), isTrue);
+      expect(_isGrey(priorityFlagStyle(PriorityFlag.p4).color), isTrue);
       expect(_isGrey(priorityFlagStyle(PriorityFlag.none).color), isTrue);
+      expect(
+        priorityFlagStyle(PriorityFlag.p4).color,
+        priorityFlagStyle(PriorityFlag.none).color,
+      );
       // Names, not P-numbers, are visible labels.
       expect(priorityFlagStyle(PriorityFlag.p1).label, 'Max');
       expect(priorityFlagStyle(PriorityFlag.p2).label, 'High');
@@ -1316,10 +1320,11 @@ void main() {
       expect(styleForStoredPriority(2).flag, PriorityFlag.p3);
       expect(styleForStoredPriority(1).flag, PriorityFlag.p4);
       expect(styleForStoredPriority(0).flag, PriorityFlag.none);
+      // Low and Unclassified share the same gray identity swatch.
       final swatches = priorityFlagStyles.values
           .map((style) => style.color.toARGB32())
           .toSet();
-      expect(swatches.length, priorityFlagStyles.length);
+      expect(swatches.length, priorityFlagStyles.length - 1);
     });
 
     test('matrixPriorityLabel and priorityFlagLabel return names', () {
@@ -1401,14 +1406,11 @@ bool _channels(Color color, bool Function(int r, int g, int b) predicate) {
 bool _isRed(Color color) =>
     _channels(color, (r, g, b) => r > g + 40 && r > b + 40);
 
-bool _isAmber(Color color) =>
-    _channels(color, (r, g, b) => r > b + 60 && g > b + 40 && r > 150);
+bool _isDarkYellow(Color color) =>
+    _channels(color, (r, g, b) => r > g && g > b + 40 && r > 80 && r < 180);
 
-bool _isGreen(Color color) =>
-    _channels(color, (r, g, b) => g > r + 40 && g > b + 20);
-
-bool _isBlue(Color color) =>
-    _channels(color, (r, g, b) => b > r + 40 && b > g + 40);
+bool _isDarkCyan(Color color) =>
+    _channels(color, (r, g, b) => g > r + 40 && b > r + 40 && b > 70);
 
 bool _isGrey(Color color) => _channels(
   color,

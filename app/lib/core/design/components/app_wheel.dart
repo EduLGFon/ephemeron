@@ -190,10 +190,10 @@ class _WheelSelectorState<T> extends State<WheelSelector<T>> {
   }
 }
 
-/// Visual identity of a priority flag: colour + icon + short label.
+/// Visual identity of a priority level: colour + optional icon + short label.
 ///
 /// [color] is the stable identity swatch. [foreground] returns a
-/// brightness-aware variant for text/icons that meets WCAG AA on the current
+/// brightness-aware variant for text/borders that meets WCAG AA on the current
 /// surface, so status never relies on a low-contrast decorative colour.
 @immutable
 class PriorityFlagStyle {
@@ -221,13 +221,14 @@ class PriorityFlagStyle {
       brightness == Brightness.dark ? _darkForeground : _lightForeground;
 }
 
-/// Fixed palette shared by every flag rendering, keyed to stored priority.
-/// Stored 4 = red Max, 3 = amber High, 2 = green Medium, 1 = blue Low,
-/// 0 = gray Unclassified. [PriorityFlag.p1]..[PriorityFlag.p4] names stay for
-/// compatibility; visible labels are names, not P-numbers. Flags keep the flag
-/// shape and a semantics label always names the priority, so colour is never
-/// the only signal. [color] is the exact identity swatch; [foreground] returns
-/// a brightness-aware variant meeting WCAG AA on the current surface.
+/// Fixed palette shared by every priority rendering, keyed to stored priority.
+/// Stored 4 = dark red Max, 3 = dark yellow High, 2 = dark cyan Medium,
+/// 1 = gray Low, 0 = gray Unclassified. [PriorityFlag.p1]..[PriorityFlag.p4]
+/// names stay for compatibility; labels are names, not P-numbers.
+///
+/// [color] is the identity swatch. [foreground] is the AA-safe variant used for
+/// priority text and the task-row border; in dark mode it lightens so the
+/// identity stays visible on a dark surface.
 const Map<PriorityFlag, PriorityFlagStyle> priorityFlagStyles =
     <PriorityFlag, PriorityFlagStyle>{
       PriorityFlag.none: PriorityFlagStyle(
@@ -241,33 +242,33 @@ const Map<PriorityFlag, PriorityFlagStyle> priorityFlagStyles =
       PriorityFlag.p4: PriorityFlagStyle(
         flag: PriorityFlag.p4,
         label: 'Low',
-        color: Color(0xFF1565C0), // blue (stored 1)
+        color: Color(0xFF757575), // gray (stored 1)
         icon: Icons.flag,
-        lightForeground: Color(0xFF0D47A1),
-        darkForeground: Color(0xFF90CAF9),
+        lightForeground: Color(0xFF616161),
+        darkForeground: Color(0xFFBDBDBD),
       ),
       PriorityFlag.p3: PriorityFlagStyle(
         flag: PriorityFlag.p3,
         label: 'Medium',
-        color: Color(0xFF2E7D32), // green (stored 2)
+        color: Color(0xFF006064), // dark cyan (stored 2)
         icon: Icons.flag,
-        lightForeground: Color(0xFF1B5E20),
-        darkForeground: Color(0xFFA5D6A7),
+        lightForeground: Color(0xFF006064),
+        darkForeground: Color(0xFF4DD0E1),
       ),
       PriorityFlag.p2: PriorityFlagStyle(
         flag: PriorityFlag.p2,
         label: 'High',
-        color: Color(0xFFF9A825), // amber (stored 3)
+        color: Color(0xFF8D6E00), // dark yellow (stored 3)
         icon: Icons.flag,
-        lightForeground: Color(0xFF8C5A00),
+        lightForeground: Color(0xFF8D6E00),
         darkForeground: Color(0xFFFFD54F),
       ),
       PriorityFlag.p1: PriorityFlagStyle(
         flag: PriorityFlag.p1,
         label: 'Max',
-        color: Color(0xFFD32F2F), // red (stored 4)
+        color: Color(0xFFB71C1C), // dark red (stored 4)
         icon: Icons.flag,
-        lightForeground: Color(0xFFC62828),
+        lightForeground: Color(0xFFB71C1C),
         darkForeground: Color(0xFFEF9A9A),
       ),
     };

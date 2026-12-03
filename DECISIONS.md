@@ -97,3 +97,8 @@ Decision: matrix rows natural height; open tasks due before today render title i
 ## D42 - UI rebirth design system
 Date: 2026-11-18
 Decision: new design system under core/design; adaptive shell; Stream opt-in via settings.streamEnabled; additive SharedPreferences keys only; no Drift schema change.
+## D43 - Linux secret backend and reconnect
+Date: 2026-12-03
+Decision: native Linux persists tokens in the Secret Service keyring when the D-Bus name check and guarded round-trip succeed. Snap and Flatpak use libsecret 0.21's Secret Portal file backend (per-app master secret, encrypted file in the sandbox data dir); no password-manager-service plug and no org.freedesktop.secrets talk-name. Without a usable store, tokens stay in memory. Account identifiers (Google/Microsoft emails and the active marker) are always mirrored to SharedPreferences on Linux in both modes; tokens, refresh tokens, expiry and user ids never are. Desktop Google invalid_grant clears that account's tokens and marks reconnect in the same sync run; Microsoft credential-less desktop accounts are marked and the Microsoft section shows Reconnect required.
+Reason: persistent Linux tokens without an abort-prone startup path, and a reconnect prompt visible in the same sync run.
+Consequences: the account list survives backend changes; snap/Flatpak runtime builds and the Flatpak license metadata still need verification on a host with the build tools.

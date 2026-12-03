@@ -274,8 +274,14 @@ class SettingsRepository {
   String get calendarView => _prefs.getString(_kCalView) ?? 'month';
   Future<void> setCalendarView(String v) => _prefs.setString(_kCalView, v);
 
+  /// First day of week used when the user has never chosen one.
+  ///
+  /// Sunday matches the calendar's default layout; Monday stays available as
+  /// an explicit choice in Settings.
+  static const int defaultWeekStart = DateTime.sunday;
+
   static const _kWeekStart = 'calendar.weekStart';
-  int get weekStart => _prefs.getInt(_kWeekStart) ?? DateTime.monday;
+  int get weekStart => _prefs.getInt(_kWeekStart) ?? defaultWeekStart;
   Future<void> setWeekStart(int v) => _prefs.setInt(_kWeekStart, v);
 
   static const _kDefaultCal = 'calendar.defaultId';

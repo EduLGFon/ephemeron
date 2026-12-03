@@ -136,8 +136,13 @@ class _SmartListEditorState extends ConsumerState<_SmartListEditor> {
             children: [
               for (var priority = 4; priority >= 1; priority--)
                 FilterChip(
-                  avatar: AppPriorityFlag(flag: priorityFlag(priority)),
-                  label: Text(matrixPriorityLabel(priority) ?? ''),
+                  label: Text(
+                    matrixPriorityLabel(priority) ?? '',
+                    style: TextStyle(
+                      color: styleForStoredPriority(priority)
+                          .foreground(Theme.of(context).brightness),
+                    ),
+                  ),
                   selected: _priorities.contains(priority),
                   onSelected: (selected) => setState(() {
                     selected

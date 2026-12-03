@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../settings/data/settings_repository.dart';
+
 /// Extra days materialized on each side of day and multi-day windows so a
 /// swipe can reveal multiple adjacent days before the anchor moves.
 const int calendarDayBufferDays = 14;
@@ -43,11 +45,19 @@ class CalendarRange {
 }
 
 class CalendarWindow {
-  CalendarWindow({required this.anchor, required this.view, this.dayCount = 1});
+  CalendarWindow({
+    required this.anchor,
+    required this.view,
+    this.dayCount = 1,
+    this.weekStart = SettingsRepository.defaultWeekStart,
+  });
 
   final DateTime anchor;
   final CalendarViewKind view;
   final int dayCount;
+
+  /// First weekday of the month grid (Dart DateTime.monday..sunday).
+  final int weekStart;
 
   @override
   bool operator ==(Object other) =>
@@ -55,17 +65,18 @@ class CalendarWindow {
       other is CalendarWindow &&
           other.anchor == anchor &&
           other.view == view &&
-          other.dayCount == dayCount;
+          other.dayCount == dayCount &&
+          other.weekStart == weekStart;
 
   @override
-  int get hashCode => Object.hash(anchor, view, dayCount);
+  int get hashCode => Object.hash(anchor, view, dayCount, weekStart);
 
   DateTime get fromUtc {
     final a = DateTime.utc(anchor.year, anchor.month, anchor.day);
     switch (view) {
       case CalendarViewKind.month:
         final first = DateTime.utc(anchor.year, anchor.month, 1);
-        final lead = (first.weekday - DateTime.monday + 7) % 7;
+        final lead = _monthLead(first, weekStart);
         return first.subtract(Duration(days: lead));
       case CalendarViewKind.multiDay:
       case CalendarViewKind.day:
@@ -83,7 +94,7 @@ class CalendarWindow {
     switch (view) {
       case CalendarViewKind.month:
         final first = DateTime.utc(anchor.year, anchor.month, 1);
-        final lead = (first.weekday - DateTime.monday + 7) % 7;
+        final lead = _monthLead(first, weekStart);
         return first
             .subtract(Duration(days: lead))
             .add(const Duration(days: 42));
@@ -169,8 +180,24 @@ class CalendarState extends Notifier<CalendarWindow> {
   CalendarWindow build() =>
       CalendarWindow(anchor: DateTime.now(), view: CalendarViewKind.month);
 
+  /// Applies the persisted first day of week without resetting the view.
+  void setWeekStart(int weekStart) {
+    if (state.weekStart == weekStart) return;
+    state = CalendarWindow(
+      anchor: state.anchor,
+      view: state.view,
+      dayCount: state.dayCount,
+      weekStart: weekStart,
+    );
+  }
+
   void restore(CalendarViewKind view, DateTime anchor, {int dayCount = 1}) {
-    state = CalendarWindow(anchor: anchor, view: view, dayCount: dayCount);
+    state = CalendarWindow(
+      anchor: anchor,
+      view: view,
+      dayCount: dayCount,
+      weekStart: state.weekStart,
+    );
   }
 
   void setView(CalendarViewKind view, {int dayCount = 1}) {
@@ -179,7 +206,12 @@ class CalendarState extends Notifier<CalendarWindow> {
     final anchor = view == CalendarViewKind.month
         ? DateTime.now()
         : state.anchor;
-    state = CalendarWindow(anchor: anchor, view: view, dayCount: dayCount);
+    state = CalendarWindow(
+      anchor: anchor,
+      view: view,
+      dayCount: dayCount,
+      weekStart: state.weekStart,
+    );
   }
 
   void goTo(DateTime anchor) {
@@ -187,6 +219,7 @@ class CalendarState extends Notifier<CalendarWindow> {
       anchor: anchor,
       view: state.view,
       dayCount: state.dayCount,
+      weekStart: state.weekStart,
     );
   }
 
@@ -195,6 +228,7 @@ class CalendarState extends Notifier<CalendarWindow> {
       anchor: state.anchor.add(Duration(days: days)),
       view: state.view,
       dayCount: state.dayCount,
+      weekStart: state.weekStart,
     );
   }
 
@@ -207,6 +241,7 @@ class CalendarState extends Notifier<CalendarWindow> {
       anchor: DateTime(first.year, first.month, math.min(anchor.day, lastDay)),
       view: state.view,
       dayCount: state.dayCount,
+      weekStart: state.weekStart,
     );
   }
 
@@ -215,6 +250,7 @@ class CalendarState extends Notifier<CalendarWindow> {
       anchor: DateTime.now(),
       view: state.view,
       dayCount: state.dayCount,
+      weekStart: state.weekStart,
     );
   }
 
@@ -223,6 +259,11 @@ class CalendarState extends Notifier<CalendarWindow> {
       anchor: DateTime(year, month, 1),
       view: CalendarViewKind.month,
       dayCount: 1,
+      weekStart: state.weekStart,
     );
   }
 }
+
+/// Days between [first] and the start of its week for [weekStart].
+int _monthLead(DateTime first, int weekStart) =>
+    (first.weekday - weekStart + 7) % 7;

@@ -111,8 +111,9 @@ class AppDestination {
   static const List<int> primaryIds = <int>[0, 1, 2, 3, 4];
   static const List<int> secondaryIds = <int>[5, 6, 7];
 
-  /// Number of destination slots shown in the compact/medium navigation bar.
-  /// Remaining destinations move to the More sheet overflow.
+  /// Number of destination slots shown in the compact navigation bar; app
+  /// shell also splits the persisted order here for the More overflow.
+  /// Large-screen layouts ignore this cap and show as many buttons as fit.
   static const int barSlotCount = 5;
 
   /// Legacy `/tabN` order mapped to the new branch indices:

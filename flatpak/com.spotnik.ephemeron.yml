@@ -1,0 +1,45 @@
+# Flatpak packaging for Ephemeron. Build the release bundle on the host,
+# then stage it with flatpak-builder (no Flutter SDK inside the sandbox):
+#
+#   (cd app && flutter build linux --release)
+#   rm -rf flatpak/bundle && cp -r app/build/linux/x64/release/bundle flatpak/bundle
+#   flatpak-builder --force-clean build-dir flatpak/com.spotnik.ephemeron.yml
+#   flatpak-builder --run build-dir flatpak/com.spotnik.ephemeron.yml ephemeron
+#
+# No --talk-name=org.freedesktop.secrets on purpose: libsecret 0.21 reaches
+# the Secret Portal file backend when /.flatpak-info is set (per-app master
+# secret plus an encrypted file in the sandbox data dir), not the host keyring.
+# The app uses the keyring API unchanged; without a portal backend it falls back
+# to memory-only tokens with a reconnect prompt (see docs/LINUX.md).
+app-id: com.spotnik.ephemeron
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: ephemeron
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --share=network
+  - --device=dri
+modules:
+  - name: ephemeron
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 ephemeron.sh /app/bin/ephemeron
+      - install -d /app/ephemeron
+      - cp -a data lib ephemeron /app/ephemeron/
+      - install -Dm644 com.spotnik.ephemeron.desktop /app/share/applications/com.spotnik.ephemeron.desktop
+      - install -Dm644 com.spotnik.ephemeron.metainfo.xml /app/share/metainfo/com.spotnik.ephemeron.metainfo.xml
+      - install -Dm644 ephemeron.png /app/share/icons/hicolor/256x256/apps/com.spotnik.ephemeron.png
+    sources:
+      - type: dir
+        path: bundle
+      - type: file
+        path: ephemeron.sh
+      - type: file
+        path: com.spotnik.ephemeron.desktop
+      - type: file
+        path: com.spotnik.ephemeron.metainfo.xml
+      - type: file
+        path: ephemeron.png

@@ -8,6 +8,7 @@ import '../../core/ui/app_motion.dart';
 
 import '../shell/app_shell.dart';
 import '../shell/destinations.dart';
+import '../shell/modal_visibility.dart';
 import '../../features/alarms/application/alarm_providers.dart';
 import '../../features/alarms/presentation/alarm_settings_screen.dart';
 import '../../features/alarms/presentation/ring_screen.dart';
@@ -85,6 +86,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     initialLocation: startAtRing ? '/ring' : '/',
+    // Sees every Navigator GoRouter builds (root, shell and branches), so
+    // modal_visibility tracks sheets/dialogs opened from branch screens too.
+    observers: [ref.watch(modalRouteObserverProvider)],
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>

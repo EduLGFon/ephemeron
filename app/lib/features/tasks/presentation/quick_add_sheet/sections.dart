@@ -219,16 +219,12 @@ mixin _QuickAddSections on _QuickAddSheetStateBase {
                       WheelItem<int>(
                         value: 0,
                         label: strings.priorityNone,
-                        icon: Icons.flag,
-                        color: styleForStoredPriority(0).color,
                         key: const ValueKey('quick-add-priority-0'),
                       ),
                       for (var visual = 1; visual <= 4; visual++)
                         WheelItem<int>(
                           value: visual,
                           label: strings.priorityLabel(visual),
-                          icon: Icons.flag,
-                          color: styleForVisualPriority(visual).color,
                           key: ValueKey('quick-add-priority-$visual'),
                         ),
                     ],
