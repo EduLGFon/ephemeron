@@ -1,11 +1,19 @@
 part of '../app_shell.dart';
 
+/// Number-key order: primary destinations first, then the More/overflow ones.
+List<int> shortcutDestinationOrder(List<int> primary, List<int> secondary) =>
+    <int>[...primary, ...secondary];
+
 const List<LogicalKeyboardKey> _digitKeys = <LogicalKeyboardKey>[
   LogicalKeyboardKey.digit1,
   LogicalKeyboardKey.digit2,
   LogicalKeyboardKey.digit3,
   LogicalKeyboardKey.digit4,
   LogicalKeyboardKey.digit5,
+  LogicalKeyboardKey.digit6,
+  LogicalKeyboardKey.digit7,
+  LogicalKeyboardKey.digit8,
+  LogicalKeyboardKey.digit9,
 ];
 
 extension _AppShellShortcuts on _AppShellState {
@@ -19,6 +27,8 @@ extension _AppShellShortcuts on _AppShellState {
       if (!mounted) return;
       _openSearch();
     }
+
+    final ordered = shortcutDestinationOrder(primary, secondary);
 
     return <ShortcutActivator, VoidCallback>{
       SingleActivator(LogicalKeyboardKey.keyN): () {
@@ -71,10 +81,12 @@ extension _AppShellShortcuts on _AppShellState {
         };
         ref.read(calendarStateProvider.notifier).shift(step);
       },
-      for (var i = 0; i < primary.length && i < _digitKeys.length; i++)
+      // Number keys follow the full visible navigation order, including
+      // destinations that live in More on compact layouts.
+      for (var i = 0; i < ordered.length && i < _digitKeys.length; i++)
         SingleActivator(_digitKeys[i]): () {
           if (!mounted) return;
-          _onDestinationSelected(primary[i]);
+          _onDestinationSelected(ordered[i]);
         },
     };
   }

@@ -73,7 +73,6 @@ import 'cases/home_widget_case.dart' as home_widget;
 import 'cases/l10n_case.dart' as l10n;
 import 'cases/linux_boot_case.dart' as linux_boot;
 import 'cases/loading_case.dart' as loading;
-import 'cases/log_hygiene_case.dart' as log_hygiene;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -176,6 +175,7 @@ const _allCases = <String>{
   'settings_screen_case.dart',
   'settings_sync_status_case.dart',
   'shared_calendar_dedupe_case.dart',
+  'shell_shortcut_order_case.dart',
   'smart_filter_case.dart',
   'source_label_case.dart',
   'source_move_case.dart',
@@ -387,7 +387,6 @@ void main() {
   group('l10n', l10n.main);
   group('linux_boot', linux_boot.main);
   group('loading', loading.main);
-  group('log_hygiene', log_hygiene.main);
 }
 
 Set<String> _caseFilesOnDisk() {

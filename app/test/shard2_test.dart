@@ -152,6 +152,7 @@ const _allCases = <String>{
   'settings_screen_case.dart',
   'settings_sync_status_case.dart',
   'shared_calendar_dedupe_case.dart',
+  'shell_shortcut_order_case.dart',
   'smart_filter_case.dart',
   'source_label_case.dart',
   'source_move_case.dart',
