@@ -1183,6 +1183,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('quick-create pill stays compact', (tester) async {
+    await _pumpPill(tester);
+    final size = tester.getSize(find.byKey(pillKey));
+    expect(size.height, lessThanOrEqualTo(44));
+  });
+
   testWidgets('quick-create pill wheels render smaller inside capsules', (
     tester,
   ) async {

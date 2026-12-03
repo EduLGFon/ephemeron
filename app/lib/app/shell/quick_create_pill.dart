@@ -435,7 +435,7 @@ class _QuickCreatePillState extends ConsumerState<QuickCreatePill> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
-                  vertical: 14,
+                  vertical: 10,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
