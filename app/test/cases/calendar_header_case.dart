@@ -2,7 +2,6 @@
 // below it, and the period controls fit a narrow page without overflowing.
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/design/components/app_headers.dart';
-import 'package:ephemeron/core/design/components/sync_indicator.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/calendar/application/calendar_state.dart';
@@ -90,7 +89,7 @@ void main() {
     await _tearDown(tester, db);
   });
 
-  testWidgets('header exposes the period, view, settings and sync controls', (
+  testWidgets('header exposes the period, view and settings controls', (
     WidgetTester tester,
   ) async {
     await _pumpHeader(tester, db);
@@ -100,7 +99,6 @@ void main() {
     expect(find.byTooltip('Next'), findsOneWidget);
     expect(find.byKey(const Key('calendar-view-menu')), findsOneWidget);
     expect(find.byTooltip('Calendar settings'), findsOneWidget);
-    expect(find.byType(AppSyncIndicator), findsOneWidget);
 
     await _tearDown(tester, db);
   });

@@ -36,7 +36,6 @@ class TodayStrings {
 
   String get settingsTooltip => 'Settings';
   String get moreTooltip => 'More';
-  String get syncTooltip => 'Sync status';
   String get search => 'Search';
   String get retry => 'Retry';
   String get couldNotLoad => 'Could not load today.';

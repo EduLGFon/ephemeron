@@ -1,17 +1,12 @@
 // Calendar page header: title, visible period, period navigation, the view
-// menu, calendar settings and the sync indicator.
-import 'dart:async';
-
+// menu and calendar settings.
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/design/components/app_buttons.dart';
 import '../../../../core/design/components/app_headers.dart';
-import '../../../../core/design/components/sync_indicator.dart';
 import '../../../../core/ui/app_feedback.dart';
 import '../../../../core/ui/app_motion.dart';
-import '../../../sync/application/sync_providers.dart';
-import '../../../sync/data/sync_engine.dart';
 import '../../application/calendar_providers.dart';
 import '../../application/calendar_state.dart';
 import '../calendar_settings_screen.dart';
@@ -27,12 +22,6 @@ class CalendarHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = CalendarStrings.of(context);
-    final sync = switch (ref.watch(combinedSyncStatusProvider)) {
-      SyncStatus.synced => AppSyncState.synced,
-      SyncStatus.syncing => AppSyncState.syncing,
-      SyncStatus.offline => AppSyncState.offline,
-      SyncStatus.error => AppSyncState.attention,
-    };
     final notifier = ref.read(calendarStateProvider.notifier);
 
     return AppPageHeader(
@@ -85,14 +74,6 @@ class CalendarHeader extends ConsumerWidget {
               builder: (_) => const CalendarSettingsScreen(),
             ),
           ),
-        ),
-        AppSyncIndicator(
-          state: sync,
-          tooltip: strings.syncNow,
-          onTap: () {
-            AppFeedback.tap();
-            unawaited(ref.read(syncAllProvider)());
-          },
         ),
       ],
     );

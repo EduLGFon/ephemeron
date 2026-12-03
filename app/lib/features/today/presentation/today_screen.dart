@@ -10,7 +10,6 @@ import 'package:go_router/go_router.dart';
 import '../../../app/shell/destinations.dart';
 import '../../../core/design/components/app_page.dart';
 import '../../../core/design/components/app_states.dart' hide AppSkeleton;
-import '../../../core/design/components/sync_indicator.dart';
 import '../../../core/design/layout.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/ui/app_motion.dart';
@@ -24,8 +23,6 @@ import '../../../features/calendar/application/calendar_cache_coordinator.dart';
 import '../../../features/calendar/presentation/event_details_sheet.dart';
 import '../../../features/calendar/presentation/task_action_sheet.dart';
 import '../../../features/habits/application/habits_providers.dart';
-import '../../../features/sync/application/sync_providers.dart';
-import '../../../features/sync/data/sync_engine.dart';
 import '../../../features/tasks/application/tasks_providers.dart';
 import '../../../features/tasks/presentation/quick_add_sheet.dart';
 import '../../../domain/habits/habit_calendar_entry.dart';
@@ -139,7 +136,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     return AppPage(
       header: TodayHeader(
         now: now,
-        syncState: _syncState(ref.watch(combinedSyncStatusProvider)),
         plannedTaskMinutes: planSnapshot.plannedTaskMinutes,
         freeMinutes: planSnapshot.freeMinutes,
         onPlanDay: () => _openPlanDay(
@@ -371,15 +367,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       if (best == null || event.startUtc < best.startUtc) best = event;
     }
     return best;
-  }
-
-  AppSyncState _syncState(SyncStatus status) {
-    return switch (status) {
-      SyncStatus.synced => AppSyncState.synced,
-      SyncStatus.syncing => AppSyncState.syncing,
-      SyncStatus.offline => AppSyncState.offline,
-      SyncStatus.error => AppSyncState.attention,
-    };
   }
 
   void _open(String path) {

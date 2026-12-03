@@ -63,6 +63,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('black hole mark advances while animating', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(child: BlackHoleMark(size: 32, animating: true)),
+        ),
+      ),
+    );
+    await tester.pump();
+    final first = _blackHoleT(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    final second = _blackHoleT(tester);
+    expect(second, isNot(first));
+  });
+
   testWidgets('black hole mark survives repeated animation toggles', (
     tester,
   ) async {
@@ -195,4 +210,14 @@ void main() {
     await tester.pump();
     expect(find.byType(EphemeronBrandMark), findsOneWidget);
   });
+}
+
+double _blackHoleT(WidgetTester tester) {
+  final paint = tester.widget<CustomPaint>(
+    find.descendant(
+      of: find.byType(BlackHoleMark),
+      matching: find.byType(CustomPaint),
+    ),
+  );
+  return (paint.painter! as BlackHoleMarkPainter).t;
 }

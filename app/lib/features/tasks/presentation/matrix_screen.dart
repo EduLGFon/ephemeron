@@ -6,13 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/design/components/app_headers.dart';
 import '../../../core/design/components/app_page.dart';
 import '../../../core/design/components/app_states.dart';
-import '../../../core/design/components/sync_indicator.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/ui/app_feedback.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../domain/tasks/eisenhower.dart';
-import '../../sync/application/sync_providers.dart';
-import '../../sync/data/sync_engine.dart';
 import '../application/tasks_providers.dart';
 import 'matrix_board.dart';
 
@@ -35,26 +31,6 @@ class MatrixScreen extends ConsumerWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        actions: [
-          Consumer(
-            builder: (context, ref, _) {
-              final status = ref.watch(combinedSyncStatusProvider);
-              return AppSyncIndicator(
-                state: switch (status) {
-                  SyncStatus.synced => AppSyncState.synced,
-                  SyncStatus.syncing => AppSyncState.syncing,
-                  SyncStatus.offline => AppSyncState.offline,
-                  SyncStatus.error => AppSyncState.attention,
-                },
-                tooltip: 'Sync now',
-                onTap: () {
-                  AppFeedback.tap();
-                  ref.read(syncAllProvider)();
-                },
-              );
-            },
-          ),
-        ],
       ),
       padding: const EdgeInsets.fromLTRB(DsSpace.x16, 0, DsSpace.x16, 0),
       child: mode == null

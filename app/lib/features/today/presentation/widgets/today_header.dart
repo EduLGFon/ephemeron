@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/design/components/app_buttons.dart';
 import '../../../../core/design/components/app_headers.dart';
-import '../../../../core/design/components/sync_indicator.dart';
 import '../../../../core/design/tokens.dart';
 import '../../../../core/ui/app_motion.dart';
 import '../../../../core/design/typography.dart';
@@ -16,14 +15,12 @@ class TodayHeader extends StatelessWidget {
   const TodayHeader({
     super.key,
     required this.now,
-    required this.syncState,
     this.plannedTaskMinutes,
     this.freeMinutes,
     this.onPlanDay,
   });
 
   final DateTime now;
-  final AppSyncState syncState;
   final int? plannedTaskMinutes;
   final int? freeMinutes;
   final VoidCallback? onPlanDay;
@@ -108,15 +105,6 @@ class TodayHeader extends StatelessWidget {
             semanticLabel: strings.planDayTooltip,
             onPressed: onPlanDay,
           ),
-        SizedBox(
-          height: 48,
-          child: Center(
-            child: AppSyncIndicator(
-              state: syncState,
-              tooltip: strings.syncTooltip,
-            ),
-          ),
-        ),
       ],
     );
   }

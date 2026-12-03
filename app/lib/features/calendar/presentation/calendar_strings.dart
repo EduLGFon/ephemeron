@@ -18,7 +18,6 @@ class CalendarStrings {
   String get next => 'Next';
   String get view => 'View';
   String get calendarSettings => 'Calendar settings';
-  String get syncNow => 'Sync now';
   String get newEvent => 'New event';
   String get loadErrorTitle => 'Could not load calendar';
   String get loadErrorMessage => 'The calendar range failed to load.';

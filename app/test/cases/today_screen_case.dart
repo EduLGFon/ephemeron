@@ -18,7 +18,6 @@ import 'package:ephemeron/features/search/presentation/search_screen.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:ephemeron/core/ui/app_motion.dart';
-import 'package:ephemeron/core/design/components/sync_indicator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
@@ -611,9 +610,7 @@ void main() {
           ...GlobalMaterialLocalizations.delegates,
         ],
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: TodayHeader(now: now, syncState: AppSyncState.synced),
-        ),
+        home: Scaffold(body: TodayHeader(now: now)),
       );
     }
 
@@ -641,7 +638,6 @@ void main() {
         home: Scaffold(
           body: TodayHeader(
             now: now,
-            syncState: AppSyncState.synced,
             plannedTaskMinutes: planned,
             freeMinutes: free,
           ),
@@ -670,38 +666,6 @@ void main() {
     expect(tester.binding.transientCallbackCount, greaterThan(0));
     await tester.pumpAndSettle();
     expect(tester.binding.transientCallbackCount, 0);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('sync and attention icons share the header slot center', (
-    tester,
-  ) async {
-    final now = DateTime(2026, 1, 1, 9, 30);
-    for (final size in <Size>[const Size(400, 800), const Size(320, 800)]) {
-      _setSize(tester, size);
-      Future<void> pumpState(AppSyncState state) async {
-        await tester.pumpWidget(
-          MaterialApp(
-            localizationsDelegates: const [
-              AppLocalizations.delegate,
-              ...GlobalMaterialLocalizations.delegates,
-            ],
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: TodayHeader(now: now, syncState: state),
-            ),
-          ),
-        );
-        await tester.pump();
-      }
-
-      await pumpState(AppSyncState.syncing);
-      final syncingCenter = tester.getCenter(find.byType(AppSyncIndicator));
-      await pumpState(AppSyncState.attention);
-      final attentionCenter = tester.getCenter(find.byType(AppSyncIndicator));
-      expect(attentionCenter.dx, closeTo(syncingCenter.dx, 0.5));
-      expect(attentionCenter.dy, closeTo(syncingCenter.dy, 0.5));
-    }
     expect(tester.takeException(), isNull);
   });
 
@@ -817,11 +781,7 @@ void main() {
         ],
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: TodayHeader(
-            now: DateTime(2026, 1, 1, 9, 30),
-            syncState: AppSyncState.synced,
-            onPlanDay: () {},
-          ),
+          body: TodayHeader(now: DateTime(2026, 1, 1, 9, 30), onPlanDay: () {}),
         ),
       ),
     );
@@ -831,7 +791,6 @@ void main() {
       find.byKey(const ValueKey<String>('today-plan-day')),
       findsOneWidget,
     );
-    expect(find.byType(AppSyncIndicator), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('today-settings')), findsNothing);
     expect(find.byKey(const ValueKey<String>('today-more')), findsNothing);
     expect(tester.takeException(), isNull);

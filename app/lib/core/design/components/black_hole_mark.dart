@@ -57,9 +57,12 @@ class _BlackHoleMarkState extends State<BlackHoleMark>
   Widget build(BuildContext context) {
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     return RepaintBoundary(
-      child: CustomPaint(
-        size: Size.square(widget.size),
-        painter: BlackHoleMarkPainter(t: reduce ? 0.0 : _controller.value),
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) => CustomPaint(
+          size: Size.square(widget.size),
+          painter: BlackHoleMarkPainter(t: reduce ? 0.0 : _controller.value),
+        ),
       ),
     );
   }
