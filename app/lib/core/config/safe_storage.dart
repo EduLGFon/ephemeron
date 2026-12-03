@@ -30,10 +30,19 @@ class LinuxSecretBackendProbe {
   /// True inside a snap or Flatpak sandbox. Native Linux uses the Secret
   /// Service; snaps and Flatpak use libsecret 0.21's portal file backend
   /// (a per-app master secret plus an encrypted file in the sandbox data dir),
-  /// not the host keyring. Detected via `/.flatpak-info` or `SNAP_NAME`.
-  bool get isSandboxed =>
-      File('/.flatpak-info').existsSync() ||
-      (Platform.environment['SNAP_NAME']?.isNotEmpty ?? false);
+  /// not the host keyring. Detected via `/.flatpak-info` (Flatpak) or a
+  /// non-empty `SNAP_NAME` (snap). `FLATPAK_ID` is intentionally not used.
+  @visibleForTesting
+  static bool isSandboxedFrom({
+    required bool hasFlatpakInfo,
+    required String? snapName,
+  }) =>
+      hasFlatpakInfo || (snapName?.isNotEmpty ?? false);
+
+  bool get isSandboxed => LinuxSecretBackendProbe.isSandboxedFrom(
+        hasFlatpakInfo: File('/.flatpak-info').existsSync(),
+        snapName: Platform.environment['SNAP_NAME'],
+      );
 
   /// True when a Secret Service daemon owns its bus name. Pure D-Bus, never
   /// touches libsecret. Uses `noAutoStart: true` so a missing daemon is not
