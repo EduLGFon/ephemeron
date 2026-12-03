@@ -62,8 +62,6 @@
 - [ ] Quick-create: prevent Unclassified truncation/last column clip.
 - [ ] Linux: deepen battery test coverage (current test is shallow).
 - [ ] Settings: reduce main settings page length.
-- [ ] Add direct isSandboxed detection tests (SNAP_NAME, FLATPAK_ID ignored) and an account-list prefs-delete mirror test.
-- [ ] Add Microsoft storage-read-failure and sign-out-clears-mark tests.
 
 ## Stream UI (v3, opt-in) (open)
 - [ ] Wire tray drag-to-schedule.
