@@ -16,7 +16,7 @@ class HomeWidgetRefreshService {
       await _service.updateByPrefix(
         keyPrefix: w.keyPrefix,
         title: w.keyPrefix.replaceAll('_', ' '),
-        body: 'Open ephemeron for details.',
+        body: 'Open Ephemeron for details.',
       );
     }
   }

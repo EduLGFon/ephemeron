@@ -156,7 +156,7 @@ extension HomeWidgetDataBinderDerived on HomeWidgetDataBinder {
         },
         'week_calendar': {
           'title': 'This week',
-          'body': 'Open ephemeron for details.',
+          'body': 'Open Ephemeron for details.',
         },
         'day_agenda': {
           'title': 'Today',
