@@ -140,7 +140,7 @@ class AppTaskRow extends StatelessWidget {
         : Container(
             decoration: BoxDecoration(
               border: Border.all(color: borderColor, width: 1.5),
-              borderRadius: BorderRadius.circular(DsRadius.r8),
+              borderRadius: BorderRadius.circular(DsRadius.r12),
             ),
             child: row,
           );

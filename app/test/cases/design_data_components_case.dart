@@ -185,7 +185,7 @@ void main() {
       border.top.color,
       styleForVisualPriority(1).foreground(Brightness.light),
     );
-    expect(decorated.first.borderRadius, BorderRadius.circular(DsRadius.r8));
+    expect(decorated.first.borderRadius, BorderRadius.circular(DsRadius.r12));
 
     final borderContainer = find.byWidgetPredicate(
       (widget) =>
@@ -193,7 +193,7 @@ void main() {
           widget.decoration is BoxDecoration &&
           (widget.decoration! as BoxDecoration).border is Border &&
           (widget.decoration! as BoxDecoration).borderRadius ==
-              BorderRadius.circular(DsRadius.r8),
+              BorderRadius.circular(DsRadius.r12),
     );
     final checkbox = find.byWidgetPredicate(
       (widget) =>
