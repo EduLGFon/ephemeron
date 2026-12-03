@@ -63,6 +63,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('black hole mark survives repeated animation toggles', (
+    tester,
+  ) async {
+    Widget mark(bool animating) => MaterialApp(
+      home: Scaffold(
+        body: Center(child: BlackHoleMark(size: 32, animating: animating)),
+      ),
+    );
+
+    await tester.pumpWidget(mark(false));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(mark(true));
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(mark(false));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(mark(true));
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('black hole mark is static when not animating', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(

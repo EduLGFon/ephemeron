@@ -17,7 +17,13 @@ class BlackHoleMark extends StatefulWidget {
 
 class _BlackHoleMarkState extends State<BlackHoleMark>
     with SingleTickerProviderStateMixin {
-  AnimationController? _controller;
+  // One ticker for the whole state lifetime. Recreating the controller in
+  // didUpdateWidget would create a second ticker and trip
+  // SingleTickerProviderStateMixin whenever sync toggles more than once.
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  );
 
   @override
   void didChangeDependencies() {
@@ -35,31 +41,25 @@ class _BlackHoleMarkState extends State<BlackHoleMark>
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final shouldAnimate = widget.animating && !reduce;
     if (shouldAnimate) {
-      _controller ??= AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 1600),
-      )..repeat();
+      if (!_controller.isAnimating) _controller.repeat();
     } else {
-      _controller?.stop();
-      _controller?.dispose();
-      _controller = null;
+      _controller.reset();
     }
   }
 
   @override
   void dispose() {
-    _controller?.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    final t = _controller?.value ?? 0.0;
     return RepaintBoundary(
       child: CustomPaint(
         size: Size.square(widget.size),
-        painter: BlackHoleMarkPainter(t: reduce ? 0.0 : t),
+        painter: BlackHoleMarkPainter(t: reduce ? 0.0 : _controller.value),
       ),
     );
   }
