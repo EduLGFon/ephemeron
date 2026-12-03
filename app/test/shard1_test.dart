@@ -24,6 +24,7 @@ import 'cases/note_attachments_case.dart' as note_attachments;
 import 'cases/note_editor_case.dart' as note_editor;
 import 'cases/note_repository_case.dart' as note_repository;
 import 'cases/notes_screen_grid_case.dart' as notes_screen_grid;
+import 'cases/oauth_raw_define_case.dart' as oauth_raw_define;
 import 'cases/occurrence_cache_case.dart' as occurrence_cache;
 import 'cases/onboarding_case.dart' as onboarding;
 import 'cases/onboarding_screen_case.dart' as onboarding_screen;
@@ -66,7 +67,6 @@ import 'cases/stream_countdown_layer_case.dart' as stream_countdown_layer;
 import 'cases/stream_countdown_math_case.dart' as stream_countdown_math;
 import 'cases/stream_culler_case.dart' as stream_culler;
 import 'cases/stream_day_cache_case.dart' as stream_day_cache;
-import 'cases/stream_day_canvas_case.dart' as stream_day_canvas;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -149,6 +149,7 @@ const _allCases = <String>{
   'note_editor_case.dart',
   'note_repository_case.dart',
   'notes_screen_grid_case.dart',
+  'oauth_raw_define_case.dart',
   'occurrence_cache_case.dart',
   'onboarding_case.dart',
   'onboarding_screen_case.dart',
@@ -330,6 +331,7 @@ void main() {
   group('note_editor', note_editor.main);
   group('note_repository', note_repository.main);
   group('notes_screen_grid', notes_screen_grid.main);
+  group('oauth_raw_define', oauth_raw_define.main);
   group('occurrence_cache', occurrence_cache.main);
   group('onboarding', onboarding.main);
   group('onboarding_screen', onboarding_screen.main);
@@ -372,7 +374,6 @@ void main() {
   group('stream_countdown_math', stream_countdown_math.main);
   group('stream_culler', stream_culler.main);
   group('stream_day_cache', stream_day_cache.main);
-  group('stream_day_canvas', stream_day_canvas.main);
 }
 
 Set<String> _caseFilesOnDisk() {

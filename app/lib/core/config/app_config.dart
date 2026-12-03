@@ -1,27 +1,61 @@
 // Client configuration. OAuth client IDs are public identifiers; on
 // production builds prefer passing them via --dart-define so the source
 // tree stays free of environment-specific values (see README/AGENTS).
+import 'oauth_raw_define.dart';
+
 class AppConfig {
   // Imported at build time from env/*.json by tools/run.sh or tools/build.sh.
   // Never embed a default id: a deleted client would fail with an opaque
   // Google "deleted_client" page instead of "not configured for this build".
-  static const String androidGoogleClientId = String.fromEnvironment(
+  static const String _androidClientId = String.fromEnvironment(
     'GOOGLE_ANDROID_CLIENT_ID',
   );
-  static const String webGoogleClientId = String.fromEnvironment(
+  static const String _webClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
   );
-  static const String linuxGoogleClientId = String.fromEnvironment(
+  static const String _linuxClientId = String.fromEnvironment(
     'GOOGLE_LINUX_CLIENT_ID',
   );
-  static const String linuxGoogleClientSecret = String.fromEnvironment(
+  static const String _linuxClientSecret = String.fromEnvironment(
     'GOOGLE_LINUX_CLIENT_SECRET',
-    defaultValue: '',
   );
-  static const String webGoogleClientSecret = String.fromEnvironment(
+  static const String _webClientSecret = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_SECRET',
-    defaultValue: '',
   );
+
+  // Fallback for passing the raw Google JSON straight to
+  // --dart-define-from-file. Flutter exposes the nested object as a stringified
+  // map under the top-level "installed" or "web" key.
+  static const String _installedRaw = String.fromEnvironment('installed');
+  static const String _webRaw = String.fromEnvironment('web');
+  static final String _installedClientId = oauthFieldFromRawDefine(
+    _installedRaw,
+    'client_id',
+  );
+  static final String _installedClientSecret = oauthFieldFromRawDefine(
+    _installedRaw,
+    'client_secret',
+  );
+  static final String _webRawClientId = oauthFieldFromRawDefine(
+    _webRaw,
+    'client_id',
+  );
+  static final String _webRawClientSecret = oauthFieldFromRawDefine(
+    _webRaw,
+    'client_secret',
+  );
+
+  static String get androidGoogleClientId =>
+      _androidClientId.isNotEmpty ? _androidClientId : _installedClientId;
+  static String get webGoogleClientId =>
+      _webClientId.isNotEmpty ? _webClientId : _webRawClientId;
+  static String get linuxGoogleClientId =>
+      _linuxClientId.isNotEmpty ? _linuxClientId : _installedClientId;
+  static String get linuxGoogleClientSecret => _linuxClientSecret.isNotEmpty
+      ? _linuxClientSecret
+      : _installedClientSecret;
+  static String get webGoogleClientSecret =>
+      _webClientSecret.isNotEmpty ? _webClientSecret : _webRawClientSecret;
   static const List<String> googleScopes = [
     'https://www.googleapis.com/auth/calendar',
     'https://www.googleapis.com/auth/tasks',

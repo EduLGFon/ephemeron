@@ -156,6 +156,7 @@ const _allCases = <String>{
   'note_editor_case.dart',
   'note_repository_case.dart',
   'notes_screen_grid_case.dart',
+  'oauth_raw_define_case.dart',
   'occurrence_cache_case.dart',
   'onboarding_case.dart',
   'onboarding_screen_case.dart',
