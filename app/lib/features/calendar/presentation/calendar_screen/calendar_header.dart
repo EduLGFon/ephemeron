@@ -66,7 +66,7 @@ class CalendarHeader extends ConsumerWidget {
         ),
         CalendarViewMenu(window: window),
         AppIconButton(
-          icon: Icons.settings_outlined,
+          icon: Icons.edit_calendar_outlined,
           tooltip: strings.calendarSettings,
           semanticLabel: strings.calendarSettings,
           onPressed: () => Navigator.of(context).push(

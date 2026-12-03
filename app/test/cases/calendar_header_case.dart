@@ -99,6 +99,7 @@ void main() {
     expect(find.byTooltip('Next'), findsOneWidget);
     expect(find.byKey(const Key('calendar-view-menu')), findsOneWidget);
     expect(find.byTooltip('Calendar settings'), findsOneWidget);
+    expect(find.byIcon(Icons.edit_calendar_outlined), findsOneWidget);
 
     await _tearDown(tester, db);
   });
