@@ -90,6 +90,13 @@ class _FixedWindow extends CalendarState {
   CalendarWindow build() => window;
 }
 
+class _FixedCacheRange extends CalendarCacheRange {
+  _FixedCacheRange(this.range);
+  final CalendarRange range;
+  @override
+  CalendarRange build() => range;
+}
+
 class _TimelineHost extends ConsumerWidget {
   const _TimelineHost();
 
@@ -506,6 +513,56 @@ void main() {
     await _pumpTwice(tester);
     expect(find.text('Could not load agenda.'), findsOneWidget);
     expect(find.text('Nothing scheduled'), findsNothing);
+
+    await _tearDown(tester);
+  });
+
+  testWidgets('agenda renders an event day with no habits', (tester) async {
+    final day = _rangeA.anchor;
+    final start = DateTime(day.year, day.month, day.day, 10);
+    final cache = CalendarRange(
+      fromUtc: DateTime(day.year, day.month, day.day).toUtc(),
+      toUtc: DateTime(
+        day.year,
+        day.month,
+        day.day,
+      ).add(const Duration(days: 1)).toUtc(),
+    );
+    final occurrence = OccurrenceCacheData(
+      id: 'occ-only-event',
+      eventId: 'event-only',
+      title: 'Alpha One',
+      startUtc: start.toUtc().millisecondsSinceEpoch,
+      endUtc: start
+          .add(const Duration(hours: 1))
+          .toUtc()
+          .millisecondsSinceEpoch,
+      dayKey: dateKey(day),
+      sourceType: 'event',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          calendarStateProvider.overrideWith(() => _FixedWindow(_rangeA)),
+          calendarCacheRangeProvider.overrideWith(
+            () => _FixedCacheRange(cache),
+          ),
+          windowOccurrencesProvider.overrideWith(
+            (ref, range) => Stream.value(<OccurrenceCacheData>[occurrence]),
+          ),
+          calendarHabitEntriesProvider.overrideWith(
+            (ref, range) => Stream.value(const <HabitCalendarEntry>[]),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: AgendaView())),
+      ),
+    );
+    await _pumpTwice(tester);
+
+    expect(tester.takeException() == null, isTrue);
+    expect(find.text('Alpha One'), findsOneWidget);
 
     await _tearDown(tester);
   });

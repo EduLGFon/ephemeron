@@ -128,6 +128,9 @@ class _AgendaViewState extends ConsumerState<AgendaView> {
     for (final h in habits) {
       habitByDay.putIfAbsent(h.dayKey, () => []).add(h);
     }
+    for (final dayHabits in habitByDay.values) {
+      dayHabits.sort((a, b) => a.habitName.compareTo(b.habitName));
+    }
     final days = {...occByDay.keys, ...habitByDay.keys}.toList()..sort();
     final today = DateTime.now();
     final items = <Widget>[];
@@ -151,7 +154,6 @@ class _AgendaViewState extends ConsumerState<AgendaView> {
         ),
       );
       final dayHabits = habitByDay[d] ?? const <HabitCalendarEntry>[];
-      dayHabits.sort((a, b) => a.habitName.compareTo(b.habitName));
       for (final h in dayHabits) {
         items.add(
           MotionEnter(
