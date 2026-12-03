@@ -75,9 +75,9 @@ class AppTaskRow extends StatelessWidget {
           child: Padding(
             padding: EdgeInsetsDirectional.fromSTEB(
               DsSpace.x4,
+              DsSpace.x4,
               DsSpace.x8,
-              DsSpace.x12,
-              DsSpace.x8,
+              DsSpace.x4,
             ),
             child: ExcludeSemantics(
               child: Row(
@@ -123,21 +123,10 @@ class AppTaskRow extends StatelessWidget {
         ),
       ),
     );
-    final borderColor = priorityStyle?.foreground(theme.brightness);
-    final framedContent = borderColor == null
-        ? content
-        : Container(
-            margin: const EdgeInsetsDirectional.only(start: DsSpace.x4),
-            decoration: BoxDecoration(
-              border: Border.all(color: borderColor, width: 1.5),
-              borderRadius: BorderRadius.circular(DsRadius.r12),
-            ),
-            child: content,
-          );
     final row = Row(
       children: [
         _TaskCheckbox(completed: completed, onToggle: onToggle, dense: dense),
-        Expanded(child: framedContent),
+        Expanded(child: content),
         if (trailing != null)
           Padding(
             padding: const EdgeInsetsDirectional.only(end: DsSpace.x4),
@@ -145,7 +134,17 @@ class AppTaskRow extends StatelessWidget {
           ),
       ],
     );
-    return Material(type: MaterialType.transparency, child: row);
+    final borderColor = priorityStyle?.foreground(theme.brightness);
+    final decorated = borderColor == null
+        ? row
+        : Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: borderColor, width: 1.5),
+              borderRadius: BorderRadius.circular(DsRadius.r8),
+            ),
+            child: row,
+          );
+    return Material(type: MaterialType.transparency, child: decorated);
   }
 }
 

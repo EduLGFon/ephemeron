@@ -96,10 +96,15 @@ class _UnclassifiedTrayState extends State<_UnclassifiedTray> {
                   physics: const ClampingScrollPhysics(), // keep inner lists scrollable; outer scroll reaches tray
                   padding: const EdgeInsets.only(top: DsSpace.x4),
                   itemCount: tasks.length,
-                  itemBuilder: (context, index) => MatrixTaskRow(
-                    key: ValueKey('matrix-task-${tasks[index].id}'),
-                    task: tasks[index],
-                    draggable: widget.dragEnabled,
+                  itemBuilder: (context, index) => Padding(
+                    padding: EdgeInsets.only(
+                      bottom: index == tasks.length - 1 ? 0 : DsSpace.x4,
+                    ),
+                    child: MatrixTaskRow(
+                      key: ValueKey('matrix-task-${tasks[index].id}'),
+                      task: tasks[index],
+                      draggable: widget.dragEnabled,
+                    ),
                   ),
                 ),
               ),

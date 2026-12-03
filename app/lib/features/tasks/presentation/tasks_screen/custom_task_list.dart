@@ -66,11 +66,14 @@ class _CustomTaskListState extends ConsumerState<_CustomTaskList> {
         ),
         itemBuilder: (context, index) {
           final task = _tasks[index];
-          return _TaskItem(
+          return Padding(
             key: ValueKey('task-${task.id}'),
-            task: task,
-            list: task.listId == null ? null : widget.listsById[task.listId],
-            reorderIndex: index,
+            padding: const EdgeInsets.only(bottom: DsSpace.x4),
+            child: _TaskItem(
+              task: task,
+              list: task.listId == null ? null : widget.listsById[task.listId],
+              reorderIndex: index,
+            ),
           );
         },
       ),

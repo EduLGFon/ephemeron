@@ -2,7 +2,6 @@ part of '../tasks_screen.dart';
 
 class _TaskItem extends ConsumerWidget with _TaskRowActions {
   const _TaskItem({
-    super.key,
     required this.task,
     this.list,
     this.overdue = false,

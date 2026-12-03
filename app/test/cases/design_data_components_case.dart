@@ -185,7 +185,24 @@ void main() {
       border.top.color,
       styleForVisualPriority(1).foreground(Brightness.light),
     );
-    expect(decorated.first.borderRadius, BorderRadius.circular(DsRadius.r12));
+    expect(decorated.first.borderRadius, BorderRadius.circular(DsRadius.r8));
+
+    final borderContainer = find.byWidgetPredicate(
+      (widget) =>
+          widget is Container &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration! as BoxDecoration).border is Border &&
+          (widget.decoration! as BoxDecoration).borderRadius ==
+              BorderRadius.circular(DsRadius.r8),
+    );
+    final checkbox = find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics && widget.properties.label == 'Mark complete',
+    );
+    expect(
+      find.descendant(of: borderContainer, matching: checkbox),
+      findsOneWidget,
+    );
   });
 
   testWidgets('task row title has no list color dot', (tester) async {

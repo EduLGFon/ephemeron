@@ -582,7 +582,7 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('due-date row is taller than no-due row', (
+  testWidgets('due-date and no-due rows stay compact', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -607,7 +607,10 @@ void main() {
     final noDueHeight = tester
         .getSize(find.byKey(ValueKey('matrix-task-$noDueId')))
         .height;
-    expect(dueHeight, greaterThan(noDueHeight));
+    expect(dueHeight, greaterThanOrEqualTo(48));
+    expect(noDueHeight, greaterThanOrEqualTo(48));
+    expect(dueHeight, lessThanOrEqualTo(56));
+    expect(noDueHeight, lessThanOrEqualTo(56));
 
     await _dispose(tester);
   });

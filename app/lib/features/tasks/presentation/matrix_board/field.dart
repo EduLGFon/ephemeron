@@ -81,10 +81,17 @@ class _MatrixFieldState extends State<_MatrixField> {
                       physics: const ClampingScrollPhysics(), // inner scroll; outer scroll reaches tray
                       padding: const EdgeInsets.only(top: DsSpace.x4),
                       itemCount: field.tasks.length,
-                      itemBuilder: (context, index) => MatrixTaskRow(
-                        key: ValueKey('matrix-task-${field.tasks[index].id}'),
-                        task: field.tasks[index],
-                        draggable: widget.dragEnabled,
+                      itemBuilder: (context, index) => Padding(
+                        padding: EdgeInsets.only(
+                          bottom: index == field.tasks.length - 1
+                              ? 0
+                              : DsSpace.x4,
+                        ),
+                        child: MatrixTaskRow(
+                          key: ValueKey('matrix-task-${field.tasks[index].id}'),
+                          task: field.tasks[index],
+                          draggable: widget.dragEnabled,
+                        ),
                       ),
                     ),
                   ),

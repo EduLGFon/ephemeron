@@ -98,9 +98,12 @@ class _TasksListState extends State<_TasksList> {
     if (_entered.add(task.id)) {
       content = MotionEnter(index: index, child: content);
     }
-    return AppAnimatedSwitcher(
-      key: ValueKey('task-${task.id}'),
-      child: content,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: DsSpace.x4),
+      child: AppAnimatedSwitcher(
+        key: ValueKey('task-${task.id}'),
+        child: content,
+      ),
     );
   }
 }
