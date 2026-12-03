@@ -75,6 +75,13 @@ class FakeStorage extends SafeSecureStorage {
   }
 }
 
+class ThrowingReadStorage extends FakeStorage {
+  @override
+  Future<String?> microsoftAccessTokenFor(String account) async {
+    throw StateError('storage read failed');
+  }
+}
+
 MicrosoftAuth _auth({
   required FakeStorage storage,
   required http.Client client,
@@ -456,4 +463,36 @@ void main() {
       expect(auth.accountsNeedingReconnect, isEmpty);
     },
   );
+
+  test('storage-read failure does not mark reconnect', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final storage = ThrowingReadStorage();
+    await storage.saveMicrosoftAccounts(['a@example.com']);
+    final auth = MicrosoftAuth(
+      storage: storage,
+      httpClient: MockClient((req) async => http.Response('{}', 200)),
+    );
+
+    await auth.restore();
+
+    expect(auth.accountsNeedingReconnect, isEmpty);
+  });
+
+  test('sign-out clears a reconnect mark', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final storage = FakeStorage();
+    await storage.saveMicrosoftAccounts(['a@example.com']);
+    final auth = MicrosoftAuth(
+      storage: storage,
+      httpClient: MockClient((req) async => http.Response('{}', 200)),
+    );
+
+    await auth.restore();
+    expect(auth.accountsNeedingReconnect, ['a@example.com']);
+
+    await auth.signOut('a@example.com');
+
+    expect(auth.accountsNeedingReconnect, isEmpty);
+    expect(auth.accounts, isEmpty);
+  });
 }
