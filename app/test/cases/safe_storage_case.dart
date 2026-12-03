@@ -798,60 +798,59 @@ void main() {
       );
     });
 
-    test(
-      'FLATPAK_ID is ignored: helper takes no FLATPAK_ID input',
-      () {
-        // The helper signature has no FLATPAK_ID parameter, so a set
-        // FLATPAK_ID cannot influence the result.
-        expect(
-          LinuxSecretBackendProbe.isSandboxedFrom(
-            hasFlatpakInfo: false,
-            snapName: null,
-          ),
-          isFalse,
-        );
-      },
-    );
+    test('FLATPAK_ID is ignored: helper takes no FLATPAK_ID input', () {
+      // The helper signature has no FLATPAK_ID parameter, so a set
+      // FLATPAK_ID cannot influence the result.
+      expect(
+        LinuxSecretBackendProbe.isSandboxedFrom(
+          hasFlatpakInfo: false,
+          snapName: null,
+        ),
+        isFalse,
+      );
+    });
   });
 
   group('account-list prefs-delete mirror', () {
-    test('clearGoogle/clearMicrosoft remove prefs keys and leave no token keys',
-        () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      await SafeSecureStorage.resolveBackend(
-        probe: _StubProbe(LinuxSecretBackend.keyring),
-      );
-      final fake = FakeFlutterSecureStorage();
-      final s = SafeSecureStorage(storage: fake);
+    test(
+      'clearGoogle/clearMicrosoft remove prefs keys and leave no token keys',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        await SafeSecureStorage.resolveBackend(
+          probe: _StubProbe(LinuxSecretBackend.keyring),
+        );
+        final fake = FakeFlutterSecureStorage();
+        final s = SafeSecureStorage(storage: fake);
 
-      await s.saveGoogleAccounts(['a@example.com']);
-      await s.saveMicrosoftAccounts(['ms@example.com']);
-      await s.saveMicrosoftActiveAccount('ms@example.com');
+        await s.saveGoogleAccounts(['a@example.com']);
+        await s.saveMicrosoftAccounts(['ms@example.com']);
+        await s.saveMicrosoftActiveAccount('ms@example.com');
 
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('google.accounts'), 'a@example.com');
-      expect(prefs.getString('microsoft.accounts'), 'ms@example.com');
-      expect(prefs.getString('microsoft.activeAccount'), 'ms@example.com');
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('google.accounts'), 'a@example.com');
+        expect(prefs.getString('microsoft.accounts'), 'ms@example.com');
+        expect(prefs.getString('microsoft.activeAccount'), 'ms@example.com');
 
-      await s.clearGoogle();
-      await s.clearMicrosoft();
+        await s.clearGoogle();
+        await s.clearMicrosoft();
 
-      expect(prefs.containsKey('google.accounts'), isFalse);
-      expect(prefs.containsKey('microsoft.accounts'), isFalse);
-      expect(prefs.containsKey('microsoft.activeAccount'), isFalse);
+        expect(prefs.containsKey('google.accounts'), isFalse);
+        expect(prefs.containsKey('microsoft.accounts'), isFalse);
+        expect(prefs.containsKey('microsoft.activeAccount'), isFalse);
 
-      for (final suffix in <String>[
-        'accessToken',
-        'refreshToken',
-        'expiryMs',
-        'userId',
-      ]) {
-        expect(prefs.getString('google.a@example.com.$suffix'), isNull);
-        expect(prefs.getString('microsoft.ms@example.com.$suffix'), isNull);
-      }
-      expect(fake.values, isEmpty);
-    });
+        for (final suffix in <String>[
+          'accessToken',
+          'refreshToken',
+          'expiryMs',
+          'userId',
+        ]) {
+          expect(prefs.getString('google.a@example.com.$suffix'), isNull);
+          expect(prefs.getString('microsoft.ms@example.com.$suffix'), isNull);
+        }
+        expect(fake.values, isEmpty);
+      },
+    );
   });
 
   group('round-trip cleanup', () {

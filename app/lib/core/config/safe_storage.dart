@@ -36,13 +36,12 @@ class LinuxSecretBackendProbe {
   static bool isSandboxedFrom({
     required bool hasFlatpakInfo,
     required String? snapName,
-  }) =>
-      hasFlatpakInfo || (snapName?.isNotEmpty ?? false);
+  }) => hasFlatpakInfo || (snapName?.isNotEmpty ?? false);
 
   bool get isSandboxed => LinuxSecretBackendProbe.isSandboxedFrom(
-        hasFlatpakInfo: File('/.flatpak-info').existsSync(),
-        snapName: Platform.environment['SNAP_NAME'],
-      );
+    hasFlatpakInfo: File('/.flatpak-info').existsSync(),
+    snapName: Platform.environment['SNAP_NAME'],
+  );
 
   /// True when a Secret Service daemon owns its bus name. Pure D-Bus, never
   /// touches libsecret. Uses `noAutoStart: true` so a missing daemon is not
