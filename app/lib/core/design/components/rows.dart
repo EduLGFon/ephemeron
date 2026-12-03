@@ -61,73 +61,83 @@ class AppTaskRow extends StatelessWidget {
     if (overdue) parts.add('Overdue');
     if (completed) parts.add('Completed');
 
-    final row = Row(
-      children: [
-        _TaskCheckbox(completed: completed, onToggle: onToggle, dense: dense),
-        Expanded(
-          child: Semantics(
-            container: true,
-            button: onTap != null,
-            checked: completed,
-            label: semanticsLabel ?? parts.join(', '),
-            onTap: onTap,
-            child: InkWell(
-              onTap: onTap,
-              excludeFromSemantics: true,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: DsSpace.x48),
-                child: Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(
-                    DsSpace.x4,
-                    DsSpace.x8,
-                    DsSpace.x12,
-                    DsSpace.x8,
-                  ),
-                  child: ExcludeSemantics(
-                    child: Row(
+    final content = Semantics(
+      container: true,
+      button: onTap != null,
+      checked: completed,
+      label: semanticsLabel ?? parts.join(', '),
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        excludeFromSemantics: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: DsSpace.x48),
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              DsSpace.x4,
+              DsSpace.x8,
+              DsSpace.x12,
+              DsSpace.x8,
+            ),
+            child: ExcludeSemantics(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (leading != null) ...[
+                    leading!,
+                    const SizedBox(width: DsSpace.x12),
+                  ],
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (leading != null) ...[
-                          leading!,
-                          const SizedBox(width: DsSpace.x12),
-                        ],
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      title,
-                                      style: titleStyle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                title,
+                                style: titleStyle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              if (subtitle != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text(
-                                    subtitle!,
-                                    style: subtitleStyle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
+                        if (subtitle != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              subtitle!,
+                              style: subtitleStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                       ],
                     ),
                   ),
-                ),
+                ],
               ),
             ),
           ),
         ),
+      ),
+    );
+    final borderColor = priorityStyle?.foreground(theme.brightness);
+    final framedContent = borderColor == null
+        ? content
+        : Container(
+            margin: const EdgeInsetsDirectional.only(start: DsSpace.x4),
+            decoration: BoxDecoration(
+              border: Border.all(color: borderColor, width: 1.5),
+              borderRadius: BorderRadius.circular(DsRadius.r12),
+            ),
+            child: content,
+          );
+    final row = Row(
+      children: [
+        _TaskCheckbox(completed: completed, onToggle: onToggle, dense: dense),
+        Expanded(child: framedContent),
         if (trailing != null)
           Padding(
             padding: const EdgeInsetsDirectional.only(end: DsSpace.x4),
@@ -135,17 +145,7 @@ class AppTaskRow extends StatelessWidget {
           ),
       ],
     );
-    final borderColor = priorityStyle?.foreground(theme.brightness);
-    final decorated = borderColor == null
-        ? row
-        : Container(
-            decoration: BoxDecoration(
-              border: Border.all(color: borderColor, width: 1.5),
-              borderRadius: BorderRadius.circular(DsRadius.r4),
-            ),
-            child: row,
-          );
-    return Material(type: MaterialType.transparency, child: decorated);
+    return Material(type: MaterialType.transparency, child: row);
   }
 }
 

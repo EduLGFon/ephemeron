@@ -169,8 +169,8 @@ void main() {
 
     final decorated = tester
         .widgetList<Container>(
-          find.descendant(
-            of: find.byType(AppTaskRow),
+          find.ancestor(
+            of: find.text('Overdue high'),
             matching: find.byType(Container),
           ),
         )
@@ -185,7 +185,7 @@ void main() {
       border.top.color,
       styleForVisualPriority(1).foreground(Brightness.light),
     );
-    expect(decorated.first.borderRadius, BorderRadius.circular(DsRadius.r4));
+    expect(decorated.first.borderRadius, BorderRadius.circular(DsRadius.r12));
   });
 
   testWidgets('task row title has no list color dot', (tester) async {
