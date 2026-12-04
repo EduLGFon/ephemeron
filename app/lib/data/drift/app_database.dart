@@ -41,7 +41,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -142,6 +142,17 @@ class AppDatabase extends _$AppDatabase {
         await customStatement(
           'CREATE INDEX IF NOT EXISTS idx_countdowns_linked ON countdowns(linked_type, linked_id);',
         );
+      }
+      if (from < 16) {
+        await m.addColumn(calendars, calendars.shared);
+        await m.addColumn(notes, notes.microsoftAccount);
+        await m.addColumn(notes, notes.onenoteNotebookId);
+        await m.addColumn(notes, notes.onenoteSectionId);
+        await m.addColumn(folders, folders.microsoftAccount);
+        await m.addColumn(folders, folders.remoteId);
+        await m.addColumn(folders, folders.remoteEtag);
+        await m.addColumn(folders, folders.onenoteNotebookId);
+        await m.addColumn(folders, folders.onenoteSectionId);
       }
     },
     beforeOpen: (details) async {

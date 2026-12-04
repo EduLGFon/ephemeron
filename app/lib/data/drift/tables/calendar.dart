@@ -16,6 +16,10 @@ class Calendars extends Table {
   TextColumn get remoteEtag => text().nullable()();
   TextColumn get googleAccount => text().nullable()();
   TextColumn get microsoftAccount => text().nullable()();
+  // Marks calendars discovered outside /me/calendars (for example a manually
+  // added shared primary calendar). The /me pull and remote deletion
+  // reconciliation must ignore rows with shared=true.
+  BoolColumn get shared => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};

@@ -33,6 +33,23 @@ class FakeMs implements MicrosoftGraphClient {
   @override
   Future<List<MsTodoTask>> listTodoTasks(String listId) async =>
       tasksByList[listId] ?? [];
+
+  @override
+  Future<Map<String, dynamic>> requestJson(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? headers,
+  }) async => <String, dynamic>{};
+
+  @override
+  Future<String> requestText(
+    String method,
+    String path, {
+    String? body,
+    String? contentType,
+    Map<String, String>? headers,
+  }) async => '';
 }
 
 AppDatabase _db() => AppDatabase.forTesting(NativeDatabase.memory());

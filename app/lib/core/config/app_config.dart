@@ -98,6 +98,7 @@ class AppConfig {
     'https://graph.microsoft.com/Calendars.ReadWrite',
     'https://graph.microsoft.com/Calendars.Read.Shared',
     'https://graph.microsoft.com/Tasks.ReadWrite',
+    'https://graph.microsoft.com/Notes.ReadWrite',
   ];
   static const String microsoftGraphBase = 'https://graph.microsoft.com/v1.0';
 

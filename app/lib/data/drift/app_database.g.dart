@@ -166,6 +166,19 @@ class $CalendarsTable extends Calendars
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _sharedMeta = const VerificationMeta('shared');
+  @override
+  late final GeneratedColumn<bool> shared = GeneratedColumn<bool>(
+    'shared',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("shared" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -182,6 +195,7 @@ class $CalendarsTable extends Calendars
     remoteEtag,
     googleAccount,
     microsoftAccount,
+    shared,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -290,6 +304,12 @@ class $CalendarsTable extends Calendars
         ),
       );
     }
+    if (data.containsKey('shared')) {
+      context.handle(
+        _sharedMeta,
+        shared.isAcceptableOrUnknown(data['shared']!, _sharedMeta),
+      );
+    }
     return context;
   }
 
@@ -355,6 +375,10 @@ class $CalendarsTable extends Calendars
         DriftSqlType.string,
         data['${effectivePrefix}microsoft_account'],
       ),
+      shared: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}shared'],
+      )!,
     );
   }
 
@@ -379,6 +403,7 @@ class Calendar extends DataClass implements Insertable<Calendar> {
   final String? remoteEtag;
   final String? googleAccount;
   final String? microsoftAccount;
+  final bool shared;
   const Calendar({
     required this.id,
     this.remoteId,
@@ -394,6 +419,7 @@ class Calendar extends DataClass implements Insertable<Calendar> {
     this.remoteEtag,
     this.googleAccount,
     this.microsoftAccount,
+    required this.shared,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -424,6 +450,7 @@ class Calendar extends DataClass implements Insertable<Calendar> {
     if (!nullToAbsent || microsoftAccount != null) {
       map['microsoft_account'] = Variable<String>(microsoftAccount);
     }
+    map['shared'] = Variable<bool>(shared);
     return map;
   }
 
@@ -455,6 +482,7 @@ class Calendar extends DataClass implements Insertable<Calendar> {
       microsoftAccount: microsoftAccount == null && nullToAbsent
           ? const Value.absent()
           : Value(microsoftAccount),
+      shared: Value(shared),
     );
   }
 
@@ -478,6 +506,7 @@ class Calendar extends DataClass implements Insertable<Calendar> {
       remoteEtag: serializer.fromJson<String?>(json['remoteEtag']),
       googleAccount: serializer.fromJson<String?>(json['googleAccount']),
       microsoftAccount: serializer.fromJson<String?>(json['microsoftAccount']),
+      shared: serializer.fromJson<bool>(json['shared']),
     );
   }
   @override
@@ -498,6 +527,7 @@ class Calendar extends DataClass implements Insertable<Calendar> {
       'remoteEtag': serializer.toJson<String?>(remoteEtag),
       'googleAccount': serializer.toJson<String?>(googleAccount),
       'microsoftAccount': serializer.toJson<String?>(microsoftAccount),
+      'shared': serializer.toJson<bool>(shared),
     };
   }
 
@@ -516,6 +546,7 @@ class Calendar extends DataClass implements Insertable<Calendar> {
     Value<String?> remoteEtag = const Value.absent(),
     Value<String?> googleAccount = const Value.absent(),
     Value<String?> microsoftAccount = const Value.absent(),
+    bool? shared,
   }) => Calendar(
     id: id ?? this.id,
     remoteId: remoteId.present ? remoteId.value : this.remoteId,
@@ -535,6 +566,7 @@ class Calendar extends DataClass implements Insertable<Calendar> {
     microsoftAccount: microsoftAccount.present
         ? microsoftAccount.value
         : this.microsoftAccount,
+    shared: shared ?? this.shared,
   );
   Calendar copyWithCompanion(CalendarsCompanion data) {
     return Calendar(
@@ -558,6 +590,7 @@ class Calendar extends DataClass implements Insertable<Calendar> {
       microsoftAccount: data.microsoftAccount.present
           ? data.microsoftAccount.value
           : this.microsoftAccount,
+      shared: data.shared.present ? data.shared.value : this.shared,
     );
   }
 
@@ -577,7 +610,8 @@ class Calendar extends DataClass implements Insertable<Calendar> {
           ..write('dirty: $dirty, ')
           ..write('remoteEtag: $remoteEtag, ')
           ..write('googleAccount: $googleAccount, ')
-          ..write('microsoftAccount: $microsoftAccount')
+          ..write('microsoftAccount: $microsoftAccount, ')
+          ..write('shared: $shared')
           ..write(')'))
         .toString();
   }
@@ -598,6 +632,7 @@ class Calendar extends DataClass implements Insertable<Calendar> {
     remoteEtag,
     googleAccount,
     microsoftAccount,
+    shared,
   );
   @override
   bool operator ==(Object other) =>
@@ -616,7 +651,8 @@ class Calendar extends DataClass implements Insertable<Calendar> {
           other.dirty == this.dirty &&
           other.remoteEtag == this.remoteEtag &&
           other.googleAccount == this.googleAccount &&
-          other.microsoftAccount == this.microsoftAccount);
+          other.microsoftAccount == this.microsoftAccount &&
+          other.shared == this.shared);
 }
 
 class CalendarsCompanion extends UpdateCompanion<Calendar> {
@@ -634,6 +670,7 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
   final Value<String?> remoteEtag;
   final Value<String?> googleAccount;
   final Value<String?> microsoftAccount;
+  final Value<bool> shared;
   final Value<int> rowid;
   const CalendarsCompanion({
     this.id = const Value.absent(),
@@ -650,6 +687,7 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
     this.remoteEtag = const Value.absent(),
     this.googleAccount = const Value.absent(),
     this.microsoftAccount = const Value.absent(),
+    this.shared = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CalendarsCompanion.insert({
@@ -667,6 +705,7 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
     this.remoteEtag = const Value.absent(),
     this.googleAccount = const Value.absent(),
     this.microsoftAccount = const Value.absent(),
+    this.shared = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -687,6 +726,7 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
     Expression<String>? remoteEtag,
     Expression<String>? googleAccount,
     Expression<String>? microsoftAccount,
+    Expression<bool>? shared,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -704,6 +744,7 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
       if (remoteEtag != null) 'remote_etag': remoteEtag,
       if (googleAccount != null) 'google_account': googleAccount,
       if (microsoftAccount != null) 'microsoft_account': microsoftAccount,
+      if (shared != null) 'shared': shared,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -723,6 +764,7 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
     Value<String?>? remoteEtag,
     Value<String?>? googleAccount,
     Value<String?>? microsoftAccount,
+    Value<bool>? shared,
     Value<int>? rowid,
   }) {
     return CalendarsCompanion(
@@ -740,6 +782,7 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
       remoteEtag: remoteEtag ?? this.remoteEtag,
       googleAccount: googleAccount ?? this.googleAccount,
       microsoftAccount: microsoftAccount ?? this.microsoftAccount,
+      shared: shared ?? this.shared,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -789,6 +832,9 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
     if (microsoftAccount.present) {
       map['microsoft_account'] = Variable<String>(microsoftAccount.value);
     }
+    if (shared.present) {
+      map['shared'] = Variable<bool>(shared.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -812,6 +858,7 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
           ..write('remoteEtag: $remoteEtag, ')
           ..write('googleAccount: $googleAccount, ')
           ..write('microsoftAccount: $microsoftAccount, ')
+          ..write('shared: $shared, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10895,6 +10942,62 @@ class $FoldersTable extends Folders with TableInfo<$FoldersTable, Folder> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _microsoftAccountMeta = const VerificationMeta(
+    'microsoftAccount',
+  );
+  @override
+  late final GeneratedColumn<String> microsoftAccount = GeneratedColumn<String>(
+    'microsoft_account',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteEtagMeta = const VerificationMeta(
+    'remoteEtag',
+  );
+  @override
+  late final GeneratedColumn<String> remoteEtag = GeneratedColumn<String>(
+    'remote_etag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _onenoteNotebookIdMeta = const VerificationMeta(
+    'onenoteNotebookId',
+  );
+  @override
+  late final GeneratedColumn<String> onenoteNotebookId =
+      GeneratedColumn<String>(
+        'onenote_notebook_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _onenoteSectionIdMeta = const VerificationMeta(
+    'onenoteSectionId',
+  );
+  @override
+  late final GeneratedColumn<String> onenoteSectionId = GeneratedColumn<String>(
+    'onenote_section_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -10904,6 +11007,11 @@ class $FoldersTable extends Folders with TableInfo<$FoldersTable, Folder> {
     createdAt,
     updatedAt,
     deletedAt,
+    microsoftAccount,
+    remoteId,
+    remoteEtag,
+    onenoteNotebookId,
+    onenoteSectionId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -10964,6 +11072,45 @@ class $FoldersTable extends Folders with TableInfo<$FoldersTable, Folder> {
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
+    if (data.containsKey('microsoft_account')) {
+      context.handle(
+        _microsoftAccountMeta,
+        microsoftAccount.isAcceptableOrUnknown(
+          data['microsoft_account']!,
+          _microsoftAccountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
+    if (data.containsKey('remote_etag')) {
+      context.handle(
+        _remoteEtagMeta,
+        remoteEtag.isAcceptableOrUnknown(data['remote_etag']!, _remoteEtagMeta),
+      );
+    }
+    if (data.containsKey('onenote_notebook_id')) {
+      context.handle(
+        _onenoteNotebookIdMeta,
+        onenoteNotebookId.isAcceptableOrUnknown(
+          data['onenote_notebook_id']!,
+          _onenoteNotebookIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('onenote_section_id')) {
+      context.handle(
+        _onenoteSectionIdMeta,
+        onenoteSectionId.isAcceptableOrUnknown(
+          data['onenote_section_id']!,
+          _onenoteSectionIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -11001,6 +11148,26 @@ class $FoldersTable extends Folders with TableInfo<$FoldersTable, Folder> {
         DriftSqlType.int,
         data['${effectivePrefix}deleted_at'],
       ),
+      microsoftAccount: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}microsoft_account'],
+      ),
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
+      remoteEtag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_etag'],
+      ),
+      onenoteNotebookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}onenote_notebook_id'],
+      ),
+      onenoteSectionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}onenote_section_id'],
+      ),
     );
   }
 
@@ -11018,6 +11185,11 @@ class Folder extends DataClass implements Insertable<Folder> {
   final int createdAt;
   final int updatedAt;
   final int? deletedAt;
+  final String? microsoftAccount;
+  final String? remoteId;
+  final String? remoteEtag;
+  final String? onenoteNotebookId;
+  final String? onenoteSectionId;
   const Folder({
     required this.id,
     this.parentId,
@@ -11026,6 +11198,11 @@ class Folder extends DataClass implements Insertable<Folder> {
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
+    this.microsoftAccount,
+    this.remoteId,
+    this.remoteEtag,
+    this.onenoteNotebookId,
+    this.onenoteSectionId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -11040,6 +11217,21 @@ class Folder extends DataClass implements Insertable<Folder> {
     map['updated_at'] = Variable<int>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
       map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    if (!nullToAbsent || microsoftAccount != null) {
+      map['microsoft_account'] = Variable<String>(microsoftAccount);
+    }
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
+    if (!nullToAbsent || remoteEtag != null) {
+      map['remote_etag'] = Variable<String>(remoteEtag);
+    }
+    if (!nullToAbsent || onenoteNotebookId != null) {
+      map['onenote_notebook_id'] = Variable<String>(onenoteNotebookId);
+    }
+    if (!nullToAbsent || onenoteSectionId != null) {
+      map['onenote_section_id'] = Variable<String>(onenoteSectionId);
     }
     return map;
   }
@@ -11057,6 +11249,21 @@ class Folder extends DataClass implements Insertable<Folder> {
       deletedAt: deletedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deletedAt),
+      microsoftAccount: microsoftAccount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(microsoftAccount),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
+      remoteEtag: remoteEtag == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteEtag),
+      onenoteNotebookId: onenoteNotebookId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(onenoteNotebookId),
+      onenoteSectionId: onenoteSectionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(onenoteSectionId),
     );
   }
 
@@ -11073,6 +11280,13 @@ class Folder extends DataClass implements Insertable<Folder> {
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+      microsoftAccount: serializer.fromJson<String?>(json['microsoftAccount']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
+      remoteEtag: serializer.fromJson<String?>(json['remoteEtag']),
+      onenoteNotebookId: serializer.fromJson<String?>(
+        json['onenoteNotebookId'],
+      ),
+      onenoteSectionId: serializer.fromJson<String?>(json['onenoteSectionId']),
     );
   }
   @override
@@ -11086,6 +11300,11 @@ class Folder extends DataClass implements Insertable<Folder> {
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
       'deletedAt': serializer.toJson<int?>(deletedAt),
+      'microsoftAccount': serializer.toJson<String?>(microsoftAccount),
+      'remoteId': serializer.toJson<String?>(remoteId),
+      'remoteEtag': serializer.toJson<String?>(remoteEtag),
+      'onenoteNotebookId': serializer.toJson<String?>(onenoteNotebookId),
+      'onenoteSectionId': serializer.toJson<String?>(onenoteSectionId),
     };
   }
 
@@ -11097,6 +11316,11 @@ class Folder extends DataClass implements Insertable<Folder> {
     int? createdAt,
     int? updatedAt,
     Value<int?> deletedAt = const Value.absent(),
+    Value<String?> microsoftAccount = const Value.absent(),
+    Value<String?> remoteId = const Value.absent(),
+    Value<String?> remoteEtag = const Value.absent(),
+    Value<String?> onenoteNotebookId = const Value.absent(),
+    Value<String?> onenoteSectionId = const Value.absent(),
   }) => Folder(
     id: id ?? this.id,
     parentId: parentId.present ? parentId.value : this.parentId,
@@ -11105,6 +11329,17 @@ class Folder extends DataClass implements Insertable<Folder> {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+    microsoftAccount: microsoftAccount.present
+        ? microsoftAccount.value
+        : this.microsoftAccount,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
+    remoteEtag: remoteEtag.present ? remoteEtag.value : this.remoteEtag,
+    onenoteNotebookId: onenoteNotebookId.present
+        ? onenoteNotebookId.value
+        : this.onenoteNotebookId,
+    onenoteSectionId: onenoteSectionId.present
+        ? onenoteSectionId.value
+        : this.onenoteSectionId,
   );
   Folder copyWithCompanion(FoldersCompanion data) {
     return Folder(
@@ -11115,6 +11350,19 @@ class Folder extends DataClass implements Insertable<Folder> {
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      microsoftAccount: data.microsoftAccount.present
+          ? data.microsoftAccount.value
+          : this.microsoftAccount,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      remoteEtag: data.remoteEtag.present
+          ? data.remoteEtag.value
+          : this.remoteEtag,
+      onenoteNotebookId: data.onenoteNotebookId.present
+          ? data.onenoteNotebookId.value
+          : this.onenoteNotebookId,
+      onenoteSectionId: data.onenoteSectionId.present
+          ? data.onenoteSectionId.value
+          : this.onenoteSectionId,
     );
   }
 
@@ -11127,7 +11375,12 @@ class Folder extends DataClass implements Insertable<Folder> {
           ..write('sortOrder: $sortOrder, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deletedAt: $deletedAt')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('microsoftAccount: $microsoftAccount, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('remoteEtag: $remoteEtag, ')
+          ..write('onenoteNotebookId: $onenoteNotebookId, ')
+          ..write('onenoteSectionId: $onenoteSectionId')
           ..write(')'))
         .toString();
   }
@@ -11141,6 +11394,11 @@ class Folder extends DataClass implements Insertable<Folder> {
     createdAt,
     updatedAt,
     deletedAt,
+    microsoftAccount,
+    remoteId,
+    remoteEtag,
+    onenoteNotebookId,
+    onenoteSectionId,
   );
   @override
   bool operator ==(Object other) =>
@@ -11152,7 +11410,12 @@ class Folder extends DataClass implements Insertable<Folder> {
           other.sortOrder == this.sortOrder &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.deletedAt == this.deletedAt);
+          other.deletedAt == this.deletedAt &&
+          other.microsoftAccount == this.microsoftAccount &&
+          other.remoteId == this.remoteId &&
+          other.remoteEtag == this.remoteEtag &&
+          other.onenoteNotebookId == this.onenoteNotebookId &&
+          other.onenoteSectionId == this.onenoteSectionId);
 }
 
 class FoldersCompanion extends UpdateCompanion<Folder> {
@@ -11163,6 +11426,11 @@ class FoldersCompanion extends UpdateCompanion<Folder> {
   final Value<int> createdAt;
   final Value<int> updatedAt;
   final Value<int?> deletedAt;
+  final Value<String?> microsoftAccount;
+  final Value<String?> remoteId;
+  final Value<String?> remoteEtag;
+  final Value<String?> onenoteNotebookId;
+  final Value<String?> onenoteSectionId;
   final Value<int> rowid;
   const FoldersCompanion({
     this.id = const Value.absent(),
@@ -11172,6 +11440,11 @@ class FoldersCompanion extends UpdateCompanion<Folder> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
+    this.microsoftAccount = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.remoteEtag = const Value.absent(),
+    this.onenoteNotebookId = const Value.absent(),
+    this.onenoteSectionId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   FoldersCompanion.insert({
@@ -11182,6 +11455,11 @@ class FoldersCompanion extends UpdateCompanion<Folder> {
     required int createdAt,
     required int updatedAt,
     this.deletedAt = const Value.absent(),
+    this.microsoftAccount = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.remoteEtag = const Value.absent(),
+    this.onenoteNotebookId = const Value.absent(),
+    this.onenoteSectionId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -11195,6 +11473,11 @@ class FoldersCompanion extends UpdateCompanion<Folder> {
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? deletedAt,
+    Expression<String>? microsoftAccount,
+    Expression<String>? remoteId,
+    Expression<String>? remoteEtag,
+    Expression<String>? onenoteNotebookId,
+    Expression<String>? onenoteSectionId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -11205,6 +11488,11 @@ class FoldersCompanion extends UpdateCompanion<Folder> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
+      if (microsoftAccount != null) 'microsoft_account': microsoftAccount,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (remoteEtag != null) 'remote_etag': remoteEtag,
+      if (onenoteNotebookId != null) 'onenote_notebook_id': onenoteNotebookId,
+      if (onenoteSectionId != null) 'onenote_section_id': onenoteSectionId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -11217,6 +11505,11 @@ class FoldersCompanion extends UpdateCompanion<Folder> {
     Value<int>? createdAt,
     Value<int>? updatedAt,
     Value<int?>? deletedAt,
+    Value<String?>? microsoftAccount,
+    Value<String?>? remoteId,
+    Value<String?>? remoteEtag,
+    Value<String?>? onenoteNotebookId,
+    Value<String?>? onenoteSectionId,
     Value<int>? rowid,
   }) {
     return FoldersCompanion(
@@ -11227,6 +11520,11 @@ class FoldersCompanion extends UpdateCompanion<Folder> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
+      microsoftAccount: microsoftAccount ?? this.microsoftAccount,
+      remoteId: remoteId ?? this.remoteId,
+      remoteEtag: remoteEtag ?? this.remoteEtag,
+      onenoteNotebookId: onenoteNotebookId ?? this.onenoteNotebookId,
+      onenoteSectionId: onenoteSectionId ?? this.onenoteSectionId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -11255,6 +11553,21 @@ class FoldersCompanion extends UpdateCompanion<Folder> {
     if (deletedAt.present) {
       map['deleted_at'] = Variable<int>(deletedAt.value);
     }
+    if (microsoftAccount.present) {
+      map['microsoft_account'] = Variable<String>(microsoftAccount.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (remoteEtag.present) {
+      map['remote_etag'] = Variable<String>(remoteEtag.value);
+    }
+    if (onenoteNotebookId.present) {
+      map['onenote_notebook_id'] = Variable<String>(onenoteNotebookId.value);
+    }
+    if (onenoteSectionId.present) {
+      map['onenote_section_id'] = Variable<String>(onenoteSectionId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -11271,6 +11584,11 @@ class FoldersCompanion extends UpdateCompanion<Folder> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
+          ..write('microsoftAccount: $microsoftAccount, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('remoteEtag: $remoteEtag, ')
+          ..write('onenoteNotebookId: $onenoteNotebookId, ')
+          ..write('onenoteSectionId: $onenoteSectionId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11416,6 +11734,40 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _microsoftAccountMeta = const VerificationMeta(
+    'microsoftAccount',
+  );
+  @override
+  late final GeneratedColumn<String> microsoftAccount = GeneratedColumn<String>(
+    'microsoft_account',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _onenoteNotebookIdMeta = const VerificationMeta(
+    'onenoteNotebookId',
+  );
+  @override
+  late final GeneratedColumn<String> onenoteNotebookId =
+      GeneratedColumn<String>(
+        'onenote_notebook_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _onenoteSectionIdMeta = const VerificationMeta(
+    'onenoteSectionId',
+  );
+  @override
+  late final GeneratedColumn<String> onenoteSectionId = GeneratedColumn<String>(
+    'onenote_section_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -11430,6 +11782,9 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
     dirty,
     remoteId,
     remoteEtag,
+    microsoftAccount,
+    onenoteNotebookId,
+    onenoteSectionId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -11521,6 +11876,33 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
         remoteEtag.isAcceptableOrUnknown(data['remote_etag']!, _remoteEtagMeta),
       );
     }
+    if (data.containsKey('microsoft_account')) {
+      context.handle(
+        _microsoftAccountMeta,
+        microsoftAccount.isAcceptableOrUnknown(
+          data['microsoft_account']!,
+          _microsoftAccountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('onenote_notebook_id')) {
+      context.handle(
+        _onenoteNotebookIdMeta,
+        onenoteNotebookId.isAcceptableOrUnknown(
+          data['onenote_notebook_id']!,
+          _onenoteNotebookIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('onenote_section_id')) {
+      context.handle(
+        _onenoteSectionIdMeta,
+        onenoteSectionId.isAcceptableOrUnknown(
+          data['onenote_section_id']!,
+          _onenoteSectionIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -11578,6 +11960,18 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
         DriftSqlType.string,
         data['${effectivePrefix}remote_etag'],
       ),
+      microsoftAccount: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}microsoft_account'],
+      ),
+      onenoteNotebookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}onenote_notebook_id'],
+      ),
+      onenoteSectionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}onenote_section_id'],
+      ),
     );
   }
 
@@ -11600,6 +11994,9 @@ class Note extends DataClass implements Insertable<Note> {
   final bool dirty;
   final String? remoteId;
   final String? remoteEtag;
+  final String? microsoftAccount;
+  final String? onenoteNotebookId;
+  final String? onenoteSectionId;
   const Note({
     required this.id,
     this.folderId,
@@ -11613,6 +12010,9 @@ class Note extends DataClass implements Insertable<Note> {
     required this.dirty,
     this.remoteId,
     this.remoteEtag,
+    this.microsoftAccount,
+    this.onenoteNotebookId,
+    this.onenoteSectionId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -11641,6 +12041,15 @@ class Note extends DataClass implements Insertable<Note> {
     if (!nullToAbsent || remoteEtag != null) {
       map['remote_etag'] = Variable<String>(remoteEtag);
     }
+    if (!nullToAbsent || microsoftAccount != null) {
+      map['microsoft_account'] = Variable<String>(microsoftAccount);
+    }
+    if (!nullToAbsent || onenoteNotebookId != null) {
+      map['onenote_notebook_id'] = Variable<String>(onenoteNotebookId);
+    }
+    if (!nullToAbsent || onenoteSectionId != null) {
+      map['onenote_section_id'] = Variable<String>(onenoteSectionId);
+    }
     return map;
   }
 
@@ -11668,6 +12077,15 @@ class Note extends DataClass implements Insertable<Note> {
       remoteEtag: remoteEtag == null && nullToAbsent
           ? const Value.absent()
           : Value(remoteEtag),
+      microsoftAccount: microsoftAccount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(microsoftAccount),
+      onenoteNotebookId: onenoteNotebookId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(onenoteNotebookId),
+      onenoteSectionId: onenoteSectionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(onenoteSectionId),
     );
   }
 
@@ -11689,6 +12107,11 @@ class Note extends DataClass implements Insertable<Note> {
       dirty: serializer.fromJson<bool>(json['dirty']),
       remoteId: serializer.fromJson<String?>(json['remoteId']),
       remoteEtag: serializer.fromJson<String?>(json['remoteEtag']),
+      microsoftAccount: serializer.fromJson<String?>(json['microsoftAccount']),
+      onenoteNotebookId: serializer.fromJson<String?>(
+        json['onenoteNotebookId'],
+      ),
+      onenoteSectionId: serializer.fromJson<String?>(json['onenoteSectionId']),
     );
   }
   @override
@@ -11707,6 +12130,9 @@ class Note extends DataClass implements Insertable<Note> {
       'dirty': serializer.toJson<bool>(dirty),
       'remoteId': serializer.toJson<String?>(remoteId),
       'remoteEtag': serializer.toJson<String?>(remoteEtag),
+      'microsoftAccount': serializer.toJson<String?>(microsoftAccount),
+      'onenoteNotebookId': serializer.toJson<String?>(onenoteNotebookId),
+      'onenoteSectionId': serializer.toJson<String?>(onenoteSectionId),
     };
   }
 
@@ -11723,6 +12149,9 @@ class Note extends DataClass implements Insertable<Note> {
     bool? dirty,
     Value<String?> remoteId = const Value.absent(),
     Value<String?> remoteEtag = const Value.absent(),
+    Value<String?> microsoftAccount = const Value.absent(),
+    Value<String?> onenoteNotebookId = const Value.absent(),
+    Value<String?> onenoteSectionId = const Value.absent(),
   }) => Note(
     id: id ?? this.id,
     folderId: folderId.present ? folderId.value : this.folderId,
@@ -11738,6 +12167,15 @@ class Note extends DataClass implements Insertable<Note> {
     dirty: dirty ?? this.dirty,
     remoteId: remoteId.present ? remoteId.value : this.remoteId,
     remoteEtag: remoteEtag.present ? remoteEtag.value : this.remoteEtag,
+    microsoftAccount: microsoftAccount.present
+        ? microsoftAccount.value
+        : this.microsoftAccount,
+    onenoteNotebookId: onenoteNotebookId.present
+        ? onenoteNotebookId.value
+        : this.onenoteNotebookId,
+    onenoteSectionId: onenoteSectionId.present
+        ? onenoteSectionId.value
+        : this.onenoteSectionId,
   );
   Note copyWithCompanion(NotesCompanion data) {
     return Note(
@@ -11757,6 +12195,15 @@ class Note extends DataClass implements Insertable<Note> {
       remoteEtag: data.remoteEtag.present
           ? data.remoteEtag.value
           : this.remoteEtag,
+      microsoftAccount: data.microsoftAccount.present
+          ? data.microsoftAccount.value
+          : this.microsoftAccount,
+      onenoteNotebookId: data.onenoteNotebookId.present
+          ? data.onenoteNotebookId.value
+          : this.onenoteNotebookId,
+      onenoteSectionId: data.onenoteSectionId.present
+          ? data.onenoteSectionId.value
+          : this.onenoteSectionId,
     );
   }
 
@@ -11774,7 +12221,10 @@ class Note extends DataClass implements Insertable<Note> {
           ..write('deletedAt: $deletedAt, ')
           ..write('dirty: $dirty, ')
           ..write('remoteId: $remoteId, ')
-          ..write('remoteEtag: $remoteEtag')
+          ..write('remoteEtag: $remoteEtag, ')
+          ..write('microsoftAccount: $microsoftAccount, ')
+          ..write('onenoteNotebookId: $onenoteNotebookId, ')
+          ..write('onenoteSectionId: $onenoteSectionId')
           ..write(')'))
         .toString();
   }
@@ -11793,6 +12243,9 @@ class Note extends DataClass implements Insertable<Note> {
     dirty,
     remoteId,
     remoteEtag,
+    microsoftAccount,
+    onenoteNotebookId,
+    onenoteSectionId,
   );
   @override
   bool operator ==(Object other) =>
@@ -11809,7 +12262,10 @@ class Note extends DataClass implements Insertable<Note> {
           other.deletedAt == this.deletedAt &&
           other.dirty == this.dirty &&
           other.remoteId == this.remoteId &&
-          other.remoteEtag == this.remoteEtag);
+          other.remoteEtag == this.remoteEtag &&
+          other.microsoftAccount == this.microsoftAccount &&
+          other.onenoteNotebookId == this.onenoteNotebookId &&
+          other.onenoteSectionId == this.onenoteSectionId);
 }
 
 class NotesCompanion extends UpdateCompanion<Note> {
@@ -11825,6 +12281,9 @@ class NotesCompanion extends UpdateCompanion<Note> {
   final Value<bool> dirty;
   final Value<String?> remoteId;
   final Value<String?> remoteEtag;
+  final Value<String?> microsoftAccount;
+  final Value<String?> onenoteNotebookId;
+  final Value<String?> onenoteSectionId;
   final Value<int> rowid;
   const NotesCompanion({
     this.id = const Value.absent(),
@@ -11839,6 +12298,9 @@ class NotesCompanion extends UpdateCompanion<Note> {
     this.dirty = const Value.absent(),
     this.remoteId = const Value.absent(),
     this.remoteEtag = const Value.absent(),
+    this.microsoftAccount = const Value.absent(),
+    this.onenoteNotebookId = const Value.absent(),
+    this.onenoteSectionId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   NotesCompanion.insert({
@@ -11854,6 +12316,9 @@ class NotesCompanion extends UpdateCompanion<Note> {
     this.dirty = const Value.absent(),
     this.remoteId = const Value.absent(),
     this.remoteEtag = const Value.absent(),
+    this.microsoftAccount = const Value.absent(),
+    this.onenoteNotebookId = const Value.absent(),
+    this.onenoteSectionId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -11871,6 +12336,9 @@ class NotesCompanion extends UpdateCompanion<Note> {
     Expression<bool>? dirty,
     Expression<String>? remoteId,
     Expression<String>? remoteEtag,
+    Expression<String>? microsoftAccount,
+    Expression<String>? onenoteNotebookId,
+    Expression<String>? onenoteSectionId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -11886,6 +12354,9 @@ class NotesCompanion extends UpdateCompanion<Note> {
       if (dirty != null) 'dirty': dirty,
       if (remoteId != null) 'remote_id': remoteId,
       if (remoteEtag != null) 'remote_etag': remoteEtag,
+      if (microsoftAccount != null) 'microsoft_account': microsoftAccount,
+      if (onenoteNotebookId != null) 'onenote_notebook_id': onenoteNotebookId,
+      if (onenoteSectionId != null) 'onenote_section_id': onenoteSectionId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -11903,6 +12374,9 @@ class NotesCompanion extends UpdateCompanion<Note> {
     Value<bool>? dirty,
     Value<String?>? remoteId,
     Value<String?>? remoteEtag,
+    Value<String?>? microsoftAccount,
+    Value<String?>? onenoteNotebookId,
+    Value<String?>? onenoteSectionId,
     Value<int>? rowid,
   }) {
     return NotesCompanion(
@@ -11918,6 +12392,9 @@ class NotesCompanion extends UpdateCompanion<Note> {
       dirty: dirty ?? this.dirty,
       remoteId: remoteId ?? this.remoteId,
       remoteEtag: remoteEtag ?? this.remoteEtag,
+      microsoftAccount: microsoftAccount ?? this.microsoftAccount,
+      onenoteNotebookId: onenoteNotebookId ?? this.onenoteNotebookId,
+      onenoteSectionId: onenoteSectionId ?? this.onenoteSectionId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -11961,6 +12438,15 @@ class NotesCompanion extends UpdateCompanion<Note> {
     if (remoteEtag.present) {
       map['remote_etag'] = Variable<String>(remoteEtag.value);
     }
+    if (microsoftAccount.present) {
+      map['microsoft_account'] = Variable<String>(microsoftAccount.value);
+    }
+    if (onenoteNotebookId.present) {
+      map['onenote_notebook_id'] = Variable<String>(onenoteNotebookId.value);
+    }
+    if (onenoteSectionId.present) {
+      map['onenote_section_id'] = Variable<String>(onenoteSectionId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -11982,6 +12468,9 @@ class NotesCompanion extends UpdateCompanion<Note> {
           ..write('dirty: $dirty, ')
           ..write('remoteId: $remoteId, ')
           ..write('remoteEtag: $remoteEtag, ')
+          ..write('microsoftAccount: $microsoftAccount, ')
+          ..write('onenoteNotebookId: $onenoteNotebookId, ')
+          ..write('onenoteSectionId: $onenoteSectionId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -15466,6 +15955,7 @@ typedef $$CalendarsTableCreateCompanionBuilder = CalendarsCompanion Function({
   Value<String?> remoteEtag,
   Value<String?> googleAccount,
   Value<String?> microsoftAccount,
+  Value<bool> shared,
   Value<int> rowid,
 });
 typedef $$CalendarsTableUpdateCompanionBuilder = CalendarsCompanion Function({
@@ -15483,6 +15973,7 @@ typedef $$CalendarsTableUpdateCompanionBuilder = CalendarsCompanion Function({
   Value<String?> remoteEtag,
   Value<String?> googleAccount,
   Value<String?> microsoftAccount,
+  Value<bool> shared,
   Value<int> rowid,
 });
 
@@ -15586,6 +16077,11 @@ class $$CalendarsTableFilterComposer
 
   ColumnFilters<String> get microsoftAccount => $composableBuilder(
     column: $table.microsoftAccount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get shared => $composableBuilder(
+    column: $table.shared,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15693,6 +16189,11 @@ class $$CalendarsTableOrderingComposer
     column: $table.microsoftAccount,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get shared => $composableBuilder(
+    column: $table.shared,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CalendarsTableAnnotationComposer
@@ -15751,6 +16252,9 @@ class $$CalendarsTableAnnotationComposer
     column: $table.microsoftAccount,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get shared =>
+      $composableBuilder(column: $table.shared, builder: (column) => column);
 
   Expression<T> eventsRefs<T extends Object>(
     Expression<T> Function($$EventsTableAnnotationComposer a) f,
@@ -15820,6 +16324,7 @@ class $$CalendarsTableTableManager
                 Value<String?> remoteEtag = const Value.absent(),
                 Value<String?> googleAccount = const Value.absent(),
                 Value<String?> microsoftAccount = const Value.absent(),
+                Value<bool> shared = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CalendarsCompanion(
                 id: id,
@@ -15836,6 +16341,7 @@ class $$CalendarsTableTableManager
                 remoteEtag: remoteEtag,
                 googleAccount: googleAccount,
                 microsoftAccount: microsoftAccount,
+                shared: shared,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -15854,6 +16360,7 @@ class $$CalendarsTableTableManager
                 Value<String?> remoteEtag = const Value.absent(),
                 Value<String?> googleAccount = const Value.absent(),
                 Value<String?> microsoftAccount = const Value.absent(),
+                Value<bool> shared = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CalendarsCompanion.insert(
                 id: id,
@@ -15870,6 +16377,7 @@ class $$CalendarsTableTableManager
                 remoteEtag: remoteEtag,
                 googleAccount: googleAccount,
                 microsoftAccount: microsoftAccount,
+                shared: shared,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -22241,6 +22749,11 @@ typedef $$FoldersTableCreateCompanionBuilder = FoldersCompanion Function({
   required int createdAt,
   required int updatedAt,
   Value<int?> deletedAt,
+  Value<String?> microsoftAccount,
+  Value<String?> remoteId,
+  Value<String?> remoteEtag,
+  Value<String?> onenoteNotebookId,
+  Value<String?> onenoteSectionId,
   Value<int> rowid,
 });
 typedef $$FoldersTableUpdateCompanionBuilder = FoldersCompanion Function({
@@ -22251,6 +22764,11 @@ typedef $$FoldersTableUpdateCompanionBuilder = FoldersCompanion Function({
   Value<int> createdAt,
   Value<int> updatedAt,
   Value<int?> deletedAt,
+  Value<String?> microsoftAccount,
+  Value<String?> remoteId,
+  Value<String?> remoteEtag,
+  Value<String?> onenoteNotebookId,
+  Value<String?> onenoteSectionId,
   Value<int> rowid,
 });
 
@@ -22331,6 +22849,31 @@ class $$FoldersTableFilterComposer
 
   ColumnFilters<int> get deletedAt => $composableBuilder(
     column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get microsoftAccount => $composableBuilder(
+    column: $table.microsoftAccount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteEtag => $composableBuilder(
+    column: $table.remoteEtag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get onenoteNotebookId => $composableBuilder(
+    column: $table.onenoteNotebookId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get onenoteSectionId => $composableBuilder(
+    column: $table.onenoteSectionId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -22422,6 +22965,31 @@ class $$FoldersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get microsoftAccount => $composableBuilder(
+    column: $table.microsoftAccount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteEtag => $composableBuilder(
+    column: $table.remoteEtag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get onenoteNotebookId => $composableBuilder(
+    column: $table.onenoteNotebookId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get onenoteSectionId => $composableBuilder(
+    column: $table.onenoteSectionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$FoldersTableOrderingComposer get parentId {
     final $$FoldersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -22472,6 +23040,29 @@ class $$FoldersTableAnnotationComposer
 
   GeneratedColumn<int> get deletedAt =>
       $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get microsoftAccount => $composableBuilder(
+    column: $table.microsoftAccount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteEtag => $composableBuilder(
+    column: $table.remoteEtag,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get onenoteNotebookId => $composableBuilder(
+    column: $table.onenoteNotebookId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get onenoteSectionId => $composableBuilder(
+    column: $table.onenoteSectionId,
+    builder: (column) => column,
+  );
 
   $$FoldersTableAnnotationComposer get parentId {
     final $$FoldersTableAnnotationComposer composer = $composerBuilder(
@@ -22557,6 +23148,11 @@ class $$FoldersTableTableManager
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int?> deletedAt = const Value.absent(),
+                Value<String?> microsoftAccount = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+                Value<String?> remoteEtag = const Value.absent(),
+                Value<String?> onenoteNotebookId = const Value.absent(),
+                Value<String?> onenoteSectionId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FoldersCompanion(
                 id: id,
@@ -22566,6 +23162,11 @@ class $$FoldersTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                microsoftAccount: microsoftAccount,
+                remoteId: remoteId,
+                remoteEtag: remoteEtag,
+                onenoteNotebookId: onenoteNotebookId,
+                onenoteSectionId: onenoteSectionId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -22577,6 +23178,11 @@ class $$FoldersTableTableManager
                 required int createdAt,
                 required int updatedAt,
                 Value<int?> deletedAt = const Value.absent(),
+                Value<String?> microsoftAccount = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+                Value<String?> remoteEtag = const Value.absent(),
+                Value<String?> onenoteNotebookId = const Value.absent(),
+                Value<String?> onenoteSectionId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FoldersCompanion.insert(
                 id: id,
@@ -22586,6 +23192,11 @@ class $$FoldersTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
+                microsoftAccount: microsoftAccount,
+                remoteId: remoteId,
+                remoteEtag: remoteEtag,
+                onenoteNotebookId: onenoteNotebookId,
+                onenoteSectionId: onenoteSectionId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -22684,6 +23295,9 @@ typedef $$NotesTableCreateCompanionBuilder = NotesCompanion Function({
   Value<bool> dirty,
   Value<String?> remoteId,
   Value<String?> remoteEtag,
+  Value<String?> microsoftAccount,
+  Value<String?> onenoteNotebookId,
+  Value<String?> onenoteSectionId,
   Value<int> rowid,
 });
 typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
@@ -22699,6 +23313,9 @@ typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
   Value<bool> dirty,
   Value<String?> remoteId,
   Value<String?> remoteEtag,
+  Value<String?> microsoftAccount,
+  Value<String?> onenoteNotebookId,
+  Value<String?> onenoteSectionId,
   Value<int> rowid,
 });
 
@@ -22820,6 +23437,21 @@ class $$NotesTableFilterComposer extends Composer<_$AppDatabase, $NotesTable> {
 
   ColumnFilters<String> get remoteEtag => $composableBuilder(
     column: $table.remoteEtag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get microsoftAccount => $composableBuilder(
+    column: $table.microsoftAccount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get onenoteNotebookId => $composableBuilder(
+    column: $table.onenoteNotebookId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get onenoteSectionId => $composableBuilder(
+    column: $table.onenoteSectionId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -22961,6 +23593,21 @@ class $$NotesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get microsoftAccount => $composableBuilder(
+    column: $table.microsoftAccount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get onenoteNotebookId => $composableBuilder(
+    column: $table.onenoteNotebookId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get onenoteSectionId => $composableBuilder(
+    column: $table.onenoteSectionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$FoldersTableOrderingComposer get folderId {
     final $$FoldersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -23028,6 +23675,21 @@ class $$NotesTableAnnotationComposer
 
   GeneratedColumn<String> get remoteEtag => $composableBuilder(
     column: $table.remoteEtag,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get microsoftAccount => $composableBuilder(
+    column: $table.microsoftAccount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get onenoteNotebookId => $composableBuilder(
+    column: $table.onenoteNotebookId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get onenoteSectionId => $composableBuilder(
+    column: $table.onenoteSectionId,
     builder: (column) => column,
   );
 
@@ -23149,6 +23811,9 @@ class $$NotesTableTableManager
                 Value<bool> dirty = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
                 Value<String?> remoteEtag = const Value.absent(),
+                Value<String?> microsoftAccount = const Value.absent(),
+                Value<String?> onenoteNotebookId = const Value.absent(),
+                Value<String?> onenoteSectionId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NotesCompanion(
                 id: id,
@@ -23163,6 +23828,9 @@ class $$NotesTableTableManager
                 dirty: dirty,
                 remoteId: remoteId,
                 remoteEtag: remoteEtag,
+                microsoftAccount: microsoftAccount,
+                onenoteNotebookId: onenoteNotebookId,
+                onenoteSectionId: onenoteSectionId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -23179,6 +23847,9 @@ class $$NotesTableTableManager
                 Value<bool> dirty = const Value.absent(),
                 Value<String?> remoteId = const Value.absent(),
                 Value<String?> remoteEtag = const Value.absent(),
+                Value<String?> microsoftAccount = const Value.absent(),
+                Value<String?> onenoteNotebookId = const Value.absent(),
+                Value<String?> onenoteSectionId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NotesCompanion.insert(
                 id: id,
@@ -23193,6 +23864,9 @@ class $$NotesTableTableManager
                 dirty: dirty,
                 remoteId: remoteId,
                 remoteEtag: remoteEtag,
+                microsoftAccount: microsoftAccount,
+                onenoteNotebookId: onenoteNotebookId,
+                onenoteSectionId: onenoteSectionId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

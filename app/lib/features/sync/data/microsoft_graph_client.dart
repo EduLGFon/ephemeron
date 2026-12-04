@@ -35,6 +35,21 @@ abstract class MicrosoftGraphClient {
   });
   Future<List<MsTodoList>> listTodoLists();
   Future<List<MsTodoTask>> listTodoTasks(String listId);
+
+  Future<Map<String, dynamic>> requestJson(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? headers,
+  }) async => throw UnimplementedError();
+
+  Future<String> requestText(
+    String method,
+    String path, {
+    String? body,
+    String? contentType,
+    Map<String, String>? headers,
+  }) async => throw UnimplementedError();
 }
 
 /// Default wait between a transient failure and its single retry.
@@ -253,5 +268,98 @@ class HttpMicrosoftGraphClient implements MicrosoftGraphClient {
       '${AppConfig.microsoftGraphBase}/me/todo/lists/${Uri.encodeComponent(listId)}/tasks',
     );
     return _paginate(initial, headers, MsTodoTask.fromMap);
+  }
+
+  Uri _uriFor(String path) {
+    if (path.startsWith('http://') || path.startsWith('https://')) {
+      return Uri.parse(path);
+    }
+    final p = path.startsWith('/') ? path : '/$path';
+    return Uri.parse('${AppConfig.microsoftGraphBase}$p');
+  }
+
+  Future<http.Response> _send(
+    String method,
+    Uri uri,
+    Map<String, String> headers, {
+    Object? body,
+  }) async {
+    var attempt = 0;
+    while (true) {
+      final m = method.toUpperCase();
+      http.Response r;
+      switch (m) {
+        case 'GET':
+          r = await _http.get(uri, headers: headers);
+          break;
+        case 'POST':
+          r = await _http.post(uri, headers: headers, body: body);
+          break;
+        case 'PATCH':
+          r = await _http.patch(uri, headers: headers, body: body);
+          break;
+        case 'PUT':
+          r = await _http.put(uri, headers: headers, body: body);
+          break;
+        case 'DELETE':
+          r = await _http.delete(uri, headers: headers, body: body);
+          break;
+        default:
+          throw MicrosoftGraphException(0, 'unsupported method');
+      }
+      if (r.statusCode >= 200 && r.statusCode < 300) return r;
+      if (attempt >= _maxRetries || !_isTransientStatus(r.statusCode)) {
+        _throw(r);
+      }
+      await _retryDelay(_retryDelayFor(r));
+      attempt++;
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> requestJson(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? headers,
+  }) async {
+    final uri = _uriFor(path);
+    final h = await _headers();
+    if (headers != null) h.addAll(headers);
+    final encoded = body == null ? null : jsonEncode(body);
+    final r = await _send(method, uri, h, body: encoded);
+    if (r.statusCode == 204 || r.body.trim().isEmpty) {
+      return <String, dynamic>{};
+    }
+    return _decode(r);
+  }
+
+  @override
+  Future<String> requestText(
+    String method,
+    String path, {
+    String? body,
+    String? contentType,
+    Map<String, String>? headers,
+  }) async {
+    final token = await _accessToken();
+    if (token == null) {
+      throw MicrosoftGraphException(401, 'no token');
+    }
+    final h = <String, String>{'Authorization': 'Bearer $token'};
+    if (contentType != null && contentType.isNotEmpty) {
+      h['Content-Type'] = contentType;
+    } else {
+      h['Content-Type'] = 'application/json';
+    }
+    if (headers != null) h.addAll(headers);
+    final uri = _uriFor(path);
+    final r = await _send(
+      method,
+      uri,
+      h,
+      body: body == null ? null : utf8.encode(body),
+    );
+    return r.body;
   }
 }

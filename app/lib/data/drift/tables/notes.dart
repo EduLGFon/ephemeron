@@ -8,6 +8,11 @@ class Folders extends Table {
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
   IntColumn get deletedAt => integer().nullable()();
+  TextColumn get microsoftAccount => text().nullable()();
+  TextColumn get remoteId => text().nullable()();
+  TextColumn get remoteEtag => text().nullable()();
+  TextColumn get onenoteNotebookId => text().nullable()();
+  TextColumn get onenoteSectionId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -26,6 +31,9 @@ class Notes extends Table {
   BoolColumn get dirty => boolean().withDefault(const Constant(false))();
   TextColumn get remoteId => text().nullable()();
   TextColumn get remoteEtag => text().nullable()();
+  TextColumn get microsoftAccount => text().nullable()();
+  TextColumn get onenoteNotebookId => text().nullable()();
+  TextColumn get onenoteSectionId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
