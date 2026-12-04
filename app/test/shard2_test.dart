@@ -52,6 +52,7 @@ import 'cases/stream_slipped_data_case.dart' as stream_slipped_data;
 import 'cases/stream_slipped_keyboard_case.dart' as stream_slipped_keyboard;
 import 'cases/stream_slipped_school_case.dart' as stream_slipped_school;
 import 'cases/stream_slipped_sheet_case.dart' as stream_slipped_sheet;
+import 'cases/stream_slipped_trail_case.dart' as stream_slipped_trail;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -254,6 +255,7 @@ const _allCases = <String>{
   'sync_engine_task_lists_case.dart',
   'sync_fix_case.dart',
   'sync_indicator_case.dart',
+  'sync_lease_case.dart',
   'sync_reliability_case.dart',
   'sync_title_case.dart',
   'task_action_sheet_case.dart',
@@ -353,6 +355,7 @@ void main() {
   group('stream_slipped_keyboard', stream_slipped_keyboard.main);
   group('stream_slipped_school', stream_slipped_school.main);
   group('stream_slipped_sheet', stream_slipped_sheet.main);
+  group('stream_slipped_trail', stream_slipped_trail.main);
 }
 
 Set<String> _caseFilesOnDisk() {

@@ -24,23 +24,34 @@ class BackendSyncStatusNotifier extends Notifier<SyncStatus> {
   SyncStatus build() => SyncStatus.synced;
 
   Future<void> syncNow() async {
-    state = SyncStatus.syncing;
-    var auth = ref.read(backendAuthProvider);
-    if (!auth.isSignedIn) {
-      try {
-        await ref.read(backendAccountProvider.notifier).restore();
-      } catch (_) {
-        // Restore failure still resolves to offline below.
-      }
-      auth = ref.read(backendAuthProvider);
-    }
-    if (!auth.isSignedIn) {
-      state = SyncStatus.offline;
+    final db = ref.read(appDatabaseProvider);
+    final lease = SyncLease(db);
+    if (!await lease.tryAcquire('backend')) {
+      // Another isolate is already running backend sync; leave state
+      // untouched and skip this run.
       return;
     }
-    final engine = ref.read(backendSyncEngineProvider);
-    await engine.syncNow();
-    state = engine.status;
+    try {
+      state = SyncStatus.syncing;
+      var auth = ref.read(backendAuthProvider);
+      if (!auth.isSignedIn) {
+        try {
+          await ref.read(backendAccountProvider.notifier).restore();
+        } catch (_) {
+          // Restore failure still resolves to offline below.
+        }
+        auth = ref.read(backendAuthProvider);
+      }
+      if (!auth.isSignedIn) {
+        state = SyncStatus.offline;
+        return;
+      }
+      final engine = ref.read(backendSyncEngineProvider);
+      await engine.syncNow();
+      state = engine.status;
+    } finally {
+      await lease.release('backend');
+    }
   }
 }
 

@@ -19,6 +19,7 @@ import '../../auth/data/google_auth.dart';
 import '../../settings/data/settings_repository.dart';
 import 'backend_sync_engine.dart';
 import 'google_account_sync.dart';
+import 'sync_lease.dart';
 
 const _taskName = 'ephemeron-periodic-sync';
 
@@ -34,32 +35,46 @@ void backgroundSyncDispatcher() {
         await googleAuth.restore();
         var googleAuthFailure = false;
         final googleAccounts = googleAuth.accounts;
-        for (final account in googleAccounts) {
-          final result = await syncGoogleAccount(
-            db: db,
-            auth: googleAuth,
-            account: account,
-            signedInAccounts: googleAccounts,
-          );
-          if (result.authFailure) googleAuthFailure = true;
-        }
-        if (googleAuthFailure) {
+        final googleLease = SyncLease(db);
+        if (await googleLease.tryAcquire('google')) {
           try {
-            final settings = SettingsRepository(
-              await SharedPreferences.getInstance(),
-            );
-            await settings.setGoogleReconnectNeeded(true);
-          } catch (_) {}
+            for (final account in googleAccounts) {
+              final result = await syncGoogleAccount(
+                db: db,
+                auth: googleAuth,
+                account: account,
+                signedInAccounts: googleAccounts,
+              );
+              if (result.authFailure) googleAuthFailure = true;
+            }
+            if (googleAuthFailure) {
+              try {
+                final settings = SettingsRepository(
+                  await SharedPreferences.getInstance(),
+                );
+                await settings.setGoogleReconnectNeeded(true);
+              } catch (_) {}
+            }
+          } finally {
+            await googleLease.release('google');
+          }
         }
         final backendAuth = BackendAuth();
         await backendAuth.restore();
         if (backendAuth.isSignedIn && AppConfig.backendBaseUrl.isNotEmpty) {
-          final backend = BackendSyncEngine(
-            db,
-            backendAuth,
-            apiFactory: (token) => HttpBackendSyncApi(accessToken: token),
-          );
-          await backend.syncNow();
+          final backendLease = SyncLease(db);
+          if (await backendLease.tryAcquire('backend')) {
+            try {
+              final backend = BackendSyncEngine(
+                db,
+                backendAuth,
+                apiFactory: (token) => HttpBackendSyncApi(accessToken: token),
+              );
+              await backend.syncNow();
+            } finally {
+              await backendLease.release('backend');
+            }
+          }
         }
         try {
           await pushAllHeadlessWidgets(db);

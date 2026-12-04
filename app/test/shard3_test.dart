@@ -7,7 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/stream_slipped_trail_case.dart' as stream_slipped_trail;
 import 'cases/stream_slipped_trail_host_case.dart' as stream_slipped_trail_host;
 import 'cases/stream_slipped_triage_case.dart' as stream_slipped_triage;
 import 'cases/stream_states_case.dart' as stream_states;
@@ -37,6 +36,7 @@ import 'cases/sync_engine_ownership_case.dart' as sync_engine_ownership;
 import 'cases/sync_engine_task_lists_case.dart' as sync_engine_task_lists;
 import 'cases/sync_fix_case.dart' as sync_fix;
 import 'cases/sync_indicator_case.dart' as sync_indicator;
+import 'cases/sync_lease_case.dart' as sync_lease;
 import 'cases/sync_reliability_case.dart' as sync_reliability;
 import 'cases/sync_title_case.dart' as sync_title;
 import 'cases/task_action_sheet_case.dart' as task_action_sheet;
@@ -284,6 +284,7 @@ const _allCases = <String>{
   'sync_engine_task_lists_case.dart',
   'sync_fix_case.dart',
   'sync_indicator_case.dart',
+  'sync_lease_case.dart',
   'sync_reliability_case.dart',
   'sync_title_case.dart',
   'task_action_sheet_case.dart',
@@ -339,7 +340,6 @@ void main() {
     );
   });
 
-  group('stream_slipped_trail', stream_slipped_trail.main);
   group('stream_slipped_trail_host', stream_slipped_trail_host.main);
   group('stream_slipped_triage', stream_slipped_triage.main);
   group('stream_states', stream_states.main);
@@ -367,6 +367,7 @@ void main() {
   group('sync_engine_task_lists', sync_engine_task_lists.main);
   group('sync_fix', sync_fix.main);
   group('sync_indicator', sync_indicator.main);
+  group('sync_lease', sync_lease.main);
   group('sync_reliability', sync_reliability.main);
   group('sync_title', sync_title.main);
   group('task_action_sheet', task_action_sheet.main);

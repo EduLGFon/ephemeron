@@ -33,6 +33,7 @@ part 'app_database.g.dart';
     PendingOperations,
     Drafts,
     TaskOccurrenceStates,
+    SyncLocks,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -41,7 +42,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -157,6 +158,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 17) {
         await m.addColumn(alarmsIndex, alarmsIndex.phase);
         await m.addColumn(alarmsIndex, alarmsIndex.body);
+      }
+      if (from < 18) {
+        await m.createTable(syncLocks);
       }
     },
     beforeOpen: (details) async {

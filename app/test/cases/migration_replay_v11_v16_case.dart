@@ -56,7 +56,7 @@ void main() {
 
         final db = AppDatabase.forTesting(NativeDatabase(File(path)));
         try {
-          expect(db.schemaVersion, 17);
+          expect(db.schemaVersion, 18);
           await _verifyV17(db, from);
         } finally {
           await db.close();
@@ -315,6 +315,14 @@ Future<void> _verifyV17(AppDatabase db, int from) async {
     expect(alarmByName.keys, contains(name));
     expect(alarmByName[name]!.read<int>('notnull'), 0);
   }
+
+  // v17 -> v18: sync_locks table exists.
+  final syncLockTables = await db
+      .customSelect(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='sync_locks'",
+      )
+      .get();
+  expect(syncLockTables, isNotEmpty);
 }
 
 void _createV11Schema(Database db) {

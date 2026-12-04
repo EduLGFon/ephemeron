@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/log_hygiene_case.dart' as log_hygiene;
 import 'cases/markdown_editing_controller_case.dart'
     as markdown_editing_controller;
 import 'cases/matrix_case.dart' as matrix;
@@ -275,6 +276,7 @@ const _allCases = <String>{
   'sync_engine_task_lists_case.dart',
   'sync_fix_case.dart',
   'sync_indicator_case.dart',
+  'sync_lease_case.dart',
   'sync_reliability_case.dart',
   'sync_title_case.dart',
   'task_action_sheet_case.dart',
@@ -330,6 +332,7 @@ void main() {
     );
   });
 
+  group('log_hygiene', log_hygiene.main);
   group('markdown_editing_controller', markdown_editing_controller.main);
   group('matrix', matrix.main);
   group('matrix_layout', matrix_layout.main);

@@ -15967,6 +15967,273 @@ class TaskOccurrenceStatesCompanion
   }
 }
 
+class $SyncLocksTable extends SyncLocks
+    with TableInfo<$SyncLocksTable, SyncLock> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncLocksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerMeta = const VerificationMeta('owner');
+  @override
+  late final GeneratedColumn<String> owner = GeneratedColumn<String>(
+    'owner',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _expiresAtUtcMeta = const VerificationMeta(
+    'expiresAtUtc',
+  );
+  @override
+  late final GeneratedColumn<int> expiresAtUtc = GeneratedColumn<int>(
+    'expires_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [name, owner, expiresAtUtc];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_locks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncLock> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('owner')) {
+      context.handle(
+        _ownerMeta,
+        owner.isAcceptableOrUnknown(data['owner']!, _ownerMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerMeta);
+    }
+    if (data.containsKey('expires_at_utc')) {
+      context.handle(
+        _expiresAtUtcMeta,
+        expiresAtUtc.isAcceptableOrUnknown(
+          data['expires_at_utc']!,
+          _expiresAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_expiresAtUtcMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {name};
+  @override
+  SyncLock map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncLock(
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      owner: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner'],
+      )!,
+      expiresAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expires_at_utc'],
+      )!,
+    );
+  }
+
+  @override
+  $SyncLocksTable createAlias(String alias) {
+    return $SyncLocksTable(attachedDatabase, alias);
+  }
+}
+
+class SyncLock extends DataClass implements Insertable<SyncLock> {
+  final String name;
+  final String owner;
+  final int expiresAtUtc;
+  const SyncLock({
+    required this.name,
+    required this.owner,
+    required this.expiresAtUtc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['name'] = Variable<String>(name);
+    map['owner'] = Variable<String>(owner);
+    map['expires_at_utc'] = Variable<int>(expiresAtUtc);
+    return map;
+  }
+
+  SyncLocksCompanion toCompanion(bool nullToAbsent) {
+    return SyncLocksCompanion(
+      name: Value(name),
+      owner: Value(owner),
+      expiresAtUtc: Value(expiresAtUtc),
+    );
+  }
+
+  factory SyncLock.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncLock(
+      name: serializer.fromJson<String>(json['name']),
+      owner: serializer.fromJson<String>(json['owner']),
+      expiresAtUtc: serializer.fromJson<int>(json['expiresAtUtc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'name': serializer.toJson<String>(name),
+      'owner': serializer.toJson<String>(owner),
+      'expiresAtUtc': serializer.toJson<int>(expiresAtUtc),
+    };
+  }
+
+  SyncLock copyWith({String? name, String? owner, int? expiresAtUtc}) =>
+      SyncLock(
+        name: name ?? this.name,
+        owner: owner ?? this.owner,
+        expiresAtUtc: expiresAtUtc ?? this.expiresAtUtc,
+      );
+  SyncLock copyWithCompanion(SyncLocksCompanion data) {
+    return SyncLock(
+      name: data.name.present ? data.name.value : this.name,
+      owner: data.owner.present ? data.owner.value : this.owner,
+      expiresAtUtc: data.expiresAtUtc.present
+          ? data.expiresAtUtc.value
+          : this.expiresAtUtc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncLock(')
+          ..write('name: $name, ')
+          ..write('owner: $owner, ')
+          ..write('expiresAtUtc: $expiresAtUtc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(name, owner, expiresAtUtc);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncLock &&
+          other.name == this.name &&
+          other.owner == this.owner &&
+          other.expiresAtUtc == this.expiresAtUtc);
+}
+
+class SyncLocksCompanion extends UpdateCompanion<SyncLock> {
+  final Value<String> name;
+  final Value<String> owner;
+  final Value<int> expiresAtUtc;
+  final Value<int> rowid;
+  const SyncLocksCompanion({
+    this.name = const Value.absent(),
+    this.owner = const Value.absent(),
+    this.expiresAtUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncLocksCompanion.insert({
+    required String name,
+    required String owner,
+    required int expiresAtUtc,
+    this.rowid = const Value.absent(),
+  }) : name = Value(name),
+       owner = Value(owner),
+       expiresAtUtc = Value(expiresAtUtc);
+  static Insertable<SyncLock> custom({
+    Expression<String>? name,
+    Expression<String>? owner,
+    Expression<int>? expiresAtUtc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (name != null) 'name': name,
+      if (owner != null) 'owner': owner,
+      if (expiresAtUtc != null) 'expires_at_utc': expiresAtUtc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncLocksCompanion copyWith({
+    Value<String>? name,
+    Value<String>? owner,
+    Value<int>? expiresAtUtc,
+    Value<int>? rowid,
+  }) {
+    return SyncLocksCompanion(
+      name: name ?? this.name,
+      owner: owner ?? this.owner,
+      expiresAtUtc: expiresAtUtc ?? this.expiresAtUtc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (owner.present) {
+      map['owner'] = Variable<String>(owner.value);
+    }
+    if (expiresAtUtc.present) {
+      map['expires_at_utc'] = Variable<int>(expiresAtUtc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncLocksCompanion(')
+          ..write('name: $name, ')
+          ..write('owner: $owner, ')
+          ..write('expiresAtUtc: $expiresAtUtc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -15999,6 +16266,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DraftsTable drafts = $DraftsTable(this);
   late final $TaskOccurrenceStatesTable taskOccurrenceStates =
       $TaskOccurrenceStatesTable(this);
+  late final $SyncLocksTable syncLocks = $SyncLocksTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -16029,6 +16297,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     pendingOperations,
     drafts,
     taskOccurrenceStates,
+    syncLocks,
   ];
 }
 
@@ -26194,6 +26463,171 @@ typedef $$TaskOccurrenceStatesTableProcessedTableManager =
       TaskOccurrenceState,
       PrefetchHooks Function()
     >;
+typedef $$SyncLocksTableCreateCompanionBuilder = SyncLocksCompanion Function({
+  required String name,
+  required String owner,
+  required int expiresAtUtc,
+  Value<int> rowid,
+});
+typedef $$SyncLocksTableUpdateCompanionBuilder = SyncLocksCompanion Function({
+  Value<String> name,
+  Value<String> owner,
+  Value<int> expiresAtUtc,
+  Value<int> rowid,
+});
+
+class $$SyncLocksTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncLocksTable> {
+  $$SyncLocksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get owner => $composableBuilder(
+    column: $table.owner,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get expiresAtUtc => $composableBuilder(
+    column: $table.expiresAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncLocksTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncLocksTable> {
+  $$SyncLocksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get owner => $composableBuilder(
+    column: $table.owner,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get expiresAtUtc => $composableBuilder(
+    column: $table.expiresAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncLocksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncLocksTable> {
+  $$SyncLocksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get owner =>
+      $composableBuilder(column: $table.owner, builder: (column) => column);
+
+  GeneratedColumn<int> get expiresAtUtc => $composableBuilder(
+    column: $table.expiresAtUtc,
+    builder: (column) => column,
+  );
+}
+
+class $$SyncLocksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SyncLocksTable,
+          SyncLock,
+          $$SyncLocksTableFilterComposer,
+          $$SyncLocksTableOrderingComposer,
+          $$SyncLocksTableAnnotationComposer,
+          $$SyncLocksTableCreateCompanionBuilder,
+          $$SyncLocksTableUpdateCompanionBuilder,
+          (SyncLock, BaseReferences<_$AppDatabase, $SyncLocksTable, SyncLock>),
+          SyncLock,
+          PrefetchHooks Function()
+        > {
+  $$SyncLocksTableTableManager(_$AppDatabase db, $SyncLocksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncLocksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncLocksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncLocksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> name = const Value.absent(),
+                Value<String> owner = const Value.absent(),
+                Value<int> expiresAtUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncLocksCompanion(
+                name: name,
+                owner: owner,
+                expiresAtUtc: expiresAtUtc,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String name,
+                required String owner,
+                required int expiresAtUtc,
+                Value<int> rowid = const Value.absent(),
+              }) => SyncLocksCompanion.insert(
+                name: name,
+                owner: owner,
+                expiresAtUtc: expiresAtUtc,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SyncLocksTable, SyncLock>(table),
+                  BaseReferences<_$AppDatabase, $SyncLocksTable, SyncLock>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncLocksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SyncLocksTable,
+      SyncLock,
+      $$SyncLocksTableFilterComposer,
+      $$SyncLocksTableOrderingComposer,
+      $$SyncLocksTableAnnotationComposer,
+      $$SyncLocksTableCreateCompanionBuilder,
+      $$SyncLocksTableUpdateCompanionBuilder,
+      (SyncLock, BaseReferences<_$AppDatabase, $SyncLocksTable, SyncLock>),
+      SyncLock,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -26247,4 +26681,6 @@ class $AppDatabaseManager {
       $$DraftsTableTableManager(_db, _db.drafts);
   $$TaskOccurrenceStatesTableTableManager get taskOccurrenceStates =>
       $$TaskOccurrenceStatesTableTableManager(_db, _db.taskOccurrenceStates);
+  $$SyncLocksTableTableManager get syncLocks =>
+      $$SyncLocksTableTableManager(_db, _db.syncLocks);
 }
