@@ -22,13 +22,13 @@ class _SubtaskSection extends ConsumerWidget {
                   return CheckboxListTile(
                     value: s.completedAt != null,
                     onChanged: (_) {
-                            final repo = ref.read(taskRepositoryProvider);
-                            if (s.completedAt != null) {
-                              repo.uncompleteTask(s.id);
-                            } else {
-                              repo.completeTask(s.id);
-                            }
-                          },
+                      final repo = ref.read(taskRepositoryProvider);
+                      if (s.completedAt != null) {
+                        repo.uncompleteTask(s.id);
+                      } else {
+                        repo.completeTask(s.id);
+                      }
+                    },
                     title: Text(s.title),
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
@@ -42,10 +42,10 @@ class _SubtaskSection extends ConsumerWidget {
                 },
               ),
             TextButton.icon(
-                onPressed: () => showTaskEditor(context, parentId: task.id),
-                icon: const Icon(Icons.add),
-                label: const Text('Add subtask'),
-              ),
+              onPressed: () => showTaskEditor(context, parentId: task.id),
+              icon: const Icon(Icons.add),
+              label: const Text('Add subtask'),
+            ),
           ],
         );
       },

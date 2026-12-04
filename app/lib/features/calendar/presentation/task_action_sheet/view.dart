@@ -109,15 +109,15 @@ mixin _TaskActionSheetView
               ),
               const Divider(height: 1),
               ..._buildStatusActions(
-                  context,
-                  repo,
-                  task,
-                  isRecurring: isRecurring,
-                  isProjectedOccurrence: isProjectedOccurrence,
-                  done: done,
-                  wontDo: wontDo,
-                  previousCompletedAt: previousCompletedAt,
-                ),
+                context,
+                repo,
+                task,
+                isRecurring: isRecurring,
+                isProjectedOccurrence: isProjectedOccurrence,
+                done: done,
+                wontDo: wontDo,
+                previousCompletedAt: previousCompletedAt,
+              ),
               if (!done &&
                   !wontDo &&
                   !isProjectedOccurrence &&

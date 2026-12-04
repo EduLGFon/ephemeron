@@ -207,9 +207,7 @@ mixin _TaskActionSheetSections
                         if (!context.mounted) return;
                         showUndoSnackBar(
                           context,
-                          completing
-                              ? 'Subtask completed'
-                              : 'Subtask reopened',
+                          completing ? 'Subtask completed' : 'Subtask reopened',
                           onUndo: () {
                             if (completing) {
                               repo.uncompleteTask(s.id);

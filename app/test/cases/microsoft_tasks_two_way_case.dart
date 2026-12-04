@@ -17,7 +17,8 @@ class FakeMsGraph implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
     String path,
     Map<String, dynamic>? body,
     Map<String, String>? headers,
-  )? responder;
+  )?
+  responder;
 
   @override
   Future<MsIdentity> getMe() async => const MsIdentity(id: 'u');
@@ -76,7 +77,9 @@ void main() {
     test('stamps microsoftAccount from owning list on create', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      await db.into(db.taskLists).insert(
+      await db
+          .into(db.taskLists)
+          .insert(
             TaskListsCompanion.insert(
               id: 'l1',
               name: 'MS List',
@@ -87,9 +90,9 @@ void main() {
           );
       final repo = TaskRepository(db);
       final id = await repo.createTask(title: 'T', listId: 'l1');
-      final t = await (db.select(db.tasks)
-            ..where((x) => x.id.equals(id)))
-          .getSingle();
+      final t = await (db.select(
+        db.tasks,
+      )..where((x) => x.id.equals(id))).getSingle();
       expect(t.microsoftAccount, 'acct@example.com');
     });
 
@@ -108,14 +111,15 @@ void main() {
       final listId = await repo.createList('My List');
       final engine = MicrosoftSyncEngine(db, client, 'acct@example.com');
       await engine.syncNow();
-      final list = await (db.select(db.taskLists)
-            ..where((l) => l.id.equals(listId)))
-          .getSingle();
+      final list = await (db.select(
+        db.taskLists,
+      )..where((l) => l.id.equals(listId))).getSingle();
       expect(list.remoteId, 'rl1');
       expect(list.dirty, false);
       expect(
-        client.requests.any((r) =>
-            r['method'] == 'POST' && r['path'] == '/me/todo/lists'),
+        client.requests.any(
+          (r) => r['method'] == 'POST' && r['path'] == '/me/todo/lists',
+        ),
         isTrue,
       );
     });
@@ -123,7 +127,9 @@ void main() {
     test('pushes a new task to Graph', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      await db.into(db.taskLists).insert(
+      await db
+          .into(db.taskLists)
+          .insert(
             TaskListsCompanion.insert(
               id: 'l1',
               name: 'L',
@@ -152,9 +158,9 @@ void main() {
       );
       final engine = MicrosoftSyncEngine(db, client, 'acct@example.com');
       await engine.syncNow();
-      final t = await (db.select(db.tasks)
-            ..where((x) => x.id.equals(taskId)))
-          .getSingle();
+      final t = await (db.select(
+        db.tasks,
+      )..where((x) => x.id.equals(taskId))).getSingle();
       expect(t.remoteId, 'rt1');
       expect(t.dirty, false);
       expect(t.remoteEtag, 'etag1');
@@ -163,7 +169,9 @@ void main() {
     test('pushes a task update', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      await db.into(db.taskLists).insert(
+      await db
+          .into(db.taskLists)
+          .insert(
             TaskListsCompanion.insert(
               id: 'l1',
               name: 'L',
@@ -173,7 +181,9 @@ void main() {
               updatedAt: _now(),
             ),
           );
-      await db.into(db.tasks).insert(
+      await db
+          .into(db.tasks)
+          .insert(
             TasksCompanion.insert(
               id: 't1',
               listId: const Value('l1'),
@@ -198,9 +208,9 @@ void main() {
       await repo.updateTask('t1', title: 'Updated');
       final engine = MicrosoftSyncEngine(db, client, 'acct@example.com');
       await engine.syncNow();
-      final t = await (db.select(db.tasks)
-            ..where((x) => x.id.equals('t1')))
-          .getSingle();
+      final t = await (db.select(
+        db.tasks,
+      )..where((x) => x.id.equals('t1'))).getSingle();
       expect(t.title, 'Updated');
       expect(t.dirty, false);
       expect(t.remoteEtag, 'newetag');
@@ -209,7 +219,9 @@ void main() {
     test('pushes task completion', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      await db.into(db.taskLists).insert(
+      await db
+          .into(db.taskLists)
+          .insert(
             TaskListsCompanion.insert(
               id: 'l1',
               name: 'L',
@@ -219,7 +231,9 @@ void main() {
               updatedAt: _now(),
             ),
           );
-      await db.into(db.tasks).insert(
+      await db
+          .into(db.tasks)
+          .insert(
             TasksCompanion.insert(
               id: 't1',
               listId: const Value('l1'),
@@ -256,9 +270,9 @@ void main() {
       final req = client.requests.firstWhere((r) => r['method'] == 'PATCH');
       final body = req['body'] as Map<String, dynamic>;
       expect(body['status'], 'completed');
-      final t = await (db.select(db.tasks)
-            ..where((x) => x.id.equals('t1')))
-          .getSingle();
+      final t = await (db.select(
+        db.tasks,
+      )..where((x) => x.id.equals('t1'))).getSingle();
       expect(t.completedAt, isNotNull);
       expect(t.dirty, false);
     });
@@ -266,7 +280,9 @@ void main() {
     test('pushes task deletion', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      await db.into(db.taskLists).insert(
+      await db
+          .into(db.taskLists)
+          .insert(
             TaskListsCompanion.insert(
               id: 'l1',
               name: 'L',
@@ -276,7 +292,9 @@ void main() {
               updatedAt: _now(),
             ),
           );
-      await db.into(db.tasks).insert(
+      await db
+          .into(db.tasks)
+          .insert(
             TasksCompanion.insert(
               id: 't1',
               listId: const Value('l1'),
@@ -289,9 +307,7 @@ void main() {
           );
       final client = FakeMsGraph()
         ..lists = [const MsTodoList(id: 'rl1', displayName: 'L')]
-        ..tasksByList = {
-          'rl1': <MsTodoTask>[],
-        }
+        ..tasksByList = {'rl1': <MsTodoTask>[]}
         ..responder = (m, p, b, h) async {
           return <String, dynamic>{};
         };
@@ -300,14 +316,16 @@ void main() {
       final engine = MicrosoftSyncEngine(db, client, 'acct@example.com');
       await engine.syncNow();
       expect(
-        client.requests.any((r) =>
-            r['method'] == 'DELETE' &&
-            (r['path'] as String).contains('/tasks/rt1')),
+        client.requests.any(
+          (r) =>
+              r['method'] == 'DELETE' &&
+              (r['path'] as String).contains('/tasks/rt1'),
+        ),
         isTrue,
       );
-      final t = await (db.select(db.tasks)
-            ..where((x) => x.id.equals('t1')))
-          .getSingle();
+      final t = await (db.select(
+        db.tasks,
+      )..where((x) => x.id.equals('t1'))).getSingle();
       expect(t.remoteId, isNull);
       expect(t.dirty, false);
       expect(t.deletedAt, isNotNull);
@@ -316,7 +334,9 @@ void main() {
     test('pull skips dirty rows', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      await db.into(db.taskLists).insert(
+      await db
+          .into(db.taskLists)
+          .insert(
             TaskListsCompanion.insert(
               id: 'l1',
               name: 'L',
@@ -326,7 +346,9 @@ void main() {
               updatedAt: _now(),
             ),
           );
-      await db.into(db.tasks).insert(
+      await db
+          .into(db.tasks)
+          .insert(
             TasksCompanion.insert(
               id: 't1',
               listId: const Value('l1'),
@@ -345,16 +367,18 @@ void main() {
         };
       final engine = MicrosoftSyncEngine(db, client, 'acct@example.com');
       await engine.syncNow();
-      final t = await (db.select(db.tasks)
-            ..where((x) => x.id.equals('t1')))
-          .getSingle();
+      final t = await (db.select(
+        db.tasks,
+      )..where((x) => x.id.equals('t1'))).getSingle();
       expect(t.title, 'Local dirty');
     });
 
     test('auth failure sets authFailure', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      await db.into(db.taskLists).insert(
+      await db
+          .into(db.taskLists)
+          .insert(
             TaskListsCompanion.insert(
               id: 'l1',
               name: 'L',
@@ -364,7 +388,9 @@ void main() {
               updatedAt: _now(),
             ),
           );
-      await db.into(db.tasks).insert(
+      await db
+          .into(db.tasks)
+          .insert(
             TasksCompanion.insert(
               id: 't1',
               listId: const Value('l1'),
@@ -397,7 +423,9 @@ void main() {
     test('retries on 412 conflict', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      await db.into(db.taskLists).insert(
+      await db
+          .into(db.taskLists)
+          .insert(
             TaskListsCompanion.insert(
               id: 'l1',
               name: 'L',
@@ -407,7 +435,9 @@ void main() {
               updatedAt: _now(),
             ),
           );
-      await db.into(db.tasks).insert(
+      await db
+          .into(db.tasks)
+          .insert(
             TasksCompanion.insert(
               id: 't1',
               listId: const Value('l1'),
@@ -442,9 +472,9 @@ void main() {
       await repo.updateTask('t1', title: 'Conflict edited');
       final engine = MicrosoftSyncEngine(db, client, 'acct@example.com');
       await engine.syncNow();
-      final t = await (db.select(db.tasks)
-            ..where((x) => x.id.equals('t1')))
-          .getSingle();
+      final t = await (db.select(
+        db.tasks,
+      )..where((x) => x.id.equals('t1'))).getSingle();
       expect(t.dirty, false);
       expect(t.remoteEtag, 'fresh');
     });

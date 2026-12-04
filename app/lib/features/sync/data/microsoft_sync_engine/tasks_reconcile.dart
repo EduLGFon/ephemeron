@@ -288,8 +288,6 @@ extension on MicrosoftSyncEngine {
 // Follow-up: Graph recurrence is not pushed; local rrule/repeatMode stay
 // device-local and pull preserves them untouched.
 
-
-
 /// Outcome of one [MicrosoftTaskPushEngine.pushPending] run.
 class MicrosoftTaskPushResult {
   const MicrosoftTaskPushResult({
@@ -321,8 +319,8 @@ class MicrosoftTaskPushEngine {
 
   static Map<String, String>? _matchHeader(String? etag) =>
       (etag == null || etag.isEmpty)
-          ? null
-          : <String, String>{'If-Match': etag};
+      ? null
+      : <String, String>{'If-Match': etag};
 
   static String? _etagOf(Map<String, dynamic> body) {
     // Graph surfaces etags under different keys depending on endpoint;
@@ -383,12 +381,7 @@ class MicrosoftTaskPushEngine {
           await _handleGone(db, op);
           pushed++;
         } else if (e.status == 429) {
-          await _defer(
-            db,
-            op,
-            (e.retryAfterSec ?? 60) * 1000,
-            'rate limited',
-          );
+          await _defer(db, op, (e.retryAfterSec ?? 60) * 1000, 'rate limited');
         } else if (e.status >= 500 && e.status <= 599) {
           await _defer(db, op, _backoffMs(op.attempts), 'server error');
         } else {
@@ -486,14 +479,10 @@ class MicrosoftTaskPushEngine {
       // Remote delete accepted: detach remaining tasks (including trashed
       // ones) so the foreign key stays valid, then drop the local list so
       // discovery cannot revive it.
-      await (db.update(
-        db.tasks,
-      )..where((t) => t.listId.equals(list.id))).write(
+      await (db.update(db.tasks)..where((t) => t.listId.equals(list.id))).write(
         const TasksCompanion(listId: Value(null)),
       );
-      await (db.delete(
-        db.taskLists,
-      )..where((l) => l.id.equals(list.id))).go();
+      await (db.delete(db.taskLists)..where((l) => l.id.equals(list.id))).go();
       return false;
     }
     if (list.remoteId == null || list.remoteId!.isEmpty) {
@@ -506,9 +495,7 @@ class MicrosoftTaskPushEngine {
       if (id is! String || id.isEmpty) {
         throw MicrosoftGraphException(0, 'malformed create response');
       }
-      await (db.update(
-        db.taskLists,
-      )..where((l) => l.id.equals(list.id))).write(
+      await (db.update(db.taskLists)..where((l) => l.id.equals(list.id))).write(
         TaskListsCompanion(
           remoteId: Value(id),
           remoteEtag: Value(_etagOf(created)),
@@ -526,9 +513,7 @@ class MicrosoftTaskPushEngine {
       list.remoteEtag,
       () => client.requestJson('GET', path),
     );
-    await (db.update(
-      db.taskLists,
-    )..where((l) => l.id.equals(list.id))).write(
+    await (db.update(db.taskLists)..where((l) => l.id.equals(list.id))).write(
       TaskListsCompanion(
         remoteEtag: Value(outcome.etag),
         dirty: const Value(false),
@@ -733,24 +718,16 @@ class MicrosoftTaskPushEngine {
         return;
       }
       if (op.op == 'delete' || list.deletedAt != null) {
-        await (db.update(
-          db.tasks,
-        )..where((t) => t.listId.equals(list.id))).write(
-          const TasksCompanion(listId: Value(null)),
-        );
+        await (db.update(db.tasks)..where((t) => t.listId.equals(list.id)))
+            .write(const TasksCompanion(listId: Value(null)));
         await (db.delete(
           db.taskLists,
         )..where((l) => l.id.equals(list.id))).go();
         await _deleteOp(db, op);
         return;
       }
-      await (db.update(
-        db.taskLists,
-      )..where((l) => l.id.equals(list.id))).write(
-        TaskListsCompanion(
-          dirty: const Value(false),
-          updatedAt: Value(now),
-        ),
+      await (db.update(db.taskLists)..where((l) => l.id.equals(list.id))).write(
+        TaskListsCompanion(dirty: const Value(false), updatedAt: Value(now)),
       );
       await _deleteOp(db, op);
       return;
@@ -775,10 +752,7 @@ class MicrosoftTaskPushEngine {
       return;
     }
     await (db.update(db.tasks)..where((t) => t.id.equals(task.id))).write(
-      TasksCompanion(
-        dirty: const Value(false),
-        updatedAt: Value(now),
-      ),
+      TasksCompanion(dirty: const Value(false), updatedAt: Value(now)),
     );
     await _deleteOp(db, op);
   }
