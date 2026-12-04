@@ -302,15 +302,19 @@ void main() {
     await _tearDown(tester, db);
   });
 
-  test('midnight hour label starts inside its gutter', () {
-    expect(timelineHourLabelTop(0, timelineBaseHourHeight), 0);
+  test('hour labels keep a one-hour spacing inside the gutter', () {
     expect(
-      timelineHourLabelTop(1, timelineBaseHourHeight),
-      timelineBaseHourHeight - 7,
+      timelineHourLabelTop(0, timelineBaseHourHeight),
+      -timelineHourLabelCenterOffset,
+    );
+    expect(
+      timelineHourLabelTop(1, timelineBaseHourHeight) -
+          timelineHourLabelTop(0, timelineBaseHourHeight),
+      timelineBaseHourHeight,
     );
     expect(
       timelineHourLabelTop(23, timelineBaseHourHeight),
-      23 * timelineBaseHourHeight - 7,
+      23 * timelineBaseHourHeight - timelineHourLabelCenterOffset,
     );
   });
 
@@ -351,9 +355,14 @@ void main() {
                     gutterWidth: timelineGutterWidth,
                     onTap: (_) {},
                   ),
-                  TimelineHourGutter(
-                    hourHeight: timelineBaseHourHeight,
-                    width: timelineGutterWidth,
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      top: timelineHourLabelCenterOffset,
+                    ),
+                    child: TimelineHourGutter(
+                      hourHeight: timelineBaseHourHeight,
+                      width: timelineGutterWidth,
+                    ),
                   ),
                 ],
               ),
@@ -370,8 +379,20 @@ void main() {
     final allDay = tester.getRect(find.text('All-day'));
     final strip = tester.getRect(find.byType(TimelineAllDayStrip));
 
-    expect(midnight.top, greaterThanOrEqualTo(gutter.top));
+    // The midnight label starts 7dp above the gutter's own bounds, so the
+    // Stack must not clip it; the grid inset keeps it clear of the strip.
+    final gutterStack = find.descendant(
+      of: find.byType(TimelineHourGutter),
+      matching: find.byType(Stack),
+    );
+    expect(gutterStack, findsOneWidget);
+    expect(tester.widget<Stack>(gutterStack).clipBehavior, Clip.none);
+
+    // The grid inset places the centred 00:00 label exactly at the strip's
+    // bottom edge: no overlap, while every hour label stays one hour apart.
+    expect(gutter.top, greaterThanOrEqualTo(strip.bottom));
     expect(allDay.bottom, lessThanOrEqualTo(strip.bottom));
+    expect(midnight.top, greaterThanOrEqualTo(strip.bottom));
     expect(midnight.top, greaterThanOrEqualTo(allDay.bottom));
     expect(tester.takeException(), isNull);
   });
