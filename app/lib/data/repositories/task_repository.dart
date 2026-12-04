@@ -80,6 +80,40 @@ class _TaskRepositoryBase {
     return (await _list(listId))?.googleAccount;
   }
 
+  Future<String?> _microsoftAccountOfList(String? listId) async {
+    if (listId == null) return null;
+    return (await _list(listId))?.microsoftAccount;
+  }
+
+  /// Microsoft stamp for a cross-list reassignment via [updateTask].
+  /// Returns absent when the list does not change. Cross-source moves
+  /// (Microsoft to/from any other source) are blocked with a clear message
+  /// because Graph has no move endpoint and silently re-homing the row
+  /// would orphan or duplicate the remote task.
+  Future<Value<String?>> _msStampForListChange(
+    String taskId,
+    String? newListId,
+  ) async {
+    if (newListId == null) return const Value.absent();
+    final current = await (_db.select(
+      _db.tasks,
+    )..where((t) => t.id.equals(taskId))).getSingleOrNull();
+    if (current == null || current.listId == newListId) {
+      return const Value.absent();
+    }
+    final sourceMs =
+        current.microsoftAccount ??
+        await _microsoftAccountOfList(current.listId);
+    final targetMs = await _microsoftAccountOfList(newListId);
+    if (sourceMs != targetMs && (sourceMs != null || targetMs != null)) {
+      throw SourceMoveException(
+        'Moving tasks between Microsoft and other lists '
+        'is not supported yet.',
+      );
+    }
+    return Value(targetMs);
+  }
+
   Future<TaskList?> _list(String listId) {
     return (_db.select(
       _db.taskLists,

@@ -10,7 +10,6 @@ import '../../../core/design/components/rows.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/ui/app_feedback.dart';
 import '../../../data/drift/app_database.dart';
-import '../../../domain/sources/microsoft_source.dart';
 import '../../../domain/tasks/eisenhower.dart';
 import '../application/tasks_providers.dart';
 import 'task_editor_sheet.dart';
@@ -23,22 +22,14 @@ class MatrixTaskRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final list = task.listId == null
-        ? null
-        : ref.watch(taskListsByIdProvider)[task.listId];
-    final isMs = isMicrosoftTask(
-      taskMicrosoftAccount: task.microsoftAccount,
-      listMicrosoftAccount: list?.microsoftAccount,
-    );
-    final readOnly = isMs;
-    final content = _MatrixTaskRowContent(task: task, readOnly: readOnly);
-    if (!draggable || readOnly) return content;
+    final content = _MatrixTaskRowContent(task: task);
+    if (!draggable) return content;
     return LongPressDraggable<Task>(
       data: task,
       feedback: _TaskDragFeedback(title: task.title),
       childWhenDragging: Opacity(
         opacity: 0.4,
-        child: _MatrixTaskRowContent(task: task, readOnly: readOnly),
+        child: _MatrixTaskRowContent(task: task),
       ),
       child: content,
     );
@@ -46,10 +37,9 @@ class MatrixTaskRow extends ConsumerWidget {
 }
 
 class _MatrixTaskRowContent extends ConsumerWidget {
-  const _MatrixTaskRowContent({required this.task, this.readOnly = false});
+  const _MatrixTaskRowContent({required this.task});
 
   final Task task;
-  final bool readOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,8 +49,8 @@ class _MatrixTaskRowContent extends ConsumerWidget {
       priority: visualPriority(task.priority),
       overdue: _isLate(),
       dense: true,
-      onTap: readOnly ? null : () => showTaskEditor(context, task: task),
-      onToggle: readOnly ? null : () => _complete(context, ref),
+      onTap: () => showTaskEditor(context, task: task),
+      onToggle: () => _complete(context, ref),
     );
   }
 

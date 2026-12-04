@@ -4,23 +4,6 @@ mixin _TaskEditorSave on _TaskEditorStateBase {
   bool _isValidRrule(String value);
   String get _draftEntityId;
 
-  bool get _isMicrosoftTask {
-    final t = widget.task;
-    if (t == null) return false;
-    final lists = ref.read(taskListsProvider).value ?? const <TaskList>[];
-    TaskList? list;
-    for (final l in lists) {
-      if (l.id == t.listId) {
-        list = l;
-        break;
-      }
-    }
-    return isMicrosoftTask(
-      taskMicrosoftAccount: t.microsoftAccount,
-      listMicrosoftAccount: list?.microsoftAccount,
-    );
-  }
-
   // ignore: unused_element
   Future<void> _save() async {
     final title = _title.text.trim();
@@ -57,14 +40,6 @@ mixin _TaskEditorSave on _TaskEditorStateBase {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Invalid recurrence rule.')),
-        );
-      }
-      return;
-    }
-    if (widget.task != null && _isMicrosoftTask) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Microsoft tasks cannot be edited.')),
         );
       }
       return;

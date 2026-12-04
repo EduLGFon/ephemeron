@@ -18,10 +18,6 @@ class _TaskItem extends ConsumerWidget with _TaskRowActions {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = TasksStrings.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final isMicrosoft = isMicrosoftTask(
-      taskMicrosoftAccount: task.microsoftAccount,
-      listMicrosoftAccount: list?.microsoftAccount,
-    );
     final completed = task.completedAt != null;
     // The list groups overdue tasks, but other filters do not populate that
     // flag. Derive it from the deadline so the red date label stays correct
@@ -31,9 +27,7 @@ class _TaskItem extends ConsumerWidget with _TaskRowActions {
         !completed && due != null && dateKey(due).compareTo(_todayKey()) < 0;
     return Dismissible(
       key: ValueKey('task-dismiss-${task.id}'),
-      direction: isMicrosoft
-          ? DismissDirection.none
-          : DismissDirection.horizontal,
+      direction: DismissDirection.horizontal,
       background: _SwipeBackground(
         color: scheme.primaryContainer,
         foreground: scheme.onPrimaryContainer,
@@ -70,12 +64,8 @@ class _TaskItem extends ConsumerWidget with _TaskRowActions {
               priority: task.priority == 0 ? 0 : 5 - task.priority,
               completed: completed,
               overdue: overdue || displayOverdue,
-              onTap: isMicrosoft
-                  ? null
-                  : () => showTaskEditor(context, task: task),
-              onToggle: isMicrosoft
-                  ? null
-                  : () => _toggleComplete(context, ref),
+              onTap: () => showTaskEditor(context, task: task),
+              onToggle: () => _toggleComplete(context, ref),
               trailing: _trailing(strings, scheme),
             ),
           ),

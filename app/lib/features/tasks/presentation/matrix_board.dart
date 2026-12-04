@@ -17,7 +17,6 @@ import '../../../core/ui/app_motion.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../domain/tasks/eisenhower.dart';
 import '../application/tasks_providers.dart';
-import '../../../domain/sources/microsoft_source.dart';
 import 'matrix_task_row.dart';
 
 part 'matrix_board/drop_zone.dart';

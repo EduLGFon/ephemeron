@@ -20,7 +20,6 @@ import 'package:ephemeron/core/ui/app_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/drift/app_database.dart';
-import '../../../domain/sources/microsoft_source.dart';
 import '../../../domain/sources/source_label.dart';
 import '../../../domain/tasks/task_sort.dart';
 import '../../calendar/presentation/task_action_sheet.dart';
