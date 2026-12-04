@@ -199,9 +199,7 @@ extension on _EventEditorState {
               ),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: (widget.event != null && _isMicrosoftEvent)
-                    ? null
-                    : () => _save(),
+                onPressed: () => _save(),
                 child: Text(widget.event == null ? 'Create' : 'Save'),
               ),
             ],

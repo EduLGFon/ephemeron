@@ -24,14 +24,6 @@ extension on _EventEditorState {
       );
       if (!mounted) return;
     }
-    if (widget.event != null && _isMicrosoftEvent) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Microsoft events cannot be edited.')),
-        );
-      }
-      return;
-    }
     if (widget.event != null) {
       final readOnly = await ref
           .read(eventRepositoryProvider)

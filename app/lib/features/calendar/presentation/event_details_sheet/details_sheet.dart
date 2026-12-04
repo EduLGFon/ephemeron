@@ -137,7 +137,6 @@ class _DetailsState extends ConsumerState<_Details> {
             occurrenceStartMs: widget.occurrenceStartMs,
             descriptionNote: data?.descriptionNote,
             source: data?.source,
-            isMicrosoft: data?.isMicrosoft == true,
             readOnly: data?.readOnly == true,
             onReload: _reload,
           );

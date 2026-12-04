@@ -199,6 +199,8 @@ extension on MicrosoftSyncEngine {
     List<MsCalendar> calendars,
     Map<String, String> calendarIdByRemote,
   ) async {
+    // Local changes go first so a pull in the same run cannot mask them.
+    await _pushEvents();
     var eventCount = 0;
     for (final cal in calendars) {
       final localCalId = calendarIdByRemote[cal.id];
@@ -218,11 +220,7 @@ extension on MicrosoftSyncEngine {
         );
       } on MicrosoftGraphException catch (e) {
         // One inaccessible/broken calendar must not abort the others or the
-        // To Do sync. A 401 means the account credential is bad. A 403 on a
-        // shared calendar means the grant predates Calendars.Read.Shared, so
-        // the account needs to re-consent; a 403 elsewhere is a per-calendar
-        // permission that must stay isolated. Shared includes an owner address
-        // that differs from the active account, even if the flag is missing.
+        // To Do sync. Status only: no titles, ids or notes are logged.
         if (e.isUnauthorized || (e.isForbidden && _isSharedCalendar(cal))) {
           _authFailure = true;
         }
@@ -236,71 +234,175 @@ extension on MicrosoftSyncEngine {
         for (final e in events)
           if (e.id.isNotEmpty) e.id,
       };
+
+      // Masters and single instances first, so an exception can resolve its
+      // local master even when Graph returns it in another page/order.
       for (final e in events) {
-        final remoteId = e.id;
-        if (remoteId.isEmpty) continue;
-        // Identity is the local calendar plus remote id, matching the Google
-        // pull. A shared calendar can change its pulling account, so scoping by
-        // microsoftAccount would miss the previous row and duplicate it.
-        final existing =
-            await (_db.select(_db.events)..where(
-                  (t) =>
-                      t.calendarId.equals(localCalId) &
-                      t.remoteId.equals(remoteId),
-                ))
-                .getSingleOrNull();
-        final isAllDay = e.isAllDay;
-        final startUtc = e.start?.utc;
-        final endUtc = e.end?.utc;
-        final startDate = isAllDay && startUtc != null
-            ? _dateStr(startUtc)
-            : null;
-        final endDate = isAllDay && endUtc != null ? _dateStr(endUtc) : null;
-        final title = e.subject ?? '';
-        final cancelled = e.isCancelled;
-        final status = cancelled ? 'cancelled' : 'confirmed';
-        final meetUrl = e.onlineMeetingUrl;
-        final location = e.location?.displayName;
-        final notes = e.bodyPreview;
-        final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
-        if (existing == null) {
-          await _db
-              .into(_db.events)
-              .insert(
-                EventsCompanion.insert(
-                  id: 'msevt_${eventOwner}_$remoteId',
-                  calendarId: localCalId,
-                  title: Value(title),
-                  notes: Value(notes),
-                  location: Value(location),
-                  startUtc: Value(
-                    isAllDay ? null : startUtc?.millisecondsSinceEpoch,
-                  ),
-                  endUtc: Value(
-                    isAllDay ? null : endUtc?.millisecondsSinceEpoch,
-                  ),
-                  startDate: Value(startDate),
-                  endDate: Value(endDate),
-                  isAllDay: Value(isAllDay),
-                  status: Value(status),
-                  meetUrl: Value(meetUrl),
-                  microsoftAccount: Value(eventOwner),
-                  remoteId: Value(remoteId),
-                  dirty: const Value(false),
-                  createdAt: nowMs,
-                  updatedAt: nowMs,
-                ),
-              );
+        final kind = e.type?.toLowerCase();
+        if (kind == 'occurrence' || kind == 'exception') continue;
+        if (await _storeRemoteEvent(e, localCalId, eventOwner)) eventCount++;
+      }
+      // Graph exceptions are edits of an occurrence, not standalone events.
+      // Ordinary occurrences are deliberately never stored as rows.
+      for (final e in events) {
+        if (e.type?.toLowerCase() != 'exception') continue;
+        final masterRemoteId = e.seriesMasterId;
+        if (masterRemoteId == null || masterRemoteId.isEmpty) continue;
+        var localMasterId = await _localEventIdByRemote(
+          localCalId,
+          masterRemoteId,
+        );
+        if (localMasterId == null && _client is MicrosoftGraphRequestClient) {
+          localMasterId = await _fetchAndStoreMaster(
+            cal.id,
+            masterRemoteId,
+            localCalId,
+            eventOwner,
+          );
+        }
+        if (localMasterId == null) {
+          await _recordEventFollowUp(e.id, 'series master unavailable');
+          continue;
+        }
+        final originalStart =
+            e.start?.utc?.millisecondsSinceEpoch ??
+            e.end?.utc?.millisecondsSinceEpoch;
+        if (await _storeRemoteEvent(
+          e,
+          localCalId,
+          eventOwner,
+          masterId: localMasterId,
+          originalStartMs: originalStart,
+        )) {
           eventCount++;
-        } else {
-          await (_db.update(
-            _db.events,
-          )..where((t) => t.id.equals(existing.id))).write(
-            EventsCompanion(
-              calendarId: Value(localCalId),
+        }
+      }
+      // Reconcile only after a complete, successful fetch for this calendar.
+      await _reconcileDeletedEvents(
+        localCalId,
+        remoteEventIds,
+        DateTime.now().toUtc().millisecondsSinceEpoch,
+      );
+    }
+    return eventCount;
+  }
+
+  /// Pushes local Microsoft event edits before this pull loop. A client used
+  /// only for reads (for example a test fake) simply has nothing to push.
+  Future<void> _pushEvents() async {
+    final requestClient = _client;
+    if (requestClient is! MicrosoftGraphRequestClient) return;
+    final result = await MicrosoftEventPushEngine(
+      _db,
+      requestClient as MicrosoftGraphRequestClient,
+      account,
+    ).pushPending();
+    if (result.authFailure) _authFailure = true;
+    // Reasons are generic; ids and content stay out of diagnostics.
+    for (final reason in result.followUps) {
+      debugPrint('[ms-sync] event follow-up: $reason');
+    }
+  }
+
+  Future<String?> _localEventIdByRemote(
+    String localCalId,
+    String remoteId,
+  ) async {
+    final row =
+        await (_db.select(_db.events)..where(
+              (t) =>
+                  t.calendarId.equals(localCalId) & t.remoteId.equals(remoteId),
+            ))
+            .getSingleOrNull();
+    return row?.id;
+  }
+
+  /// Fetches a series master that was absent from calendarView (which can
+  /// return only occurrences) and stores it once.
+  Future<String?> _fetchAndStoreMaster(
+    String remoteCalId,
+    String masterRemoteId,
+    String localCalId,
+    String eventOwner,
+  ) async {
+    try {
+      final path =
+          '/me/calendars/${Uri.encodeComponent(remoteCalId)}/events/'
+          '${Uri.encodeComponent(masterRemoteId)}';
+      final map = await (_client as MicrosoftGraphRequestClient).requestJson(
+        'GET',
+        path,
+      );
+      final master = MsEvent.fromMap(map);
+      if (master.id.isEmpty) return null;
+      await _storeRemoteEvent(master, localCalId, eventOwner);
+      return await _localEventIdByRemote(localCalId, master.id);
+    } on MicrosoftGraphException catch (e) {
+      debugPrint('[ms-sync] series fetch failed status=${e.status}');
+      return null;
+    } on Exception catch (e) {
+      debugPrint('[ms-sync] series fetch failed type=${e.runtimeType}');
+      return null;
+    }
+  }
+
+  /// Upserts one remote event. Returns true when a row was written.
+  ///
+  /// Dirty local rows are never overwritten, local-only rows are never
+  /// matched, and local-only fields are preserved on update.
+  Future<bool> _storeRemoteEvent(
+    MsEvent e,
+    String localCalId,
+    String eventOwner, {
+    String? masterId,
+    int? originalStartMs,
+  }) async {
+    final remoteId = e.id;
+    if (remoteId.isEmpty) return false;
+    final existing =
+        await (_db.select(_db.events)..where(
+              (t) =>
+                  t.calendarId.equals(localCalId) & t.remoteId.equals(remoteId),
+            ))
+            .getSingleOrNull();
+    if (existing != null && existing.dirty) return false;
+
+    String? rrule;
+    final recurrence = e.recurrence;
+    if (recurrence != null) {
+      try {
+        rrule = graphToRrule(recurrence);
+      } on UnsupportedRecurrenceException {
+        // Fail safe: never persist a wrong rule. Protect an existing local
+        // row from reconciliation and report the limitation.
+        if (existing != null) {
+          await (_db.update(_db.events)..where((t) => t.id.equals(existing.id)))
+              .write(const EventsCompanion(dirty: Value(true)));
+        }
+        await _recordEventFollowUp(remoteId, 'unsupported recurrence');
+        return false;
+      }
+    }
+    final isAllDay = e.isAllDay;
+    final startUtc = e.start?.utc;
+    final endUtc = e.end?.utc;
+    final startDate = isAllDay && startUtc != null ? _dateStr(startUtc) : null;
+    final endDate = isAllDay && endUtc != null ? _dateStr(endUtc) : null;
+    final title = e.subject ?? '';
+    final status = e.isCancelled ? 'cancelled' : 'confirmed';
+    final location = e.location?.displayName;
+    final notes = e.bodyPreview;
+    final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+    if (existing == null) {
+      await _db
+          .into(_db.events)
+          .insert(
+            EventsCompanion.insert(
+              id: 'msevt_${eventOwner}_$remoteId',
+              calendarId: localCalId,
               title: Value(title),
-              notes: Value(notes ?? existing.notes),
-              location: Value(location ?? existing.location),
+              notes: Value(notes),
+              location: Value(location),
               startUtc: Value(
                 isAllDay ? null : startUtc?.millisecondsSinceEpoch,
               ),
@@ -309,35 +411,68 @@ extension on MicrosoftSyncEngine {
               endDate: Value(endDate),
               isAllDay: Value(isAllDay),
               status: Value(status),
-              meetUrl: Value(meetUrl ?? existing.meetUrl),
+              meetUrl: Value(e.onlineMeetingUrl),
+              rrule: Value(rrule),
+              recurringMasterId: Value(masterId),
+              originalStart: Value(originalStartMs),
               microsoftAccount: Value(eventOwner),
               remoteId: Value(remoteId),
               dirty: const Value(false),
-              // A remote event reappeared in a complete calendarView, so revive
-              // a reconciliation tombstone.
-              deletedAt: const Value(null),
-              updatedAt: Value(nowMs),
-              // Preserve local-only fields.
-              alarmPreset: Value(existing.alarmPreset),
-              reminders: Value(existing.reminders),
-              visibility: Value(existing.visibility),
-              createMeet: Value(existing.createMeet),
-              colorId: Value(existing.colorId),
+              createdAt: nowMs,
+              updatedAt: nowMs,
             ),
           );
-          eventCount++;
-        }
-        // TODO(#issue): map Graph recurrence to RRULE when representable; for now store occurrence as single event.
-      }
-      // Reconcile newly missing events only after a complete, successful fetch
-      // for this calendar. A failed fetch is caught above and never reaches
-      // this point, so per-calendar isolation is preserved.
-      await _reconcileDeletedEvents(
-        localCalId,
-        remoteEventIds,
-        DateTime.now().toUtc().millisecondsSinceEpoch,
-      );
+      return true;
     }
-    return eventCount;
+    await (_db.update(
+      _db.events,
+    )..where((t) => t.id.equals(existing.id))).write(
+      EventsCompanion(
+        calendarId: Value(localCalId),
+        title: Value(title),
+        notes: Value(notes ?? existing.notes),
+        location: Value(location ?? existing.location),
+        startUtc: Value(isAllDay ? null : startUtc?.millisecondsSinceEpoch),
+        endUtc: Value(isAllDay ? null : endUtc?.millisecondsSinceEpoch),
+        startDate: Value(startDate),
+        endDate: Value(endDate),
+        isAllDay: Value(isAllDay),
+        status: Value(status),
+        meetUrl: Value(e.onlineMeetingUrl ?? existing.meetUrl),
+        microsoftAccount: Value(eventOwner),
+        remoteId: Value(remoteId),
+        rrule: Value(rrule),
+        recurringMasterId: Value(masterId),
+        originalStart: Value(originalStartMs ?? existing.originalStart),
+        dirty: const Value(false),
+        // A remote row reappeared in a complete calendarView, so revive a
+        // reconciliation tombstone.
+        deletedAt: const Value(null),
+        updatedAt: Value(nowMs),
+        // Preserve local-only fields.
+        alarmPreset: Value(existing.alarmPreset),
+        reminders: Value(existing.reminders),
+        visibility: Value(existing.visibility),
+        transparency: Value(existing.transparency),
+        createMeet: Value(existing.createMeet),
+        colorId: Value(existing.colorId),
+        tzId: Value(existing.tzId),
+      ),
+    );
+    return true;
+  }
+
+  /// Records a durable, generic limitation note. [remoteId] is a key only;
+  /// it is never printed or included in the value.
+  Future<void> _recordEventFollowUp(String remoteId, String reason) async {
+    await _db
+        .into(_db.syncState)
+        .insertOnConflictUpdate(
+          SyncStateCompanion.insert(
+            key: 'ms:event:followup:$remoteId',
+            value: Value(reason),
+            lastSyncAt: Value(DateTime.now().toUtc().millisecondsSinceEpoch),
+          ),
+        );
   }
 }

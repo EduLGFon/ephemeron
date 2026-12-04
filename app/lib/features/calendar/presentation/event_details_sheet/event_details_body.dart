@@ -5,7 +5,6 @@ class _EventDetailsBody extends ConsumerWidget {
   const _EventDetailsBody({
     required this.event,
     required this.source,
-    required this.isMicrosoft,
     required this.readOnly,
     required this.onReload,
     this.occurrenceStartMs,
@@ -14,7 +13,6 @@ class _EventDetailsBody extends ConsumerWidget {
 
   final Event event;
   final String? source;
-  final bool isMicrosoft;
   final bool readOnly;
   final int? occurrenceStartMs;
   final VoidCallback onReload;
@@ -44,7 +42,7 @@ class _EventDetailsBody extends ConsumerWidget {
               icon: Icons.calendar_today_outlined,
               kind: 'Calendar',
               label: source ?? 'Unknown calendar',
-              onTap: isMicrosoft || locked
+              onTap: locked
                   ? null
                   : () async {
                       final container = ProviderScope.containerOf(

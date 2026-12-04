@@ -5,32 +5,6 @@ part of '../event_editor_sheet.dart';
 extension on _EventEditorState {
   String get _draftEntityId => widget.event?.id ?? 'new';
 
-  bool get _isMicrosoftEvent {
-    final e = widget.event;
-    if (e == null) return false;
-    final cals = ref.read(calendarsProvider).value ?? const <Calendar>[];
-    Calendar? cal;
-    for (final c in cals) {
-      if (c.id == e.calendarId) {
-        cal = c;
-        break;
-      }
-    }
-    if (cal == null && _calendarId != null) {
-      for (final c in cals) {
-        if (c.id == _calendarId) {
-          cal = c;
-          break;
-        }
-      }
-    }
-    return isMicrosoftEvent(
-      eventMicrosoftAccount: e.microsoftAccount,
-      calendarSource: cal?.source,
-      calendarMicrosoftAccount: cal?.microsoftAccount,
-    );
-  }
-
   Future<void> _preloadDraft() async {
     if (!mounted || _title.text.isNotEmpty) return;
     try {

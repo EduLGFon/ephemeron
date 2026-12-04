@@ -10,6 +10,8 @@ import 'microsoft_graph_client.dart';
 part 'microsoft_sync_engine/calendars_events.dart';
 part 'microsoft_sync_engine/deletions_reconcile.dart';
 part 'microsoft_sync_engine/tasks_reconcile.dart';
+part 'microsoft_sync_engine/recurrence_map.dart';
+part 'microsoft_sync_engine/events_push.dart';
 
 class MicrosoftSyncResult {
   const MicrosoftSyncResult({

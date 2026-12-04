@@ -20,10 +20,12 @@ mixin _EventCreateOps on _EventRepositoryBase {
   }) async {
     final id = newId();
     final now = nowMs();
-    if ((await _calendar(calendarId))?.readOnly == true) {
+    final calendar = await _calendar(calendarId);
+    if (calendar?.readOnly == true) {
       throw SourceMoveException(_readOnlyMessage);
     }
-    final account = await _accountOfCalendar(calendarId);
+    final account = calendar?.googleAccount;
+    final microsoftAccount = calendar?.microsoftAccount;
     await _db
         .into(_db.events)
         .insert(
@@ -51,6 +53,7 @@ mixin _EventCreateOps on _EventRepositoryBase {
             alarmPreset: Value(alarmPreset),
             dirty: const Value(true),
             googleAccount: Value(account),
+            microsoftAccount: Value(microsoftAccount),
             createdAt: now,
             updatedAt: now,
           ),

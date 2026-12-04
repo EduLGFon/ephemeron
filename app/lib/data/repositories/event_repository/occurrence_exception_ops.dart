@@ -24,6 +24,7 @@ mixin _EventOccurrenceExceptionOps on _EventRepositoryBase {
               id: Value(id),
               calendarId: Value(master.calendarId),
               googleAccount: Value(master.googleAccount),
+              microsoftAccount: Value(master.microsoftAccount),
               title: changes.title.present
                   ? changes.title
                   : Value(master.title),
@@ -64,11 +65,13 @@ mixin _EventOccurrenceExceptionOps on _EventRepositoryBase {
       await (_db.update(
         _db.events,
       )..where((e) => e.id.equals(existing.id))).write(
-        _inheritExceptionFields(
-          changes,
-          master,
-          existing: existing,
-        ).copyWith(updatedAt: Value(now), dirty: const Value(true)),
+        _inheritExceptionFields(changes, master, existing: existing).copyWith(
+          microsoftAccount: existing.microsoftAccount == null
+              ? Value(master.microsoftAccount)
+              : const Value.absent(),
+          updatedAt: Value(now),
+          dirty: const Value(true),
+        ),
       );
       return existing.id;
     }

@@ -168,11 +168,14 @@ mixin _EventMoveOps on _EventRepositoryBase {
     required bool dirty,
     required bool clearRemote,
     required int now,
-  }) {
-    return (_db.update(_db.events)..where((e) => e.id.equals(eventId))).write(
+  }) async {
+    await (_db.update(_db.events)..where((e) => e.id.equals(eventId))).write(
       EventsCompanion(
         calendarId: Value(calendarId),
         googleAccount: Value(account),
+        microsoftAccount: Value(
+          (await _calendar(calendarId))?.microsoftAccount,
+        ),
         remoteId: clearRemote ? const Value(null) : const Value.absent(),
         remoteEtag: clearRemote ? const Value(null) : const Value.absent(),
         dirty: Value(dirty),
