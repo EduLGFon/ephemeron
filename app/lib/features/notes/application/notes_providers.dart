@@ -137,14 +137,16 @@ class OneNoteSyncController {
       final accounts = msAuth.accounts;
       if (!oneNoteSyncAllowed(settings, accounts)) {
         if (!settings.onenoteSyncEnabled) {
-          ref!.read(oneNoteSyncStatusProvider.notifier).state = strings.oneNoteSyncOff;
+          ref!.read(oneNoteSyncStatusProvider.notifier).state =
+              strings.oneNoteSyncOff;
         } else {
           ref!.read(oneNoteSyncStatusProvider.notifier).state =
               strings.oneNoteSignInRequired;
         }
         return;
       }
-      ref!.read(oneNoteSyncStatusProvider.notifier).state = strings.oneNoteSyncing;
+      ref!.read(oneNoteSyncStatusProvider.notifier).state =
+          strings.oneNoteSyncing;
       var hadDeleteFailure = false;
       for (final acct in accounts) {
         await msAuth.setActiveAccount(acct);
@@ -172,13 +174,14 @@ class OneNoteSyncController {
       if (ref != null) {
         try {
           final settings = await ref!.read(settingsRepositoryProvider.future);
-          ref!
-              .read(oneNoteSyncStatusProvider.notifier)
-              .state = NotesStrings(_appLocale(settings)).oneNoteSyncError;
+          ref!.read(oneNoteSyncStatusProvider.notifier).state = NotesStrings(
+            _appLocale(settings),
+          ).oneNoteSyncError;
         } catch (_) {
           ref!
               .read(oneNoteSyncStatusProvider.notifier)
-              .state = const NotesStrings(Locale('en')).oneNoteSyncError;
+              .state = const NotesStrings(Locale('en'))
+              .oneNoteSyncError;
         }
       }
     } finally {
@@ -220,10 +223,7 @@ final oneNoteAutoSyncProvider = Provider<void>((ref) {
       .select(db.folders)
       .watch()
       .listen((_) => controller.schedule());
-  final sub2 = db
-      .select(db.notes)
-      .watch()
-      .listen((_) => controller.schedule());
+  final sub2 = db.select(db.notes).watch().listen((_) => controller.schedule());
   ref.onDispose(sub.cancel);
   ref.onDispose(sub2.cancel);
 });

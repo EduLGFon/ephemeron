@@ -532,45 +532,60 @@ void main() {
   test('distinct note writes produce distinct schedule calls', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
-    final container = ProviderContainer(overrides: [
-      appDatabaseProvider.overrideWithValue(db),
-    ]);
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
     addTearDown(container.dispose);
     container.read(oneNoteAutoSyncProvider);
     final controller = container.read(oneNoteSyncControllerProvider);
     final before = controller.scheduleCallCount;
-    await db.into(db.notes).insert(NotesCompanion.insert(
-          id: 'n-a',
-          title: const Value('A'),
-          body: const Value('a'),
-          createdAt: 1,
-          updatedAt: 1,
-        ));
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-a',
+            title: const Value('A'),
+            body: const Value('a'),
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    await db.into(db.notes).insert(NotesCompanion.insert(
-          id: 'n-b',
-          title: const Value('B'),
-          body: const Value('b'),
-          createdAt: 2,
-          updatedAt: 2,
-        ));
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-b',
+            title: const Value('B'),
+            body: const Value('b'),
+            createdAt: 2,
+            updatedAt: 2,
+          ),
+        );
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    await db.into(db.notes).insert(NotesCompanion.insert(
-          id: 'n-c',
-          title: const Value('C'),
-          body: const Value('c'),
-          createdAt: 3,
-          updatedAt: 3,
-        ));
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-c',
+            title: const Value('C'),
+            body: const Value('c'),
+            createdAt: 3,
+            updatedAt: 3,
+          ),
+        );
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(controller.scheduleCallCount, greaterThanOrEqualTo(before + 3));
   });
 
   test('engine writes do not retrigger auto-sync', () {
     late OneNoteSyncController controller;
-    controller = OneNoteSyncController(null, onSync: () async {
-      controller.schedule();
-    });
+    controller = OneNoteSyncController(
+      null,
+      onSync: () async {
+        controller.schedule();
+      },
+    );
     controller.syncNow();
     expect(controller.scheduleCallCount, 0);
   });
