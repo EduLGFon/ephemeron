@@ -122,17 +122,28 @@ extension _TimelineViewBuild on _TimelineViewState {
                 },
               ),
               Expanded(
-                child: _buildGrid(
-                  context,
-                  timed: timed,
-                  timedHabits: timedHabits,
-                  stripAnchor: stripAnchor,
-                  stripCount: stripCount,
-                  // Keep the hour scale identical to the pre-strip layout
-                  // while the always-visible strip is empty.
-                  autoScaleExtraHeight: allDay.isEmpty && allDayHabits.isEmpty
-                      ? timelineAllDayStripMinTapHeight
-                      : 0,
+                // Inset the whole grid (gutter, painter and blocks together)
+                // so the centred 00:00 label clears the all-day strip. The
+                // lost height is added back below so auto-scale is unchanged.
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    top: timelineHourLabelCenterOffset,
+                  ),
+                  child: _buildGrid(
+                    context,
+                    timed: timed,
+                    timedHabits: timedHabits,
+                    stripAnchor: stripAnchor,
+                    stripCount: stripCount,
+                    // Keep the hour scale identical to the pre-strip layout
+                    // while the always-visible strip is empty. The grid inset
+                    // above removes 7dp from the layout height, so add it back.
+                    autoScaleExtraHeight:
+                        (allDay.isEmpty && allDayHabits.isEmpty
+                            ? timelineAllDayStripMinTapHeight
+                            : 0) +
+                        timelineHourLabelCenterOffset,
+                  ),
                 ),
               ),
             ],
