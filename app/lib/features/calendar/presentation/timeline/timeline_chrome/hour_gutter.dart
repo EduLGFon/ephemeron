@@ -19,6 +19,10 @@ class TimelineHourGutter extends StatelessWidget {
       // grid by timelineHourLabelCenterOffset, so 00:00 clears the all-day
       // strip without changing the spacing between adjacent hour labels.
       child: Stack(
+        // The centred 00:00 label sits 7dp above the gutter's top edge; the
+        // view's grid inset keeps it below the all-day strip, so it must not
+        // be clipped here.
+        clipBehavior: Clip.none,
         children: [
           for (var h = 0; h < 24; h++)
             Positioned(

@@ -379,6 +379,15 @@ void main() {
     final allDay = tester.getRect(find.text('All-day'));
     final strip = tester.getRect(find.byType(TimelineAllDayStrip));
 
+    // The midnight label starts 7dp above the gutter's own bounds, so the
+    // Stack must not clip it; the grid inset keeps it clear of the strip.
+    final gutterStack = find.descendant(
+      of: find.byType(TimelineHourGutter),
+      matching: find.byType(Stack),
+    );
+    expect(gutterStack, findsOneWidget);
+    expect(tester.widget<Stack>(gutterStack).clipBehavior, Clip.none);
+
     // The grid inset places the centred 00:00 label exactly at the strip's
     // bottom edge: no overlap, while every hour label stays one hour apart.
     expect(gutter.top, greaterThanOrEqualTo(strip.bottom));
