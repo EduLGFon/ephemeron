@@ -7,6 +7,9 @@ import 'package:ephemeron/domain/microsoft/microsoft_graph_models.dart';
 import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:ephemeron/features/sync/data/microsoft_notes_sync.dart';
+// ignore: depend_on_referenced_packages
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
@@ -170,6 +173,7 @@ class FakeOneNote implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
 AppDatabase _db() => AppDatabase.forTesting(NativeDatabase.memory());
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('settings default off', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -500,5 +504,27 @@ void main() {
     expect(oneNoteSyncAllowed(repo, const ['acct@example.com']), isTrue);
     await repo.setOnenoteSyncEnabled(false);
     expect(oneNoteSyncAllowed(repo, const ['acct@example.com']), isFalse);
+  });
+
+  test('debounced trigger fires', () {
+    fakeAsync((async) {
+      SharedPreferences.setMockInitialValues({
+        'settings.onenoteSyncEnabled': true,
+      });
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      async.flushMicrotasks();
+      final controller = OneNoteSyncController(
+        null,
+        onSync: () async {
+          container.read(oneNoteSyncStatusProvider.notifier).state = 'Synced';
+        },
+      );
+      controller.schedule();
+      async.elapse(const Duration(seconds: 3));
+      async.flushMicrotasks();
+      expect(container.read(oneNoteSyncStatusProvider), isNotNull);
+      container.dispose();
+    });
   });
 }

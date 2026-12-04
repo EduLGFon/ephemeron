@@ -45,6 +45,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(oneNoteAutoSyncProvider);
     final strings = NotesStrings.of(context);
     final foldersAsync = ref.watch(foldersProvider(_folderId));
     final notesAsync = ref.watch(folderNotesProvider(_folderId));
@@ -179,9 +180,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     try {
       await ref.read(oneNoteSyncControllerProvider).syncNow();
       if (mounted) {
+        final strings = NotesStrings.of(context);
         showAppSnackBar(
           context,
-          ref.read(oneNoteSyncStatusProvider) ?? 'Synced',
+          ref.read(oneNoteSyncStatusProvider) ?? strings.oneNoteSynced,
         );
       }
     } catch (e) {

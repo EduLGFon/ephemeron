@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'dart:async';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -16,6 +17,7 @@ import '../../../features/settings/application/settings_providers.dart';
 import '../../../features/settings/data/settings_repository.dart';
 import '../../../features/sync/data/microsoft_graph_client.dart';
 import '../../../features/sync/data/microsoft_notes_sync.dart';
+import '../presentation/notes_strings.dart';
 
 final noteRepositoryProvider = Provider<NoteRepository>((ref) {
   return NoteRepository(ref.watch(appDatabaseProvider));
@@ -87,9 +89,10 @@ bool oneNoteSyncAllowed(SettingsRepository settings, List<String> accounts) =>
 final oneNoteSyncStatusProvider = StateProvider<String?>((ref) => null);
 
 class OneNoteSyncController {
-  OneNoteSyncController(this.ref);
+  OneNoteSyncController(this.ref, {this.onSync});
 
-  final Ref ref;
+  final Ref? ref;
+  final Future<void> Function()? onSync;
   Timer? _timer;
 
   void schedule() {
@@ -100,26 +103,35 @@ class OneNoteSyncController {
   }
 
   Future<void> syncNow() async {
-    final settings = await ref.read(settingsRepositoryProvider.future);
-    if (!settings.onenoteSyncEnabled) {
-      ref.read(oneNoteSyncStatusProvider.notifier).state = 'OneNote sync off';
+    if (onSync != null) {
+      await onSync!();
       return;
     }
-    final msAuth = ref.read(microsoftAuthProvider);
+    final settings = await ref!.read(settingsRepositoryProvider.future);
+    if (!settings.onenoteSyncEnabled) {
+      ref!.read(oneNoteSyncStatusProvider.notifier).state = const NotesStrings(
+        Locale('en'),
+      ).oneNoteSyncOff;
+      return;
+    }
+    final msAuth = ref!.read(microsoftAuthProvider);
     await msAuth.restore();
     final accounts = msAuth.accounts;
     if (accounts.isEmpty) {
-      ref.read(oneNoteSyncStatusProvider.notifier).state =
-          'Sign in to Microsoft';
+      ref!.read(oneNoteSyncStatusProvider.notifier).state = const NotesStrings(
+        Locale('en'),
+      ).oneNoteSignInRequired;
       return;
     }
-    ref.read(oneNoteSyncStatusProvider.notifier).state = 'Syncing...';
+    ref!.read(oneNoteSyncStatusProvider.notifier).state = const NotesStrings(
+      Locale('en'),
+    ).oneNoteSyncing;
     for (final acct in accounts) {
       await msAuth.setActiveAccount(acct);
       final client = HttpMicrosoftGraphClient(
         accessToken: () => msAuth.accessTokenFor(acct),
       );
-      final db = ref.read(appDatabaseProvider);
+      final db = ref!.read(appDatabaseProvider);
       final res = await OneNoteSyncEngine.syncAccount(
         db,
         client,
@@ -127,12 +139,16 @@ class OneNoteSyncController {
         enabled: true,
       );
       if (res.authFailure) {
-        ref.read(oneNoteSyncStatusProvider.notifier).state =
-            'Microsoft auth required';
+        ref!
+            .read(oneNoteSyncStatusProvider.notifier)
+            .state = const NotesStrings(Locale('en'))
+            .oneNoteAuthRequired;
         return;
       }
     }
-    ref.read(oneNoteSyncStatusProvider.notifier).state = 'Synced';
+    ref!.read(oneNoteSyncStatusProvider.notifier).state = const NotesStrings(
+      Locale('en'),
+    ).oneNoteSynced;
   }
 
   void dispose() => _timer?.cancel();
