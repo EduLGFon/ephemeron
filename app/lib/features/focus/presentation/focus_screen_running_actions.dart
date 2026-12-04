@@ -45,6 +45,18 @@ extension _RunningViewActions on _RunningViewState {
       note: note.isEmpty ? null : note,
     );
     await AlarmScheduler.cancel(_requestCode(widget.session.id));
+    try {
+      final db = ref.read(appDatabaseProvider);
+      await (db.update(db.alarmsIndex)..where(
+            (a) =>
+                a.sourceType.equals('focus') &
+                a.sourceId.equals(widget.session.id),
+          ))
+          .write(const AlarmsIndexCompanion(state: Value('cancelled')));
+    } catch (_) {
+      // Best-effort mirror: the native alarm is cancelled below and a stale
+      // row is reconciled by the alarm rebuild on the next open.
+    }
     await SystemLauncher.stopFocusChronometer();
     try {
       final settings = await ref.read(settingsRepositoryProvider.future);
@@ -186,6 +198,18 @@ extension _RunningViewActions on _RunningViewState {
     final pending = ref.read(pendingOperationsProvider);
     final opId = await pending.scheduleFocusDelete(widget.session.id);
     await AlarmScheduler.cancel(_requestCode(widget.session.id));
+    try {
+      final db = ref.read(appDatabaseProvider);
+      await (db.update(db.alarmsIndex)..where(
+            (a) =>
+                a.sourceType.equals('focus') &
+                a.sourceId.equals(widget.session.id),
+          ))
+          .write(const AlarmsIndexCompanion(state: Value('cancelled')));
+    } catch (_) {
+      // Best-effort mirror: the native alarm is cancelled below and a stale
+      // row is reconciled by the alarm rebuild on the next open.
+    }
     await SystemLauncher.stopFocusChronometer();
     try {
       final settings = await ref.read(settingsRepositoryProvider.future);

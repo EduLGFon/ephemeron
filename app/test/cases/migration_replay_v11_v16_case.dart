@@ -6,14 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:sqlite3/sqlite3.dart';
 
-// Test-only Drift schema replay for the v11 -> v16 migration chain.
+// Test-only Drift schema replay for the v11 -> v17 migration chain.
 //
 // The repository has no `drift_schemas/` snapshots (drift_dev schema export is
 // not configured), so historical schemas are reconstructed from the migration
 // code in `app_database.dart`:
 //   v11 = current schema minus the v12 microsoft_account columns, the v13
 //         task_occurrence_states table/index, the v14 occurrence source
-//         columns, and the v16 countdown link columns.
+//         columns, and the v17 alarms_index phase/body columns.
 //   v12 = v11 + microsoft_account columns.
 //   v13 = v12 + task_occurrence_states and its index.
 //   v14 = v13 + occurrence source columns.
@@ -21,20 +21,20 @@ import 'package:sqlite3/sqlite3.dart';
 // v11 is the earliest replayed version: v7 and v11 both recreate
 // occurrence_cache, so occurrence cache rows cannot survive a pre-v11 replay by
 // design. v4->v5 is covered by migration_v4_v5_case.dart and v6->current by
-// migration_v7_v11_regression_case.dart. A full v1->v16 replay needs historical
+// migration_v7_v11_regression_case.dart. A full v1->v17 replay needs historical
 // snapshots the repository does not keep, so the gap is v1->v11 plus the
 // destructive occurrence_cache rebuilds in v7/v11.
 //
-// The fixture creates the v11 tables touched by v12-v16 and the tables whose
-// rows are asserted. Migrations v12-v16 touch no other v11 table, so omitted
+// The fixture creates the v11 tables touched by v12-v17 and the tables whose
+// rows are asserted. Migrations v12-v17 touch no other v11 table, so omitted
 // tables cannot change the migration outcome.
 void main() {
   for (final from in const [11, 12, 13]) {
     test(
-      'replay v$from -> v16 adds later columns and preserves rows',
+      'replay v$from -> v17 adds later columns and preserves rows',
       () async {
         final dir = Directory.systemTemp.createTempSync(
-          'ephemeron_v${from}_v16_',
+          'ephemeron_v${from}_v17_',
         );
         final path = '${dir.path}/v$from.db';
         addTearDown(() {
@@ -56,8 +56,8 @@ void main() {
 
         final db = AppDatabase.forTesting(NativeDatabase(File(path)));
         try {
-          expect(db.schemaVersion, 16);
-          await _verifyV15(db, from);
+          expect(db.schemaVersion, 17);
+          await _verifyV17(db, from);
         } finally {
           await db.close();
         }
@@ -66,7 +66,7 @@ void main() {
   }
 }
 
-Future<void> _verifyV15(AppDatabase db, int from) async {
+Future<void> _verifyV17(AppDatabase db, int from) async {
   final calendar = await db
       .customSelect(
         "SELECT name, source, google_account, microsoft_account "
@@ -296,6 +296,25 @@ Future<void> _verifyV15(AppDatabase db, int from) async {
         .getSingle();
     expect(count.read<int>('count'), 0);
   }
+
+  // v16 -> v17: alarms_index gains nullable phase/body columns; legacy row
+  // survives and reads NULL.
+  final alarmRow = await db
+      .customSelect("SELECT phase, body FROM alarms_index WHERE id = 'alarm1'")
+      .getSingle();
+  expect(alarmRow.read<String?>('phase'), isNull);
+  expect(alarmRow.read<String?>('body'), isNull);
+
+  final alarmColumns = await db
+      .customSelect('PRAGMA table_info(alarms_index)')
+      .get();
+  final alarmByName = {
+    for (final row in alarmColumns) row.read<String>('name'): row,
+  };
+  for (final name in const ['phase', 'body']) {
+    expect(alarmByName.keys, contains(name));
+    expect(alarmByName[name]!.read<int>('notnull'), 0);
+  }
 }
 
 void _createV11Schema(Database db) {
@@ -400,6 +419,12 @@ INSERT INTO pending_operations (
 INSERT INTO outbox (
   id, entity, entity_id, op, payload, attempts, next_try_at, created_at
 ) VALUES ('outbox1', 'task', 'task1', 'update', '{}', 1, 6000, 1);
+''');
+
+  db.execute('''
+INSERT INTO alarms_index (
+  id, source_type, source_id, fire_at_utc, request_code, state, kind, title, preset
+) VALUES ('alarm1', 'focus', 'sess1', 1000, 123, 'scheduled', 'alarm', 'Focus done', 'notification');
 ''');
 
   if (from >= 12) {
@@ -647,6 +672,20 @@ CREATE TABLE outbox (
   next_try_at INTEGER,
   last_error TEXT,
   created_at INTEGER NOT NULL
+);
+''',
+  '''
+CREATE TABLE alarms_index (
+  id TEXT NOT NULL PRIMARY KEY,
+  source_type TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  fire_at_utc INTEGER NOT NULL,
+  preset_step INTEGER,
+  request_code INTEGER,
+  state TEXT NOT NULL DEFAULT 'scheduled',
+  kind TEXT NOT NULL DEFAULT 'alarm',
+  title TEXT,
+  preset TEXT
 );
 ''',
 ];

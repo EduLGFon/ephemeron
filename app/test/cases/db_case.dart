@@ -42,8 +42,8 @@ void main() {
     expect(res, isNotEmpty);
   });
 
-  test('schema version is 16', () async {
-    expect(db.schemaVersion, 16);
+  test('schema version is 17', () async {
+    expect(db.schemaVersion, 17);
   });
 
   test('events and tasks carry google_account', () async {
