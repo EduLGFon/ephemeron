@@ -340,13 +340,34 @@ class OneNoteSyncEngine {
         if (note.remoteId != null &&
             (note.microsoftAccount == null ||
                 note.microsoftAccount == account)) {
+          var deleted = false;
           try {
             await _client.requestJson(
               'DELETE',
               '/me/onenote/pages/${note.remoteId}',
             );
+            deleted = true;
+          } on MicrosoftGraphException catch (e) {
+            // A page that is already gone counts as a successful delete so
+            // retries do not keep failing or re-issuing the same request.
+            if (e.isNotFound ||
+                e.message.toLowerCase().contains('erroritemnotfound') ||
+                e.message.toLowerCase().contains('itemnotfound')) {
+              deleted = true;
+            } else {
+              deleteFailures++;
+            }
           } catch (_) {
             deleteFailures++;
+          }
+          if (deleted) {
+            await (_db.update(_db.notes)..where((t) => t.id.equals(note.id)))
+                .write(
+              const NotesCompanion(
+                remoteId: Value(null),
+                remoteEtag: Value(null),
+              ),
+            );
           }
         }
         continue;

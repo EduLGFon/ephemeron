@@ -23,6 +23,7 @@ class FakeOneNote implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
   String lastPatchBody = '';
   bool failAuth = false;
   bool failFirstPatch = false;
+  bool failDeleteNotFound = false;
   bool _patchFailedOnce = false;
 
   // Canned remote page for pull tests.
@@ -131,6 +132,9 @@ class FakeOneNote implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
     }
     // Delete page.
     if (method == 'DELETE' && p.startsWith('/me/onenote/pages/')) {
+      if (failDeleteNotFound) {
+        throw MicrosoftGraphException(404, 'ErrorItemNotFound');
+      }
       return {};
     }
     return {};
@@ -589,4 +593,115 @@ void main() {
     controller.syncNow();
     expect(controller.scheduleCallCount, 0);
   });
+  test('numbered list round trips', () {
+    const md = '1. first\n2. second';
+    final html = markdownToHtml(md);
+    expect(html, contains('<ol>'));
+    expect(html, contains('<li>first</li>'));
+    final back = htmlToMarkdown(html);
+    expect(back, contains('1. first'));
+    expect(back, contains('2. second'));
+  });
+
+  test('deleted note delete is not reissued on second sync', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-del-repeat',
+            title: const Value('Gone'),
+            body: const Value('Body'),
+            createdAt: 1,
+            updatedAt: 1,
+            deletedAt: const Value(10),
+            remoteId: const Value('page-remote'),
+            microsoftAccount: const Value('acct@example.com'),
+          ),
+        );
+    final fake = FakeOneNote();
+    final first = await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+      enabled: true,
+    );
+    expect(first.deleteFailures, 0);
+    final firstDeleteCalls = fake.calls
+        .where((c) => c.startsWith('DELETE'))
+        .length;
+    expect(firstDeleteCalls, 1);
+    final afterFirst = await (db.select(
+      db.notes,
+    )..where((t) => t.id.equals('n-del-repeat'))).getSingle();
+    expect(afterFirst.remoteId, isNull);
+    final second = await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+      enabled: true,
+    );
+    expect(second.deleteFailures, 0);
+    final secondDeleteCalls = fake.calls
+        .where((c) => c.startsWith('DELETE'))
+        .length;
+    expect(secondDeleteCalls, firstDeleteCalls);
+  });
+
+  test('deleted note tolerates 404 on delete', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-del-404',
+            title: const Value('Gone'),
+            body: const Value('Body'),
+            createdAt: 1,
+            updatedAt: 1,
+            deletedAt: const Value(10),
+            remoteId: const Value('page-remote'),
+            microsoftAccount: const Value('acct@example.com'),
+          ),
+        );
+    final fake = FakeOneNote()..failDeleteNotFound = true;
+    final res = await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+      enabled: true,
+    );
+    expect(res.deleteFailures, 0);
+    final note = await (db.select(
+      db.notes,
+    )..where((t) => t.id.equals('n-del-404'))).getSingle();
+    expect(note.remoteId, isNull);
+  });
+
+  test('writes during quiet window schedule delayed sync', () {
+    fakeAsync((async) {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      async.flushMicrotasks();
+      late OneNoteSyncController controller;
+      var syncCount = 0;
+      controller = OneNoteSyncController(null, onSync: () async {
+        syncCount++;
+      });
+      controller.syncNow();
+      async.flushMicrotasks();
+      expect(syncCount, 1);
+      final before = controller.scheduleCallCount;
+      controller.schedule();
+      expect(controller.scheduleCallCount, greaterThanOrEqualTo(before + 1));
+      async.elapse(const Duration(seconds: 1));
+      async.flushMicrotasks();
+      async.elapse(const Duration(milliseconds: 1));
+      async.flushMicrotasks();
+      expect(syncCount, 2);
+    });
+  });
+
 }

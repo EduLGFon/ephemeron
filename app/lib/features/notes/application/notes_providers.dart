@@ -106,12 +106,30 @@ class OneNoteSyncController {
   Timer? _quietTimer;
   bool _syncing = false;
   bool _quiet = false;
+  bool _pendingWhileQuiet = false;
   int scheduleCallCount = 0;
 
   bool get isSyncing => _syncing;
 
   void schedule() {
-    if (_syncing || _quiet) return;
+    if (_syncing) return;
+    if (_quiet) {
+      // Do not drop writes that arrive during the post-sync quiet window.
+      // Schedule one delayed sync after the window instead of dropping them.
+      if (!_pendingWhileQuiet) {
+        _pendingWhileQuiet = true;
+        scheduleCallCount++;
+        _quietTimer?.cancel();
+        _quietTimer = Timer(const Duration(seconds: 1), () {
+          _quiet = false;
+          if (_pendingWhileQuiet) {
+            _pendingWhileQuiet = false;
+            unawaited(syncNow());
+          }
+        });
+      }
+      return;
+    }
     _timer?.cancel();
     _timer = Timer(const Duration(seconds: 2), () {
       unawaited(syncNow());
@@ -123,6 +141,7 @@ class OneNoteSyncController {
     if (_syncing) return;
     _syncing = true;
     _quiet = true;
+    _pendingWhileQuiet = false;
     _timer?.cancel();
     _quietTimer?.cancel();
     try {
@@ -204,20 +223,12 @@ final oneNoteSyncControllerProvider = Provider<OneNoteSyncController>((ref) {
   return controller;
 });
 
-final _notesChangeStreamProvider = StreamProvider<int>((ref) {
-  ref.keepAlive();
-  final db = ref.watch(appDatabaseProvider);
-  var seq = 0;
-  return db.select(db.notes).watch().map((_) => ++seq);
-});
-
 /// Debounced auto-sync on first watch and after note writes, gated by the
 /// opt-in setting and a signed-in Microsoft account.
 final oneNoteAutoSyncProvider = Provider<void>((ref) {
   ref.keepAlive();
   final controller = ref.read(oneNoteSyncControllerProvider);
   controller.schedule();
-  ref.listen(_notesChangeStreamProvider, (_, _) => controller.schedule());
   final db = ref.read(appDatabaseProvider);
   final sub = db
       .select(db.folders)
