@@ -133,6 +133,12 @@ Color timelineEventColor(BuildContext context, String? colorId) {
 /// Height used for a timed habit block in the hourly grid.
 const double timelineHabitBlockMinutes = 30;
 
+/// Top offset for an hour label in the gutter. Midnight starts at the gutter's
+/// top edge instead of half a line above it, so it cannot paint into the
+/// all-day strip; later hours keep their label centred on the hour line.
+double timelineHourLabelTop(int hour, double hourHeight) =>
+    hour <= 0 ? 0.0 : hour * hourHeight - 7;
+
 /// Distinct layout key for a habit entry. Event ids come from occurrence row
 /// ids, so the prefix keeps habit and event placements from colliding.
 String timelineHabitItemId(HabitCalendarEntry entry) =>

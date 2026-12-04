@@ -62,11 +62,20 @@ class _WheelGroup<T> extends StatelessWidget {
           ),
         ),
         const SizedBox(height: DsSpace.x4),
-        WheelSelector<T>(
-          items: items,
-          value: value,
-          onChanged: onChanged,
-          semanticsLabel: label,
+        // The wheel is a compact control: cap its text scale with the pill's
+        // 1.4x limit so long labels such as Unclassified still fit at 320dp.
+        MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(
+              MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4),
+            ),
+          ),
+          child: WheelSelector<T>(
+            items: items,
+            value: value,
+            onChanged: onChanged,
+            semanticsLabel: label,
+          ),
         ),
       ],
     );

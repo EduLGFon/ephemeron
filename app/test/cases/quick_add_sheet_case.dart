@@ -383,6 +383,31 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('priority wheel shows the full Unclassified label at 320dp', (
+    tester,
+  ) async {
+    await _pumpHost(tester, db, width: 320, height: 640, textScale: 2);
+    await _open(tester);
+
+    final label = find.text('Unclassified');
+    expect(label, findsOneWidget);
+    final text = tester.widget<Text>(label);
+    final painter = TextPainter(
+      text: TextSpan(text: text.data, style: text.style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(tester.element(label)),
+      maxLines: 1,
+    )..layout();
+    expect(
+      tester.getRect(label).width,
+      greaterThanOrEqualTo(painter.width - 1),
+    );
+    expect(tester.getRect(label).right, lessThanOrEqualTo(320));
+    expect(tester.takeException(), isNull);
+
+    await _dispose(tester);
+  });
+
   testWidgets('failed creates keep the sheet open with an error', (
     tester,
   ) async {

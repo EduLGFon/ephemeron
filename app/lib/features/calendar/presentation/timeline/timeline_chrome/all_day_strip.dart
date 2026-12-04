@@ -34,13 +34,19 @@ class TimelineAllDayStrip extends StatelessWidget {
           width: gutterWidth,
           child: Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              'All-day',
-              textAlign: TextAlign.right,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              softWrap: false,
-              style: Theme.of(context).textTheme.labelSmall,
+            // Scale the caption down at large text instead of truncating it
+            // inside the shared hour-gutter width.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                'All-day',
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                softWrap: false,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
             ),
           ),
         ),
