@@ -6,11 +6,17 @@ Generic privacy baseline (data minimization, no production data in dev/test, sec
 
 ## English
 
-What stays on device only: calendar events, tasks, notes, countdowns, tags. They leave only via Google sync, directly app to Google. Server never receives them.
+What stays on device by default: calendar events, tasks, notes, countdowns, tags. They leave the device only when you enable a provider sync, directly app to that provider. The Ephemeron backend never receives them.
+
+Google sync (optional): calendar events and tasks sync directly between the app and Google Calendar/Tasks. Google data is not sent to the Ephemeron backend.
+
+Microsoft sync (optional): calendar events and To Do lists/tasks can sync two-way directly between the app and Microsoft Graph when you connect a Microsoft account. Shared primary calendars are imported manually.
+
+OneNote notes sync (optional, opt-in, disabled by default): when explicitly enabled, Ephemeron sends note titles, note bodies, and folder/section names to Microsoft Graph to sync notes with OneNote. This requires the Microsoft `Notes.ReadWrite` scope. OneNote sync is off unless you enable it.
 
 What server stores (email account only): email + password hash + habits, habit logs, focus sessions. Nothing else. Used only for sync.
 
-Tokens: sign-in tokens in device secure storage (keystore); never in OS backups without exclusion rules (see SECURITY_REVIEW.md).
+Tokens: sign-in tokens are stored in device secure storage via SafeSecureStorage (keystore/keyring/portal-backed secure storage where available); never in OS backups without exclusion rules (see SECURITY_REVIEW.md).
 
 Linux desktop: storage depends on how the app runs:
 - Native Linux: when a Secret Service owns `org.freedesktop.secrets` and a guarded keyring round-trip succeeds, tokens persist in that keyring via `flutter_secure_storage`.
@@ -28,9 +34,17 @@ Retention: local data until deleted. Server habit/focus data deleted on account 
 
 ## Portugues (resumo)
 
-O que fica so no dispositivo: eventos, tarefas, notas, contagens, etiquetas. Saem apenas na sincronizacao com Google, direto do app para servidores do Google. Nosso servidor nunca os recebe.
+O que fica no dispositivo por padrao: eventos, tarefas, notas, contagens, etiquetas. Saem do dispositivo apenas quando voce ativa uma sincronizacao com provedor, diretamente do app para esse provedor. O backend do Ephemeron nunca os recebe.
+
+Sincronizacao Google (opcional): eventos e tarefas sincronizam diretamente entre o app e Google Calendar/Tasks. Dados do Google nao sao enviados ao backend do Ephemeron.
+
+Sincronizacao Microsoft (opcional): eventos de calendario e listas/tarefas do To Do podem sincronizar nos dois sentidos diretamente entre o app e Microsoft Graph quando voce conecta uma conta Microsoft. Calendarios primarios compartilhados sao importados manualmente.
+
+Sincronizacao de notas OneNote (opcional, opt-in, desativada por padrao): quando ativada explicitamente, o Ephemeron envia titulos de notas, corpos de notas e nomes de pastas/secoes ao Microsoft Graph para sincronizar notas com OneNote. Isso exige o escopo Microsoft `Notes.ReadWrite`. A sincronizacao OneNote fica desligada ate voce ativar.
 
 O que o servidor guarda (so com conta de e-mail): e-mail, hash da senha, habitos, registros de habitos, sessoes de foco. Nada mais.
+
+Tokens: tokens de login sao armazenados no armazenamento seguro do dispositivo via SafeSecureStorage (keystore/keyring/armazenamento seguro do portal quando disponivel); nunca em backups do SO sem regras de exclusao (veja SECURITY_REVIEW.md).
 
 Sem rastreamento: sem analytics, anuncios ou coleta de localizacao.
 

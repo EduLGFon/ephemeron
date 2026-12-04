@@ -7,16 +7,23 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/log_hygiene_case.dart' as log_hygiene;
 import 'cases/markdown_editing_controller_case.dart'
     as markdown_editing_controller;
 import 'cases/matrix_case.dart' as matrix;
 import 'cases/matrix_layout_case.dart' as matrix_layout;
 import 'cases/matrix_planned_case.dart' as matrix_planned;
 import 'cases/microsoft_auth_case.dart' as microsoft_auth;
+import 'cases/microsoft_events_two_way_case.dart' as microsoft_events_two_way;
 import 'cases/microsoft_graph_case.dart' as microsoft_graph;
+import 'cases/microsoft_onenote_sync_case.dart' as microsoft_onenote_sync;
+import 'cases/microsoft_recurring_deletion_case.dart'
+    as microsoft_recurring_deletion;
+import 'cases/microsoft_shared_calendar_case.dart' as microsoft_shared_calendar;
 import 'cases/microsoft_sync_engine_case.dart' as microsoft_sync_engine;
+import 'cases/microsoft_sync_foundation_case.dart' as microsoft_sync_foundation;
+import 'cases/microsoft_tasks_two_way_case.dart' as microsoft_tasks_two_way;
 import 'cases/migration_replay_v11_v14_case.dart' as migration_replay_v11_v14;
+import 'cases/migration_replay_v11_v16_case.dart' as migration_replay_v11_v16;
 import 'cases/migration_v4_v5_case.dart' as migration_v4_v5;
 import 'cases/migration_v7_v11_regression_case.dart'
     as migration_v7_v11_regression;
@@ -66,9 +73,6 @@ import 'cases/stream_command_parser_case.dart' as stream_command_parser;
 import 'cases/stream_countdown_edge_case.dart' as stream_countdown_edge;
 import 'cases/stream_countdown_landmark_case.dart' as stream_countdown_landmark;
 import 'cases/stream_countdown_layer_case.dart' as stream_countdown_layer;
-import 'cases/stream_countdown_math_case.dart' as stream_countdown_math;
-import 'cases/stream_culler_case.dart' as stream_culler;
-import 'cases/stream_day_cache_case.dart' as stream_day_cache;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -141,9 +145,16 @@ const _allCases = <String>{
   'matrix_layout_case.dart',
   'matrix_planned_case.dart',
   'microsoft_auth_case.dart',
+  'microsoft_events_two_way_case.dart',
   'microsoft_graph_case.dart',
+  'microsoft_onenote_sync_case.dart',
+  'microsoft_recurring_deletion_case.dart',
+  'microsoft_shared_calendar_case.dart',
   'microsoft_sync_engine_case.dart',
+  'microsoft_sync_foundation_case.dart',
+  'microsoft_tasks_two_way_case.dart',
   'migration_replay_v11_v14_case.dart',
+  'migration_replay_v11_v16_case.dart',
   'migration_v4_v5_case.dart',
   'migration_v7_v11_regression_case.dart',
   'month_view_case.dart',
@@ -319,15 +330,21 @@ void main() {
     );
   });
 
-  group('log_hygiene', log_hygiene.main);
   group('markdown_editing_controller', markdown_editing_controller.main);
   group('matrix', matrix.main);
   group('matrix_layout', matrix_layout.main);
   group('matrix_planned', matrix_planned.main);
   group('microsoft_auth', microsoft_auth.main);
+  group('microsoft_events_two_way', microsoft_events_two_way.main);
   group('microsoft_graph', microsoft_graph.main);
+  group('microsoft_onenote_sync', microsoft_onenote_sync.main);
+  group('microsoft_recurring_deletion', microsoft_recurring_deletion.main);
+  group('microsoft_shared_calendar', microsoft_shared_calendar.main);
   group('microsoft_sync_engine', microsoft_sync_engine.main);
+  group('microsoft_sync_foundation', microsoft_sync_foundation.main);
+  group('microsoft_tasks_two_way', microsoft_tasks_two_way.main);
   group('migration_replay_v11_v14', migration_replay_v11_v14.main);
+  group('migration_replay_v11_v16', migration_replay_v11_v16.main);
   group('migration_v4_v5', migration_v4_v5.main);
   group('migration_v7_v11_regression', migration_v7_v11_regression.main);
   group('month_view', month_view.main);
@@ -376,9 +393,6 @@ void main() {
   group('stream_countdown_edge', stream_countdown_edge.main);
   group('stream_countdown_landmark', stream_countdown_landmark.main);
   group('stream_countdown_layer', stream_countdown_layer.main);
-  group('stream_countdown_math', stream_countdown_math.main);
-  group('stream_culler', stream_culler.main);
-  group('stream_day_cache', stream_day_cache.main);
 }
 
 Set<String> _caseFilesOnDisk() {

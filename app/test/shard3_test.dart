@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_slipped_trail_case.dart' as stream_slipped_trail;
 import 'cases/stream_slipped_trail_host_case.dart' as stream_slipped_trail_host;
 import 'cases/stream_slipped_triage_case.dart' as stream_slipped_triage;
 import 'cases/stream_states_case.dart' as stream_states;
@@ -153,9 +154,16 @@ const _allCases = <String>{
   'matrix_layout_case.dart',
   'matrix_planned_case.dart',
   'microsoft_auth_case.dart',
+  'microsoft_events_two_way_case.dart',
   'microsoft_graph_case.dart',
+  'microsoft_onenote_sync_case.dart',
+  'microsoft_recurring_deletion_case.dart',
+  'microsoft_shared_calendar_case.dart',
   'microsoft_sync_engine_case.dart',
+  'microsoft_sync_foundation_case.dart',
+  'microsoft_tasks_two_way_case.dart',
   'migration_replay_v11_v14_case.dart',
+  'migration_replay_v11_v16_case.dart',
   'migration_v4_v5_case.dart',
   'migration_v7_v11_regression_case.dart',
   'month_view_case.dart',
@@ -331,6 +339,7 @@ void main() {
     );
   });
 
+  group('stream_slipped_trail', stream_slipped_trail.main);
   group('stream_slipped_trail_host', stream_slipped_trail_host.main);
   group('stream_slipped_triage', stream_slipped_triage.main);
   group('stream_states', stream_states.main);
