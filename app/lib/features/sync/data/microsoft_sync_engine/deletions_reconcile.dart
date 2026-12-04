@@ -9,10 +9,15 @@ extension on MicrosoftSyncEngine {
   /// Soft-deletes own-account Microsoft calendars that are absent from a
   /// complete `/me/calendars` listing.
   ///
-  /// Local-only rows (no remote id), dirty rows, and rows stamped with another
-  /// account are never touched. The latter are shared calendars whose lifecycle
-  /// belongs to the account that owns them, so one account cannot delete
-  /// another account's calendar row.
+  /// Local-only rows (no remote id), dirty rows, shared calendars, and rows
+  /// stamped with another account are never touched. The latter are shared
+  /// calendars whose lifecycle belongs to the account that owns them, so one
+  /// account cannot delete another account's calendar row.
+  ///
+  /// When an entire own calendar disappears, provably own, clean, non-shared,
+  /// non-recurring single events in that calendar are also soft-deleted.
+  /// Recurring rows, dirty rows, and rows without a provable remote backing are
+  /// kept fail-safe.
   Future<void> _reconcileDeletedCalendars(
     List<MsCalendar> calendars,
     int nowMs,
@@ -27,7 +32,8 @@ extension on MicrosoftSyncEngine {
                   c.source.equals('microsoft') &
                   c.remoteId.isNotNull() &
                   c.deletedAt.isNull() &
-                  c.dirty.equals(false),
+                  c.dirty.equals(false) &
+                  c.shared.equals(false),
             ))
             .get();
     for (final calendar in candidates) {
@@ -43,6 +49,36 @@ extension on MicrosoftSyncEngine {
           updatedAt: Value(nowMs),
           dirty: const Value(false),
         ),
+      );
+      await _reconcileEventsForDisappearedCalendar(calendar.id, nowMs);
+    }
+  }
+
+  /// Soft-deletes clean, remote-backed, non-recurring single events that belong
+  /// to a calendar row that disappeared from a complete listing. Recurring
+  /// masters/exceptions, dirty rows, and local-only rows are kept. This runs
+  /// only after the calendar itself was proven absent.
+  Future<void> _reconcileEventsForDisappearedCalendar(
+    String localCalendarId,
+    int nowMs,
+  ) async {
+    final candidates =
+        await (_db.select(_db.events)..where(
+              (e) =>
+                  e.calendarId.equals(localCalendarId) &
+                  e.remoteId.isNotNull() &
+                  e.deletedAt.isNull() &
+                  e.dirty.equals(false) &
+                  e.rrule.isNull() &
+                  e.recurringMasterId.isNull(),
+            ))
+            .get();
+    for (final event in candidates) {
+      final remoteId = event.remoteId;
+      if (remoteId == null || remoteId.isEmpty) continue;
+      if (!_isOwnAccount(event.microsoftAccount)) continue;
+      await (_db.update(_db.events)..where((e) => e.id.equals(event.id))).write(
+        EventsCompanion(deletedAt: Value(nowMs), updatedAt: Value(nowMs)),
       );
     }
   }
@@ -71,6 +107,8 @@ extension on MicrosoftSyncEngine {
       final remoteId = event.remoteId;
       if (remoteId == null || remoteId.isEmpty) continue;
       if (remoteEventIds.contains(remoteId)) continue;
+      if (_isRecurringOrUnprovable(event)) continue;
+      if (!_isOwnAccount(event.microsoftAccount)) continue;
       if (!_overlapsFetchedWindow(event)) continue;
       await (_db.update(_db.events)..where((e) => e.id.equals(event.id))).write(
         EventsCompanion(
@@ -80,6 +118,17 @@ extension on MicrosoftSyncEngine {
         ),
       );
     }
+  }
+
+  /// Recurring rows and rows without remote backing are never reconciled as
+  /// remote deletions. This is a fail-safe: a single fetched window cannot
+  /// prove a recurring series or exception is absent.
+  bool _isRecurringOrUnprovable(Event event) {
+    if (event.rrule != null) return true;
+    if (event.recurringMasterId != null) return true;
+    if (event.remoteId == null || event.remoteId!.isEmpty) return true;
+    if (event.dirty) return true;
+    return false;
   }
 
   /// Whether [event] provably overlaps the window this engine fetched.
