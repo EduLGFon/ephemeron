@@ -24,6 +24,7 @@ class SettingsRepository {
   static const _kNavOrder = 'settings.navOrder';
   static const _kNavOrderV2 = 'settings.navOrderV2';
   static const _kStreamEnabled = 'settings.streamEnabled';
+  static const _kOnenoteSyncEnabled = 'settings.onenoteSyncEnabled';
   static const _kDynamicColor = 'settings.dynamicColor';
   static const _kUiDensity = 'settings.uiDensity';
   static const _kTime24h = 'settings.time24h';
@@ -83,6 +84,12 @@ class SettingsRepository {
   /// Stream is opt-in. Hidden from navigation until the user enables it.
   bool get streamEnabled => _prefs.getBool(_kStreamEnabled) ?? false;
   Future<void> setStreamEnabled(bool v) => _prefs.setBool(_kStreamEnabled, v);
+
+  /// Opt-in OneNote note sync. Defaults to false. Never sends notes unless
+  /// enabled and a Microsoft account is signed in.
+  bool get onenoteSyncEnabled => _prefs.getBool(_kOnenoteSyncEnabled) ?? false;
+  Future<void> setOnenoteSyncEnabled(bool v) =>
+      _prefs.setBool(_kOnenoteSyncEnabled, v);
 
   /// Follow the Android system accent when available.
   bool get dynamicColor => _prefs.getBool(_kDynamicColor) ?? false;

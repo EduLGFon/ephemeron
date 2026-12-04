@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/db/db_provider.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../data/repositories/note_repository.dart';
+import '../../../features/settings/application/settings_providers.dart';
 
 final noteRepositoryProvider = Provider<NoteRepository>((ref) {
   return NoteRepository(ref.watch(appDatabaseProvider));
@@ -63,6 +64,12 @@ final eventNotesProvider = StreamProvider.family<List<Note>, String>((
 final selectedFolderProvider = NotifierProvider<SelectedFolder, String?>(
   SelectedFolder.new,
 );
+
+/// Opt-in OneNote sync flag, mirrored from settings for UI convenience.
+final onenoteSyncEnabledProvider = FutureProvider<bool>((ref) async {
+  final repo = await ref.watch(settingsRepositoryProvider.future);
+  return repo.onenoteSyncEnabled;
+});
 
 class SelectedFolder extends Notifier<String?> {
   @override

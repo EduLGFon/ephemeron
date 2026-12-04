@@ -1,0 +1,364 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift/native.dart';
+import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/domain/microsoft/microsoft_graph_models.dart';
+import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
+import 'package:ephemeron/features/sync/data/microsoft_notes_sync.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ephemeron/features/settings/data/settings_repository.dart';
+
+class FakeOneNote implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
+  FakeOneNote();
+
+  int requestCount = 0;
+  final List<String> calls = [];
+  bool failAuth = false;
+  bool failFirstPatch = false;
+  bool _patchFailedOnce = false;
+
+  // Canned remote page for pull tests.
+  String remotePageId = 'page-remote';
+  String remoteTitle = 'Remote note';
+  String remoteHtml = '<p>Hello <strong>world</strong></p>';
+  String remoteEtag = 'etag-remote';
+
+  @override
+  Future<MsIdentity> getMe() async => const MsIdentity(id: 'u');
+
+  @override
+  Future<List<MsCalendar>> listCalendars() async => const [];
+
+  @override
+  Future<List<MsEvent>> calendarView(
+    DateTime startUtc,
+    DateTime endUtc, {
+    String? calendarId,
+  }) async => const [];
+
+  @override
+  Future<List<MsTodoList>> listTodoLists() async => const [];
+
+  @override
+  Future<List<MsTodoTask>> listTodoTasks(String listId) async => const [];
+
+  @override
+  Future<Map<String, dynamic>> requestJson(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? headers,
+  }) async {
+    requestCount++;
+    calls.add('$method $path');
+    if (failAuth) throw MicrosoftGraphException(401, 'auth');
+    final p = path;
+    // Notebooks.
+    if (method == 'GET' && p == '/me/onenote/notebooks') {
+      return {
+        'value': [
+          {'id': 'nb1', 'displayName': 'Ephemeron'},
+        ],
+      };
+    }
+    if (method == 'POST' && p == '/me/onenote/notebooks') {
+      return {'id': 'nb1', 'displayName': 'Ephemeron'};
+    }
+    // Sections.
+    if (method == 'GET' && p == '/me/onenote/notebooks/nb1/sections') {
+      return {
+        'value': [
+          {'id': 'sec-notes', 'displayName': 'Notes'},
+          {'id': 'sec-remote', 'displayName': 'Imported'},
+        ],
+      };
+    }
+    if (method == 'POST' && p == '/me/onenote/notebooks/nb1/sections') {
+      final name = body?['displayName'];
+      return {'id': 'sec-$name', 'displayName': name};
+    }
+    // Pages list.
+    if (method == 'GET' &&
+        p.startsWith('/me/onenote/sections/') &&
+        p.endsWith('/pages')) {
+      final sec = p.split('/')[4];
+      if (sec == 'sec-remote') {
+        return {
+          'value': [
+            {
+              'id': remotePageId,
+              'title': remoteTitle,
+              '@odata.etag': remoteEtag,
+            },
+          ],
+        };
+      }
+      return {'value': <Object>[]};
+    }
+    // Page content GET.
+    if (method == 'GET' && p == '/me/onenote/pages/$remotePageId/content') {
+      return {}; // requestText handles content; but requestJson not used
+    }
+    // Create page POST returns id.
+    if (method == 'POST' &&
+        p.startsWith('/me/onenote/sections/') &&
+        p.endsWith('/pages')) {
+      return {'id': 'page-created', '@odata.etag': 'etag-created'};
+    }
+    // Page metadata.
+    if (method == 'GET' && p == '/me/onenote/pages/page-existing') {
+      return {'@odata.etag': 'etag-new'};
+    }
+    // PATCH content.
+    if (method == 'PATCH' &&
+        p.startsWith('/me/onenote/pages/') &&
+        p.endsWith('/content')) {
+      if (failFirstPatch &&
+          !_patchFailedOnce &&
+          headers?['If-Match'] == 'etag-old') {
+        _patchFailedOnce = true;
+        throw MicrosoftGraphException(412, 'precondition failed');
+      }
+      return {'@odata.etag': 'etag-updated'};
+    }
+    // Delete page.
+    if (method == 'DELETE' && p.startsWith('/me/onenote/pages/')) {
+      return {};
+    }
+    return {};
+  }
+
+  @override
+  Future<String> requestText(
+    String method,
+    String path, {
+    String? body,
+    String? contentType,
+    Map<String, String>? headers,
+  }) async {
+    requestCount++;
+    calls.add('$method $path');
+    if (failAuth) throw MicrosoftGraphException(401, 'auth');
+    if (method == 'GET' && path == '/me/onenote/pages/$remotePageId/content') {
+      return remoteHtml;
+    }
+    if (method == 'POST' &&
+        path.startsWith('/me/onenote/sections/') &&
+        path.endsWith('/pages')) {
+      return jsonEncode({'id': 'page-created', '@odata.etag': 'etag-created'});
+    }
+    if (method == 'PATCH' &&
+        path.startsWith('/me/onenote/pages/') &&
+        path.endsWith('/content')) {
+      if (failFirstPatch &&
+          !_patchFailedOnce &&
+          headers?['If-Match'] == 'etag-old') {
+        _patchFailedOnce = true;
+        throw MicrosoftGraphException(412, 'precondition failed');
+      }
+      return jsonEncode({'@odata.etag': 'etag-updated'});
+    }
+    return '';
+  }
+}
+
+AppDatabase _db() => AppDatabase.forTesting(NativeDatabase.memory());
+
+void main() {
+  test('settings default off', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = SettingsRepository(prefs);
+    expect(repo.onenoteSyncEnabled, false);
+  });
+
+  test('markdown/html round trip', () {
+    const md =
+        '# Title\n\nHello **bold** *italic* [link](https://x) `code`\n\n- one\n- two\n\n> quote';
+    final html = markdownToHtml(md);
+    final back = htmlToMarkdown(html);
+    expect(back, contains('# Title'));
+    expect(back, contains('**bold**'));
+    expect(back, contains('*italic*'));
+    expect(back, contains('[link](https://x)'));
+    expect(back, contains('`code`'));
+    expect(back, contains('- one'));
+    expect(back, contains('> quote'));
+  });
+
+  test('opt-out: engine does not call graph when disabled', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeOneNote();
+    final res = await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+      enabled: false,
+    );
+    expect(res.pagesPulled, 0);
+    expect(res.pagesPushed, 0);
+    expect(fake.requestCount, 0);
+  });
+
+  test('opt-in push creates page', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'f1',
+            name: 'Work',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n1',
+            folderId: const Value('f1'),
+            title: const Value('Hello'),
+            body: const Value('Body text'),
+            createdAt: 1,
+            updatedAt: 1,
+            dirty: const Value(true),
+          ),
+        );
+    final fake = FakeOneNote();
+    final res = await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+    );
+    expect(res.pagesPushed, greaterThanOrEqualTo(1));
+    final note = await (db.select(
+      db.notes,
+    )..where((t) => t.id.equals('n1'))).getSingle();
+    expect(note.remoteId, 'page-created');
+    expect(note.dirty, false);
+    expect(note.microsoftAccount, 'acct@example.com');
+  });
+
+  test('pull creates local note', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeOneNote();
+    final res = await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+    );
+    expect(res.pagesPulled, greaterThanOrEqualTo(1));
+    final notes = await db.select(db.notes).get();
+    expect(notes, isNotEmpty);
+    expect(notes.first.title, 'Remote note');
+    expect(notes.first.body, contains('Hello'));
+    expect(notes.first.body, contains('**world**'));
+  });
+
+  test('folder mapping flattened name', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'p',
+            name: 'Parent',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'c',
+            parentId: const Value('p'),
+            name: 'Child',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    final fake = FakeOneNote();
+    await OneNoteSyncEngine.syncAccount(db, fake, 'acct@example.com');
+    // Section creation call should include flattened name.
+    expect(fake.calls.any((c) => c.contains('Parent / Child')), isTrue);
+  });
+
+  test('dirty pull skip', () async {
+    final db = _db();
+    addTearDown(db.close);
+    // Pre-create a dirty note with same remote id.
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-dirty',
+            title: const Value('Local title'),
+            body: const Value('Local body'),
+            createdAt: 1,
+            updatedAt: 1,
+            dirty: const Value(true),
+            remoteId: const Value('page-remote'),
+            microsoftAccount: const Value('acct@example.com'),
+          ),
+        );
+    final fake = FakeOneNote();
+    await OneNoteSyncEngine.syncAccount(db, fake, 'acct@example.com');
+    final note = await (db.select(
+      db.notes,
+    )..where((t) => t.id.equals('n-dirty'))).getSingle();
+    expect(note.title, 'Local title');
+    expect(note.body, 'Local body');
+  });
+
+  test('auth failure sets flag', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeOneNote()..failAuth = true;
+    final res = await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+    );
+    expect(res.authFailure, isTrue);
+  });
+
+  test('412 retry updates page', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n2',
+            title: const Value('Hello'),
+            body: const Value('Body'),
+            createdAt: 1,
+            updatedAt: 1,
+            dirty: const Value(true),
+            remoteId: const Value('page-existing'),
+            remoteEtag: const Value('etag-old'),
+            microsoftAccount: const Value('acct@example.com'),
+          ),
+        );
+    final fake = FakeOneNote()..failFirstPatch = true;
+    // Need page-existing metadata fetch returns new etag; fake handles.
+    // But fake page content PATCH path uses page id page-existing; yes.
+    final res = await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+    );
+    expect(res.pagesPushed, greaterThanOrEqualTo(1));
+    // Ensure PATCH called at least twice.
+    final patchCalls = fake.calls.where((c) => c.startsWith('PATCH')).length;
+    expect(patchCalls, greaterThanOrEqualTo(2));
+  });
+}

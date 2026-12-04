@@ -97,6 +97,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                   _importFiles();
                 case 'cleanup':
                   _cleanupAttachments();
+                case 'onenote_sync':
+                  _toggleOneNoteSync();
               }
             },
             itemBuilder: (_) => <PopupMenuEntry<String>>[
@@ -105,6 +107,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               PopupMenuItem(
                 value: 'cleanup',
                 child: Text(strings.cleanupAttachments),
+              ),
+              PopupMenuItem(
+                value: 'onenote_sync',
+                child: Text(strings.oneNoteSyncToggle),
               ),
             ],
           ),
@@ -160,6 +166,23 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _toggleOneNoteSync() async {
+    final strings = NotesStrings.of(context);
+    try {
+      final repo = await ref.read(settingsRepositoryProvider.future);
+      final next = !repo.onenoteSyncEnabled;
+      await repo.setOnenoteSyncEnabled(next);
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          next ? strings.oneNoteSyncEnabled : strings.oneNoteSyncDisabled,
+        );
+      }
+    } catch (e) {
+      if (mounted) showErrorSnackBar(context, '$e');
+    }
   }
 
   void _openTrash() {
