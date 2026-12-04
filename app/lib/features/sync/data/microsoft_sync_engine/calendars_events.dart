@@ -7,11 +7,15 @@ part of '../microsoft_sync_engine.dart';
 class MicrosoftEventPushResult {
   const MicrosoftEventPushResult({
     required this.pushed,
+    required this.skipped,
     required this.authFailure,
     required this.followUps,
   });
 
   final int pushed;
+
+  /// Local edits intentionally left for a follow-up instead of being sent.
+  final int skipped;
   final bool authFailure;
 
   /// Short, non-sensitive descriptions of local edits that could not be
@@ -41,6 +45,7 @@ class MicrosoftEventPushEngine {
   final String account;
   final int _nowMs;
   final List<String> _followUps = <String>[];
+  var _skipped = 0;
   bool _authFailure = false;
 
   static const int maxAttempts = 5;
@@ -103,6 +108,7 @@ class MicrosoftEventPushEngine {
     }
     return MicrosoftEventPushResult(
       pushed: pushed,
+      skipped: _skipped,
       authFailure: _authFailure,
       followUps: List<String>.unmodifiable(_followUps),
     );
@@ -134,8 +140,15 @@ class MicrosoftEventPushEngine {
       return;
     }
 
-    final body = await _body(event);
     final remoteId = event.remoteId;
+    if (event.recurringMasterId != null &&
+        (remoteId == null || remoteId.isEmpty)) {
+      // A local edit of a single occurrence has no Graph instance to patch.
+      // Creating one would turn the occurrence into a standalone event and
+      // corrupt the series, so mirror the delete path: keep the local edit.
+      throw const _FollowUpNeeded('occurrence without remote id');
+    }
+    final body = await _body(event);
     if (remoteId == null || remoteId.isEmpty) {
       final created = await _client.requestJson('POST', base, body: body);
       final id = created['id'] as String?;
@@ -326,6 +339,9 @@ class MicrosoftEventPushEngine {
   }
 
   Future<void> _followUp(String eventId, String reason) async {
+    // Reason only: never log ids, titles, notes, attendees or tokens.
+    debugPrint('[ms-sync] event push follow-up: $reason');
+    _skipped++;
     if (_followUps.length < 20 && !_followUps.contains(reason)) {
       _followUps.add(reason);
     }

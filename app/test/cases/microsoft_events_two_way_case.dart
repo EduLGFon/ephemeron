@@ -559,6 +559,74 @@ void main() {
     expect(await db.select(db.outbox).get(), hasLength(1));
   });
 
+  test(
+    'local single-occurrence edit is kept without POSTing a new event',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      final calId = await _calendar(db);
+      final repo = EventRepository(db, OccurrenceRepository(db));
+      final masterId = 'master-synced';
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await db
+          .into(db.events)
+          .insert(
+            EventsCompanion.insert(
+              id: masterId,
+              calendarId: calId,
+              title: const Value('Standup'),
+              rrule: const Value('FREQ=DAILY;COUNT=5'),
+              startUtc: Value(
+                DateTime.utc(2026, 1, 5, 10).millisecondsSinceEpoch,
+              ),
+              endUtc: Value(
+                DateTime.utc(2026, 1, 5, 10, 30).millisecondsSinceEpoch,
+              ),
+              remoteId: const Value('master1'),
+              dirty: const Value(false),
+              microsoftAccount: const Value('a@x'),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      final exId = await repo.editOccurrence(
+        masterId,
+        DateTime.utc(2026, 1, 6, 10),
+        scope: EditScope.single,
+        title: 'Moved occurrence',
+      );
+      var ex = await (db.select(
+        db.events,
+      )..where((e) => e.id.equals(exId))).getSingle();
+      expect(ex.recurringMasterId, masterId);
+      expect(ex.remoteId, isNull);
+      expect(ex.dirty, true);
+
+      final fake = FakeGraph();
+      final result = await MicrosoftEventPushEngine(
+        db,
+        fake,
+        'a@x',
+      ).pushPending();
+
+      expect(result.pushed, 0);
+      expect(result.skipped, 1);
+      expect(result.followUps, contains('occurrence without remote id'));
+      expect(fake.calls, isEmpty);
+      ex = await (db.select(
+        db.events,
+      )..where((e) => e.id.equals(exId))).getSingle();
+      expect(ex.remoteId, isNull);
+      expect(ex.dirty, true);
+      expect(ex.title, 'Moved occurrence');
+      expect(await db.select(db.outbox).get(), isEmpty);
+      final followUpNotes = await (db.select(
+        db.syncState,
+      )..where((s) => s.value.equals('occurrence without remote id'))).get();
+      expect(followUpNotes, hasLength(1));
+    },
+  );
+
   test('occurrence delete without a remote id is a follow-up', () async {
     final db = _db();
     addTearDown(db.close);
