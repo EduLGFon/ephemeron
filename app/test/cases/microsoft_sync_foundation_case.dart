@@ -248,6 +248,30 @@ void main() {
       );
       expect(body, '');
     });
+
+    test('http absolute URL is rejected without request or token', () async {
+      var called = false;
+      var tokenCalled = false;
+      final client = MockClient((req) async {
+        called = true;
+        return http.Response('ok', 200);
+      });
+      final api = HttpMicrosoftGraphClient(
+        accessToken: () async {
+          tokenCalled = true;
+          return 'tok';
+        },
+        httpClient: client,
+      );
+      expect(
+        () => api.requestText('GET', 'http://example.com/v1.0/me'),
+        throwsA(
+          isA<MicrosoftGraphException>().having((e) => e.status, 'status', 0),
+        ),
+      );
+      expect(called, isFalse);
+      expect(tokenCalled, isFalse);
+    });
   });
 
   group('Drift schema v16', () {

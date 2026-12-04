@@ -349,6 +349,7 @@ class HttpMicrosoftGraphClient
     String? contentType,
     Map<String, String>? headers,
   }) async {
+    final uri = _uriFor(path);
     final token = await _accessToken();
     if (token == null) {
       throw MicrosoftGraphException(401, 'no token');
@@ -360,7 +361,6 @@ class HttpMicrosoftGraphClient
       h['Content-Type'] = 'application/json';
     }
     if (headers != null) h.addAll(headers);
-    final uri = _uriFor(path);
     final r = await _send(
       method,
       uri,
