@@ -51,6 +51,13 @@ class MicrosoftSharedCalendarImport {
       'seriesMasterId,type,recurrence,onlineMeetingUrl,attendees,organizer,'
       'lastModifiedDateTime';
 
+  /// Matches the own-account pull: Graph returns start/end converted to UTC
+  /// and labelled `timeZone: UTC`, so the wall-clock maps to the right
+  /// instant without a Windows-timezone database on the client.
+  static const Map<String, String> utcPreferHeader = {
+    'Prefer': 'outlook.timezone="UTC"',
+  };
+
   /// Normalized owner address used for stamps and stable local ids.
   static String normalizeOwner(String owner) => owner.trim().toLowerCase();
 
@@ -67,18 +74,36 @@ class MicrosoftSharedCalendarImport {
 
   /// Lists the calendars owned by [owner] via `/users/{owner}/calendars`.
   ///
+  /// When [activeAccount] matches [owner] (case-insensitive trim) the lookup
+  /// is a self-import and returns an empty list without a Graph call, so the
+  /// screen can never stamp an own-account calendar `shared`.
+  ///
   /// Throws [SharedCalendarImportException] with [SharedCalendarImportFailure.auth]
   /// on 401/403 and [SharedCalendarImportFailure.notFound] on 404. Other
   /// failures propagate as [MicrosoftGraphException] after the client's
   /// bounded retry.
+  /// True when [owner] is the signed-in account (case-insensitive trim).
+  /// Self-import would stamp an own-account row `shared`, so callers must
+  /// validate first; [importCalendars] and [listOwnerCalendars] no-op.
+  static bool isSelfImport(String owner, String? activeAccount) {
+    if (activeAccount == null) return false;
+    final active = normalizeOwner(activeAccount);
+    if (active.isEmpty) return false;
+    return normalizeOwner(owner) == active;
+  }
+
   static Future<List<MsCalendar>> listOwnerCalendars(
     MicrosoftGraphRequestClient client,
     String owner, {
     String? nextLink,
+    String? activeAccount,
   }) async {
     final normalized = normalizeOwner(owner);
     if (normalized.isEmpty) {
       throw ArgumentError('owner must not be empty');
+    }
+    if (isSelfImport(normalized, activeAccount)) {
+      return const [];
     }
     final initial =
         nextLink ??
@@ -89,7 +114,9 @@ class MicrosoftSharedCalendarImport {
 
   /// Imports [selected] calendars owned by [owner] plus their events inside
   /// the bounded window. Re-import matches existing rows by remote id and
-  /// updates them; it never creates duplicates.
+  /// updates them; it never creates duplicates. When [activeAccount] matches
+  /// [owner] the import is a self-import and returns an empty result without
+  /// writing any rows.
   static Future<SharedCalendarImportResult> importCalendars({
     required AppDatabase db,
     required MicrosoftGraphRequestClient client,
@@ -97,10 +124,16 @@ class MicrosoftSharedCalendarImport {
     required List<MsCalendar> selected,
     DateTime? windowStart,
     DateTime? windowEnd,
+    String? activeAccount,
   }) async {
     final normalized = normalizeOwner(owner);
     if (normalized.isEmpty) {
       throw ArgumentError('owner must not be empty');
+    }
+    // Self-import guard: never stamp an own-account row shared. Returns an
+    // empty result without touching the database.
+    if (isSelfImport(normalized, activeAccount)) {
+      return const SharedCalendarImportResult(calendars: 0, events: 0);
     }
     final now = DateTime.now().toUtc();
     final start = (windowStart ?? defaultWindowStart(now)).toUtc();
@@ -163,13 +196,14 @@ class MicrosoftSharedCalendarImport {
 
   static Future<List<MsEvent>> _paginateEvents(
     MicrosoftGraphRequestClient client,
-    String initial,
-  ) async {
+    String initial, {
+    Map<String, String>? headers,
+  }) async {
     final all = <MsEvent>[];
     String? next = initial;
     var pages = 0;
     while (next != null && pages < _maxPages) {
-      final body = await _get(client, next);
+      final body = await _get(client, next, headers: headers);
       final value = body['value'];
       if (value is List) {
         all.addAll(
@@ -188,10 +222,11 @@ class MicrosoftSharedCalendarImport {
 
   static Future<Map<String, dynamic>> _get(
     MicrosoftGraphRequestClient client,
-    String path,
-  ) async {
+    String path, {
+    Map<String, String>? headers,
+  }) async {
     try {
-      return await client.requestJson('GET', path);
+      return await client.requestJson('GET', path, headers: headers);
     } on MicrosoftGraphException catch (e) {
       // Status only: never include the owner address in errors or logs.
       debugPrint('[ms-shared-import] request failed status=${e.status}');
@@ -303,7 +338,11 @@ class MicrosoftSharedCalendarImport {
         '?startDateTime=${Uri.encodeComponent(windowStart.toIso8601String())}'
         '&endDateTime=${Uri.encodeComponent(windowEnd.toIso8601String())}'
         '&\$select=${Uri.encodeComponent(_eventSelect)}';
-    final events = await _paginateEvents(client, path);
+    final events = await _paginateEvents(
+      client,
+      path,
+      headers: utcPreferHeader,
+    );
     var count = 0;
     for (final event in events) {
       final eventRemoteId = event.id;

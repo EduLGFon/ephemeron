@@ -54,6 +54,14 @@ class _SharedCalendarsScreenState extends ConsumerState<SharedCalendarsScreen> {
       });
       return;
     }
+    final active = ref.read(microsoftAccountProvider);
+    if (MicrosoftSharedCalendarImport.isSelfImport(owner, active)) {
+      setState(() {
+        _error = strings.sharedCalendarsSelfImport;
+        _result = null;
+      });
+      return;
+    }
     final client = _clientForActiveAccount();
     if (client == null) {
       setState(() {
@@ -71,14 +79,14 @@ class _SharedCalendarsScreenState extends ConsumerState<SharedCalendarsScreen> {
       final calendars = await MicrosoftSharedCalendarImport.listOwnerCalendars(
         client,
         owner,
+        activeAccount: active,
       );
       if (!mounted) return;
       setState(() {
         _owner = MicrosoftSharedCalendarImport.normalizeOwner(owner);
         _calendars = calendars;
-        _selected
-          ..clear()
-          ..addAll(calendars.map((c) => c.id).where((id) => id.isNotEmpty));
+        // Nothing is pre-selected: importing is explicit per calendar.
+        _selected.clear();
         if (calendars.isEmpty) {
           _error = strings.sharedCalendarsEmpty;
         }
@@ -122,6 +130,7 @@ class _SharedCalendarsScreenState extends ConsumerState<SharedCalendarsScreen> {
         client: client,
         owner: _owner,
         selected: selected,
+        activeAccount: ref.read(microsoftAccountProvider),
       );
       if (!mounted) return;
       setState(

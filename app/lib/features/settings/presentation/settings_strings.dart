@@ -82,6 +82,9 @@ class SettingsStrings {
       'No calendars found for that address. Nothing was imported.';
   String get sharedCalendarsInvalidOwner =>
       'Enter the calendar owner email address.';
+  String get sharedCalendarsSelfImport =>
+      'That address is your signed-in account. Shared import is for '
+      'calendars owned by someone else.';
   String get sharedCalendarsSignInFirst =>
       'Sign in with Microsoft first, then import a shared calendar.';
   String get sharedCalendarsAuthError =>

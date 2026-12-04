@@ -22,6 +22,7 @@ class FakeSharedGraph implements MicrosoftGraphRequestClient {
   int? listStatus;
   int? eventsStatus;
   final List<String> seenPaths = [];
+  final List<Map<String, String>?> seenHeaders = [];
 
   @override
   Future<Map<String, dynamic>> requestJson(
@@ -31,6 +32,7 @@ class FakeSharedGraph implements MicrosoftGraphRequestClient {
     Map<String, String>? headers,
   }) async {
     seenPaths.add(path);
+    seenHeaders.add(headers == null ? null : Map.of(headers));
     if (path.contains('calendarView')) {
       if (eventsStatus != null) {
         throw MicrosoftGraphException(eventsStatus!, 'error');
@@ -79,6 +81,23 @@ Map<String, dynamic> _timedEventJson(String id, String subject) => {
   'end': {'dateTime': '2026-03-01T11:00:00', 'timeZone': 'UTC'},
   'isAllDay': false,
   'location': {'displayName': 'Room'},
+};
+
+/// Event whose mailbox zone is not UTC. Graph honours the UTC Prefer header
+/// by returning the wall-clock shifted to UTC; the raw shape below pins the
+/// pre-header server value the client must never misread as UTC.
+Map<String, dynamic> _nonUtcEventJson(String id, String subject) => {
+  'id': id,
+  'subject': subject,
+  'start': {
+    'dateTime': '2026-03-01T10:00:00-08:00',
+    'timeZone': 'Pacific Standard Time',
+  },
+  'end': {
+    'dateTime': '2026-03-01T11:00:00-08:00',
+    'timeZone': 'Pacific Standard Time',
+  },
+  'isAllDay': false,
 };
 
 Map<String, dynamic> _allDayEventJson(String id, String subject) => {
@@ -288,5 +307,86 @@ void main() {
       parsedEnd.difference(before.add(const Duration(days: 90))).abs(),
       lessThan(const Duration(hours: 1)),
     );
+  });
+
+  test(
+    'calendarView sends UTC Prefer header; non-UTC wall-clock maps right',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      final client = FakeSharedGraph(
+        ownerCalendars: [_calendarJson('c1', 'Team')],
+        eventsByCalendar: {
+          'c1': [
+            _nonUtcEventJson('e9', 'Sync'),
+            _timedEventJson('e1', 'Standup'),
+          ],
+        },
+      );
+      await MicrosoftSharedCalendarImport.importCalendars(
+        db: db,
+        client: client,
+        owner: _owner,
+        selected: const [MsCalendar(id: 'c1', name: 'Team')],
+      );
+      final viewIndex = client.seenPaths.indexWhere(
+        (p) => p.contains('calendarView'),
+      );
+      expect(viewIndex, greaterThanOrEqualTo(0));
+      // Same contract as the own-account pull: Graph normalises start/end to
+      // UTC so the stored wall-clock is the true instant.
+      expect(
+        client.seenHeaders[viewIndex]?['Prefer'],
+        'outlook.timezone="UTC"',
+      );
+      final events = await db.select(db.events).get();
+      expect(events, hasLength(2));
+      // 10:00 at UTC-8 is 18:00 UTC, whatever the zone label says.
+      final shifted = events.firstWhere((e) => e.remoteId == 'e9');
+      expect(
+        shifted.startUtc,
+        DateTime.utc(2026, 3, 1, 18).millisecondsSinceEpoch,
+      );
+      expect(
+        shifted.endUtc,
+        DateTime.utc(2026, 3, 1, 19).millisecondsSinceEpoch,
+      );
+    },
+  );
+
+  test('self-import is a no-op and never stamps own rows shared', () async {
+    final db = _db();
+    addTearDown(db.close);
+    const self = 'Me@Example.com';
+    expect(
+      MicrosoftSharedCalendarImport.isSelfImport(' me@example.com ', self),
+      true,
+    );
+    expect(MicrosoftSharedCalendarImport.isSelfImport(_owner, self), false);
+    expect(MicrosoftSharedCalendarImport.isSelfImport(self, null), false);
+
+    final client = FakeSharedGraph(
+      ownerCalendars: [_calendarJson('c1', 'Mine')],
+    );
+    final listed = await MicrosoftSharedCalendarImport.listOwnerCalendars(
+      client,
+      self,
+      activeAccount: 'me@example.com',
+    );
+    expect(listed, isEmpty);
+    expect(client.seenPaths, isEmpty);
+
+    final result = await MicrosoftSharedCalendarImport.importCalendars(
+      db: db,
+      client: client,
+      owner: ' ME@example.com ',
+      selected: const [MsCalendar(id: 'c1', name: 'Mine')],
+      activeAccount: self,
+    );
+    expect(result.calendars, 0);
+    expect(result.events, 0);
+    expect(await db.select(db.calendars).get(), isEmpty);
+    expect(await db.select(db.events).get(), isEmpty);
+    expect(client.seenPaths, isEmpty);
   });
 }
