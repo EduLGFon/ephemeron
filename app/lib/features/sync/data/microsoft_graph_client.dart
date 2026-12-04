@@ -35,13 +35,15 @@ abstract class MicrosoftGraphClient {
   });
   Future<List<MsTodoList>> listTodoLists();
   Future<List<MsTodoTask>> listTodoTasks(String listId);
+}
 
+abstract class MicrosoftGraphRequestClient {
   Future<Map<String, dynamic>> requestJson(
     String method,
     String path, {
     Map<String, dynamic>? body,
     Map<String, String>? headers,
-  }) async => throw UnimplementedError();
+  });
 
   Future<String> requestText(
     String method,
@@ -49,13 +51,14 @@ abstract class MicrosoftGraphClient {
     String? body,
     String? contentType,
     Map<String, String>? headers,
-  }) async => throw UnimplementedError();
+  });
 }
 
 /// Default wait between a transient failure and its single retry.
 Future<void> _pauseForRetry(Duration delay) => Future<void>.delayed(delay);
 
-class HttpMicrosoftGraphClient implements MicrosoftGraphClient {
+class HttpMicrosoftGraphClient
+    implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
   HttpMicrosoftGraphClient({
     required this._accessToken,
     http.Client? httpClient,
