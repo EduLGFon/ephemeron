@@ -96,6 +96,8 @@ mixin _AlarmRebuildOps
                 kind: Value(p.kind),
                 title: Value(decorated),
                 preset: Value(p.preset),
+                phase: Value(p.phase),
+                body: Value(p.body),
               ),
             );
         final preset = AlarmPreset.tryParse(p.preset);
@@ -104,6 +106,7 @@ mixin _AlarmRebuildOps
             requestCode: p.requestCode,
             fireAtUtcMs: p.fireAtUtcMs,
             title: decorated,
+            body: p.body,
             sourceType: p.sourceType,
             sourceId: p.sourceId,
           );
@@ -113,6 +116,8 @@ mixin _AlarmRebuildOps
             fireAtUtcMs: p.fireAtUtcMs,
             preset: preset,
             title: decorated,
+            body: p.body,
+            phase: p.phase,
             sourceType: p.sourceType,
             sourceId: p.sourceId,
           );

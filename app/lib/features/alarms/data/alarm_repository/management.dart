@@ -87,10 +87,11 @@ mixin _AlarmManagementOps on _AlarmRepositoryBase {
         nowUtcMs: DateTime.now().toUtc().millisecondsSinceEpoch,
         allDay: false,
       ),
-      body: '',
+      body: row?.body ?? '',
       preset: row?.preset ?? AlarmPreset.notification.id,
       sourceType: row?.sourceType,
       sourceId: row?.sourceId,
+      phase: row?.phase,
       kind: row?.kind ?? 'alarm',
       fullScreen: preset?.usesFullScreen ?? false,
     );
@@ -102,6 +103,8 @@ mixin _AlarmManagementOps on _AlarmRepositoryBase {
       AlarmsIndexCompanion(
         fireAtUtc: Value(fireAt),
         state: const Value('snoozed'),
+        body: Value(row?.body),
+        phase: Value(row?.phase),
       ),
     );
   }

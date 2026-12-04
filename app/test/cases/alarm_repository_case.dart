@@ -475,4 +475,25 @@ void main() {
       expect(alarms.single.preset, 'full_short');
     },
   );
+
+  test('alarms index stores phase and body columns', () async {
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await db
+        .into(db.alarmsIndex)
+        .insert(
+          AlarmsIndexCompanion.insert(
+            id: 'phase-body-row',
+            sourceType: 'focus',
+            sourceId: 's1',
+            fireAtUtc: now + 60000,
+            phase: const Value('focus'),
+            body: const Value('next body'),
+          ),
+        );
+    final row = await (db.select(
+      db.alarmsIndex,
+    )..where((a) => a.id.equals('phase-body-row'))).getSingle();
+    expect(row.phase, 'focus');
+    expect(row.body, 'next body');
+  });
 }

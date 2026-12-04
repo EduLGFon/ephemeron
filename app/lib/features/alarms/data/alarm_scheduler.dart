@@ -40,7 +40,7 @@ class AlarmScheduler {
     String? sourceId,
     String? phase,
     String kind = 'alarm',
-    String body = '',
+    String? body,
     bool fullScreen = false,
   }) async {
     if (defaultTargetPlatform != TargetPlatform.android) {
@@ -68,7 +68,7 @@ class AlarmScheduler {
     required int fireAtUtcMs,
     required AlarmPreset preset,
     required String title,
-    String body = '',
+    String? body,
     String? sourceType,
     String? sourceId,
     String? phase,
@@ -95,7 +95,7 @@ class AlarmScheduler {
     required int requestCode,
     required int fireAtUtcMs,
     required String title,
-    String body = '',
+    String? body,
     String? sourceType,
     String? sourceId,
   }) {

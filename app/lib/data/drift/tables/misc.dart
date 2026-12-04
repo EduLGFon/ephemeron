@@ -52,6 +52,10 @@ class AlarmsIndex extends Table {
   TextColumn get kind => text().withDefault(const Constant('alarm'))();
   TextColumn get title => text().nullable()();
   TextColumn get preset => text().nullable()();
+  // v17: focus phase and next-phase/body payload carried through the alarm
+  // window so a foreground notification can start the next focus phase.
+  TextColumn get phase => text().nullable()();
+  TextColumn get body => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
