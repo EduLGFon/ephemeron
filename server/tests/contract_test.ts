@@ -1,5 +1,12 @@
 import { assert, assertEquals } from "@std/assert";
-import { app, resetAll } from "../main.ts";
+import {
+  app,
+  rateLimitBucketCount,
+  resetAll,
+  storage,
+  sweepRateLimitBuckets,
+} from "../main.ts";
+import { verifyAccessToken } from "../src/jwt.ts";
 const reset = resetAll;
 
 // reset provided by resetAll
@@ -13,6 +20,16 @@ async function reg(email = "a@b.com", password = "password123") {
     }),
   );
   return { res, json: await res.json() };
+}
+
+async function sha256(s: string): Promise<string> {
+  const buf = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(s),
+  );
+  return Array.from(new Uint8Array(buf)).map((b) =>
+    b.toString(16).padStart(2, "0")
+  ).join("");
 }
 
 Deno.test("health", async () => {
@@ -245,7 +262,7 @@ Deno.test("401 unauthorized pull", async () => {
   assertEquals(res.status, 401);
 });
 
-Deno.test("expired refresh keeps family", async () => {
+Deno.test("invalid refresh token rejected", async () => {
   await reset();
   await reg("e@f.com", "password123");
   // access via main module storage not exported; manipulate through app? Instead use refresh with bogus expiry impossible.
@@ -351,4 +368,73 @@ Deno.test("429 rate limit auth", async () => {
     }
   }
   assertEquals(last, 429);
+});
+
+Deno.test("malformed JWT rejected without crash", async () => {
+  await reset();
+  assert((await verifyAccessToken("not-a-jwt")) === null);
+  assert((await verifyAccessToken("a.b")) === null);
+  assert((await verifyAccessToken("a.b.c")) === null);
+  const r = await reg("jwt@x.com", "password123");
+  const token = r.json.accessToken;
+  for (const bad of ["garbage", "a.b.c", "!!!.!!!.!!!", token + "x"]) {
+    const res = await app.fetch(
+      new Request("http://x/sync/pull?since=0", {
+        headers: { Authorization: `Bearer ${bad}` },
+      }),
+    );
+    assertEquals(res.status, 401);
+  }
+});
+
+Deno.test("pull rejects non-finite since", async () => {
+  await reset();
+  const r = await reg("since@x.com", "password123");
+  const token = r.json.accessToken;
+  for (const q of ["NaN", "Infinity", "-Infinity", "abc"]) {
+    const res = await app.fetch(
+      new Request(`http://x/sync/pull?since=${q}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+    );
+    assertEquals(res.status, 400);
+  }
+  const ok = await app.fetch(
+    new Request("http://x/sync/pull?since=0", {
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+  );
+  assertEquals(ok.status, 200);
+});
+
+Deno.test("rate limit buckets swept", async () => {
+  await reset();
+  await app.fetch(
+    new Request("http://x/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "x@y.com", password: "password123" }),
+    }),
+  );
+  assert(rateLimitBucketCount() > 0);
+  sweepRateLimitBuckets(Math.floor(Date.now() / 1000) + 100000);
+  assertEquals(rateLimitBucketCount(), 0);
+});
+
+Deno.test("expired refresh token rejected (real expiry)", async () => {
+  await reset();
+  const r = await reg("exp2@f.com", "password123");
+  const rt = r.json.refreshToken;
+  const hash = await sha256(rt);
+  const tok = await storage.findRefreshTokenByHash(hash);
+  assert(tok !== null);
+  tok!.expiresAt = Date.now() - 1000;
+  const ref = await app.fetch(
+    new Request("http://x/auth/refresh", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ refreshToken: rt }),
+    }),
+  );
+  assertEquals(ref.status, 401);
 });

@@ -66,13 +66,18 @@ export async function verifyAccessToken(
     false,
     ["verify"],
   );
-  const sigBytes = Uint8Array.from(
-    atob(
-      s.replace(/-/g, "+").replace(/_/g, "/") +
-        "===".slice(0, (4 - (s.length % 4)) % 4),
-    ),
-    (c) => c.charCodeAt(0),
-  );
+  let sigBytes: Uint8Array<ArrayBuffer>;
+  try {
+    sigBytes = Uint8Array.from(
+      atob(
+        s.replace(/-/g, "+").replace(/_/g, "/") +
+          "===".slice(0, (4 - (s.length % 4)) % 4),
+      ),
+      (c) => c.charCodeAt(0),
+    );
+  } catch {
+    return null;
+  }
   const ok = await crypto.subtle.verify(
     "HMAC",
     key,

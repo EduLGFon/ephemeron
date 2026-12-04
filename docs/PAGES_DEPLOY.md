@@ -6,6 +6,7 @@ Automated workflow: .github/workflows/pages.yml (triggers on push to master and 
 - app/web/CNAME contains ephemeron.spotnik.space (custom domain carried in artifact).
 - OAuth client ids are not committed. The workflow injects the web client from the repository variable GOOGLE_WEB_CLIENT_ID (and secret GOOGLE_WEB_CLIENT_SECRET, when the client has one) through tools/build.sh.
 - Base href / (custom domain at root, no subpath).
+- Note: `app/web` is gitignored, so deploy copies must include `auth.html` and other static assets explicitly (the web auth callback asset is already added by the build; do not duplicate committed copies).
 
 ## SPA routing (no 404.html)
 App uses go_router without setUrlStrategy, so default hash URL strategy (/#/...). Deep links in fragment; GitHub Pages serves without server-side routing; no 404.html redirect needed. If switching to path strategy, add standard GitHub Pages 404.html redirect.
