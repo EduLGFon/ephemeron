@@ -14,6 +14,8 @@ class AlarmCandidate {
     this.kind = 'alarm',
     this.title = '',
     this.allDay = false,
+    this.phase,
+    this.body,
   });
 
   final String sourceType;
@@ -23,6 +25,9 @@ class AlarmCandidate {
   final String kind;
   final String title;
   final bool allDay;
+  // v17: focus phase and next-phase/body payload.
+  final String? phase;
+  final String? body;
 }
 
 class PlannedAlarm {
@@ -35,6 +40,8 @@ class PlannedAlarm {
     this.kind = 'alarm',
     this.title = '',
     this.allDay = false,
+    this.phase,
+    this.body,
   });
 
   final String sourceType;
@@ -45,6 +52,9 @@ class PlannedAlarm {
   final String kind;
   final String title;
   final bool allDay;
+  // v17: focus phase and next-phase/body payload.
+  final String? phase;
+  final String? body;
 }
 
 /// Returns registrations ordered by fire time, capped at [maxFuture].
@@ -82,6 +92,8 @@ List<PlannedAlarm> planAlarmWindow(
         kind: c.kind,
         title: c.title,
         allDay: c.allDay,
+        phase: c.phase,
+        body: c.body,
       ),
     );
     code++;

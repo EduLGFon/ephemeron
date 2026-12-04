@@ -13306,6 +13306,24 @@ class $AlarmsIndexTable extends AlarmsIndex
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _phaseMeta = const VerificationMeta('phase');
+  @override
+  late final GeneratedColumn<String> phase = GeneratedColumn<String>(
+    'phase',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -13318,6 +13336,8 @@ class $AlarmsIndexTable extends AlarmsIndex
     kind,
     title,
     preset,
+    phase,
+    body,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -13399,6 +13419,18 @@ class $AlarmsIndexTable extends AlarmsIndex
         preset.isAcceptableOrUnknown(data['preset']!, _presetMeta),
       );
     }
+    if (data.containsKey('phase')) {
+      context.handle(
+        _phaseMeta,
+        phase.isAcceptableOrUnknown(data['phase']!, _phaseMeta),
+      );
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    }
     return context;
   }
 
@@ -13448,6 +13480,14 @@ class $AlarmsIndexTable extends AlarmsIndex
         DriftSqlType.string,
         data['${effectivePrefix}preset'],
       ),
+      phase: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}phase'],
+      ),
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      ),
     );
   }
 
@@ -13468,6 +13508,8 @@ class AlarmsIndexData extends DataClass implements Insertable<AlarmsIndexData> {
   final String kind;
   final String? title;
   final String? preset;
+  final String? phase;
+  final String? body;
   const AlarmsIndexData({
     required this.id,
     required this.sourceType,
@@ -13479,6 +13521,8 @@ class AlarmsIndexData extends DataClass implements Insertable<AlarmsIndexData> {
     required this.kind,
     this.title,
     this.preset,
+    this.phase,
+    this.body,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -13500,6 +13544,12 @@ class AlarmsIndexData extends DataClass implements Insertable<AlarmsIndexData> {
     }
     if (!nullToAbsent || preset != null) {
       map['preset'] = Variable<String>(preset);
+    }
+    if (!nullToAbsent || phase != null) {
+      map['phase'] = Variable<String>(phase);
+    }
+    if (!nullToAbsent || body != null) {
+      map['body'] = Variable<String>(body);
     }
     return map;
   }
@@ -13524,6 +13574,10 @@ class AlarmsIndexData extends DataClass implements Insertable<AlarmsIndexData> {
       preset: preset == null && nullToAbsent
           ? const Value.absent()
           : Value(preset),
+      phase: phase == null && nullToAbsent
+          ? const Value.absent()
+          : Value(phase),
+      body: body == null && nullToAbsent ? const Value.absent() : Value(body),
     );
   }
 
@@ -13543,6 +13597,8 @@ class AlarmsIndexData extends DataClass implements Insertable<AlarmsIndexData> {
       kind: serializer.fromJson<String>(json['kind']),
       title: serializer.fromJson<String?>(json['title']),
       preset: serializer.fromJson<String?>(json['preset']),
+      phase: serializer.fromJson<String?>(json['phase']),
+      body: serializer.fromJson<String?>(json['body']),
     );
   }
   @override
@@ -13559,6 +13615,8 @@ class AlarmsIndexData extends DataClass implements Insertable<AlarmsIndexData> {
       'kind': serializer.toJson<String>(kind),
       'title': serializer.toJson<String?>(title),
       'preset': serializer.toJson<String?>(preset),
+      'phase': serializer.toJson<String?>(phase),
+      'body': serializer.toJson<String?>(body),
     };
   }
 
@@ -13573,6 +13631,8 @@ class AlarmsIndexData extends DataClass implements Insertable<AlarmsIndexData> {
     String? kind,
     Value<String?> title = const Value.absent(),
     Value<String?> preset = const Value.absent(),
+    Value<String?> phase = const Value.absent(),
+    Value<String?> body = const Value.absent(),
   }) => AlarmsIndexData(
     id: id ?? this.id,
     sourceType: sourceType ?? this.sourceType,
@@ -13584,6 +13644,8 @@ class AlarmsIndexData extends DataClass implements Insertable<AlarmsIndexData> {
     kind: kind ?? this.kind,
     title: title.present ? title.value : this.title,
     preset: preset.present ? preset.value : this.preset,
+    phase: phase.present ? phase.value : this.phase,
+    body: body.present ? body.value : this.body,
   );
   AlarmsIndexData copyWithCompanion(AlarmsIndexCompanion data) {
     return AlarmsIndexData(
@@ -13603,6 +13665,8 @@ class AlarmsIndexData extends DataClass implements Insertable<AlarmsIndexData> {
       kind: data.kind.present ? data.kind.value : this.kind,
       title: data.title.present ? data.title.value : this.title,
       preset: data.preset.present ? data.preset.value : this.preset,
+      phase: data.phase.present ? data.phase.value : this.phase,
+      body: data.body.present ? data.body.value : this.body,
     );
   }
 
@@ -13618,7 +13682,9 @@ class AlarmsIndexData extends DataClass implements Insertable<AlarmsIndexData> {
           ..write('state: $state, ')
           ..write('kind: $kind, ')
           ..write('title: $title, ')
-          ..write('preset: $preset')
+          ..write('preset: $preset, ')
+          ..write('phase: $phase, ')
+          ..write('body: $body')
           ..write(')'))
         .toString();
   }
@@ -13635,6 +13701,8 @@ class AlarmsIndexData extends DataClass implements Insertable<AlarmsIndexData> {
     kind,
     title,
     preset,
+    phase,
+    body,
   );
   @override
   bool operator ==(Object other) =>
@@ -13649,7 +13717,9 @@ class AlarmsIndexData extends DataClass implements Insertable<AlarmsIndexData> {
           other.state == this.state &&
           other.kind == this.kind &&
           other.title == this.title &&
-          other.preset == this.preset);
+          other.preset == this.preset &&
+          other.phase == this.phase &&
+          other.body == this.body);
 }
 
 class AlarmsIndexCompanion extends UpdateCompanion<AlarmsIndexData> {
@@ -13663,6 +13733,8 @@ class AlarmsIndexCompanion extends UpdateCompanion<AlarmsIndexData> {
   final Value<String> kind;
   final Value<String?> title;
   final Value<String?> preset;
+  final Value<String?> phase;
+  final Value<String?> body;
   final Value<int> rowid;
   const AlarmsIndexCompanion({
     this.id = const Value.absent(),
@@ -13675,6 +13747,8 @@ class AlarmsIndexCompanion extends UpdateCompanion<AlarmsIndexData> {
     this.kind = const Value.absent(),
     this.title = const Value.absent(),
     this.preset = const Value.absent(),
+    this.phase = const Value.absent(),
+    this.body = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AlarmsIndexCompanion.insert({
@@ -13688,6 +13762,8 @@ class AlarmsIndexCompanion extends UpdateCompanion<AlarmsIndexData> {
     this.kind = const Value.absent(),
     this.title = const Value.absent(),
     this.preset = const Value.absent(),
+    this.phase = const Value.absent(),
+    this.body = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        sourceType = Value(sourceType),
@@ -13704,6 +13780,8 @@ class AlarmsIndexCompanion extends UpdateCompanion<AlarmsIndexData> {
     Expression<String>? kind,
     Expression<String>? title,
     Expression<String>? preset,
+    Expression<String>? phase,
+    Expression<String>? body,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -13717,6 +13795,8 @@ class AlarmsIndexCompanion extends UpdateCompanion<AlarmsIndexData> {
       if (kind != null) 'kind': kind,
       if (title != null) 'title': title,
       if (preset != null) 'preset': preset,
+      if (phase != null) 'phase': phase,
+      if (body != null) 'body': body,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -13732,6 +13812,8 @@ class AlarmsIndexCompanion extends UpdateCompanion<AlarmsIndexData> {
     Value<String>? kind,
     Value<String?>? title,
     Value<String?>? preset,
+    Value<String?>? phase,
+    Value<String?>? body,
     Value<int>? rowid,
   }) {
     return AlarmsIndexCompanion(
@@ -13745,6 +13827,8 @@ class AlarmsIndexCompanion extends UpdateCompanion<AlarmsIndexData> {
       kind: kind ?? this.kind,
       title: title ?? this.title,
       preset: preset ?? this.preset,
+      phase: phase ?? this.phase,
+      body: body ?? this.body,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -13782,6 +13866,12 @@ class AlarmsIndexCompanion extends UpdateCompanion<AlarmsIndexData> {
     if (preset.present) {
       map['preset'] = Variable<String>(preset.value);
     }
+    if (phase.present) {
+      map['phase'] = Variable<String>(phase.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -13801,6 +13891,8 @@ class AlarmsIndexCompanion extends UpdateCompanion<AlarmsIndexData> {
           ..write('kind: $kind, ')
           ..write('title: $title, ')
           ..write('preset: $preset, ')
+          ..write('phase: $phase, ')
+          ..write('body: $body, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -24605,6 +24697,8 @@ typedef $$AlarmsIndexTableCreateCompanionBuilder =
       Value<String> kind,
       Value<String?> title,
       Value<String?> preset,
+      Value<String?> phase,
+      Value<String?> body,
       Value<int> rowid,
     });
 typedef $$AlarmsIndexTableUpdateCompanionBuilder =
@@ -24619,6 +24713,8 @@ typedef $$AlarmsIndexTableUpdateCompanionBuilder =
       Value<String> kind,
       Value<String?> title,
       Value<String?> preset,
+      Value<String?> phase,
+      Value<String?> body,
       Value<int> rowid,
     });
 
@@ -24678,6 +24774,16 @@ class $$AlarmsIndexTableFilterComposer
 
   ColumnFilters<String> get preset => $composableBuilder(
     column: $table.preset,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get phase => $composableBuilder(
+    column: $table.phase,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -24740,6 +24846,16 @@ class $$AlarmsIndexTableOrderingComposer
     column: $table.preset,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get phase => $composableBuilder(
+    column: $table.phase,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AlarmsIndexTableAnnotationComposer
@@ -24786,6 +24902,12 @@ class $$AlarmsIndexTableAnnotationComposer
 
   GeneratedColumn<String> get preset =>
       $composableBuilder(column: $table.preset, builder: (column) => column);
+
+  GeneratedColumn<String> get phase =>
+      $composableBuilder(column: $table.phase, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
 }
 
 class $$AlarmsIndexTableTableManager
@@ -24829,6 +24951,8 @@ class $$AlarmsIndexTableTableManager
                 Value<String> kind = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 Value<String?> preset = const Value.absent(),
+                Value<String?> phase = const Value.absent(),
+                Value<String?> body = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AlarmsIndexCompanion(
                 id: id,
@@ -24841,6 +24965,8 @@ class $$AlarmsIndexTableTableManager
                 kind: kind,
                 title: title,
                 preset: preset,
+                phase: phase,
+                body: body,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -24855,6 +24981,8 @@ class $$AlarmsIndexTableTableManager
                 Value<String> kind = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 Value<String?> preset = const Value.absent(),
+                Value<String?> phase = const Value.absent(),
+                Value<String?> body = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AlarmsIndexCompanion.insert(
                 id: id,
@@ -24867,6 +24995,8 @@ class $$AlarmsIndexTableTableManager
                 kind: kind,
                 title: title,
                 preset: preset,
+                phase: phase,
+                body: body,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

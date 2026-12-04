@@ -256,4 +256,36 @@ void main() {
     )..where((r) => r.id.equals('hw1'))).getSingle();
     expect(row.state, isNot('scheduled'));
   });
+
+  test('snoozeRequest preserves phase and body', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await db
+        .into(db.alarmsIndex)
+        .insert(
+          AlarmsIndexCompanion.insert(
+            id: 'a2',
+            sourceType: 'focus',
+            sourceId: 'sess1',
+            fireAtUtc: now + 60000,
+            requestCode: const Value(2222),
+            state: const Value('scheduled'),
+            kind: const Value('alarm'),
+            title: const Value('Focus done'),
+            preset: const Value('notification'),
+            phase: const Value('focus'),
+            body: const Value('next body'),
+          ),
+        );
+    await AlarmRepository(db).snoozeRequest(2222, minutes: 5);
+    final row = await (db.select(
+      db.alarmsIndex,
+    )..where((a) => a.requestCode.equals(2222))).getSingle();
+    expect(row.phase, 'focus');
+    expect(row.body, 'next body');
+    final schedule = calls.where((c) => c.method == 'schedule').last;
+    expect(schedule.arguments['phase'], 'focus');
+    expect(schedule.arguments['body'], 'next body');
+  });
 }

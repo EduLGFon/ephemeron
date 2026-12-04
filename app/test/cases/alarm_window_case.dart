@@ -99,4 +99,21 @@ void main() {
     expect(ReminderOptions.label(0), 'At time');
     expect(ReminderOptions.label(1440), '1 day before');
   });
+
+  test('carries phase and body through planAlarmWindow', () {
+    final now = DateTime.utc(2026, 3, 2, 12).millisecondsSinceEpoch;
+    final planned = planAlarmWindow([
+      AlarmCandidate(
+        sourceType: 'focus',
+        sourceId: 's1',
+        fireAtUtcMs: now + 3600000,
+        preset: 'notification',
+        phase: 'break',
+        body: 'next phase body',
+      ),
+    ], nowUtcMs: now);
+    expect(planned, hasLength(1));
+    expect(planned.single.phase, 'break');
+    expect(planned.single.body, 'next phase body');
+  });
 }

@@ -42,6 +42,11 @@ mixin _AlarmRebuildOps
         // The active ring survives even when its fire time is old.
         return code == activeCode || r.fireAtUtc >= now - _missedRetentionMs;
       }
+      if (r.sourceType == 'focus' && r.state == 'scheduled') {
+        // Focus sessions schedule their end alarm directly and have no
+        // occurrence candidate; keep the live mirror and its OS registration.
+        return r.fireAtUtc >= now;
+      }
       return r.state == 'snoozed' && r.fireAtUtc >= now - _missedRetentionMs;
     }).toList();
     final preservedIds = {for (final r in preserved) r.id};
@@ -96,6 +101,8 @@ mixin _AlarmRebuildOps
                 kind: Value(p.kind),
                 title: Value(decorated),
                 preset: Value(p.preset),
+                phase: Value(p.phase),
+                body: Value(p.body),
               ),
             );
         final preset = AlarmPreset.tryParse(p.preset);
@@ -104,6 +111,7 @@ mixin _AlarmRebuildOps
             requestCode: p.requestCode,
             fireAtUtcMs: p.fireAtUtcMs,
             title: decorated,
+            body: p.body,
             sourceType: p.sourceType,
             sourceId: p.sourceId,
           );
@@ -113,6 +121,8 @@ mixin _AlarmRebuildOps
             fireAtUtcMs: p.fireAtUtcMs,
             preset: preset,
             title: decorated,
+            body: p.body,
+            phase: p.phase,
             sourceType: p.sourceType,
             sourceId: p.sourceId,
           );

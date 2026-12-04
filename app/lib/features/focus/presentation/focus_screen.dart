@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:drift/drift.dart' hide Column;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../core/design/components/app_buttons.dart';
@@ -29,6 +30,7 @@ import '../../../core/ui/app_feedback.dart';
 import '../../../core/ui/app_motion.dart';
 
 import '../../../data/drift/app_database.dart';
+import '../../../core/db/db_provider.dart';
 import '../../../domain/alarms/alarm_preset.dart';
 import '../../../domain/habits/date_key.dart';
 import '../../../domain/habits/habit_timer.dart';
@@ -163,19 +165,52 @@ void _refresh(WidgetRef ref) {
 
 int _requestCode(String id) => id.hashCode & 0x7fffffff;
 
-Future<void> _scheduleEndAlarm(FocusSession session, FocusStrings strings) {
+Future<void> _scheduleEndAlarm(
+  FocusSession session,
+  FocusStrings strings, {
+  AppDatabase? db,
+}) async {
   final target = session.targetEndUtc;
   if (target == null) return Future.value();
   final preset =
       parseAlarmPreset(session.alarmPreset) ?? AlarmPreset.notification;
   final phase = session.phase ?? 'focus';
   final isBreak = phase == 'break';
-  return AlarmScheduler.schedulePreset(
-    requestCode: _requestCode(session.id),
+  final title = isBreak
+      ? strings.completeTitleBreak
+      : strings.completeTitleFocus;
+  final body = isBreak ? strings.alarmBreakBody : strings.alarmFocusBody;
+  final requestCode = _requestCode(session.id);
+  // Mirror the native registration in alarms_index so rebuilds/reconciliation
+  // and the alarm window can see it (phase/body carried). Upsert keeps a
+  // single stable row per session.
+  if (db != null) {
+    // Write the row before the native registration so a crash between the two
+    // leaves a rebuildable row instead of an untracked OS alarm.
+    await db
+        .into(db.alarmsIndex)
+        .insertOnConflictUpdate(
+          AlarmsIndexCompanion.insert(
+            id: session.id,
+            sourceType: 'focus',
+            sourceId: session.id,
+            fireAtUtc: target,
+            requestCode: Value(requestCode),
+            state: const Value('scheduled'),
+            kind: const Value('alarm'),
+            title: Value(title),
+            preset: Value(preset.id),
+            phase: Value(phase),
+            body: Value(body),
+          ),
+        );
+  }
+  await AlarmScheduler.schedulePreset(
+    requestCode: requestCode,
     fireAtUtcMs: target,
     preset: preset,
-    title: isBreak ? strings.completeTitleBreak : strings.completeTitleFocus,
-    body: isBreak ? strings.alarmBreakBody : strings.alarmFocusBody,
+    title: title,
+    body: body,
     sourceType: 'focus',
     sourceId: session.id,
     phase: phase,
@@ -215,7 +250,11 @@ Future<void> _startSession(
   if (note != null && note.isNotEmpty) await repo.updateNote(id, note);
   final session = await repo.currentSession();
   if (session != null && session.id == id) {
-    await _scheduleEndAlarm(session, strings);
+    await _scheduleEndAlarm(
+      session,
+      strings,
+      db: ref.read(appDatabaseProvider),
+    );
     await SystemLauncher.startFocusChronometer(
       phase == 'break' ? strings.modeBreak : strings.modeFocus,
       session.startUtc,

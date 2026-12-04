@@ -85,6 +85,62 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('start and stop mirror the focus alarm in alarms_index', (
+    WidgetTester tester,
+  ) async {
+    _mockPlatformChannels();
+    final repo = FocusRepository(db);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: FocusScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.drag(find.byType(ListView), const Offset(0, -800));
+    await tester.pump(const Duration(milliseconds: 100));
+    final start = find.byIcon(Icons.play_arrow);
+    expect(start, findsOneWidget);
+    await tester.tap(start);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    final session = await repo.currentSession();
+    expect(session, isNotNull);
+    final current = session!;
+    final scheduled = await (db.select(
+      db.alarmsIndex,
+    )..where((a) => a.sourceId.equals(current.id))).getSingle();
+    expect(scheduled.id, current.id);
+    expect(scheduled.sourceType, 'focus');
+    expect(scheduled.state, 'scheduled');
+    expect(scheduled.kind, 'alarm');
+    expect(scheduled.fireAtUtc, current.targetEndUtc);
+    expect(scheduled.phase, current.phase ?? 'focus');
+    expect(scheduled.body, isNotNull);
+    expect(scheduled.body, isNotEmpty);
+    expect(scheduled.title, isNotNull);
+
+    await tester.tap(find.text('Finish'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Stop'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final cancelled = await (db.select(
+      db.alarmsIndex,
+    )..where((a) => a.sourceId.equals(current.id))).getSingle();
+    expect(cancelled.state, 'cancelled');
+    expect(await repo.currentSession(), isNull);
+
+    await tester.pumpWidget(Container());
+    await settle(tester);
+  });
+
   testWidgets('running focus shows linked habit live goal progress', (
     WidgetTester tester,
   ) async {

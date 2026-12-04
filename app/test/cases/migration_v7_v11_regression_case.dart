@@ -174,6 +174,20 @@ CREATE TABLE notes (
   updated_at INTEGER NOT NULL
 );
 ''');
+      db.execute('''
+CREATE TABLE alarms_index (
+  id TEXT NOT NULL PRIMARY KEY,
+  source_type TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  fire_at_utc INTEGER NOT NULL,
+  preset_step INTEGER,
+  request_code INTEGER,
+  state TEXT NOT NULL DEFAULT 'scheduled',
+  kind TEXT NOT NULL DEFAULT 'alarm',
+  title TEXT,
+  preset TEXT
+);
+''');
       db.execute('PRAGMA user_version = 6;');
     } finally {
       db.close();
@@ -181,7 +195,7 @@ CREATE TABLE notes (
 
     final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
     try {
-      expect(migrated.schemaVersion, 16);
+      expect(migrated.schemaVersion, 17);
 
       final tos = await migrated
           .customSelect(
@@ -340,6 +354,20 @@ CREATE TABLE notes (
   updated_at INTEGER NOT NULL
 );
 ''');
+        db.execute('''
+CREATE TABLE alarms_index (
+  id TEXT NOT NULL PRIMARY KEY,
+  source_type TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  fire_at_utc INTEGER NOT NULL,
+  preset_step INTEGER,
+  request_code INTEGER,
+  state TEXT NOT NULL DEFAULT 'scheduled',
+  kind TEXT NOT NULL DEFAULT 'alarm',
+  title TEXT,
+  preset TEXT
+);
+''');
         db.execute('PRAGMA user_version = 13;');
       } finally {
         db.close();
@@ -347,7 +375,7 @@ CREATE TABLE notes (
 
       final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
       try {
-        expect(migrated.schemaVersion, 16);
+        expect(migrated.schemaVersion, 17);
         final cols = await migrated
             .customSelect('PRAGMA table_info(occurrence_cache)')
             .get();
@@ -437,6 +465,20 @@ CREATE TABLE notes (
   updated_at INTEGER NOT NULL
 );
 ''');
+      db.execute('''
+CREATE TABLE alarms_index (
+  id TEXT NOT NULL PRIMARY KEY,
+  source_type TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  fire_at_utc INTEGER NOT NULL,
+  preset_step INTEGER,
+  request_code INTEGER,
+  state TEXT NOT NULL DEFAULT 'scheduled',
+  kind TEXT NOT NULL DEFAULT 'alarm',
+  title TEXT,
+  preset TEXT
+);
+''');
       db.execute('PRAGMA user_version = 14;');
     } finally {
       db.close();
@@ -444,7 +486,7 @@ CREATE TABLE notes (
 
     final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
     try {
-      expect(migrated.schemaVersion, 16);
+      expect(migrated.schemaVersion, 17);
       final cols = await migrated
           .customSelect('PRAGMA table_info(countdowns)')
           .get();

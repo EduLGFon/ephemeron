@@ -285,6 +285,51 @@ void main() {
     },
   );
 
+  test('scheduled focus alarm survives rebuildWindow', () async {
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return null;
+        });
+    final fireAt = DateTime.now()
+        .toUtc()
+        .add(const Duration(hours: 1))
+        .millisecondsSinceEpoch;
+    await db
+        .into(db.alarmsIndex)
+        .insert(
+          AlarmsIndexCompanion.insert(
+            id: 'focus1',
+            sourceType: 'focus',
+            sourceId: 'focus1',
+            fireAtUtc: fireAt,
+            requestCode: const Value(4242),
+            state: const Value('scheduled'),
+            kind: const Value('alarm'),
+            title: const Value('Focus done'),
+            preset: const Value('notification'),
+            phase: const Value('focus'),
+            body: const Value('Focus complete'),
+          ),
+        );
+
+    await AlarmRepository(db).rebuildWindow(dueTomorrowEnabled: false);
+
+    final row = await (db.select(
+      db.alarmsIndex,
+    )..where((a) => a.id.equals('focus1'))).getSingle();
+    expect(row.state, 'scheduled');
+    expect(row.requestCode, 4242);
+    expect(
+      calls.where(
+        (c) =>
+            c.method == 'cancel' && (c.arguments as Map)['requestCode'] == 4242,
+      ),
+      isEmpty,
+    );
+  });
+
   test('cancelForHabitDay removes a snoozed habit row', () async {
     await db
         .into(db.alarmsIndex)
@@ -475,4 +520,25 @@ void main() {
       expect(alarms.single.preset, 'full_short');
     },
   );
+
+  test('alarms index stores phase and body columns', () async {
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await db
+        .into(db.alarmsIndex)
+        .insert(
+          AlarmsIndexCompanion.insert(
+            id: 'phase-body-row',
+            sourceType: 'focus',
+            sourceId: 's1',
+            fireAtUtc: now + 60000,
+            phase: const Value('focus'),
+            body: const Value('next body'),
+          ),
+        );
+    final row = await (db.select(
+      db.alarmsIndex,
+    )..where((a) => a.id.equals('phase-body-row'))).getSingle();
+    expect(row.phase, 'focus');
+    expect(row.body, 'next body');
+  });
 }

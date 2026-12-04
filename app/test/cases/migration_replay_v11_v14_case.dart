@@ -56,8 +56,18 @@ void main() {
 
         final db = AppDatabase.forTesting(NativeDatabase(File(path)));
         try {
-          expect(db.schemaVersion, 16);
+          expect(db.schemaVersion, 17);
           await _verifyV15(db, from);
+          final alarmColumns = await db
+              .customSelect('PRAGMA table_info(alarms_index)')
+              .get();
+          final alarmByName = {
+            for (final row in alarmColumns) row.read<String>('name'): row,
+          };
+          for (final name in const ['phase', 'body']) {
+            expect(alarmByName.keys, contains(name));
+            expect(alarmByName[name]!.read<int>('notnull'), 0);
+          }
         } finally {
           await db.close();
         }
@@ -608,6 +618,20 @@ CREATE TABLE outbox (
   next_try_at INTEGER,
   last_error TEXT,
   created_at INTEGER NOT NULL
+);
+''',
+  '''
+CREATE TABLE alarms_index (
+  id TEXT NOT NULL PRIMARY KEY,
+  source_type TEXT NOT NULL,
+  source_id TEXT NOT NULL,
+  fire_at_utc INTEGER NOT NULL,
+  preset_step INTEGER,
+  request_code INTEGER,
+  state TEXT NOT NULL DEFAULT 'scheduled',
+  kind TEXT NOT NULL DEFAULT 'alarm',
+  title TEXT,
+  preset TEXT
 );
 ''',
 ];
