@@ -484,7 +484,9 @@ void main() {
     test('does not push google-backed rows to Graph', () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      await db.into(db.taskLists).insert(
+      await db
+          .into(db.taskLists)
+          .insert(
             TaskListsCompanion.insert(
               id: 'l1',
               name: 'Google List',
@@ -527,9 +529,9 @@ void main() {
       final taskId = await repo.createTask(title: 'Local task', listId: listId);
       final engine = MicrosoftSyncEngine(db, client, 'acct@example.com');
       await engine.syncNow();
-      final t = await (db.select(db.tasks)
-            ..where((x) => x.id.equals(taskId)))
-          .getSingle();
+      final t = await (db.select(
+        db.tasks,
+      )..where((x) => x.id.equals(taskId))).getSingle();
       expect(t.remoteId, 'rt1');
     });
   });
