@@ -58,6 +58,16 @@ void main() {
         try {
           expect(db.schemaVersion, 17);
           await _verifyV15(db, from);
+          final alarmColumns = await db
+              .customSelect('PRAGMA table_info(alarms_index)')
+              .get();
+          final alarmByName = {
+            for (final row in alarmColumns) row.read<String>('name'): row,
+          };
+          for (final name in const ['phase', 'body']) {
+            expect(alarmByName.keys, contains(name));
+            expect(alarmByName[name]!.read<int>('notnull'), 0);
+          }
         } finally {
           await db.close();
         }

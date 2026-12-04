@@ -285,6 +285,51 @@ void main() {
     },
   );
 
+  test('scheduled focus alarm survives rebuildWindow', () async {
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return null;
+        });
+    final fireAt = DateTime.now()
+        .toUtc()
+        .add(const Duration(hours: 1))
+        .millisecondsSinceEpoch;
+    await db
+        .into(db.alarmsIndex)
+        .insert(
+          AlarmsIndexCompanion.insert(
+            id: 'focus1',
+            sourceType: 'focus',
+            sourceId: 'focus1',
+            fireAtUtc: fireAt,
+            requestCode: const Value(4242),
+            state: const Value('scheduled'),
+            kind: const Value('alarm'),
+            title: const Value('Focus done'),
+            preset: const Value('notification'),
+            phase: const Value('focus'),
+            body: const Value('Focus complete'),
+          ),
+        );
+
+    await AlarmRepository(db).rebuildWindow(dueTomorrowEnabled: false);
+
+    final row = await (db.select(
+      db.alarmsIndex,
+    )..where((a) => a.id.equals('focus1'))).getSingle();
+    expect(row.state, 'scheduled');
+    expect(row.requestCode, 4242);
+    expect(
+      calls.where(
+        (c) =>
+            c.method == 'cancel' && (c.arguments as Map)['requestCode'] == 4242,
+      ),
+      isEmpty,
+    );
+  });
+
   test('cancelForHabitDay removes a snoozed habit row', () async {
     await db
         .into(db.alarmsIndex)
