@@ -9,7 +9,7 @@ import '../../../data/drift/app_database.dart';
 import '../../../data/remote/backend_api_client.dart';
 import '../../../data/remote/backend_sync_api.dart';
 import '../../auth/data/backend_auth.dart';
-import 'sync_engine.dart' show SyncLease, SyncStatus;
+import 'sync_engine.dart' show SyncStateLease, SyncStatus;
 
 part 'backend_sync_engine/push.dart';
 part 'backend_sync_engine/pull.dart';
@@ -50,7 +50,7 @@ abstract class _BackendSyncEngineBase {
     // Cross-isolate single-flight: the headless worker opens a second Drift
     // connection, so the in-isolate guard above cannot serialize the two.
     // Leave status untouched on a skip; the next tick retries.
-    final lease = SyncLease(_db, _leaseKey);
+    final lease = SyncStateLease(_db, _leaseKey);
     if (!await lease.acquire()) {
       debugPrint('[sync] backend syncNow skipped: lease held by another sync');
       return;

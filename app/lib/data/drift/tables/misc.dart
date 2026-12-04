@@ -111,3 +111,12 @@ class Drafts extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+class SyncLocks extends Table {
+  TextColumn get name => text()();
+  TextColumn get owner => text()();
+  IntColumn get expiresAtUtc => integer()();
+
+  @override
+  Set<Column> get primaryKey => {name};
+}

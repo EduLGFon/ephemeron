@@ -16,6 +16,7 @@ import '../../settings/application/settings_providers.dart';
 import '../../settings/data/settings_repository.dart';
 import '../../../core/power/power_saving_manager.dart';
 import '../data/background_sync.dart';
+import '../data/sync_lease.dart';
 import '../data/backend_sync_engine.dart';
 import '../data/google_account_sync.dart';
 import '../data/sync_engine.dart';

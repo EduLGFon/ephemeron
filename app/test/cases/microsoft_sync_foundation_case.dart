@@ -274,11 +274,11 @@ void main() {
     });
   });
 
-  group('Drift schema v17', () {
-    test('schema version is 17', () {
+  group('Drift schema v18', () {
+    test('schema version is 18', () {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      expect(db.schemaVersion, 17);
+      expect(db.schemaVersion, 18);
     });
 
     test('calendars has shared column', () async {

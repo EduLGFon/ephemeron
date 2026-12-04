@@ -163,72 +163,92 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
       bool googleUnavailable = false;
       if (googleAccounts.isNotEmpty) {
         final db = ref.read(appDatabaseProvider);
-        for (final acct in googleAccounts) {
+        final googleLease = SyncLease(db);
+        if (await googleLease.tryAcquire('google')) {
           try {
-            // Acquire the token before building the engine. A missing token
-            // is transient: skip this account and retry later instead of
-            // turning it into a 401 auth failure.
-            final result = await syncGoogleAccount(
-              db: db,
-              auth: googleAuth,
-              account: acct,
-              signedInAccounts: googleAccounts,
-            );
-            if (result.skipped) continue;
-            if (result.authFailure) {
-              // Definitive platform denial or repeated Google auth response.
-              needReconnectGoogle.add(acct);
-              hasAuthFailure = true;
-              googleAttempted = true;
-              anyAttempted = true;
-              googleIssue = _higherSyncIssue(googleIssue, SyncErrorKind.auth);
-              continue;
+            for (final acct in googleAccounts) {
+              try {
+                // Acquire the token before building the engine. A missing token
+                // is transient: skip this account and retry later instead of
+                // turning it into a 401 auth failure.
+                final result = await syncGoogleAccount(
+                  db: db,
+                  auth: googleAuth,
+                  account: acct,
+                  signedInAccounts: googleAccounts,
+                );
+                if (result.skipped) continue;
+                if (result.authFailure) {
+                  // Definitive platform denial or repeated Google auth response.
+                  needReconnectGoogle.add(acct);
+                  hasAuthFailure = true;
+                  googleAttempted = true;
+                  anyAttempted = true;
+                  googleIssue = _higherSyncIssue(
+                    googleIssue,
+                    SyncErrorKind.auth,
+                  );
+                  continue;
+                }
+                if (!result.attempted) {
+                  googleUnavailable = true;
+                  continue;
+                }
+                googleAttempted = true;
+                anyAttempted = true;
+                if (result.status == SyncStatus.synced) {
+                  anyPulled = true;
+                } else if (result.status == SyncStatus.error) {
+                  hasRealError = true;
+                  googleIssue = _higherSyncIssue(
+                    googleIssue,
+                    result.errorKind == SyncErrorKind.none
+                        ? SyncErrorKind.unknown
+                        : result.errorKind,
+                  );
+                }
+              } catch (e) {
+                debugPrint(
+                  '[sync] google account failed type=${e.runtimeType}',
+                );
+                hasRealError = true;
+                anyAttempted = true;
+                googleAttempted = true;
+                googleIssue = _higherSyncIssue(
+                  googleIssue,
+                  SyncErrorKind.unknown,
+                );
+              }
             }
-            if (!result.attempted) {
-              googleUnavailable = true;
-              continue;
+            if (googleAttempted) {
+              ref
+                  .read(googleReconsentAccountsProvider.notifier)
+                  .set(needReconnectGoogle);
             }
-            googleAttempted = true;
-            anyAttempted = true;
-            if (result.status == SyncStatus.synced) {
-              anyPulled = true;
-            } else if (result.status == SyncStatus.error) {
-              hasRealError = true;
+            final reconsent = ref.read(googleReconsentAccountsProvider);
+            if (reconsent.isNotEmpty) googleIssue = SyncErrorKind.auth;
+            if (!anyPulled &&
+                !hasAuthFailure &&
+                !hasRealError &&
+                googleUnavailable) {
               googleIssue = _higherSyncIssue(
                 googleIssue,
-                result.errorKind == SyncErrorKind.none
-                    ? SyncErrorKind.unknown
-                    : result.errorKind,
+                SyncErrorKind.network,
               );
             }
-          } catch (e) {
-            debugPrint('[sync] google account failed type=${e.runtimeType}');
-            hasRealError = true;
-            anyAttempted = true;
-            googleAttempted = true;
-            googleIssue = _higherSyncIssue(googleIssue, SyncErrorKind.unknown);
+            ref
+                .read(syncIssueProvider.notifier)
+                .set(googleIssue == SyncErrorKind.none ? null : googleIssue);
+            if (googleAttempted) {
+              await ref
+                  .read(googleReconnectNeededProvider.notifier)
+                  .set(needReconnectGoogle.isNotEmpty);
+            }
+          } finally {
+            await googleLease.release('google');
           }
-        }
-        if (googleAttempted) {
-          ref
-              .read(googleReconsentAccountsProvider.notifier)
-              .set(needReconnectGoogle);
-        }
-        final reconsent = ref.read(googleReconsentAccountsProvider);
-        if (reconsent.isNotEmpty) googleIssue = SyncErrorKind.auth;
-        if (!anyPulled &&
-            !hasAuthFailure &&
-            !hasRealError &&
-            googleUnavailable) {
-          googleIssue = _higherSyncIssue(googleIssue, SyncErrorKind.network);
-        }
-        ref
-            .read(syncIssueProvider.notifier)
-            .set(googleIssue == SyncErrorKind.none ? null : googleIssue);
-        if (googleAttempted) {
-          await ref
-              .read(googleReconnectNeededProvider.notifier)
-              .set(needReconnectGoogle.isNotEmpty);
+        } else {
+          debugPrint('[sync] google sync skipped: lease busy');
         }
       } else {
         ref.read(syncIssueProvider.notifier).set(null);
@@ -240,56 +260,68 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
       final needReconnectMs = <String>[];
       SyncErrorKind? msIssue;
       if (msAccounts.isNotEmpty) {
-        for (final acct in msAccounts) {
+        final msDb = ref.read(appDatabaseProvider);
+        final msLease = SyncLease(msDb);
+        if (await msLease.tryAcquire('microsoft')) {
           try {
-            await msAuth.setActiveAccount(acct);
-            final client = HttpMicrosoftGraphClient(
-              accessToken: () => msAuth.accessTokenFor(acct),
-            );
-            final engine = MicrosoftSyncEngine(
-              ref.read(appDatabaseProvider),
-              client,
-              acct,
-              signedInAccounts: msAccounts,
-            );
-            final result = await engine.syncNow();
-            if (result.authFailure) {
-              needReconnectMs.add(acct);
-              hasAuthFailure = true;
-            } else {
-              anyPulled = true;
+            for (final acct in msAccounts) {
+              try {
+                await msAuth.setActiveAccount(acct);
+                final client = HttpMicrosoftGraphClient(
+                  accessToken: () => msAuth.accessTokenFor(acct),
+                );
+                final engine = MicrosoftSyncEngine(
+                  msDb,
+                  client,
+                  acct,
+                  signedInAccounts: msAccounts,
+                );
+                final result = await engine.syncNow();
+                if (result.authFailure) {
+                  needReconnectMs.add(acct);
+                  hasAuthFailure = true;
+                } else {
+                  anyPulled = true;
+                }
+                anyAttempted = true;
+              } on MicrosoftGraphException catch (e) {
+                // The engine handles 401/403 and To Do 404/410 itself, so this is
+                // an unsuppressed failure (calendars, events, or an exhausted
+                // transient retry). Classify it; log status only, never content.
+                final kind = microsoftFailureKind(e);
+                if (kind == SyncErrorKind.auth) {
+                  needReconnectMs.add(acct);
+                  hasAuthFailure = true;
+                } else {
+                  hasRealError = true;
+                  msIssue = _higherSyncIssue(msIssue, kind);
+                }
+                anyAttempted = true;
+                debugPrint(
+                  '[sync] microsoft account failed kind=${kind.name} status=${e.status}',
+                );
+              } catch (e) {
+                debugPrint(
+                  '[sync] microsoft account failed type=${e.runtimeType}',
+                );
+                hasRealError = true;
+                anyAttempted = true;
+                msIssue = _higherSyncIssue(msIssue, SyncErrorKind.unknown);
+              }
             }
-            anyAttempted = true;
-          } on MicrosoftGraphException catch (e) {
-            // The engine handles 401/403 and To Do 404/410 itself, so this is
-            // an unsuppressed failure (calendars, events, or an exhausted
-            // transient retry). Classify it; log status only, never content.
-            final kind = microsoftFailureKind(e);
-            if (kind == SyncErrorKind.auth) {
-              needReconnectMs.add(acct);
-              hasAuthFailure = true;
-            } else {
-              hasRealError = true;
-              msIssue = _higherSyncIssue(msIssue, kind);
+            ref
+                .read(microsoftReconsentAccountsProvider.notifier)
+                .set(needReconnectMs);
+            if (msIssue != null) {
+              ref
+                  .read(syncIssueProvider.notifier)
+                  .set(_higherSyncIssue(ref.read(syncIssueProvider), msIssue));
             }
-            anyAttempted = true;
-            debugPrint(
-              '[sync] microsoft account failed kind=${kind.name} status=${e.status}',
-            );
-          } catch (e) {
-            debugPrint('[sync] microsoft account failed type=${e.runtimeType}');
-            hasRealError = true;
-            anyAttempted = true;
-            msIssue = _higherSyncIssue(msIssue, SyncErrorKind.unknown);
+          } finally {
+            await msLease.release('microsoft');
           }
-        }
-        ref
-            .read(microsoftReconsentAccountsProvider.notifier)
-            .set(needReconnectMs);
-        if (msIssue != null) {
-          ref
-              .read(syncIssueProvider.notifier)
-              .set(_higherSyncIssue(ref.read(syncIssueProvider), msIssue));
+        } else {
+          debugPrint('[sync] microsoft sync skipped: lease busy');
         }
       }
 

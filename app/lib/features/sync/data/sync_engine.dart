@@ -70,8 +70,8 @@ String _syncErrorLogSuffix(Object error) {
 /// second push). A short-lived row in `sync_state` is visible to both and is
 /// used as a mutex. This is scheduling only: it never touches retries,
 /// backoff, auth handling, or user data.
-class SyncLease {
-  SyncLease(this._db, this.key);
+class SyncStateLease {
+  SyncStateLease(this._db, this.key);
 
   final AppDatabase _db;
 
@@ -227,7 +227,7 @@ class SyncEngine {
     // Cross-isolate single-flight. The WorkManager worker uses a separate
     // Drift connection, so _busy alone cannot serialize it with this engine.
     // Skipping is the same cooperative behavior as the guard above.
-    final lease = SyncLease(_db, _leaseKey);
+    final lease = SyncStateLease(_db, _leaseKey);
     if (!await lease.acquire()) {
       debugPrint('[sync] syncNow skipped: lease held by another sync');
       _skipped = true;
