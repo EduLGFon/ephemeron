@@ -1,13 +1,21 @@
 // Riverpod providers for notes. UI reads only from Drift streams.
 import 'package:flutter/foundation.dart' show kIsWeb;
+
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/db/db_provider.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../data/repositories/note_repository.dart';
+import '../../../features/auth/application/auth_providers.dart';
 import '../../../features/settings/application/settings_providers.dart';
+import '../../../features/settings/data/settings_repository.dart';
+import '../../../features/sync/data/microsoft_graph_client.dart';
+import '../../../features/sync/data/microsoft_notes_sync.dart';
 
 final noteRepositoryProvider = Provider<NoteRepository>((ref) {
   return NoteRepository(ref.watch(appDatabaseProvider));
@@ -69,6 +77,90 @@ final selectedFolderProvider = NotifierProvider<SelectedFolder, String?>(
 final onenoteSyncEnabledProvider = FutureProvider<bool>((ref) async {
   final repo = await ref.watch(settingsRepositoryProvider.future);
   return repo.onenoteSyncEnabled;
+});
+
+/// Whether OneNote sync may run: opt-in enabled and a Microsoft account is
+/// signed in.
+bool oneNoteSyncAllowed(SettingsRepository settings, List<String> accounts) =>
+    settings.onenoteSyncEnabled && accounts.isNotEmpty;
+
+final oneNoteSyncStatusProvider = StateProvider<String?>((ref) => null);
+
+class OneNoteSyncController {
+  OneNoteSyncController(this.ref);
+
+  final Ref ref;
+  Timer? _timer;
+
+  void schedule() {
+    _timer?.cancel();
+    _timer = Timer(const Duration(seconds: 2), () {
+      unawaited(syncNow());
+    });
+  }
+
+  Future<void> syncNow() async {
+    final settings = await ref.read(settingsRepositoryProvider.future);
+    if (!settings.onenoteSyncEnabled) {
+      ref.read(oneNoteSyncStatusProvider.notifier).state = 'OneNote sync off';
+      return;
+    }
+    final msAuth = ref.read(microsoftAuthProvider);
+    await msAuth.restore();
+    final accounts = msAuth.accounts;
+    if (accounts.isEmpty) {
+      ref.read(oneNoteSyncStatusProvider.notifier).state =
+          'Sign in to Microsoft';
+      return;
+    }
+    ref.read(oneNoteSyncStatusProvider.notifier).state = 'Syncing...';
+    for (final acct in accounts) {
+      await msAuth.setActiveAccount(acct);
+      final client = HttpMicrosoftGraphClient(
+        accessToken: () => msAuth.accessTokenFor(acct),
+      );
+      final db = ref.read(appDatabaseProvider);
+      final res = await OneNoteSyncEngine.syncAccount(
+        db,
+        client,
+        acct,
+        enabled: true,
+      );
+      if (res.authFailure) {
+        ref.read(oneNoteSyncStatusProvider.notifier).state =
+            'Microsoft auth required';
+        return;
+      }
+    }
+    ref.read(oneNoteSyncStatusProvider.notifier).state = 'Synced';
+  }
+
+  void dispose() => _timer?.cancel();
+}
+
+final oneNoteSyncControllerProvider = Provider<OneNoteSyncController>((ref) {
+  final controller = OneNoteSyncController(ref);
+  ref.onDispose(controller.dispose);
+  return controller;
+});
+
+final _notesChangeStreamProvider = StreamProvider<int>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return db.select(db.notes).watch().map((_) => 1);
+});
+
+/// Debounced auto-sync on first watch and after note writes, gated by the
+/// opt-in setting and a signed-in Microsoft account.
+final oneNoteAutoSyncProvider = Provider<void>((ref) {
+  final controller = ref.read(oneNoteSyncControllerProvider);
+  controller.schedule();
+  ref.listen(_notesChangeStreamProvider, (_, _) => controller.schedule());
+  final db = ref.read(appDatabaseProvider);
+  final sub = db
+      .select(db.folders)
+      .watch()
+      .listen((_) => controller.schedule());
+  ref.onDispose(sub.cancel);
 });
 
 class SelectedFolder extends Notifier<String?> {

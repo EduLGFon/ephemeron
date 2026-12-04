@@ -45,7 +45,7 @@ class OneNoteSyncEngine {
     AppDatabase db,
     MicrosoftGraphClient client,
     String account, {
-    bool enabled = true,
+    bool enabled = false,
   }) async {
     if (!enabled) {
       return const OneNoteSyncResult(
@@ -128,6 +128,9 @@ class OneNoteSyncEngine {
     var folders = await _allFolders();
     final byId = <String, Folder>{for (final f in folders) f.id: f};
 
+    // Flattening limitation: OneNote sections are flat, so nested local
+    // folders are flattened into a single "Parent / Child" section name.
+    // Deep nesting is not represented as nested sections.
     String sectionNameForFolder(String folderId) {
       final parts = <String>[];
       String? cur = folderId;
@@ -146,6 +149,9 @@ class OneNoteSyncEngine {
     // Ensure a section for every local folder.
     final folderSectionId = <String, String>{};
     for (final f in folders) {
+      // Account guard: only stamp folders owned by this account or unowned.
+      // Never clobber another account's folder stamp.
+      if (f.microsoftAccount != null && f.microsoftAccount != account) continue;
       final name = sectionNameForFolder(f.id);
       final sid = await ensureSection(name);
       folderSectionId[f.id] = sid;
@@ -307,7 +313,7 @@ class OneNoteSyncEngine {
         folderSectionId[f.id] = await ensureSection(name);
       }
     }
-    final localNotes = await _allNotes();
+    final localNotes = await _allNotesForPush();
     for (final note in localNotes) {
       if (note.deletedAt != null) {
         if (note.remoteId != null &&
@@ -364,9 +370,11 @@ class OneNoteSyncEngine {
           pagesPushed++;
         }
       } else if (note.dirty) {
+        final bodyHtml = markdownToHtml(note.body ?? '');
         final newEtag = await _updatePage(
           note.remoteId!,
-          fullHtml,
+          note.title,
+          bodyHtml,
           note.remoteEtag,
         );
         await (_db.update(_db.notes)..where((t) => t.id.equals(note.id))).write(
@@ -392,8 +400,14 @@ class OneNoteSyncEngine {
     );
   }
 
-  Future<String?> _updatePage(String pageId, String html, String? etag) async {
+  Future<String?> _updatePage(
+    String pageId,
+    String title,
+    String html,
+    String? etag,
+  ) async {
     final body = <Map<String, dynamic>>[
+      {'target': 'title', 'action': 'replace', 'content': title},
       {'target': 'body', 'action': 'replace', 'content': html},
     ];
     final headers = etag == null ? null : <String, String>{'If-Match': etag};
@@ -441,8 +455,9 @@ class OneNoteSyncEngine {
     return (_db.select(_db.folders)..where((t) => t.deletedAt.isNull())).get();
   }
 
-  Future<List<Note>> _allNotes() async {
-    return (_db.select(_db.notes)..where((t) => t.deletedAt.isNull())).get();
+  Future<List<Note>> _allNotesForPush() async {
+    // Include soft-deleted rows so their remote OneNote pages can be deleted.
+    return _db.select(_db.notes).get();
   }
 
   List<Map<String, dynamic>> _list(Map<String, dynamic> body) {

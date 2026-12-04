@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/domain/microsoft/microsoft_graph_models.dart';
 import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
+import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:ephemeron/features/sync/data/microsoft_notes_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +16,7 @@ class FakeOneNote implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
 
   int requestCount = 0;
   final List<String> calls = [];
+  String lastPatchBody = '';
   bool failAuth = false;
   bool failFirstPatch = false;
   bool _patchFailedOnce = false;
@@ -152,6 +154,7 @@ class FakeOneNote implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
     if (method == 'PATCH' &&
         path.startsWith('/me/onenote/pages/') &&
         path.endsWith('/content')) {
+      lastPatchBody = body ?? '';
       if (failFirstPatch &&
           !_patchFailedOnce &&
           headers?['If-Match'] == 'etag-old') {
@@ -234,6 +237,7 @@ void main() {
       db,
       fake,
       'acct@example.com',
+      enabled: true,
     );
     expect(res.pagesPushed, greaterThanOrEqualTo(1));
     final note = await (db.select(
@@ -252,6 +256,7 @@ void main() {
       db,
       fake,
       'acct@example.com',
+      enabled: true,
     );
     expect(res.pagesPulled, greaterThanOrEqualTo(1));
     final notes = await db.select(db.notes).get();
@@ -286,7 +291,12 @@ void main() {
           ),
         );
     final fake = FakeOneNote();
-    await OneNoteSyncEngine.syncAccount(db, fake, 'acct@example.com');
+    await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+      enabled: true,
+    );
     // Section creation call should include flattened name.
     expect(fake.calls.any((c) => c.contains('Parent / Child')), isTrue);
   });
@@ -310,7 +320,12 @@ void main() {
           ),
         );
     final fake = FakeOneNote();
-    await OneNoteSyncEngine.syncAccount(db, fake, 'acct@example.com');
+    await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+      enabled: true,
+    );
     final note = await (db.select(
       db.notes,
     )..where((t) => t.id.equals('n-dirty'))).getSingle();
@@ -326,6 +341,7 @@ void main() {
       db,
       fake,
       'acct@example.com',
+      enabled: true,
     );
     expect(res.authFailure, isTrue);
   });
@@ -355,10 +371,134 @@ void main() {
       db,
       fake,
       'acct@example.com',
+      enabled: true,
     );
     expect(res.pagesPushed, greaterThanOrEqualTo(1));
     // Ensure PATCH called at least twice.
     final patchCalls = fake.calls.where((c) => c.startsWith('PATCH')).length;
     expect(patchCalls, greaterThanOrEqualTo(2));
+  });
+
+  test('syncAccount defaults to opt-in off', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-default',
+            title: const Value('Hello'),
+            body: const Value('Body'),
+            createdAt: 1,
+            updatedAt: 1,
+            dirty: const Value(true),
+          ),
+        );
+    final fake = FakeOneNote();
+    final res = await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+    );
+    expect(res.pagesPushed, 0);
+    expect(fake.requestCount, 0);
+  });
+
+  test('title propagation in PATCH', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-title',
+            title: const Value('New title'),
+            body: const Value('Body'),
+            createdAt: 1,
+            updatedAt: 1,
+            dirty: const Value(true),
+            remoteId: const Value('page-existing'),
+            remoteEtag: const Value('etag-old'),
+            microsoftAccount: const Value('acct@example.com'),
+          ),
+        );
+    final fake = FakeOneNote()..failFirstPatch = false;
+    await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+      enabled: true,
+    );
+    expect(fake.lastPatchBody, contains('New title'));
+  });
+
+  test('deleted note deletes remote page', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-del',
+            title: const Value('Gone'),
+            body: const Value('Body'),
+            createdAt: 1,
+            updatedAt: 1,
+            deletedAt: const Value(10),
+            remoteId: const Value('page-remote'),
+            microsoftAccount: const Value('acct@example.com'),
+          ),
+        );
+    final fake = FakeOneNote();
+    await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+      enabled: true,
+    );
+    expect(
+      fake.calls.any(
+        (c) => c.startsWith('DELETE /me/onenote/pages/page-remote'),
+      ),
+      isTrue,
+    );
+  });
+
+  test('folder account guard does not clobber', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'f-other',
+            name: 'OtherFolder',
+            createdAt: 1,
+            updatedAt: 1,
+            microsoftAccount: const Value('other@example.com'),
+          ),
+        );
+    final fake = FakeOneNote();
+    await OneNoteSyncEngine.syncAccount(
+      db,
+      fake,
+      'acct@example.com',
+      enabled: true,
+    );
+    final folder = await (db.select(
+      db.folders,
+    )..where((t) => t.id.equals('f-other'))).getSingle();
+    expect(folder.microsoftAccount, 'other@example.com');
+  });
+
+  test('trigger gating', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = SettingsRepository(prefs);
+    expect(oneNoteSyncAllowed(repo, const []), isFalse);
+    await repo.setOnenoteSyncEnabled(true);
+    expect(oneNoteSyncAllowed(repo, const ['acct@example.com']), isTrue);
+    await repo.setOnenoteSyncEnabled(false);
+    expect(oneNoteSyncAllowed(repo, const ['acct@example.com']), isFalse);
   });
 }

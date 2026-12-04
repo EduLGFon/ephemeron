@@ -69,4 +69,5 @@ class NotesStrings {
   String get oneNoteSyncToggle => 'OneNote sync';
   String get oneNoteSyncEnabled => 'OneNote sync enabled';
   String get oneNoteSyncDisabled => 'OneNote sync disabled';
+  String get oneNoteSyncNow => 'Sync OneNote now';
 }
