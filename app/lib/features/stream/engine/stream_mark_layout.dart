@@ -50,25 +50,44 @@ List<MarkLayout> layoutMarkColumns(
     return end;
   }
 
-  // Sort indices by start, then id, then original index for determinism.
-  final order = List<int>.generate(marks.length, (i) => i)
-    ..sort((a, b) {
-      final sa = marks[a].startMs;
-      final sb = marks[b].startMs;
-      if (sa != sb) return sa.compareTo(sb);
-      final ia = marks[a].id ?? '';
-      final ib = marks[b].id ?? '';
-      if (ia != ib) return ia.compareTo(ib);
-      return a.compareTo(b);
-    });
-
+  final order = _sortedIndices(marks);
   final column = List<int>.filled(marks.length, 0);
   final columnCountPer = List<int>.filled(marks.length, 1);
+  for (final cluster in _overlapClusters(marks, order, effEnd)) {
+    _assignClusterColumns(marks, cluster, effEnd, column, columnCountPer);
+  }
 
-  // Connected overlap clusters.
+  return List<MarkLayout>.generate(
+    marks.length,
+    (k) => MarkLayout(column: column[k], columnCount: columnCountPer[k]),
+  );
+}
+
+/// Sort by start, then id, then original index for deterministic output.
+List<int> _sortedIndices(List<MarkInterval> marks) {
+  return List<int>.generate(marks.length, (i) => i)
+    ..sort((a, b) => _compareByStart(marks, a, b));
+}
+
+int _compareByStart(List<MarkInterval> marks, int a, int b) {
+  final sa = marks[a].startMs;
+  final sb = marks[b].startMs;
+  if (sa != sb) return sa.compareTo(sb);
+  final ia = marks[a].id ?? '';
+  final ib = marks[b].id ?? '';
+  if (ia != ib) return ia.compareTo(ib);
+  return a.compareTo(b);
+}
+
+/// Groups intervals connected by overlap into clusters of original indices.
+List<List<int>> _overlapClusters(
+  List<MarkInterval> marks,
+  List<int> order,
+  int Function(MarkInterval) effEnd,
+) {
+  final clusters = <List<int>>[];
   var i = 0;
   while (i < order.length) {
-    // Build cluster.
     final cluster = <int>[order[i]];
     var clusterEnd = effEnd(marks[order[i]]);
     var j = i + 1;
@@ -78,46 +97,45 @@ List<MarkLayout> layoutMarkColumns(
       if (e > clusterEnd) clusterEnd = e;
       j++;
     }
-    // Greedy column assignment within cluster, sorted by start.
-    final sortedCluster = List<int>.from(cluster)
-      ..sort((a, b) {
-        if (marks[a].startMs != marks[b].startMs) {
-          return marks[a].startMs.compareTo(marks[b].startMs);
-        }
-        final ia = marks[a].id ?? '';
-        final ib = marks[b].id ?? '';
-        if (ia != ib) return ia.compareTo(ib);
-        return a.compareTo(b);
-      });
-    final colEnds = <int>[];
-    for (final idx in sortedCluster) {
-      final s = marks[idx].startMs;
-      final e = effEnd(marks[idx]);
-      var assigned = -1;
-      for (var c = 0; c < colEnds.length; c++) {
-        if (colEnds[c] <= s) {
-          assigned = c;
-          colEnds[c] = e;
-          break;
-        }
-      }
-      if (assigned == -1) {
-        assigned = colEnds.length;
-        colEnds.add(e);
-      }
-      column[idx] = assigned;
-    }
-    final cols = colEnds.isEmpty ? 1 : colEnds.length;
-    for (final idx in cluster) {
-      columnCountPer[idx] = cols;
-    }
+    clusters.add(cluster);
     i = j;
   }
+  return clusters;
+}
 
-  return List<MarkLayout>.generate(
-    marks.length,
-    (k) => MarkLayout(column: column[k], columnCount: columnCountPer[k]),
-  );
+/// Greedy column assignment within one cluster, then shares its width with
+/// every interval in the cluster so painted and hit-tested columns agree.
+void _assignClusterColumns(
+  List<MarkInterval> marks,
+  List<int> cluster,
+  int Function(MarkInterval) effEnd,
+  List<int> column,
+  List<int> columnCountPer,
+) {
+  final sorted = List<int>.from(cluster)
+    ..sort((a, b) => _compareByStart(marks, a, b));
+  final colEnds = <int>[];
+  for (final idx in sorted) {
+    final s = marks[idx].startMs;
+    final e = effEnd(marks[idx]);
+    var assigned = -1;
+    for (var c = 0; c < colEnds.length; c++) {
+      if (colEnds[c] <= s) {
+        assigned = c;
+        colEnds[c] = e;
+        break;
+      }
+    }
+    if (assigned == -1) {
+      assigned = colEnds.length;
+      colEnds.add(e);
+    }
+    column[idx] = assigned;
+  }
+  final cols = colEnds.isEmpty ? 1 : colEnds.length;
+  for (final idx in cluster) {
+    columnCountPer[idx] = cols;
+  }
 }
 
 /// Shared column geometry for a mark, matching [DayCanvasPainter].
