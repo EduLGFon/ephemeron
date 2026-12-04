@@ -65,6 +65,36 @@ class SettingsStrings {
       'Choose visible calendars, defaults and device import.';
   String get listsTitle => 'Task lists';
   String get listsSubtitle => 'Rename, recolor and reorder lists.';
+  String get sharedCalendarsTitle => 'Shared calendars';
+  String get sharedCalendarsSubtitle =>
+      'Import a calendar shared by another Microsoft account.';
+  String get sharedCalendarsScreenTitle => 'Import shared calendar';
+  String get sharedCalendarsOwnerLabel => 'Owner email address';
+  String get sharedCalendarsOwnerHint => 'colleague@example.com';
+  String get sharedCalendarsLookUp => 'Look up calendars';
+  String get sharedCalendarsImport => 'Import selected';
+  String sharedCalendarsImportCount(int count) =>
+      count == 1 ? 'Import 1 calendar' : 'Import $count calendars';
+  String get sharedCalendarsSelectHint =>
+      'Enter the owner address above, look up their calendars, then choose '
+      'which ones to import.';
+  String get sharedCalendarsEmpty =>
+      'No calendars found for that address. Nothing was imported.';
+  String get sharedCalendarsInvalidOwner =>
+      'Enter the calendar owner email address.';
+  String get sharedCalendarsSignInFirst =>
+      'Sign in with Microsoft first, then import a shared calendar.';
+  String get sharedCalendarsAuthError =>
+      'Microsoft needs permission again. Reconnect your account and retry.';
+  String get sharedCalendarsNotFound =>
+      'No Microsoft account was found for that address.';
+  String get sharedCalendarsLoadFailed =>
+      'Could not load shared calendars. Try again.';
+  String get sharedCalendarsImportFailed =>
+      'Could not import the selected calendars. Try again.';
+  String sharedCalendarsDone(int calendars, int events) => calendars == 1
+      ? 'Imported 1 calendar with $events events.'
+      : 'Imported $calendars calendars with $events events.';
   String get syncComplete => 'Sync complete';
   String get syncOffline =>
       'Offline. Changes are queued and will sync when you reconnect.';

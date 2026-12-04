@@ -36,6 +36,7 @@ import 'backup_section.dart';
 import 'home_widgets_screen.dart';
 import 'nav_order_sheet.dart';
 import 'settings_strings.dart';
+import 'shared_calendars_screen.dart';
 
 part 'settings_screen/settings_screen_state.dart';
 part 'settings_screen/settings_screen_view.dart';
