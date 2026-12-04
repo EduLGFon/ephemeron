@@ -18,7 +18,7 @@ and three secondary destinations.
   and never opens a disabled Stream. A fresh install lands on `/today`.
 - The compile-time `STREAM_UI` flag and `stream_flags.dart` have been removed.
 
-## What exists and is merged on v3
+## What exists and is merged
 
 - Design tokens/themes: `app/lib/features/stream/design/` (tokens, palette,
   theme, theme mode with light/dark/true-black/system + persisted mode) and
@@ -47,41 +47,28 @@ and three secondary destinations.
   day surface (viewport/canvas).
 - Day surface shell: centered Now line, rail, scrubber, Now pill, header, route
   (`presentation/stream_placeholder_screen.dart`, `stream_route_params.dart`).
+- Mounted on the day surface: capture bar, command palette, tray drag-to-schedule,
+  peek inline editor, slipped triage, agenda toggle, gesture school, focus mode
+  controls, habit gutter, countdown landmarks, week/month level switching, year
+  level, settings sheet, and permission banners.
+- Priority collapse: Max/High maps stored priorities 4 and 3 to Stream High while
+  preserving source priority.
+- Structure: week/month painters, `_mapRow`, and cluster layout split; Google
+  Calendar palette shared from `core/design/calendar_palette.dart` (calendar
+  presentation and Stream mapper).
 
-## Not yet wired into the surface
+## Not yet wired
 
-Component units with tests; items marked (wired) are now mounted on the day
-surface, the rest are not yet mounted:
-
-- capture bar (wired)
-- command palette (wired)
-- tray drag-to-schedule
-- peek inline editor
-- slipped triage
-- agenda toggle (wired)
-- gesture school (wired)
-- focus mode controls
-- habit gutter
-- countdown landmarks
-- week/month level switching (wired)
-- year level (wired)
-- settings sheet (wired)
-- progressive hints
-- permission banners
-
-The legacy tab shell and old screen chrome were removed by the UI rebirth
-(2026-11-18); Stream itself remains available when opted in. The items above
-without (wired) are component units with tests that are not mounted yet.
+- Progressive hints: not implemented; needs product/UX spec for trigger, copy,
+  dismissal, and per-surface rules.
 
 ## Verification status
 
-Every component unit passes its targeted tests and `flutter analyze`. The
-UI-rebirth tree (2026-11-18) passed the full serial suite on rerun: 1824 passed,
-0 failed, with three order-dependent flakes (habits_timer/l10n/todo_coverage)
-that passed alone and on the rerun. Web and arm64 release builds passed. Phase 0
-performance budgets (frame build/raster, cold start, memory, 2000-mark scroll)
-are UNMEASURED after the spike fix; no Android device or emulator is available.
-Do not claim measurements.
+- Full suite green (2026-12-04): 2340 passed, 1 skipped (serial `flutter test`).
+- Targeted and full suite green after the t7 shared palette change.
+- Phase 0 performance budgets (frame build/raster, cold start, memory, 2000-mark
+  scroll) are UNMEASURED; no Android device or emulator is available. Do not
+  claim measurements.
 
 ## Data-model gaps (suggested only, no schema change)
 

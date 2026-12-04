@@ -107,3 +107,45 @@ Date: 2026-12-03
 Decision: env/android.json, env/linux.json and env/web.json are the only source of Google client ids. tools/run.sh, tools/build.sh, tools/build_apk.sh, tools/run_android.sh and tools/build_snap.sh convert them to a temporary --dart-define-from-file; app_config.dart has no client-id defaults. GitHub Actions supplies the web id through the GOOGLE_WEB_CLIENT_ID repository variable and the optional GOOGLE_WEB_CLIENT_SECRET secret.
 Reason: a hardcoded default silently outlives the OAuth client and produces an opaque "deleted_client" page after clients are renewed.
 Consequences: a direct flutter run/build has Google sign-in disabled with a clear "not configured" state; use the tools wrappers. Release artifacts must be rebuilt after env/ changes.
+
+## D45 - Microsoft Graph sync model
+Date: 2026-12-04
+Decision: Microsoft Graph sync is pull-first with incremental push for Calendar and To Do. OneNote is opt-in with Notes.ReadWrite. Requested scopes cover Calendar, To Do, OneNote, and profile identity needed for sync. Habits stay backend-only. Google tokens are never sent to the backend.
+Reason: keep Microsoft sync additive and privacy-scoped while reusing the existing local-first/outbox model.
+Consequences: Microsoft sync depends on granted Graph scopes and account consent; habit data remains on the app backend path only.
+
+## D46 - Microsoft deletion reconciliation and shared calendar import
+Date: 2026-12-04
+Decision: Microsoft deletion reconciliation applies only to owned, clean, non-recurring rows with provable overlap; ambiguous rows are kept. Shared Microsoft calendars are imported manually and stored under stable `msscal_` ids. Graph calendar/event requests use the UTC `Prefer` header where required.
+Reason: avoid deleting user data on incomplete or ambiguous remote state while still supporting shared calendars the API cannot enumerate.
+Consequences: some remote deletions require manual cleanup; shared-primary calendars not enumerable without owner address remain manual-import only.
+
+## D47 - Focus alarm mirror and schema v17
+Date: 2026-12-04
+Decision: Drift schema v17 adds nullable `phase` and `body` to `alarms_index`. Focus start writes a scheduled focus row per session; stop/cancel marks that row cancelled; rebuild preserves future scheduled focus rows. Legacy rows keep NULL phase/body.
+Reason: make focus alarms survive rebuilds and give the alarm index enough data for future focus notification actions without breaking existing rows.
+Consequences: focus rows are part of alarm rebuild state; foreground notification next-phase action still needs follow-up work beyond stored metadata.
+
+## D48 - Stream surface completion and shared calendar palette
+Date: 2026-12-04
+Decision: Stream tray drag-to-schedule, peek inline editor, slipped triage, focus controls, habit gutter, countdown landmarks, and permission banners are mounted on the day surface. Max/High priority collapse maps stored priorities 4 and 3 to Stream High while preserving source priority. Week/month painters and cluster layout were split and `_mapRow` was reduced. Google Calendar palette lives in `core/design/calendar_palette.dart`, shared by calendar presentation and the Stream mapper. Progressive hints remain deferred pending a product/UX spec.
+Reason: finish the planned Stream surface wiring while removing duplication and keeping source priority semantics intact.
+Consequences: Stream is functionally wired except progressive hints; palette changes now have one owner.
+
+## D49 - Test isolation and combined suite
+Date: 2026-12-04
+Decision: test harness resets platform-channel and stream state between cases so the combined suite runs from a clean baseline. Linux battery coverage was added and dead `app_sections.dart` was removed.
+Reason: remove order-dependent flakes and keep the full suite trustworthy.
+Consequences: full suite is green (2340 passed, 1 skipped) after the isolation fix.
+
+## D50 - Server hardening follow-ups completed
+Date: 2026-12-04
+Decision: server hardening completed for the known code-level gaps: JWT `atob` decode is guarded, rate-limit buckets have TTL sweep, pull rejects `since=NaN` with 400, and refresh-token expiry has a real-expiry test. Deployment note added for Pages deploy context.
+Reason: close the small server correctness/security gaps found during review without changing product behavior.
+Consequences: malformed tokens and stale rate-limit buckets are handled safely; deploy-time proxy hardening remains an owner/deploy follow-up.
+
+## D51 - Settings page length
+Date: 2026-12-04
+Decision: the main Settings page keeps its existing advanced-subpage grouping; no further length reduction is planned for this release.
+Reason: advanced controls already live in subpages, so the main page is within the intended length; a no-op audit found no missing grouping.
+Consequences: revisit only if new top-level sections are added.
