@@ -1,5 +1,5 @@
-// Shared Google Calendar color palette (colorId -> Color). Single source
-// of truth used by the editor and timeline views.
+// Google Calendar colorId -> Color wrapper over the shared pure-Dart palette
+// in core/design/calendar_palette.dart, used by the editor and timeline views.
 //
 // Stored occurrence colors are either a palette id ('1'-'11') or a CSS hex
 // ('#039be5') copied from the calendar's Google backgroundColor. Helpers

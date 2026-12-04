@@ -85,6 +85,80 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('cold-start pending next phase starts a break session', (
+    WidgetTester tester,
+  ) async {
+    _mockPlatformChannels();
+    final repo = FocusRepository(db);
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+    container.read(pendingFocusNextProvider.notifier).set('break');
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: FocusScreen()),
+      ),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    final session = await repo.currentSession();
+    expect(session, isNotNull);
+    expect(session!.phase, 'break');
+    expect(container.read(pendingFocusNextProvider), isNull);
+
+    await tester.pumpWidget(Container());
+    await settle(tester);
+  });
+
+  testWidgets('cold-start pending next from a finished session starts break', (
+    WidgetTester tester,
+  ) async {
+    _mockPlatformChannels();
+    final repo = FocusRepository(db);
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await db
+        .into(db.focusSessions)
+        .insert(
+          FocusSessionsCompanion.insert(
+            id: 'expired-focus',
+            startUtc: now - const Duration(minutes: 30).inMilliseconds,
+            targetEndUtc: Value(
+              now - const Duration(minutes: 5).inMilliseconds,
+            ),
+            phase: const Value('focus'),
+            createdAt: now - const Duration(minutes: 30).inMilliseconds,
+            updatedAt: now,
+          ),
+        );
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+    container.read(pendingFocusNextProvider.notifier).set('break');
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: FocusScreen()),
+      ),
+    );
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    final session = await repo.currentSession();
+    expect(session, isNotNull);
+    expect(session!.id, isNot('expired-focus'));
+    expect(session.phase, 'break');
+    expect(container.read(pendingFocusNextProvider), isNull);
+
+    await tester.pumpWidget(Container());
+    await settle(tester);
+  });
+
   testWidgets('start and stop mirror the focus alarm in alarms_index', (
     WidgetTester tester,
   ) async {

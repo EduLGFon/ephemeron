@@ -26,6 +26,7 @@ class _RunningViewState extends ConsumerState<_RunningView>
   final TextEditingController _noteController = TextEditingController();
   bool _completionNotified = false;
   bool _handlingPendingNext = false;
+  ProviderSubscription<String?>? _pendingNextSub;
   // On by default to preserve the previous always-awake session behavior.
   bool _keepScreenOn = true;
 
@@ -33,6 +34,28 @@ class _RunningViewState extends ConsumerState<_RunningView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _pendingNextSub = ref.listenManual<String?>(pendingFocusNextProvider, (
+      prev,
+      next,
+    ) {
+      if (next == null || _handlingPendingNext || !mounted) return;
+      final target = widget.session.targetEndUtc;
+      final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+      final finished = target != null && nowMs >= target;
+      if (!finished) return;
+      _handlingPendingNext = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        ref.read(pendingFocusNextProvider.notifier).set(null);
+        await _completeAndStartPhase(
+          context,
+          ref,
+          _elapsedMinutes(nowMs),
+          startBreak: next == 'break',
+        );
+        _handlingPendingNext = false;
+      });
+    }, fireImmediately: true);
     _noteController.text = widget.session.note ?? '';
     _noteController.addListener(_onNoteChanged);
     unawaited(
@@ -46,6 +69,7 @@ class _RunningViewState extends ConsumerState<_RunningView>
 
   @override
   void dispose() {
+    _pendingNextSub?.close();
     WidgetsBinding.instance.removeObserver(this);
     _noteDebounce?.cancel();
     _flushNote();
@@ -135,25 +159,6 @@ class _RunningViewState extends ConsumerState<_RunningView>
     final logsAsync = habitId == null
         ? null
         : ref.watch(habitLogsProvider(habitId));
-    ref.listen<String?>(pendingFocusNextProvider, (prev, next) {
-      if (next == null || _handlingPendingNext || !mounted) return;
-      final target = widget.session.targetEndUtc;
-      final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
-      final finished = target != null && nowMs >= target;
-      if (!finished) return;
-      _handlingPendingNext = true;
-      ref.read(pendingFocusNextProvider.notifier).set(null);
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted) return;
-        await _completeAndStartPhase(
-          context,
-          ref,
-          _elapsedMinutes(nowMs),
-          startBreak: next == 'break',
-        );
-        _handlingPendingNext = false;
-      });
-    });
     final linkedHabit = habitAsync?.value;
     final goal = linkedHabit?.goalAmount ?? 0;
     final showHabitProgress =
