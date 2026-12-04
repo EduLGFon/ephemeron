@@ -34,7 +34,6 @@
 - [ ] Web cold-boot hash deep links (/#/tasks) overridden by router initialLocation/session restore: follow up only if bookmarks must survive reload (product decision).
 - [ ] Microsoft shared-primary calendars not enumerable without owner address (provider API limitation; manual import exists).
 - [ ] Stream Phase 0 perf gate (frame build/raster, cold start, memory, 2000-mark scroll): requires Android device/emulator; unmeasured.
-- [ ] Manual web backup smoke: needs a browser (export download and restore import).
 
 ### Accepted limits / upstream notes (open)
 - [ ] UI English-only by decision; full localization is separate owner-approved effort.
