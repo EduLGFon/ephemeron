@@ -230,4 +230,34 @@ void main() {
     await tester.pumpWidget(Container());
     await tester.pump(const Duration(milliseconds: 1));
   });
+
+  testWidgets('saved age label updates live and leaves no timer', (
+    tester,
+  ) async {
+    var now = DateTime(2026, 1, 1, 12);
+    DateTime clock() => now;
+    final savedAt = DateTime(2026, 1, 1, 12);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LiveSavedAgeLabel(
+            savedAt: savedAt,
+            prefix: '0 words, 0 chars',
+            clock: clock,
+            tickInterval: const Duration(seconds: 30),
+            ageLabel: savedAgeLabel,
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('Saved just now'), findsOneWidget);
+
+    now = now.add(const Duration(minutes: 2));
+    await tester.pump(const Duration(seconds: 30));
+    expect(find.textContaining('Saved 2m ago'), findsOneWidget);
+
+    await tester.pumpWidget(Container());
+    await tester.pump(const Duration(seconds: 60));
+    expect(tester.takeException(), isNull);
+  });
 }
