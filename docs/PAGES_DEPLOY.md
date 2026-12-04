@@ -21,7 +21,7 @@ app/lib/data/drift/app_database.dart opens DB via driftDatabase with DriftWebOpt
 1. GitHub repo EduLGFon/ephemeron -> Settings -> Pages: Source GitHub Actions; Custom domain ephemeron.spotnik.space; Enforce HTTPS enabled (after DNS resolves).
 2. DNS for ephemeron.spotnik.space: CNAME to edulgfon.github.io (or Pages target), or A/AAAA records GitHub documents. Wait for verification + HTTPS cert.
 3. Google Cloud Console: Authorized JS origin https://ephemeron.spotnik.space; OAuth consent screen test users if in testing; Calendar API and Tasks API enabled.
-4. Microsoft Entra: update SPA redirect URI from http://localhost:8080/auth.html to https://ephemeron.spotnik.space/auth.html. Note: app default microsoftWebRedirectUri is localhost value; for Pages builds pass --dart-define=MICROSOFT_WEB_REDIRECT_URI=https://ephemeron.spotnik.space/auth.html or update default later. app/web/auth.html must be present in build output (currently not in tree).
+4. Microsoft Entra: register the SPA redirect URI for the deployed origin `https://ephemeron.spotnik.space/auth.html` (replace the localhost redirect URI `http://localhost:8080/auth.html`). For Pages builds pass `--dart-define=MICROSOFT_WEB_REDIRECT_URI=https://ephemeron.spotnik.space/auth.html`; the app default `microsoftWebRedirectUri` is the localhost value. `app/web/auth.html` is the web auth callback asset and must be present in the build output.
 5. Backend API https://api-ephemeron.spotnik.space live with CORS from https://ephemeron.spotnik.space.
 
 ## Verification
