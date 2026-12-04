@@ -29,6 +29,8 @@ import '../application/stream_theme_provider.dart';
 import '../capture/capture_parser.dart' show CaptureLocale;
 import '../design/stream_theme.dart';
 import '../design/stream_tokens.dart';
+import 'hints/stream_hint_host.dart';
+import 'hints/stream_hint_store.dart';
 import 'stream_day_body.dart';
 import 'stream_header.dart';
 import 'stream_layout_mode.dart';
@@ -358,10 +360,21 @@ class _StreamScreenState extends ConsumerState<StreamScreen> {
     required AppLocalizations l,
     required int weekStart,
   }) {
+    // Slipped triage, the habit gutter and countdown landmarks only exist
+    // on the day surface; the tray, peek editor and focus control are
+    // available on every level, so their hints stay eligible everywhere.
+    final dayLevel = level == StreamLevel.day;
     return ValueListenableBuilder<bool>(
       valueListenable: _agendaOpen,
       builder: (context, agendaOpen, _) => Column(
         children: [
+          StreamHintHost(
+            availability: StreamHintAvailability(
+              slipped: dayLevel,
+              habit: dayLevel,
+              countdown: dayLevel,
+            ),
+          ),
           StreamOfflineBannerHost(
             message: l.streamOfflineMessage,
             retryLabel: l.streamOfflineRetry,

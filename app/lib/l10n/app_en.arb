@@ -237,6 +237,34 @@
   "streamSchoolPinchBody": "Pinch the timeline to zoom in or out.",
   "streamSchoolPinchHint": "Pinch with two fingers",
   "streamSchoolDone": "Done",
+  "streamHintTray": "Drag a tray task onto the day to schedule it.",
+  "@streamHintTray": {
+    "description": "First-use hint for tray drag-to-schedule in the Stream"
+  },
+  "streamHintPeek": "Tap any block to peek at its details and edit them.",
+  "@streamHintPeek": {
+    "description": "First-use hint for the Stream peek editor"
+  },
+  "streamHintSlipped": "Slipped tasks wait for triage under Now.",
+  "@streamHintSlipped": {
+    "description": "First-use hint for slipped-task triage in the Stream"
+  },
+  "streamHintFocus": "Start a focus session from the Focus control.",
+  "@streamHintFocus": {
+    "description": "First-use hint for the Stream focus control"
+  },
+  "streamHintHabit": "Tap a gutter dot to toggle today's habit.",
+  "@streamHintHabit": {
+    "description": "First-use hint for the Stream habit gutter"
+  },
+  "streamHintCountdown": "Landmarks count down to what is next.",
+  "@streamHintCountdown": {
+    "description": "First-use hint for Stream countdown landmarks"
+  },
+  "streamHintGotIt": "Got it",
+  "@streamHintGotIt": {
+    "description": "Dismiss action on Stream first-use hint banners"
+  },
   "streamSlippedTitle": "Slipped tasks",
   "streamSlippedEmpty": "Nothing has slipped.",
   "streamSlippedLoading": "Loading slipped tasks",
