@@ -13,12 +13,18 @@
 // PRIVACY: owner tokens are random scheduling handles. They are never logged.
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 
 import '../../../data/drift/app_database.dart';
 
 /// Lease handle bound to one [AppDatabase] connection.
 class SyncLease {
   SyncLease(this._db);
+
+  /// Matches the previous in-engine lease duration. A killed owner can skip at
+  /// most the next scheduled run; longer leases would block two WorkManager
+  /// periods.
+  static const Duration defaultTtl = Duration(minutes: 5);
 
   final AppDatabase _db;
 
@@ -30,10 +36,7 @@ class SyncLease {
   /// Returns true when this caller now owns the lease. A held, unexpired lease
   /// owned by another caller makes this return false and the caller should skip
   /// its run. [ttl] controls how long the lease stays valid without renewal.
-  Future<bool> tryAcquire(
-    String name, {
-    Duration ttl = const Duration(minutes: 30),
-  }) async {
+  Future<bool> tryAcquire(String name, {Duration ttl = defaultTtl}) async {
     // Reuse an already-held token for the same name so a repeated acquire by
     // the same instance stays idempotent and can re-steal its own expired row.
     final token = (_name == name && _token != null)
@@ -61,9 +64,10 @@ class SyncLease {
         return true;
       }
       return false;
-    } catch (_) {
+    } catch (e) {
       // Fail closed: if the lease store is unavailable, do not start a run
       // that could overlap another isolate.
+      debugPrint('[sync-lease] acquire failed type=${e.runtimeType}');
       return false;
     }
   }
@@ -82,39 +86,9 @@ class SyncLease {
         'DELETE FROM sync_locks WHERE name = ? AND owner = ?',
         [name, token],
       );
-    } catch (_) {
+    } catch (e) {
       // Best-effort release; expiry covers a missed release.
+      debugPrint('[sync-lease] release failed type=${e.runtimeType}');
     }
   }
 }
-
-final Expando<SyncLease> _syncLeaseHandle = Expando<SyncLease>(
-  'ephemeron.syncLease',
-);
-
-/// Convenience extension so callers can use a database handle directly.
-extension SyncLeaseDatabase on AppDatabase {
-  SyncLease get syncLease => _syncLeaseHandle[this] ??= SyncLease(this);
-
-  Future<bool> tryAcquire(
-    String name, {
-    Duration ttl = const Duration(minutes: 30),
-  }) => syncLease.tryAcquire(name, ttl: ttl);
-
-  Future<void> release(String name) => syncLease.release(name);
-}
-
-// Aliases for callers that prefer a different handle name.
-typedef SyncLock = SyncLease;
-typedef DbSyncLease = SyncLease;
-typedef SyncLeaseManager = SyncLease;
-
-/// Top-level helpers for callers that do not want to construct a handle.
-Future<bool> tryAcquireSyncLease(
-  AppDatabase db,
-  String name, {
-  Duration ttl = const Duration(minutes: 30),
-}) => SyncLease(db).tryAcquire(name, ttl: ttl);
-
-Future<void> releaseSyncLease(AppDatabase db, String name) =>
-    SyncLease(db).release(name);

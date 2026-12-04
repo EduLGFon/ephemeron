@@ -100,18 +100,7 @@ void main() {
     await lease2.release('google');
   });
 
-  test('extension acquire/release works', () async {
-    final db1 = AppDatabase.forTesting(NativeDatabase(File(path)));
-    final db2 = AppDatabase.forTesting(NativeDatabase(File(path)));
-    addTearDown(() async {
-      await db1.close();
-      await db2.close();
-    });
-
-    expect(await db1.tryAcquire('ext'), isTrue);
-    expect(await db2.tryAcquire('ext'), isFalse);
-    await db1.release('ext');
-    expect(await db2.tryAcquire('ext'), isTrue);
-    await db2.release('ext');
+  test('default lease ttl matches the previous five-minute lease', () {
+    expect(SyncLease.defaultTtl, const Duration(minutes: 5));
   });
 }

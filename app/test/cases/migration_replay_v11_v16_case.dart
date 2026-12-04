@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:sqlite3/sqlite3.dart';
 
-// Test-only Drift schema replay for the v11 -> v17 migration chain.
+// Test-only Drift schema replay for the v11 -> v18 migration chain.
 //
 // The repository has no `drift_schemas/` snapshots (drift_dev schema export is
 // not configured), so historical schemas are reconstructed from the migration
@@ -31,7 +31,7 @@ import 'package:sqlite3/sqlite3.dart';
 void main() {
   for (final from in const [11, 12, 13]) {
     test(
-      'replay v$from -> v17 adds later columns and preserves rows',
+      'replay v$from -> v18 adds later columns and preserves rows',
       () async {
         final dir = Directory.systemTemp.createTempSync(
           'ephemeron_v${from}_v17_',
@@ -57,7 +57,7 @@ void main() {
         final db = AppDatabase.forTesting(NativeDatabase(File(path)));
         try {
           expect(db.schemaVersion, 18);
-          await _verifyV17(db, from);
+          await _verifyV18(db, from);
         } finally {
           await db.close();
         }
@@ -66,7 +66,7 @@ void main() {
   }
 }
 
-Future<void> _verifyV17(AppDatabase db, int from) async {
+Future<void> _verifyV18(AppDatabase db, int from) async {
   final calendar = await db
       .customSelect(
         "SELECT name, source, google_account, microsoft_account "
@@ -297,7 +297,7 @@ Future<void> _verifyV17(AppDatabase db, int from) async {
     expect(count.read<int>('count'), 0);
   }
 
-  // v16 -> v17: alarms_index gains nullable phase/body columns; legacy row
+  // v16 -> v18: alarms_index gains nullable phase/body columns; legacy row
   // survives and reads NULL.
   final alarmRow = await db
       .customSelect("SELECT phase, body FROM alarms_index WHERE id = 'alarm1'")
