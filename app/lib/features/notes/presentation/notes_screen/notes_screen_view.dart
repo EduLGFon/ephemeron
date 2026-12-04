@@ -46,6 +46,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   @override
   Widget build(BuildContext context) {
     ref.watch(oneNoteAutoSyncProvider);
+    ref.watch(onenoteSyncEnabledProvider);
     final strings = NotesStrings.of(context);
     final foldersAsync = ref.watch(foldersProvider(_folderId));
     final notesAsync = ref.watch(folderNotesProvider(_folderId));

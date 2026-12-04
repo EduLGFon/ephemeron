@@ -75,4 +75,6 @@ class NotesStrings {
   String get oneNoteSyncing => 'Syncing...';
   String get oneNoteAuthRequired => 'Microsoft auth required';
   String get oneNoteSynced => 'Synced';
+  String get oneNoteSyncError => 'Sync failed.';
+  String get oneNoteSyncFailed => oneNoteSyncError;
 }

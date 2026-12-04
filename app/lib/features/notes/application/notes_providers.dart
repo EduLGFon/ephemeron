@@ -94,8 +94,14 @@ class OneNoteSyncController {
   final Ref? ref;
   final Future<void> Function()? onSync;
   Timer? _timer;
+  Timer? _quietTimer;
+  bool _syncing = false;
+  bool _quiet = false;
+
+  bool get isSyncing => _syncing;
 
   void schedule() {
+    if (_syncing || _quiet) return;
     _timer?.cancel();
     _timer = Timer(const Duration(seconds: 2), () {
       unawaited(syncNow());
@@ -103,55 +109,81 @@ class OneNoteSyncController {
   }
 
   Future<void> syncNow() async {
-    if (onSync != null) {
-      await onSync!();
-      return;
-    }
-    final settings = await ref!.read(settingsRepositoryProvider.future);
-    if (!settings.onenoteSyncEnabled) {
-      ref!.read(oneNoteSyncStatusProvider.notifier).state = const NotesStrings(
-        Locale('en'),
-      ).oneNoteSyncOff;
-      return;
-    }
-    final msAuth = ref!.read(microsoftAuthProvider);
-    await msAuth.restore();
-    final accounts = msAuth.accounts;
-    if (accounts.isEmpty) {
-      ref!.read(oneNoteSyncStatusProvider.notifier).state = const NotesStrings(
-        Locale('en'),
-      ).oneNoteSignInRequired;
-      return;
-    }
-    ref!.read(oneNoteSyncStatusProvider.notifier).state = const NotesStrings(
-      Locale('en'),
-    ).oneNoteSyncing;
-    for (final acct in accounts) {
-      await msAuth.setActiveAccount(acct);
-      final client = HttpMicrosoftGraphClient(
-        accessToken: () => msAuth.accessTokenFor(acct),
-      );
-      final db = ref!.read(appDatabaseProvider);
-      final res = await OneNoteSyncEngine.syncAccount(
-        db,
-        client,
-        acct,
-        enabled: true,
-      );
-      if (res.authFailure) {
-        ref!
-            .read(oneNoteSyncStatusProvider.notifier)
-            .state = const NotesStrings(Locale('en'))
-            .oneNoteAuthRequired;
+    if (_syncing) return;
+    _syncing = true;
+    _quiet = true;
+    _timer?.cancel();
+    _quietTimer?.cancel();
+    try {
+      if (onSync != null) {
+        await onSync!();
         return;
       }
+      final settings = await ref!.read(settingsRepositoryProvider.future);
+      final msAuth = ref!.read(microsoftAuthProvider);
+      await msAuth.restore();
+      final accounts = msAuth.accounts;
+      if (!oneNoteSyncAllowed(settings, accounts)) {
+        if (!settings.onenoteSyncEnabled) {
+          ref!
+              .read(oneNoteSyncStatusProvider.notifier)
+              .state = const NotesStrings(Locale('en'))
+              .oneNoteSyncOff;
+        } else {
+          ref!
+              .read(oneNoteSyncStatusProvider.notifier)
+              .state = const NotesStrings(Locale('en'))
+              .oneNoteSignInRequired;
+        }
+        return;
+      }
+      ref!.read(oneNoteSyncStatusProvider.notifier).state = const NotesStrings(
+        Locale('en'),
+      ).oneNoteSyncing;
+      for (final acct in accounts) {
+        await msAuth.setActiveAccount(acct);
+        final client = HttpMicrosoftGraphClient(
+          accessToken: () => msAuth.accessTokenFor(acct),
+        );
+        final db = ref!.read(appDatabaseProvider);
+        final res = await OneNoteSyncEngine.syncAccount(
+          db,
+          client,
+          acct,
+          enabled: true,
+        );
+        if (res.authFailure) {
+          ref!
+              .read(oneNoteSyncStatusProvider.notifier)
+              .state = const NotesStrings(Locale('en'))
+              .oneNoteAuthRequired;
+          return;
+        }
+      }
+      ref!.read(oneNoteSyncStatusProvider.notifier).state = const NotesStrings(
+        Locale('en'),
+      ).oneNoteSynced;
+    } catch (_) {
+      if (ref != null) {
+        try {
+          ref!
+              .read(oneNoteSyncStatusProvider.notifier)
+              .state = const NotesStrings(Locale('en'))
+              .oneNoteSyncError;
+        } catch (_) {}
+      }
+    } finally {
+      _syncing = false;
+      _quietTimer = Timer(const Duration(seconds: 1), () {
+        _quiet = false;
+      });
     }
-    ref!.read(oneNoteSyncStatusProvider.notifier).state = const NotesStrings(
-      Locale('en'),
-    ).oneNoteSynced;
   }
 
-  void dispose() => _timer?.cancel();
+  void dispose() {
+    _timer?.cancel();
+    _quietTimer?.cancel();
+  }
 }
 
 final oneNoteSyncControllerProvider = Provider<OneNoteSyncController>((ref) {

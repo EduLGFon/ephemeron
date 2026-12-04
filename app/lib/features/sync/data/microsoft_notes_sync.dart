@@ -33,17 +33,15 @@ class OneNoteSyncEngine {
   OneNoteSyncEngine(this._db, this._client, this.account);
 
   final AppDatabase _db;
-  final MicrosoftGraphClient _client;
+  final MicrosoftGraphRequestClient _client;
   final String account;
-
-  MicrosoftGraphRequestClient get _rc => _client as MicrosoftGraphRequestClient;
 
   bool _authFailure = false;
   bool get authFailure => _authFailure;
 
   static Future<OneNoteSyncResult> syncAccount(
     AppDatabase db,
-    MicrosoftGraphClient client,
+    MicrosoftGraphRequestClient client,
     String account, {
     bool enabled = false,
   }) async {
@@ -80,7 +78,10 @@ class OneNoteSyncEngine {
 
   Future<OneNoteSyncResult> _run() async {
     // 1. Notebook.
-    final notebooksResp = await _rc.requestJson('GET', '/me/onenote/notebooks');
+    final notebooksResp = await _client.requestJson(
+      'GET',
+      '/me/onenote/notebooks',
+    );
     final notebooks = _list(notebooksResp);
     Map<String, dynamic>? notebook;
     for (final n in notebooks) {
@@ -89,7 +90,7 @@ class OneNoteSyncEngine {
         break;
       }
     }
-    notebook ??= await _rc.requestJson(
+    notebook ??= await _client.requestJson(
       'POST',
       '/me/onenote/notebooks',
       body: const {'displayName': 'Ephemeron'},
@@ -97,7 +98,7 @@ class OneNoteSyncEngine {
     final notebookId = notebook['id'] as String;
 
     // 2. Remote sections.
-    final sectionsResp = await _rc.requestJson(
+    final sectionsResp = await _client.requestJson(
       'GET',
       '/me/onenote/notebooks/$notebookId/sections',
     );
@@ -111,7 +112,7 @@ class OneNoteSyncEngine {
     Future<String> ensureSection(String name) async {
       final existing = sectionByName[name];
       if (existing != null) return existing['id'] as String;
-      final created = await _rc.requestJson(
+      final created = await _client.requestJson(
         'POST',
         '/me/onenote/notebooks/$notebookId/sections',
         body: {'displayName': name},
@@ -155,16 +156,24 @@ class OneNoteSyncEngine {
       final name = sectionNameForFolder(f.id);
       final sid = await ensureSection(name);
       folderSectionId[f.id] = sid;
-      await (_db.update(_db.folders)..where((t) => t.id.equals(f.id))).write(
-        FoldersCompanion(
-          microsoftAccount: Value(account),
-          remoteId: Value(f.remoteId ?? sid),
-          remoteEtag: Value(f.remoteEtag),
-          onenoteNotebookId: Value(notebookId),
-          onenoteSectionId: Value(sid),
-          updatedAt: Value(nowMs()),
-        ),
-      );
+      final desiredRemoteId = f.remoteId ?? sid;
+      final changed =
+          f.microsoftAccount != account ||
+          f.remoteId != desiredRemoteId ||
+          f.onenoteNotebookId != notebookId ||
+          f.onenoteSectionId != sid;
+      if (changed) {
+        await (_db.update(_db.folders)..where((t) => t.id.equals(f.id))).write(
+          FoldersCompanion(
+            microsoftAccount: Value(account),
+            remoteId: Value(desiredRemoteId),
+            remoteEtag: Value(f.remoteEtag),
+            onenoteNotebookId: Value(notebookId),
+            onenoteSectionId: Value(sid),
+            updatedAt: Value(nowMs()),
+          ),
+        );
+      }
     }
 
     // Remote sections without a local folder -> top-level local folder.
@@ -242,7 +251,7 @@ class OneNoteSyncEngine {
         folderId = f.id.isEmpty ? null : f.id;
       }
 
-      final pagesResp = await _rc.requestJson(
+      final pagesResp = await _client.requestJson(
         'GET',
         '/me/onenote/sections/$sid/pages',
       );
@@ -250,7 +259,7 @@ class OneNoteSyncEngine {
       for (final p in pages) {
         final pageId = p['id'] as String;
         final title = (p['title'] as String?) ?? '';
-        final html = await _rc.requestText(
+        final html = await _client.requestText(
           'GET',
           '/me/onenote/pages/$pageId/content',
         );
@@ -266,20 +275,29 @@ class OneNoteSyncEngine {
                 .getSingleOrNull();
         if (existing != null) {
           if (existing.dirty) continue; // dirty local wins
-          await (_db.update(
-            _db.notes,
-          )..where((t) => t.id.equals(existing.id))).write(
-            NotesCompanion(
-              title: Value(title),
-              body: Value(markdown),
-              folderId: Value(folderId),
-              updatedAt: Value(nowMs()),
-              dirty: const Value(false),
-              remoteEtag: Value(etag),
-              onenoteNotebookId: Value(notebookId),
-              onenoteSectionId: Value(sid),
-            ),
-          );
+          final changed =
+              existing.title != title ||
+              existing.body != markdown ||
+              existing.folderId != folderId ||
+              existing.remoteEtag != etag ||
+              existing.onenoteNotebookId != notebookId ||
+              existing.onenoteSectionId != sid;
+          if (changed) {
+            await (_db.update(
+              _db.notes,
+            )..where((t) => t.id.equals(existing.id))).write(
+              NotesCompanion(
+                title: Value(title),
+                body: Value(markdown),
+                folderId: Value(folderId),
+                updatedAt: Value(nowMs()),
+                dirty: const Value(false),
+                remoteEtag: Value(etag),
+                onenoteNotebookId: Value(notebookId),
+                onenoteSectionId: Value(sid),
+              ),
+            );
+          }
         } else {
           await _db
               .into(_db.notes)
@@ -320,7 +338,7 @@ class OneNoteSyncEngine {
             (note.microsoftAccount == null ||
                 note.microsoftAccount == account)) {
           try {
-            await _rc.requestJson(
+            await _client.requestJson(
               'DELETE',
               '/me/onenote/pages/${note.remoteId}',
             );
@@ -340,7 +358,7 @@ class OneNoteSyncEngine {
           '<body>${markdownToHtml(note.body ?? '')}</body></html>';
 
       if (note.remoteId == null) {
-        final respText = await _rc.requestText(
+        final respText = await _client.requestText(
           'POST',
           '/me/onenote/sections/$sectionId/pages',
           body: fullHtml,
@@ -412,7 +430,7 @@ class OneNoteSyncEngine {
     ];
     final headers = etag == null ? null : <String, String>{'If-Match': etag};
     try {
-      final respText = await _rc.requestText(
+      final respText = await _client.requestText(
         'PATCH',
         '/me/onenote/pages/$pageId/content',
         body: jsonEncode(body),
@@ -427,12 +445,15 @@ class OneNoteSyncEngine {
       return resp['@odata.etag'] as String? ?? resp['etag'] as String? ?? etag;
     } on MicrosoftGraphException catch (e) {
       if (e.status != 412) rethrow;
-      final meta = await _rc.requestJson('GET', '/me/onenote/pages/$pageId');
+      final meta = await _client.requestJson(
+        'GET',
+        '/me/onenote/pages/$pageId',
+      );
       final newEtag = meta['@odata.etag'] as String? ?? meta['etag'] as String?;
       final headers2 = newEtag == null
           ? null
           : <String, String>{'If-Match': newEtag};
-      final respText = await _rc.requestText(
+      final respText = await _client.requestText(
         'PATCH',
         '/me/onenote/pages/$pageId/content',
         body: jsonEncode(body),
@@ -603,6 +624,24 @@ class OneNoteSyncEngine {
       RegExp(r'<h([1-6])[^>]*>(.*?)</h\1>', dotAll: true, caseSensitive: false),
       (m) => '${'#' * int.parse(m.group(1)!)} ${m.group(2)!.trim()}\n\n',
     );
+    // Ordered lists keep their numbering.
+    s = s.replaceAllMapped(
+      RegExp(r'<ol[^>]*>(.*?)</ol>', dotAll: true, caseSensitive: false),
+      (m) {
+        final items = RegExp(
+          r'<li[^>]*>(.*?)</li>',
+          dotAll: true,
+          caseSensitive: false,
+        ).allMatches(m.group(1)!).toList();
+        final buf = StringBuffer();
+        var i = 1;
+        for (final it in items) {
+          buf.write('$i. ${it.group(1)!.trim()}\n');
+          i++;
+        }
+        return buf.toString();
+      },
+    );
     s = s.replaceAllMapped(
       RegExp(r'<li[^>]*>(.*?)</li>', dotAll: true, caseSensitive: false),
       (m) => '- ${m.group(1)!.trim()}\n',
@@ -666,29 +705,9 @@ class OneNoteSyncEngine {
         .replaceAll('&lt;', '<')
         .replaceAll('&amp;', '&');
   }
-
-  // --- Aliases for conversion helpers ---
-  static String markdownToOnenoteHtml(String m) => markdownToHtml(m);
-  static String markdownToOneNoteHtml(String m) => markdownToHtml(m);
-  static String toHtml(String m) => markdownToHtml(m);
-  static String toOneNoteHtml(String m) => markdownToHtml(m);
-  static String onenoteHtmlToMarkdown(String h) => htmlToMarkdown(h);
-  static String oneNoteHtmlToMarkdown(String h) => htmlToMarkdown(h);
-  static String fromHtml(String h) => htmlToMarkdown(h);
-  static String fromOneNoteHtml(String h) => htmlToMarkdown(h);
 }
 
-// Top-level aliases (common test entry points).
+// Top-level conversion entry points.
 String markdownToHtml(String markdown) =>
     OneNoteSyncEngine.markdownToHtml(markdown);
 String htmlToMarkdown(String html) => OneNoteSyncEngine.htmlToMarkdown(html);
-String markdownToOnenoteHtml(String markdown) =>
-    OneNoteSyncEngine.markdownToOnenoteHtml(markdown);
-String markdownToOneNoteHtml(String markdown) =>
-    OneNoteSyncEngine.markdownToOneNoteHtml(markdown);
-String onenoteHtmlToMarkdown(String html) =>
-    OneNoteSyncEngine.onenoteHtmlToMarkdown(html);
-String oneNoteHtmlToMarkdown(String html) =>
-    OneNoteSyncEngine.oneNoteHtmlToMarkdown(html);
-String toHtml(String markdown) => OneNoteSyncEngine.toHtml(markdown);
-String fromHtml(String html) => OneNoteSyncEngine.fromHtml(html);
