@@ -56,16 +56,18 @@ and three secondary destinations.
 - Structure: week/month painters, `_mapRow`, and cluster layout split; Google
   Calendar palette shared from `core/design/calendar_palette.dart` (calendar
   presentation and Stream mapper).
+- Progressive hints: one dismissible first-use hint at a time, persisted in
+  SharedPreferences, gated by surface availability (`presentation/hints/`).
 
 ## Not yet wired
 
-- Progressive hints: not implemented; needs product/UX spec for trigger, copy,
-  dismissal, and per-surface rules.
+- None of the planned component units remain unmounted.
 
 ## Verification status
 
-- Full suite green (2026-12-04): 2340 passed, 1 skipped (serial `flutter test`).
-- Targeted and full suite green after the t7 shared palette change.
+- Full suite green (2026-12-04): 2355 passed, 1 skipped (serial `flutter test`).
+- Targeted and full suite green after the focus cold-start, progressive-hint,
+  and sync-lease changes.
 - Phase 0 performance budgets (frame build/raster, cold start, memory, 2000-mark
   scroll) are UNMEASURED; no Android device or emulator is available. Do not
   claim measurements.

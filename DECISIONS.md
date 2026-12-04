@@ -131,7 +131,7 @@ Superseded: D52.
 Date: 2026-12-04
 Decision: Stream tray drag-to-schedule, peek inline editor, slipped triage, focus controls, habit gutter, countdown landmarks, and permission banners are mounted on the day surface. Max/High priority collapse maps stored priorities 4 and 3 to Stream High while preserving source priority. Week/month painters and cluster layout were split and `_mapRow` was reduced. Google Calendar palette lives in `core/design/calendar_palette.dart`, shared by calendar presentation and the Stream mapper. Progressive hints remain deferred pending a product/UX spec.
 Reason: finish the planned Stream surface wiring while removing duplication and keeping source priority semantics intact.
-Consequences: Stream is functionally wired except progressive hints; palette changes now have one owner.
+Consequences: palette changes now have one owner. Progressive hints were added later in D54.
 
 ## D49 - Test isolation and combined suite
 Date: 2026-12-04
@@ -156,3 +156,21 @@ Date: 2026-12-04
 Decision: the focus alarm notification action starts the next focus/break phase, including cold start. Native AlarmPlugin posts Start break/Start focus, MainActivity forwards focusNext, AppShell sets pendingFocusNext, and FocusScreen consumes the initial value with a manual listener that fires immediately. D47's follow-up note is superseded.
 Reason: the native action already existed; the missing piece was Dart consuming the pending value when the screen mounted after it was set.
 Consequences: no focus notification action follow-up remains; cold-start and finished-session widget tests cover the path.
+
+## D53 - Cross-isolate sync lease (schema v18)
+Date: 2026-12-04
+Decision: Drift schema v18 adds `sync_locks` (name, owner, expires_at_utc). Google, Microsoft, and backend sync each acquire a named five-minute lease before running; a busy lease skips that engine, and release is owner-scoped and best-effort in every foreground/background path. Expired leases are stealable.
+Reason: the in-memory notifier guard cannot see the WorkManager isolate, so overlapping runners could race on the same database.
+Consequences: a killed owner can skip at most the next scheduled run; lease failures fail closed and log only the runtime type.
+
+## D54 - Stream progressive hints
+Date: 2026-12-04
+Decision: Stream shows one dismissible first-use hint at a time in the order tray, peek, slipped, focus, habit, countdown. Seen ids persist in SharedPreferences, hints are gated by surface availability, and at most one hint appears per session. This supersedes the deferred progressive-hints note in D48.
+Reason: complete the remaining Stream surface affordance without adding a tour overlay, telemetry, or new dependency.
+Consequences: hints are static, dismissible, and never cover the dock or Now pill; all-seen renders nothing.
+
+## D55 - Focus mirror lifetime
+Date: 2026-12-04
+Decision: rebuildWindow preserves a future scheduled focus alarm row only while the matching focus session exists, is unfinished, and has a targetEndUtc equal to the row's fireAtUtc. Deleted, ended, or mismatched focus rows are removed and their native request codes cancelled.
+Reason: close the crash-window ghost alarm left when a session disappears without cancelling its mirror row.
+Consequences: focus mirror rows cannot outlive their sessions; normal alarm rebuild cancel semantics apply to ghosts.

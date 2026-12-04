@@ -28,13 +28,11 @@
 ### Blocked / follow-up
 - [ ] Linux token sharing for background sync: blocked on an owner-approved secret-sharing design; no insecure fallback.
 - [ ] Google Calendar incremental sync 410 on primary calendar: needs real-account/API reproduction.
-- [ ] Serialize background/foreground sync on device to avoid WorkManager overlap/runtime DB concurrency.
 - [ ] Backend deploy hardening (reverse-proxy client_max_body_size ~1MB, strip/overwrite X-Forwarded-For, run API as non-root with least-privilege deno flags): deploy owner.
 - [ ] Ephemeron domains rollout (u10d): owner DNS/hosting steps pending (Cloudflare records, Pages custom domain, tunnel/route for api, OAuth console origins).
 - [ ] Docker image build unverified: docker daemon/sudo unavailable.
 - [ ] Web cold-boot hash deep links (/#/tasks) overridden by router initialLocation/session restore: follow up only if bookmarks must survive reload (product decision).
 - [ ] Microsoft shared-primary calendars not enumerable without owner address (provider API limitation; manual import exists).
-- [ ] Progressive hints (Stream): not implemented; needs product/UX spec for trigger, copy, dismissal, per-surface rules.
 - [ ] Stream Phase 0 perf gate (frame build/raster, cold start, memory, 2000-mark scroll): requires Android device/emulator; unmeasured.
 - [ ] Manual web backup smoke: needs a browser (export download and restore import).
 
