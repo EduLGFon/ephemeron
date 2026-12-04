@@ -45,6 +45,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(oneNoteAutoSyncProvider);
+    ref.watch(onenoteSyncEnabledProvider);
     final strings = NotesStrings.of(context);
     final foldersAsync = ref.watch(foldersProvider(_folderId));
     final notesAsync = ref.watch(folderNotesProvider(_folderId));
@@ -97,6 +99,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                   _importFiles();
                 case 'cleanup':
                   _cleanupAttachments();
+                case 'onenote_sync':
+                  _toggleOneNoteSync();
+                case 'sync_now':
+                  _syncOneNoteNow();
               }
             },
             itemBuilder: (_) => <PopupMenuEntry<String>>[
@@ -105,6 +111,14 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               PopupMenuItem(
                 value: 'cleanup',
                 child: Text(strings.cleanupAttachments),
+              ),
+              PopupMenuItem(
+                value: 'onenote_sync',
+                child: Text(strings.oneNoteSyncToggle),
+              ),
+              PopupMenuItem(
+                value: 'sync_now',
+                child: Text(strings.oneNoteSyncNow),
               ),
             ],
           ),
@@ -118,6 +132,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
             onNavigate: (id) => _navigateFolder(id),
           ),
           const SizedBox(height: DsSpace.x8),
+          if ((ref.watch(oneNoteSyncStatusProvider) ?? '').isNotEmpty)
+            Text(ref.watch(oneNoteSyncStatusProvider)!),
           Expanded(
             child: AppAnimatedSwitcher(
               child: foldersAsync.when(
@@ -160,6 +176,42 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _syncOneNoteNow() async {
+    try {
+      await ref.read(oneNoteSyncControllerProvider).syncNow();
+      if (mounted) {
+        final strings = NotesStrings.of(context);
+        showAppSnackBar(
+          context,
+          ref.read(oneNoteSyncStatusProvider) ?? strings.oneNoteSynced,
+        );
+      }
+    } catch (e) {
+      if (mounted) showErrorSnackBar(context, '$e');
+    }
+  }
+
+  Future<void> _toggleOneNoteSync() async {
+    final strings = NotesStrings.of(context);
+    try {
+      final repo = await ref.read(settingsRepositoryProvider.future);
+      final next = !repo.onenoteSyncEnabled;
+      await repo.setOnenoteSyncEnabled(next);
+      ref.invalidate(onenoteSyncEnabledProvider);
+      if (next) {
+        unawaited(ref.read(oneNoteSyncControllerProvider).syncNow());
+      }
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          next ? strings.oneNoteSyncEnabled : strings.oneNoteSyncDisabled,
+        );
+      }
+    } catch (e) {
+      if (mounted) showErrorSnackBar(context, '$e');
+    }
   }
 
   void _openTrash() {

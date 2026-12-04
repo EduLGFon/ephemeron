@@ -66,4 +66,14 @@ class NotesStrings {
   String cleanedAttachments(int count) =>
       count == 1 ? 'Removed 1 attachment' : 'Removed $count attachments';
   String cleanupFailed(String error) => 'Cleanup failed: $error';
+  String get oneNoteSyncToggle => 'OneNote sync';
+  String get oneNoteSyncEnabled => 'OneNote sync enabled';
+  String get oneNoteSyncDisabled => 'OneNote sync disabled';
+  String get oneNoteSyncNow => 'Sync OneNote now';
+  String get oneNoteSyncOff => 'OneNote sync off';
+  String get oneNoteSignInRequired => 'Sign in to Microsoft';
+  String get oneNoteSyncing => 'Syncing...';
+  String get oneNoteAuthRequired => 'Microsoft auth required';
+  String get oneNoteSynced => 'Synced';
+  String get oneNoteSyncError => 'Sync failed.';
 }
