@@ -672,6 +672,11 @@ void main() {
   testWidgets('first-paint entrance does not repeat on a day rebuild', (
     WidgetTester tester,
   ) async {
+    addTearDown(() async {
+      await tester.pumpWidget(Container());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+    });
     final repo = HabitRepository(db);
     await repo.createHabit(name: 'Read', startDate: '2026-01-01');
     await tester.pumpWidget(
@@ -688,7 +693,12 @@ void main() {
       (widget) => widget is HabitDayChip && !widget.selected,
     );
     expect(chips, findsWidgets);
-    await tester.tap(chips.first);
+    // Tap a chip that is actually on screen: the strip scrolls so the
+    // selected (today) chip is centered, so the last unselected chip
+    // (yesterday) is visible, while the first one is scrolled off-screen.
+    await tester.ensureVisible(chips.last);
+    await settle(tester);
+    await tester.tap(chips.last);
     await settle(tester);
     expect(find.byType(MotionEnter), findsNothing);
 
