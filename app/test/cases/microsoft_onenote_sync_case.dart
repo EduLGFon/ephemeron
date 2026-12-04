@@ -687,9 +687,12 @@ void main() {
       async.flushMicrotasks();
       late OneNoteSyncController controller;
       var syncCount = 0;
-      controller = OneNoteSyncController(null, onSync: () async {
-        syncCount++;
-      });
+      controller = OneNoteSyncController(
+        null,
+        onSync: () async {
+          syncCount++;
+        },
+      );
       controller.syncNow();
       async.flushMicrotasks();
       expect(syncCount, 1);
@@ -703,5 +706,4 @@ void main() {
       expect(syncCount, 2);
     });
   });
-
 }

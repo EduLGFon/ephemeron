@@ -361,8 +361,9 @@ class OneNoteSyncEngine {
             deleteFailures++;
           }
           if (deleted) {
-            await (_db.update(_db.notes)..where((t) => t.id.equals(note.id)))
-                .write(
+            await (_db.update(
+              _db.notes,
+            )..where((t) => t.id.equals(note.id))).write(
               const NotesCompanion(
                 remoteId: Value(null),
                 remoteEtag: Value(null),
