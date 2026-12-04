@@ -158,6 +158,22 @@ CREATE TABLE occurrence_cache (
       db.execute(
         "INSERT INTO countdowns (id, title, target_date, created_at, updated_at) VALUES ('cd1','Old countdown','2027-01-01',1,1);",
       );
+      db.execute('''
+CREATE TABLE folders (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
+      db.execute('''
+CREATE TABLE notes (
+  id TEXT NOT NULL PRIMARY KEY,
+  title TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
       db.execute('PRAGMA user_version = 6;');
     } finally {
       db.close();
@@ -165,7 +181,7 @@ CREATE TABLE occurrence_cache (
 
     final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
     try {
-      expect(migrated.schemaVersion, 15);
+      expect(migrated.schemaVersion, 16);
 
       final tos = await migrated
           .customSelect(
@@ -300,6 +316,30 @@ CREATE TABLE countdowns (
           "INSERT INTO countdowns (id, title, target_date, created_at, updated_at) "
           "VALUES ('cd1', 'Old countdown', '2027-01-01', 1, 1);",
         );
+        db.execute('''
+CREATE TABLE calendars (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
+        db.execute('''
+CREATE TABLE folders (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
+        db.execute('''
+CREATE TABLE notes (
+  id TEXT NOT NULL PRIMARY KEY,
+  title TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
         db.execute('PRAGMA user_version = 13;');
       } finally {
         db.close();
@@ -307,7 +347,7 @@ CREATE TABLE countdowns (
 
       final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
       try {
-        expect(migrated.schemaVersion, 15);
+        expect(migrated.schemaVersion, 16);
         final cols = await migrated
             .customSelect('PRAGMA table_info(occurrence_cache)')
             .get();
@@ -373,6 +413,30 @@ INSERT INTO countdowns (
   created_at, updated_at
 ) VALUES ('cd1', 'Launch', '2026-12-31', 1, 1, 'gentle', 1000, 2000);
 ''');
+      db.execute('''
+CREATE TABLE calendars (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
+      db.execute('''
+CREATE TABLE folders (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
+      db.execute('''
+CREATE TABLE notes (
+  id TEXT NOT NULL PRIMARY KEY,
+  title TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
       db.execute('PRAGMA user_version = 14;');
     } finally {
       db.close();
@@ -380,7 +444,7 @@ INSERT INTO countdowns (
 
     final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
     try {
-      expect(migrated.schemaVersion, 15);
+      expect(migrated.schemaVersion, 16);
       final cols = await migrated
           .customSelect('PRAGMA table_info(countdowns)')
           .get();
