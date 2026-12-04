@@ -67,35 +67,42 @@ bool _valid(OccurrenceRow row) {
 }
 
 StreamDayMark? _mapRow(OccurrenceRow row) {
-  final kind = row.sourceType == 'task'
-      ? StreamDayMarkKind.task
-      : StreamDayMarkKind.event;
   final allDay =
       (row.endUtc - row.startUtc) >= const Duration(hours: 23).inMilliseconds;
-  if (allDay) {
-    final parts = row.dayKey.split('-');
-    if (parts.length != 3) return null;
-    final y = int.tryParse(parts[0]);
-    final m = int.tryParse(parts[1]);
-    final d = int.tryParse(parts[2]);
-    if (y == null || m == null || d == null) return null;
-    final spanMs = row.endUtc - row.startUtc;
-    final days = spanMs <= 0
-        ? 1
-        : (spanMs / Duration(days: 1).inMilliseconds).ceil();
-    final start = DateTime(y, m, d);
-    final end = DateTime(y, m, d + days);
-    return StreamDayMark(
-      id: row.id,
-      kind: kind,
-      startMs: start.millisecondsSinceEpoch,
-      endMs: end.millisecondsSinceEpoch,
-      title: row.title ?? '',
-      colorArgb: _colorArgb(row.colorId),
-      sourceTaskOrEventId: row.eventId,
-      isAllDay: true,
-    );
-  }
+  return allDay ? _mapAllDayRow(row) : _mapTimedRow(row);
+}
+
+StreamDayMarkKind _kindOf(OccurrenceRow row) =>
+    row.sourceType == 'task' ? StreamDayMarkKind.task : StreamDayMarkKind.event;
+
+/// All-day rows use dayKey instead of the UTC instant, which can land on the
+/// previous local day. A malformed key makes the row unmappable.
+StreamDayMark? _mapAllDayRow(OccurrenceRow row) {
+  final parts = row.dayKey.split('-');
+  if (parts.length != 3) return null;
+  final y = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  final d = int.tryParse(parts[2]);
+  if (y == null || m == null || d == null) return null;
+  final spanMs = row.endUtc - row.startUtc;
+  final days = spanMs <= 0
+      ? 1
+      : (spanMs / Duration(days: 1).inMilliseconds).ceil();
+  final start = DateTime(y, m, d);
+  final end = DateTime(y, m, d + days);
+  return StreamDayMark(
+    id: row.id,
+    kind: _kindOf(row),
+    startMs: start.millisecondsSinceEpoch,
+    endMs: end.millisecondsSinceEpoch,
+    title: row.title ?? '',
+    colorArgb: _colorArgb(row.colorId),
+    sourceTaskOrEventId: row.eventId,
+    isAllDay: true,
+  );
+}
+
+StreamDayMark _mapTimedRow(OccurrenceRow row) {
   final startLocal = DateTime.fromMillisecondsSinceEpoch(
     row.startUtc,
     isUtc: true,
@@ -111,7 +118,7 @@ StreamDayMark? _mapRow(OccurrenceRow row) {
   }
   return StreamDayMark(
     id: row.id,
-    kind: kind,
+    kind: _kindOf(row),
     startMs: startMs,
     endMs: endMs,
     title: row.title ?? '',

@@ -23,6 +23,7 @@ import '../application/stream_day_providers.dart' show StreamDayKey;
 import '../application/stream_level_data.dart';
 import '../application/stream_level_streaks.dart';
 import '../application/stream_school_preferences.dart';
+import '../application/stream_slipped_data.dart';
 import '../application/stream_sync_status.dart';
 import '../application/stream_theme_provider.dart';
 import '../capture/capture_parser.dart' show CaptureLocale;
@@ -501,6 +502,10 @@ class _StreamScreenState extends ConsumerState<StreamScreen> {
     final syncLabel =
         widget.syncLabel ??
         (widget.syncStatus == null ? _syncLabel(l, syncStatus) : null);
+    // The breadcrumb badge mirrors the same slipped stream the day trail and
+    // triage sheet use, so the count stays visible on every zoom level.
+    final slippedCount =
+        ref.watch(streamSlippedItemsProvider).value?.length ?? 0;
     // The week starts on the persisted first weekday (Sunday by default);
     // watching the repository rebuilds Stream when the setting changes.
     final weekStart = ref
@@ -517,7 +522,8 @@ class _StreamScreenState extends ConsumerState<StreamScreen> {
             '${DateFormat('EEE d MMM').format(params.date)} '
             '(${formatStreamDate(params.date)})',
         levelLabel: _levelLabel(l, level),
-        slippedCount: 0,
+        slippedCount: slippedCount,
+        slippedSemanticLabel: l.streamSlippedCount(slippedCount),
         onOpenCommand: _onBreadcrumbTap,
         menuLabel: l.streamLauncherMenu,
         onOpenMenu: _openLauncher,

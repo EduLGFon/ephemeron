@@ -32,6 +32,7 @@ import 'package:ephemeron/features/stream/presentation/levels/year_view.dart';
 import 'package:ephemeron/features/stream/presentation/stream_day_body.dart';
 import 'package:ephemeron/features/stream/presentation/stream_header.dart';
 import 'package:ephemeron/features/stream/presentation/chrome/breadcrumb.dart';
+import 'package:ephemeron/features/stream/presentation/chrome/breadcrumb_slipped_badge.dart';
 import 'package:ephemeron/features/stream/presentation/chrome/scrubber.dart';
 import 'package:ephemeron/features/stream/presentation/now_pill.dart';
 import 'package:ephemeron/features/stream/presentation/peek/peek_data.dart';
@@ -288,6 +289,7 @@ Widget _app({
 
 List<Override> _overrides({
   List<TrayItem> tray = const <TrayItem>[],
+  List<SlippedItem> slipped = const <SlippedItem>[],
   _FakeCaptureActions? actions,
   _FakeCacheGateway? cache,
   bool schoolCompleted = true,
@@ -308,7 +310,7 @@ List<Override> _overrides({
     actions ?? _FakeCaptureActions(),
   ),
   streamSlippedItemsProvider.overrideWith(
-    (ref) => Stream<List<SlippedItem>>.value(const <SlippedItem>[]),
+    (ref) => Stream<List<SlippedItem>>.value(slipped),
   ),
   streamSchoolCompletedProvider.overrideWith(
     school ?? () => _FixedSchoolNotifier(schoolCompleted),
@@ -544,6 +546,45 @@ void main() {
 
     final rect = tester.getRect(find.byType(Scrubber));
     expect(360.0 - rect.right, greaterThanOrEqualTo(24.0));
+  });
+
+  testWidgets('header slipped badge follows the slipped stream', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final slipped = <SlippedItem>[
+      SlippedItem(
+        id: 's1',
+        title: 'Late one',
+        daysOverdue: 2,
+        listColorArgb: 0xFF336699,
+      ),
+      SlippedItem(
+        id: 's2',
+        title: 'Late two',
+        daysOverdue: 3,
+        listColorArgb: 0xFF336699,
+      ),
+    ];
+    await tester.pumpWidget(
+      _app(
+        overrides: _overrides(slipped: slipped),
+        date: DateTime(2026, 11, 17),
+        now: DateTime(2026, 11, 17, 10),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final header = tester.widget<StreamHeader>(find.byType(StreamHeader));
+    expect(header.slippedCount, 2);
+    expect(find.byType(BreadcrumbSlippedBadge), findsOneWidget);
+    expect(find.text('2'), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('week zoom renders WeekView and the Week breadcrumb', (
