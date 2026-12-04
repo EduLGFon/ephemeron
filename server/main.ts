@@ -23,12 +23,21 @@ console.log(`storage backend: ${config.databaseUrl ? "postgres" : "memory"}`);
 
 // rate limiter
 const buckets = new Map<string, { count: number; reset: number }>();
+export function sweepRateLimitBuckets(now = Math.floor(Date.now() / 1000)) {
+  for (const [key, b] of buckets) {
+    if (b.reset < now) buckets.delete(key);
+  }
+}
+export function rateLimitBucketCount() {
+  return buckets.size;
+}
 function rateLimit(
   key: string,
   limit: number,
   windowSec: number,
 ): { ok: boolean; retryAfter: number } {
   const now = Math.floor(Date.now() / 1000);
+  sweepRateLimitBuckets(now);
   let b = buckets.get(key);
   if (!b || b.reset < now) {
     b = { count: 0, reset: now + windowSec };
@@ -377,7 +386,11 @@ app.post("/sync/push", async (c: any) => {
 app.get("/sync/pull", async (c: any) => {
   const u = await requireUser(c);
   if (u instanceof Response) return u;
-  const since = Number(c.req.query("since") ?? "0");
+  const sinceRaw = c.req.query("since") ?? "0";
+  const since = Number(sinceRaw);
+  if (!Number.isFinite(since)) {
+    return c.json({ error: "bad_since" }, 400);
+  }
   const habits = await storage.habitsSince(u.userId, since);
   const logs = await storage.habitLogsSince(u.userId, since);
   const focus = await storage.focusSince(u.userId, since);
