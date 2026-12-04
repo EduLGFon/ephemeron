@@ -32,14 +32,29 @@ class _EventRepositoryBase {
   final AppDatabase _db;
   final OccurrenceRepository _occ;
 
-  Future<void> _enqueue(String entityId, String op, {String? payload}) =>
-      enqueueOutbox(
-        _db,
-        entity: 'event',
-        entityId: entityId,
-        op: op,
-        payload: payload,
-      );
+  Future<void> _enqueue(String entityId, String op, {String? payload}) async {
+    // Every local write that enters the outbox carries the owning calendar's
+    // Microsoft account, so the Microsoft push can claim only its own rows.
+    await _stampMicrosoftAccount(entityId);
+    await enqueueOutbox(
+      _db,
+      entity: 'event',
+      entityId: entityId,
+      op: op,
+      payload: payload,
+    );
+  }
+
+  Future<void> _stampMicrosoftAccount(String eventId) async {
+    final event = await (dbSelect()..where((e) => e.id.equals(eventId)))
+        .getSingleOrNull();
+    if (event == null) return;
+    final account = (await _calendar(event.calendarId))?.microsoftAccount;
+    if (account == null || account.isEmpty) return;
+    await (_db.update(_db.events)..where((e) => e.id.equals(eventId))).write(
+      EventsCompanion(microsoftAccount: Value(account)),
+    );
+  }
 
   Future<void> _enqueueRemoteDelete({
     required String eventId,
@@ -58,10 +73,6 @@ class _EventRepositoryBase {
         'eventRemoteId': eventRemoteId,
       }),
     );
-  }
-
-  Future<String?> _accountOfCalendar(String calendarId) async {
-    return (await _calendar(calendarId))?.googleAccount;
   }
 
   Future<Calendar?> _calendar(String calendarId) {
