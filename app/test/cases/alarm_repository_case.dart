@@ -313,6 +313,18 @@ void main() {
             body: const Value('Focus complete'),
           ),
         );
+    final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await db
+        .into(db.focusSessions)
+        .insert(
+          FocusSessionsCompanion.insert(
+            id: 'focus1',
+            startUtc: nowMs,
+            targetEndUtc: Value(fireAt),
+            createdAt: nowMs,
+            updatedAt: nowMs,
+          ),
+        );
 
     await AlarmRepository(db).rebuildWindow(dueTomorrowEnabled: false);
 
@@ -328,6 +340,75 @@ void main() {
       ),
       isEmpty,
     );
+  });
+
+  test('focus alarms without a live matching session are cancelled', () async {
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return null;
+        });
+    final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final fireAt = nowMs + 3600000;
+
+    Future<void> seedAlarm(String id, int code) async {
+      await db
+          .into(db.alarmsIndex)
+          .insert(
+            AlarmsIndexCompanion.insert(
+              id: id,
+              sourceType: 'focus',
+              sourceId: id,
+              fireAtUtc: fireAt,
+              requestCode: Value(code),
+              state: const Value('scheduled'),
+              kind: const Value('alarm'),
+              preset: const Value('notification'),
+            ),
+          );
+    }
+
+    Future<void> seedSession(
+      String id, {
+      required int target,
+      int? endUtc,
+    }) async {
+      await db
+          .into(db.focusSessions)
+          .insert(
+            FocusSessionsCompanion.insert(
+              id: id,
+              startUtc: nowMs,
+              targetEndUtc: Value(target),
+              endUtc: Value(endUtc),
+              createdAt: nowMs,
+              updatedAt: nowMs,
+            ),
+          );
+    }
+
+    await seedAlarm('focus-live', 5001);
+    await seedAlarm('focus-deleted', 5002);
+    await seedAlarm('focus-ended', 5003);
+    await seedAlarm('focus-mismatch', 5004);
+    await seedSession('focus-live', target: fireAt);
+    await seedSession('focus-ended', target: fireAt, endUtc: nowMs);
+    await seedSession('focus-mismatch', target: fireAt + 60000);
+
+    await AlarmRepository(db).rebuildWindow(dueTomorrowEnabled: false);
+
+    final rows = await (db.select(
+      db.alarmsIndex,
+    )..where((a) => a.sourceType.equals('focus'))).get();
+    expect(rows.map((r) => r.id), ['focus-live']);
+    expect(rows.single.requestCode, 5001);
+    final cancelled = calls
+        .where((c) => c.method == 'cancel')
+        .map((c) => (c.arguments as Map)['requestCode'])
+        .toSet();
+    expect(cancelled, containsAll([5002, 5003, 5004]));
+    expect(cancelled, isNot(contains(5001)));
   });
 
   test('cancelForHabitDay removes a snoozed habit row', () async {

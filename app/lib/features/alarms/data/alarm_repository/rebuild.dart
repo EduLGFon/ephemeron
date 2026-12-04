@@ -27,6 +27,15 @@ mixin _AlarmRebuildOps
       ...await _habitCandidates(now),
     ];
     final existing = await _db.select(_db.alarmsIndex).get();
+    // Focus sessions register their end alarm directly, so there is no
+    // occurrence candidate to recreate the mirror. Only a live session may
+    // keep its row and OS registration; a deleted session (crash window) must
+    // not leave a ghost alarm behind.
+    final activeFocusKeys = {
+      for (final s in await _db.select(_db.focusSessions).get())
+        if (s.endUtc == null && s.targetEndUtc != null)
+          '${s.id}:${s.targetEndUtc}',
+    };
     // Keep the active ring plus fired/snoozed rows alive while they may still
     // ring or wait to fire, and keep recently missed rows so hibernated
     // alarms remain visible in the Missed alarms list. Reconciliation above
@@ -43,9 +52,8 @@ mixin _AlarmRebuildOps
         return code == activeCode || r.fireAtUtc >= now - _missedRetentionMs;
       }
       if (r.sourceType == 'focus' && r.state == 'scheduled') {
-        // Focus sessions schedule their end alarm directly and have no
-        // occurrence candidate; keep the live mirror and its OS registration.
-        return r.fireAtUtc >= now;
+        return r.fireAtUtc >= now &&
+            activeFocusKeys.contains('${r.sourceId}:${r.fireAtUtc}');
       }
       return r.state == 'snoozed' && r.fireAtUtc >= now - _missedRetentionMs;
     }).toList();
