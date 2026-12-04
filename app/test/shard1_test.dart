@@ -217,6 +217,7 @@ const _allCases = <String>{
   'stream_habit_gutter_case.dart',
   'stream_habit_layer_case.dart',
   'stream_habit_streak_case.dart',
+  'stream_hints_case.dart',
   'stream_interactions_case.dart',
   'stream_interchange_case.dart',
   'stream_launcher_case.dart',

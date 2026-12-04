@@ -156,6 +156,34 @@
   "streamSchoolPinchBody": "Aproxime ou afaste dois dedos na linha do tempo para ajustar o zoom.",
   "streamSchoolPinchHint": "Use dois dedos",
   "streamSchoolDone": "Concluir",
+  "streamHintTray": "Arraste uma tarefa da bandeja para o dia para agendá-la.",
+  "@streamHintTray": {
+    "description": "First-use hint for tray drag-to-schedule in the Stream"
+  },
+  "streamHintPeek": "Toque em qualquer bloco para ver e editar os detalhes.",
+  "@streamHintPeek": {
+    "description": "First-use hint for the Stream peek editor"
+  },
+  "streamHintSlipped": "Tarefas atrasadas aguardam triagem abaixo de Agora.",
+  "@streamHintSlipped": {
+    "description": "First-use hint for slipped-task triage in the Stream"
+  },
+  "streamHintFocus": "Inicie uma sessão de foco no controle Foco.",
+  "@streamHintFocus": {
+    "description": "First-use hint for the Stream focus control"
+  },
+  "streamHintHabit": "Toque em um ponto da calha para alternar o hábito de hoje.",
+  "@streamHintHabit": {
+    "description": "First-use hint for the Stream habit gutter"
+  },
+  "streamHintCountdown": "Marcos contam o tempo para o que vem a seguir.",
+  "@streamHintCountdown": {
+    "description": "First-use hint for Stream countdown landmarks"
+  },
+  "streamHintGotIt": "Entendi",
+  "@streamHintGotIt": {
+    "description": "Dismiss action on Stream first-use hint banners"
+  },
   "streamSlippedTitle": "Tarefas atrasadas",
   "streamSlippedEmpty": "Nada está atrasado.",
   "streamSlippedLoading": "Carregando tarefas atrasadas",

@@ -21,6 +21,7 @@ import 'cases/stream_gesture_school_case.dart' as stream_gesture_school;
 import 'cases/stream_habit_gutter_case.dart' as stream_habit_gutter;
 import 'cases/stream_habit_layer_case.dart' as stream_habit_layer;
 import 'cases/stream_habit_streak_case.dart' as stream_habit_streak;
+import 'cases/stream_hints_case.dart' as stream_hints;
 import 'cases/stream_interactions_case.dart' as stream_interactions;
 import 'cases/stream_interchange_case.dart' as stream_interchange;
 import 'cases/stream_launcher_case.dart' as stream_launcher;
@@ -196,6 +197,7 @@ const _allCases = <String>{
   'stream_habit_gutter_case.dart',
   'stream_habit_layer_case.dart',
   'stream_habit_streak_case.dart',
+  'stream_hints_case.dart',
   'stream_interactions_case.dart',
   'stream_interchange_case.dart',
   'stream_launcher_case.dart',
@@ -323,6 +325,7 @@ void main() {
   group('stream_habit_gutter', stream_habit_gutter.main);
   group('stream_habit_layer', stream_habit_layer.main);
   group('stream_habit_streak', stream_habit_streak.main);
+  group('stream_hints', stream_hints.main);
   group('stream_interactions', stream_interactions.main);
   group('stream_interchange', stream_interchange.main);
   group('stream_launcher', stream_launcher.main);
