@@ -4,6 +4,7 @@
 // (startUtc/endUtc). StreamDayMark.startMs/endMs are epoch milliseconds in
 // LOCAL time. All-day rows use their dayKey (a local date string) rather
 // than startUtc.toLocal(), because the row is stored at UTC midnight.
+import '../../../core/design/calendar_palette.dart';
 import 'stream_day_mark.dart';
 
 class OccurrenceRow {
@@ -128,41 +129,5 @@ StreamDayMark _mapTimedRow(OccurrenceRow row) {
   );
 }
 
-const Map<String, int> _paletteArgb = <String, int>{
-  '1': 0xFF7986CB,
-  '2': 0xFF33B679,
-  '3': 0xFF8E24AA,
-  '4': 0xFFE67C73,
-  '5': 0xFFF6BF26,
-  '6': 0xFF3F51B5,
-  '7': 0xFF039BE5,
-  '8': 0xFF0B8043,
-  '9': 0xFFD50000,
-  '10': 0xFF303F9F,
-  '11': 0xFF616161,
-};
-
-int _colorArgb(String? colorId) {
-  if (colorId == null || colorId.isEmpty) return 0xFF1976D2;
-  final palette = _paletteArgb[colorId];
-  if (palette != null) return palette;
-  var hex = colorId.trim();
-  if (hex.startsWith('#')) hex = hex.substring(1);
-  if (hex.length == 6 || hex.length == 8) {
-    var ok = true;
-    for (var i = 0; i < hex.length; i++) {
-      final c = hex.codeUnitAt(i);
-      final isHex =
-          (c >= 48 && c <= 57) || (c >= 65 && c <= 70) || (c >= 97 && c <= 102);
-      if (!isHex) {
-        ok = false;
-        break;
-      }
-    }
-    if (ok) {
-      final v = int.parse(hex, radix: 16);
-      return hex.length == 6 ? (0xFF000000 | v) : v;
-    }
-  }
-  return 0xFF1976D2;
-}
+int _colorArgb(String? colorId) =>
+    googleCalendarColorArgb(colorId) ?? 0xFF1976D2;
