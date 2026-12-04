@@ -13,6 +13,9 @@ import 'package:ephemeron/features/calendar/application/calendar_state.dart';
 import 'package:ephemeron/features/calendar/presentation/agenda_view.dart';
 import 'package:ephemeron/features/calendar/presentation/calendar_screen.dart';
 import 'package:ephemeron/features/calendar/presentation/month_view.dart';
+import 'package:ephemeron/features/calendar/presentation/timeline/timeline_chrome.dart';
+import 'package:ephemeron/features/calendar/presentation/timeline/timeline_controller.dart';
+import 'package:ephemeron/features/calendar/presentation/timeline/timeline_utils.dart';
 import 'package:ephemeron/features/calendar/presentation/timeline/timeline_view.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -297,6 +300,80 @@ void main() {
     expect(tester.takeException(), isNull);
 
     await _tearDown(tester, db);
+  });
+
+  test('midnight hour label starts inside its gutter', () {
+    expect(timelineHourLabelTop(0, timelineBaseHourHeight), 0);
+    expect(
+      timelineHourLabelTop(1, timelineBaseHourHeight),
+      timelineBaseHourHeight - 7,
+    );
+    expect(
+      timelineHourLabelTop(23, timelineBaseHourHeight),
+      23 * timelineBaseHourHeight - 7,
+    );
+  });
+
+  testWidgets('midnight label does not overlap the all-day strip at 320dp', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final occurrence = OccurrenceCacheData(
+      id: 'all-day-occurrence',
+      eventId: 'all-day-event',
+      title: 'Holiday',
+      colorId: '1',
+      startUtc: DateTime.utc(2026, 11, 4).millisecondsSinceEpoch,
+      endUtc: DateTime.utc(2026, 11, 5).millisecondsSinceEpoch - 1,
+      dayKey: '2026-11-04',
+      sourceType: 'event',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          theme: ThemeData(splashFactory: NoSplash.splashFactory),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(2)),
+            child: child ?? const SizedBox.shrink(),
+          ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: <Widget>[
+                  TimelineAllDayStrip(
+                    occs: <OccurrenceCacheData>[occurrence],
+                    anchor: _anchor,
+                    dayCount: 1,
+                    gutterWidth: timelineGutterWidth,
+                    onTap: (_) {},
+                  ),
+                  TimelineHourGutter(
+                    hourHeight: timelineBaseHourHeight,
+                    width: timelineGutterWidth,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final midnight = tester.getRect(find.text('00:00'));
+    final gutter = tester.getRect(find.byType(TimelineHourGutter));
+    final allDay = tester.getRect(find.text('All-day'));
+    final strip = tester.getRect(find.byType(TimelineAllDayStrip));
+
+    expect(midnight.top, greaterThanOrEqualTo(gutter.top));
+    expect(allDay.bottom, lessThanOrEqualTo(strip.bottom));
+    expect(midnight.top, greaterThanOrEqualTo(allDay.bottom));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('dirty occurrences rebuild through a fresh coordinator', (

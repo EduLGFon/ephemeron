@@ -9,6 +9,62 @@ const double _kPillWideSelectorWidth = 96;
 /// Fullscreen quick-create selector column width.
 const double _kFullscreenSelectorWidth = 88;
 
+/// Labels configured on a selector's wheels. Only used for width measurement;
+/// the wheel widgets stay the source of truth for what is displayed.
+Iterable<String> _visibleWheelLabels(Widget wheel) sync* {
+  if (wheel is WheelPicker) {
+    for (final item in wheel.items) {
+      if (item.showLabel) yield item.label;
+    }
+    return;
+  }
+  if (wheel is _MultiSelectWheel) {
+    for (final item in wheel.items) {
+      yield item.label;
+    }
+    return;
+  }
+  if (wheel is KeyedSubtree) {
+    yield* _visibleWheelLabels(wheel.child);
+    return;
+  }
+  if (wheel is Row) {
+    for (final child in wheel.children) {
+      yield* _visibleWheelLabels(child);
+    }
+  }
+}
+
+/// Minimum column width for one selector, measured at the current text scale.
+/// A long option such as Unclassified must fit whole; fixed pill widths alone
+/// would ellipsize it at 320dp with large text.
+double _selectorMinWidth(BuildContext context, _PillSelector selector) {
+  final theme = Theme.of(context);
+  // Wheels cap their text scale with their row extent; measure at the same
+  // capped scale so long labels fit instead of being ellipsized.
+  final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4);
+  final scaler = TextScaler.linear(scale);
+  final direction = Directionality.maybeOf(context) ?? TextDirection.ltr;
+  var widest = 0.0;
+  void measure(String label, TextStyle? style) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    widest = math.max(widest, painter.width);
+  }
+
+  measure(selector.label, theme.textTheme.labelSmall);
+  for (final label in _visibleWheelLabels(selector.wheel)) {
+    measure(label, theme.textTheme.bodyMedium);
+  }
+  // The centred wheel row is scaled up by kWheelPickerCenterScale and sits
+  // inside the pill's horizontal padding; reserve both so nothing is clipped.
+  return widest * kWheelPickerCenterScale + DsSpace.x8 * 2 + 8;
+}
+
 class _PillSelector {
   const _PillSelector({
     required this.label,
@@ -34,6 +90,9 @@ extension _QuickCreatePillSelectors on _QuickCreatePillState {
   Widget _buildSelectors(BuildContext context, ColorScheme scheme) {
     final selectors = _buildSelectorList(context);
     if (selectors.isEmpty) return const SizedBox.shrink();
+    final minWidths = <double>[
+      for (final selector in selectors) _selectorMinWidth(context, selector),
+    ];
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = DsSpace.x8;
@@ -49,19 +108,26 @@ extension _QuickCreatePillSelectors on _QuickCreatePillState {
         if (_fullscreen) {
           // Maximized: fill the width with as many equal columns as fit and
           // let Wrap decide the rows, so every option is on screen instead of
-          // hidden at the end of a horizontal strip.
+          // hidden at the end of a horizontal strip. Columns never get narrower
+          // than their longest visible label (for example Unclassified).
           final availableWidth = math.max(
             0.0,
             constraints.maxWidth - DsSpace.x16,
           );
-          final perRow = math.max(
+          final widest = minWidths.isEmpty ? 0.0 : minWidths.reduce(math.max);
+          var perRow = math.max(
             1,
             math.min(
               6,
-              (availableWidth / (_kFullscreenSelectorWidth * textScale))
+              (availableWidth /
+                      math.max(widest, _kFullscreenSelectorWidth * textScale))
                   .floor(),
             ),
           );
+          while (perRow > 1 &&
+              (availableWidth - gap * (perRow - 1)) / perRow < widest) {
+            perRow--;
+          }
           final width = (availableWidth - gap * (perRow - 1)) / perRow;
           return Padding(
             padding: padding,
@@ -79,6 +145,12 @@ extension _QuickCreatePillSelectors on _QuickCreatePillState {
             ),
           );
         }
+        final maxColumnWidth = math.max(
+          1.0,
+          constraints.maxWidth.isFinite
+              ? constraints.maxWidth - DsSpace.x16
+              : constraints.maxWidth,
+        );
         return Padding(
           padding: padding,
           child: SingleChildScrollView(
@@ -89,11 +161,16 @@ extension _QuickCreatePillSelectors on _QuickCreatePillState {
                 for (var i = 0; i < selectors.length; i++) ...<Widget>[
                   if (i > 0) const SizedBox(width: gap),
                   SizedBox(
-                    width:
+                    width: math.min(
+                      math.max(
                         (selectors[i].wide
-                            ? _kPillWideSelectorWidth
-                            : _kPillSelectorWidth) *
-                        textScale,
+                                ? _kPillWideSelectorWidth
+                                : _kPillSelectorWidth) *
+                            textScale,
+                        minWidths[i],
+                      ),
+                      maxColumnWidth,
+                    ),
                     child: _selectorColumn(selectors[i], scheme),
                   ),
                 ],
@@ -126,7 +203,16 @@ extension _QuickCreatePillSelectors on _QuickCreatePillState {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: DsSpace.x8),
               color: scheme.surfaceContainerLow,
-              child: selector.wheel,
+              // Compact wheels cap their text scale with their row extent so
+              // long labels stay whole inside a narrow pill.
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(
+                    MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4),
+                  ),
+                ),
+                child: selector.wheel,
+              ),
             ),
           ),
         ),
