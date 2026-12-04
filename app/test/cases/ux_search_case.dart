@@ -155,6 +155,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    addTearDown(() => disposeWidgetTree(tester));
 
     await tester.pumpWidget(_app(container));
     await settle(tester);
@@ -176,6 +177,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    addTearDown(() => disposeWidgetTree(tester));
 
     await tester.pumpWidget(_app(container));
     await settle(tester);
@@ -210,6 +212,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    addTearDown(() => disposeWidgetTree(tester));
 
     await tester.pumpWidget(_app(container));
     await settle(tester);
@@ -245,6 +248,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    addTearDown(() => disposeWidgetTree(tester));
 
     await tester.pumpWidget(_app(container));
     await settle(tester);
@@ -283,6 +287,7 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+      addTearDown(() => disposeWidgetTree(tester));
 
       await tester.pumpWidget(_app(container));
       await settle(tester);
@@ -327,6 +332,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    addTearDown(() => disposeWidgetTree(tester));
 
     await tester.pumpWidget(_app(container));
     await settle(tester);
@@ -369,6 +375,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    addTearDown(() => disposeWidgetTree(tester));
 
     await tester.pumpWidget(
       UncontrolledProviderScope(

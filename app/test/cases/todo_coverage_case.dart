@@ -232,22 +232,22 @@ void main() {
           child: const MaterialApp(home: TaskListsScreen()),
         ),
       );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+      await settle(tester);
+
+      final target = find.text('Alpha list');
+      expect(target, findsOneWidget);
+      await tester.ensureVisible(target);
+      await settle(tester);
+
+      final gesture = await tester.startGesture(tester.getCenter(target));
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
 
-      final gesture = await tester.startGesture(
-        tester.getCenter(find.text('Alpha list')),
-      );
-      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 300));
-      await gesture.moveBy(const Offset(0, 40));
-      await tester.pump(const Duration(milliseconds: 50));
-      await gesture.moveBy(const Offset(0, 40));
-      await tester.pump(const Duration(milliseconds: 50));
-      await gesture.moveBy(const Offset(0, 40));
-      await tester.pump(const Duration(milliseconds: 50));
-      await gesture.up();
+      await gesture.moveBy(const Offset(0, 60));
       await tester.pump(const Duration(milliseconds: 300));
+      await gesture.moveBy(const Offset(0, 60));
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.up();
       await settle(tester);
 
       final orders = {

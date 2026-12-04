@@ -90,6 +90,7 @@ void main() {
 
   testWidgets('search hint cross-fades to results and settles', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    addTearDown(() => disposeWidgetTree(tester));
     await _seed(db);
     await tester.pumpWidget(
       ProviderScope(
@@ -115,10 +116,6 @@ void main() {
     expect(find.text('Shopping'), findsOneWidget);
     expect(tester.binding.hasScheduledFrame, isFalse);
     expect(tester.takeException(), isNull);
-
-    await tester.pumpWidget(Container());
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 1));
   });
 
   test('empty queries and wildcards are safe', () async {

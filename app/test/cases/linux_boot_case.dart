@@ -19,6 +19,16 @@ void main() {
 
   tearDown(() {
     if (root.existsSync()) root.deleteSync(recursive: true);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/battery'),
+          null,
+        );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('ephemeron/system'),
+          null,
+        );
   });
 
   test('uses documents directory when available', () async {
