@@ -171,6 +171,25 @@ void main() {
       await api.requestJson('GET', 'https://graph.microsoft.com/v1.0/me');
       expect(seen!.host, 'graph.microsoft.com');
     });
+
+    test('http absolute URL is rejected without a request', () async {
+      var called = false;
+      final client = MockClient((req) async {
+        called = true;
+        return http.Response('{}', 200);
+      });
+      final api = HttpMicrosoftGraphClient(
+        accessToken: () async => 'tok',
+        httpClient: client,
+      );
+      expect(
+        () => api.requestJson('GET', 'http://example.com/v1.0/me'),
+        throwsA(
+          isA<MicrosoftGraphException>().having((e) => e.status, 'status', 0),
+        ),
+      );
+      expect(called, isFalse);
+    });
   });
 
   group('MicrosoftGraphClient.requestText', () {

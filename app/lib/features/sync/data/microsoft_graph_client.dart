@@ -274,8 +274,12 @@ class HttpMicrosoftGraphClient
   }
 
   Uri _uriFor(String path) {
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-      return Uri.parse(path);
+    if (path.contains('://')) {
+      final uri = Uri.tryParse(path);
+      if (uri == null || uri.scheme.toLowerCase() != 'https') {
+        throw MicrosoftGraphException(0, 'insecure or unsupported url');
+      }
+      return uri;
     }
     final p = path.startsWith('/') ? path : '/$path';
     return Uri.parse('${AppConfig.microsoftGraphBase}$p');
