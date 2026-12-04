@@ -124,7 +124,8 @@ Consequences: some remote deletions require manual cleanup; shared-primary calen
 Date: 2026-12-04
 Decision: Drift schema v17 adds nullable `phase` and `body` to `alarms_index`. Focus start writes a scheduled focus row per session; stop/cancel marks that row cancelled; rebuild preserves future scheduled focus rows. Legacy rows keep NULL phase/body.
 Reason: make focus alarms survive rebuilds and give the alarm index enough data for future focus notification actions without breaking existing rows.
-Consequences: focus rows are part of alarm rebuild state; foreground notification next-phase action still needs follow-up work beyond stored metadata.
+Consequences: focus rows are part of alarm rebuild state.
+Superseded: D52.
 
 ## D48 - Stream surface completion and shared calendar palette
 Date: 2026-12-04
@@ -149,3 +150,9 @@ Date: 2026-12-04
 Decision: the main Settings page keeps its existing advanced-subpage grouping; no further length reduction is planned for this release.
 Reason: advanced controls already live in subpages, so the main page is within the intended length; a no-op audit found no missing grouping.
 Consequences: revisit only if new top-level sections are added.
+
+## D52 - Focus next-phase action end to end
+Date: 2026-12-04
+Decision: the focus alarm notification action starts the next focus/break phase, including cold start. Native AlarmPlugin posts Start break/Start focus, MainActivity forwards focusNext, AppShell sets pendingFocusNext, and FocusScreen consumes the initial value with a manual listener that fires immediately. D47's follow-up note is superseded.
+Reason: the native action already existed; the missing piece was Dart consuming the pending value when the screen mounted after it was set.
+Consequences: no focus notification action follow-up remains; cold-start and finished-session widget tests cover the path.

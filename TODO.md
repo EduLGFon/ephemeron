@@ -36,7 +36,6 @@
 - [ ] Microsoft shared-primary calendars not enumerable without owner address (provider API limitation; manual import exists).
 - [ ] Progressive hints (Stream): not implemented; needs product/UX spec for trigger, copy, dismissal, per-surface rules.
 - [ ] Stream Phase 0 perf gate (frame build/raster, cold start, memory, 2000-mark scroll): requires Android device/emulator; unmeasured.
-- [ ] Focus alarm notification: use stored phase/body for a next-phase action (start break/focus); needs notification-action UX and Android action wiring (metadata is stored since v17).
 - [ ] Manual web backup smoke: needs a browser (export download and restore import).
 
 ### Accepted limits / upstream notes (open)

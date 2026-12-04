@@ -31,9 +31,35 @@ class _StartViewState extends ConsumerState<_StartView> {
   // Static "now" for the setup preview clock: startUtc==now keeps elapsed at
   // zero so the face shows the full selected duration without ticking.
   final ValueNotifier<int> _previewNow = ValueNotifier<int>(0);
+  ProviderSubscription<String?>? _pendingNextSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // fireImmediately covers the notification/home-widget cold start: the
+    // provider is set before this screen mounts, so a plain listener would
+    // miss the first value.
+    _pendingNextSub = ref.listenManual<String?>(pendingFocusNextProvider, (
+      prev,
+      next,
+    ) {
+      if (next == null || _handlingPendingNext || !mounted) return;
+      _handlingPendingNext = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        ref.read(pendingFocusNextProvider.notifier).set(null);
+        setState(() {
+          _mode = next == 'break' ? _FocusMode.breakTime : _FocusMode.focus;
+        });
+        await _start(context, ref);
+        _handlingPendingNext = false;
+      });
+    }, fireImmediately: true);
+  }
 
   @override
   void dispose() {
+    _pendingNextSub?.close();
     _previewNow.dispose();
     super.dispose();
   }
@@ -130,19 +156,6 @@ class _StartViewState extends ConsumerState<_StartView> {
   @override
   Widget build(BuildContext context) {
     final strings = FocusStrings.of(context);
-    ref.listen<String?>(pendingFocusNextProvider, (prev, next) {
-      if (next == null || _handlingPendingNext || !mounted) return;
-      _handlingPendingNext = true;
-      ref.read(pendingFocusNextProvider.notifier).set(null);
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted) return;
-        setState(() {
-          _mode = next == 'break' ? _FocusMode.breakTime : _FocusMode.focus;
-        });
-        await _start(context, ref);
-        _handlingPendingNext = false;
-      });
-    });
     final tasksAsync = ref.watch(linkableTasksProvider);
     final habitsAsync = ref.watch(linkableHabitsProvider);
     final paused = widget.paused;

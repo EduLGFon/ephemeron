@@ -54,8 +54,8 @@ extension _RunningViewActions on _RunningViewState {
           ))
           .write(const AlarmsIndexCompanion(state: Value('cancelled')));
     } catch (_) {
-      // Best-effort mirror: the native alarm is cancelled below and a stale
-      // row is reconciled by the alarm rebuild on the next open.
+      // Best-effort mirror: the native alarm is already cancelled above and a
+      // stale row is reconciled by the alarm rebuild on the next open.
     }
     await SystemLauncher.stopFocusChronometer();
     try {
@@ -207,8 +207,8 @@ extension _RunningViewActions on _RunningViewState {
           ))
           .write(const AlarmsIndexCompanion(state: Value('cancelled')));
     } catch (_) {
-      // Best-effort mirror: the native alarm is cancelled below and a stale
-      // row is reconciled by the alarm rebuild on the next open.
+      // Best-effort mirror: the native alarm is already cancelled above and a
+      // stale row is reconciled by the alarm rebuild on the next open.
     }
     await SystemLauncher.stopFocusChronometer();
     try {
