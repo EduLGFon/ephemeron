@@ -75,6 +75,7 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    addTearDown(() => disposeWidgetTree(tester));
     await seedTasks(TaskRepository(db));
     await tester.pumpWidget(
       ProviderScope(
@@ -110,10 +111,6 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isFalse);
     expect(tester.binding.transientCallbackCount, 0);
     expect(tester.takeException(), isNull);
-
-    await tester.pumpWidget(Container());
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 1));
   });
 
   group('parser', () {

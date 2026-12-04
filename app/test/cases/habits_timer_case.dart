@@ -28,6 +28,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final prefs = await SharedPreferences.getInstance();
     final store = HabitTimerStore(prefs);
+    addTearDown(() async => store.clear());
     expect(store.active.value, isNull);
     await store.start('h1', '2026-03-08', 12345);
     expect(store.active.value?.habitId, 'h1');
@@ -65,7 +66,15 @@ void main() {
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final store = HabitTimerStore(prefs);
     final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    addTearDown(() async {
+      await store.clear();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
     final repo = HabitRepository(db);
     final id = await repo.createHabit(
       name: 'Read',
@@ -78,9 +87,7 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
-          habitTimerStoreProvider.overrideWithValue(
-            AsyncData(HabitTimerStore(await SharedPreferences.getInstance())),
-          ),
+          habitTimerStoreProvider.overrideWithValue(AsyncData(store)),
         ],
         child: const MaterialApp(home: HabitsScreen()),
       ),
@@ -94,14 +101,19 @@ void main() {
     await tester.pumpAndSettle();
     final today = habitDateKey(DateTime.now());
     expect((await repo.logFor(id, today))?.amount, 2);
-    await db.close();
-    await tester.pumpWidget(Container());
-    await tester.pump();
   });
 
   testWidgets('minute habit timer start stop', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final store = HabitTimerStore(prefs);
     final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    addTearDown(() async {
+      await store.clear();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
     final repo = HabitRepository(db);
     await repo.createHabit(
       name: 'Run',
@@ -113,9 +125,7 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
-          habitTimerStoreProvider.overrideWithValue(
-            AsyncData(HabitTimerStore(await SharedPreferences.getInstance())),
-          ),
+          habitTimerStoreProvider.overrideWithValue(AsyncData(store)),
         ],
         child: const MaterialApp(home: HabitsScreen()),
       ),
@@ -130,23 +140,25 @@ void main() {
     }
     expect(find.byIcon(Icons.stop), findsOneWidget);
     await tester.tap(find.byIcon(Icons.stop).first);
-    final prefs = await SharedPreferences.getInstance();
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
       if (prefs.getString('habit_timer.habitId') == null) break;
     }
     // persisted timer cleared
     expect(prefs.getString('habit_timer.habitId'), isNull);
-    await tester.pumpWidget(Container());
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await db.close();
-    await tester.pump();
   });
 
   testWidgets('second timer start shows message', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final store = HabitTimerStore(prefs);
     final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    addTearDown(() async {
+      await store.clear();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
     final repo = HabitRepository(db);
     await repo.createHabit(
       name: 'Run',
@@ -164,9 +176,7 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
-          habitTimerStoreProvider.overrideWithValue(
-            AsyncData(HabitTimerStore(await SharedPreferences.getInstance())),
-          ),
+          habitTimerStoreProvider.overrideWithValue(AsyncData(store)),
         ],
         child: const MaterialApp(home: HabitsScreen()),
       ),
@@ -186,16 +196,21 @@ void main() {
       find.text('Another habit timer is already running.'),
       findsOneWidget,
     );
-    await db.close();
-    await tester.pumpWidget(Container());
-    await tester.pump();
   });
 
   testWidgets('timer start blocked on non-today day', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final store = HabitTimerStore(prefs);
     final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    addTearDown(() async {
+      await store.clear();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
     final repo = HabitRepository(db);
     await repo.createHabit(
       name: 'Run',
@@ -207,9 +222,7 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
-          habitTimerStoreProvider.overrideWithValue(
-            AsyncData(HabitTimerStore(await SharedPreferences.getInstance())),
-          ),
+          habitTimerStoreProvider.overrideWithValue(AsyncData(store)),
         ],
         child: const MaterialApp(home: HabitsScreen()),
       ),
@@ -229,16 +242,21 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Timer can only start for today.'), findsOneWidget);
-    await db.close();
-    await tester.pumpWidget(Container());
-    await tester.pump();
   });
 
   testWidgets('narrow trailing no overflow with timer', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final store = HabitTimerStore(prefs);
     final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    addTearDown(() async {
+      await store.clear();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
     final repo = HabitRepository(db);
     await repo.createHabit(
       name: 'Run',
@@ -259,9 +277,7 @@ void main() {
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
-          habitTimerStoreProvider.overrideWithValue(
-            AsyncData(HabitTimerStore(await SharedPreferences.getInstance())),
-          ),
+          habitTimerStoreProvider.overrideWithValue(AsyncData(store)),
         ],
         child: const MaterialApp(home: HabitsScreen()),
       ),
@@ -276,10 +292,5 @@ void main() {
     }
     expect(tester.takeException(), isNull);
     expect(find.byIcon(Icons.stop), findsOneWidget);
-    await tester.pumpWidget(Container());
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await db.close();
-    await tester.pump();
   });
 }

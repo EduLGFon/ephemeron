@@ -65,3 +65,10 @@ Future<void> pumpApp(WidgetTester tester, Widget app) async {
   await tester.pumpWidget(app);
   await settle(tester);
 }
+
+/// Disposes the pumped widget tree and drains pending timers/frames.
+Future<void> disposeWidgetTree(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  // Drain any pending timers/animations started by the disposed tree.
+  await tester.pump(const Duration(seconds: 1));
+}

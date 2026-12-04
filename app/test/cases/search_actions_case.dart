@@ -25,6 +25,7 @@ void main() {
     WidgetTester tester,
   ) async {
     _setSize(tester, const Size(1280, 900));
+    addTearDown(() => disposeWidgetTree(tester));
     var calls = 0;
     await tester.pumpWidget(
       ProviderScope(
@@ -55,6 +56,7 @@ void main() {
     WidgetTester tester,
   ) async {
     _setSize(tester, const Size(400, 900));
+    addTearDown(() => disposeWidgetTree(tester));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [appDatabaseProvider.overrideWithValue(db)],
@@ -82,6 +84,7 @@ void main() {
       WidgetTester tester,
     ) async {
       _setSize(tester, Size(width, 900));
+      addTearDown(() => disposeWidgetTree(tester));
       var calls = 0;
       await tester.pumpWidget(
         MaterialApp(
@@ -111,6 +114,7 @@ void main() {
     WidgetTester tester,
   ) async {
     _setSize(tester, const Size(1280, 900));
+    addTearDown(() => disposeWidgetTree(tester));
     await tester.pumpWidget(
       MaterialApp(
         home: AppLayoutScope(
