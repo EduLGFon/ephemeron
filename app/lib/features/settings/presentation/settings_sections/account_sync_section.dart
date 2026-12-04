@@ -77,6 +77,13 @@ List<Widget> _accountSyncSection(
           subtitle: strings.listsSubtitle,
           onTap: () => _push(state.context, const TaskListsScreen()),
         ),
+        _SettingsRow(
+          key: const ValueKey('settings-shared-calendars'),
+          icon: Icons.people_outline,
+          title: strings.sharedCalendarsTitle,
+          subtitle: strings.sharedCalendarsSubtitle,
+          onTap: () => _push(state.context, const SharedCalendarsScreen()),
+        ),
       ],
     ),
   ];
