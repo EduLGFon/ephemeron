@@ -145,6 +145,9 @@ void main() {
           'rl1': [const MsTodoTask(id: 'rt1', title: 'Local task')],
         }
         ..responder = (m, p, b, h) async {
+          if (m == 'POST' && p == '/me/todo/lists') {
+            return {'id': 'rl1', 'eTag': 'letag'};
+          }
           if (m == 'POST' && p == '/me/todo/lists/rl1/tasks') {
             return {'id': 'rt1', 'eTag': 'etag1'};
           }
@@ -477,6 +480,57 @@ void main() {
       )..where((x) => x.id.equals('t1'))).getSingle();
       expect(t.dirty, false);
       expect(t.remoteEtag, 'final');
+    });
+    test('does not push google-backed rows to Graph', () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      await db.into(db.taskLists).insert(
+            TaskListsCompanion.insert(
+              id: 'l1',
+              name: 'Google List',
+              googleAccount: const Value('google@example.com'),
+              createdAt: _now(),
+              updatedAt: _now(),
+            ),
+          );
+      final client = FakeMsGraph()..lists = const [];
+      final repo = TaskRepository(db);
+      await repo.createTask(title: 'Google task', listId: 'l1');
+      final engine = MicrosoftSyncEngine(db, client, 'acct@example.com');
+      await engine.syncNow();
+      expect(
+        client.requests.any((r) => (r['path'] as String).contains('/tasks')),
+        isFalse,
+      );
+      expect(await db.select(db.outbox).get(), isNotEmpty);
+    });
+
+    test('pushes local-only rows to Graph', () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = TaskRepository(db);
+      final listId = await repo.createList('Local List');
+      final client = FakeMsGraph()
+        ..lists = [const MsTodoList(id: 'rl1', displayName: 'Local List')]
+        ..tasksByList = {
+          'rl1': [const MsTodoTask(id: 'rt1', title: 'Local task')],
+        }
+        ..responder = (m, p, b, h) async {
+          if (m == 'POST' && p == '/me/todo/lists') {
+            return {'id': 'rl1', 'eTag': 'letag'};
+          }
+          if (m == 'POST' && p == '/me/todo/lists/rl1/tasks') {
+            return {'id': 'rt1', 'eTag': 'etag1'};
+          }
+          return <String, dynamic>{};
+        };
+      final taskId = await repo.createTask(title: 'Local task', listId: listId);
+      final engine = MicrosoftSyncEngine(db, client, 'acct@example.com');
+      await engine.syncNow();
+      final t = await (db.select(db.tasks)
+            ..where((x) => x.id.equals(taskId)))
+          .getSingle();
+      expect(t.remoteId, 'rt1');
     });
   });
 }

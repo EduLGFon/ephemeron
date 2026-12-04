@@ -411,14 +411,18 @@ class MicrosoftTaskPushEngine {
         db.taskLists,
       )..where((l) => l.id.equals(op.entityId))).getSingleOrNull();
       if (list == null) return true;
-      // Legacy/local rows (null stamp) stay pushable under the active account.
-      return list.microsoftAccount == null || list.microsoftAccount == account;
+      if (list.microsoftAccount == account) return true;
+      // Local-only rows (no source stamp) stay pushable under the active
+      // account. Google-backed rows (googleAccount set, microsoftAccount null)
+      // must never be treated as Microsoft-owned.
+      return list.microsoftAccount == null && list.googleAccount == null;
     }
     final task = await (db.select(
       db.tasks,
     )..where((t) => t.id.equals(op.entityId))).getSingleOrNull();
     if (task == null) return true;
-    return task.microsoftAccount == null || task.microsoftAccount == account;
+    if (task.microsoftAccount == account) return true;
+    return task.microsoftAccount == null && task.googleAccount == null;
   }
 
   static Future<void> _deleteOp(AppDatabase db, OutboxData op) async {
