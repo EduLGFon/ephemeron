@@ -73,6 +73,7 @@ import 'cases/home_widget_case.dart' as home_widget;
 import 'cases/l10n_case.dart' as l10n;
 import 'cases/linux_boot_case.dart' as linux_boot;
 import 'cases/loading_case.dart' as loading;
+import 'cases/log_hygiene_case.dart' as log_hygiene;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -145,9 +146,16 @@ const _allCases = <String>{
   'matrix_layout_case.dart',
   'matrix_planned_case.dart',
   'microsoft_auth_case.dart',
+  'microsoft_events_two_way_case.dart',
   'microsoft_graph_case.dart',
+  'microsoft_onenote_sync_case.dart',
+  'microsoft_recurring_deletion_case.dart',
+  'microsoft_shared_calendar_case.dart',
   'microsoft_sync_engine_case.dart',
+  'microsoft_sync_foundation_case.dart',
+  'microsoft_tasks_two_way_case.dart',
   'migration_replay_v11_v14_case.dart',
+  'migration_replay_v11_v16_case.dart',
   'migration_v4_v5_case.dart',
   'migration_v7_v11_regression_case.dart',
   'month_view_case.dart',
@@ -387,6 +395,7 @@ void main() {
   group('l10n', l10n.main);
   group('linux_boot', linux_boot.main);
   group('loading', loading.main);
+  group('log_hygiene', log_hygiene.main);
 }
 
 Set<String> _caseFilesOnDisk() {

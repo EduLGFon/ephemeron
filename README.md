@@ -1,6 +1,6 @@
 # Ephemeron
 
-Offline-first productivity app: calendar, tasks, habits, countdowns, focus, notes, lists. Flutter. Android first; Linux, Web, Windows, iOS, macOS supported. Google sync and optional email backend sync are optional.
+Offline-first productivity app: calendar, tasks, habits, countdowns, focus, notes, lists. Flutter. Android first; Linux, Web, Windows, iOS, macOS supported. Optional two-way Google and Microsoft Calendar/To Do sync, optional opt-in OneNote notes sync, and optional email backend sync.
 
 ## Setup
 
@@ -22,6 +22,8 @@ the ids to Flutter through `--dart-define-from-file`. Running `flutter run` or
 no id at all). Never add client ids back to `app_config.dart`.
 
 Backend (habits/focus sync) is separate: see `server/README.md` and `docs/DOCKER.md`.
+
+Microsoft sync is optional: Calendar and To Do can sync two-way when a Microsoft account is connected. OneNote notes sync is opt-in, disabled by default, and requires the Microsoft `Notes.ReadWrite` scope.
 
 ## Commands
 

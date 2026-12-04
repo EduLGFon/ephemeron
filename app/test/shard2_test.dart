@@ -7,6 +7,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_countdown_math_case.dart' as stream_countdown_math;
+import 'cases/stream_culler_case.dart' as stream_culler;
+import 'cases/stream_day_cache_case.dart' as stream_day_cache;
 import 'cases/stream_day_canvas_case.dart' as stream_day_canvas;
 import 'cases/stream_day_controller_case.dart' as stream_day_controller;
 import 'cases/stream_day_gestures_case.dart' as stream_day_gestures;
@@ -49,7 +52,6 @@ import 'cases/stream_slipped_data_case.dart' as stream_slipped_data;
 import 'cases/stream_slipped_keyboard_case.dart' as stream_slipped_keyboard;
 import 'cases/stream_slipped_school_case.dart' as stream_slipped_school;
 import 'cases/stream_slipped_sheet_case.dart' as stream_slipped_sheet;
-import 'cases/stream_slipped_trail_case.dart' as stream_slipped_trail;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -122,9 +124,16 @@ const _allCases = <String>{
   'matrix_layout_case.dart',
   'matrix_planned_case.dart',
   'microsoft_auth_case.dart',
+  'microsoft_events_two_way_case.dart',
   'microsoft_graph_case.dart',
+  'microsoft_onenote_sync_case.dart',
+  'microsoft_recurring_deletion_case.dart',
+  'microsoft_shared_calendar_case.dart',
   'microsoft_sync_engine_case.dart',
+  'microsoft_sync_foundation_case.dart',
+  'microsoft_tasks_two_way_case.dart',
   'migration_replay_v11_v14_case.dart',
+  'migration_replay_v11_v16_case.dart',
   'migration_v4_v5_case.dart',
   'migration_v7_v11_regression_case.dart',
   'month_view_case.dart',
@@ -300,6 +309,9 @@ void main() {
     );
   });
 
+  group('stream_countdown_math', stream_countdown_math.main);
+  group('stream_culler', stream_culler.main);
+  group('stream_day_cache', stream_day_cache.main);
   group('stream_day_canvas', stream_day_canvas.main);
   group('stream_day_controller', stream_day_controller.main);
   group('stream_day_gestures', stream_day_gestures.main);
@@ -341,7 +353,6 @@ void main() {
   group('stream_slipped_keyboard', stream_slipped_keyboard.main);
   group('stream_slipped_school', stream_slipped_school.main);
   group('stream_slipped_sheet', stream_slipped_sheet.main);
-  group('stream_slipped_trail', stream_slipped_trail.main);
 }
 
 Set<String> _caseFilesOnDisk() {
