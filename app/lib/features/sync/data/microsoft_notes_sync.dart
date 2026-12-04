@@ -18,6 +18,7 @@ class OneNoteSyncResult {
     required this.pagesPulled,
     required this.pagesPushed,
     required this.authFailure,
+    this.deleteFailures = 0,
   });
 
   final String notebookId;
@@ -25,6 +26,7 @@ class OneNoteSyncResult {
   final int pagesPulled;
   final int pagesPushed;
   final bool authFailure;
+  final int deleteFailures;
 }
 
 /// Engine entry point. Static convenience matches the foundation stub
@@ -332,6 +334,7 @@ class OneNoteSyncEngine {
       }
     }
     final localNotes = await _allNotesForPush();
+    var deleteFailures = 0;
     for (final note in localNotes) {
       if (note.deletedAt != null) {
         if (note.remoteId != null &&
@@ -342,7 +345,9 @@ class OneNoteSyncEngine {
               'DELETE',
               '/me/onenote/pages/${note.remoteId}',
             );
-          } catch (_) {}
+          } catch (_) {
+            deleteFailures++;
+          }
         }
         continue;
       }
@@ -415,6 +420,7 @@ class OneNoteSyncEngine {
       pagesPulled: pagesPulled,
       pagesPushed: pagesPushed,
       authFailure: false,
+      deleteFailures: deleteFailures,
     );
   }
 

@@ -6,6 +6,7 @@ import 'dart:ui' show Locale;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -86,6 +87,14 @@ final onenoteSyncEnabledProvider = FutureProvider<bool>((ref) async {
 bool oneNoteSyncAllowed(SettingsRepository settings, List<String> accounts) =>
     settings.onenoteSyncEnabled && accounts.isNotEmpty;
 
+Locale _appLocale(SettingsRepository settings) {
+  final code = settings.localeCode;
+  if (code == 'system' || code.isEmpty) {
+    return WidgetsBinding.instance.platformDispatcher.locale;
+  }
+  return Locale(code);
+}
+
 final oneNoteSyncStatusProvider = StateProvider<String?>((ref) => null);
 
 class OneNoteSyncController {
@@ -97,6 +106,7 @@ class OneNoteSyncController {
   Timer? _quietTimer;
   bool _syncing = false;
   bool _quiet = false;
+  int scheduleCallCount = 0;
 
   bool get isSyncing => _syncing;
 
@@ -106,6 +116,7 @@ class OneNoteSyncController {
     _timer = Timer(const Duration(seconds: 2), () {
       unawaited(syncNow());
     });
+    scheduleCallCount++;
   }
 
   Future<void> syncNow() async {
@@ -120,26 +131,21 @@ class OneNoteSyncController {
         return;
       }
       final settings = await ref!.read(settingsRepositoryProvider.future);
+      final strings = NotesStrings(_appLocale(settings));
       final msAuth = ref!.read(microsoftAuthProvider);
       await msAuth.restore();
       final accounts = msAuth.accounts;
       if (!oneNoteSyncAllowed(settings, accounts)) {
         if (!settings.onenoteSyncEnabled) {
-          ref!
-              .read(oneNoteSyncStatusProvider.notifier)
-              .state = const NotesStrings(Locale('en'))
-              .oneNoteSyncOff;
+          ref!.read(oneNoteSyncStatusProvider.notifier).state = strings.oneNoteSyncOff;
         } else {
-          ref!
-              .read(oneNoteSyncStatusProvider.notifier)
-              .state = const NotesStrings(Locale('en'))
-              .oneNoteSignInRequired;
+          ref!.read(oneNoteSyncStatusProvider.notifier).state =
+              strings.oneNoteSignInRequired;
         }
         return;
       }
-      ref!.read(oneNoteSyncStatusProvider.notifier).state = const NotesStrings(
-        Locale('en'),
-      ).oneNoteSyncing;
+      ref!.read(oneNoteSyncStatusProvider.notifier).state = strings.oneNoteSyncing;
+      var hadDeleteFailure = false;
       for (final acct in accounts) {
         await msAuth.setActiveAccount(acct);
         final client = HttpMicrosoftGraphClient(
@@ -153,24 +159,27 @@ class OneNoteSyncController {
           enabled: true,
         );
         if (res.authFailure) {
-          ref!
-              .read(oneNoteSyncStatusProvider.notifier)
-              .state = const NotesStrings(Locale('en'))
-              .oneNoteAuthRequired;
+          ref!.read(oneNoteSyncStatusProvider.notifier).state =
+              strings.oneNoteAuthRequired;
           return;
         }
+        if (res.deleteFailures > 0) hadDeleteFailure = true;
       }
-      ref!.read(oneNoteSyncStatusProvider.notifier).state = const NotesStrings(
-        Locale('en'),
-      ).oneNoteSynced;
+      ref!.read(oneNoteSyncStatusProvider.notifier).state = hadDeleteFailure
+          ? strings.oneNoteSyncError
+          : strings.oneNoteSynced;
     } catch (_) {
       if (ref != null) {
         try {
+          final settings = await ref!.read(settingsRepositoryProvider.future);
           ref!
               .read(oneNoteSyncStatusProvider.notifier)
-              .state = const NotesStrings(Locale('en'))
-              .oneNoteSyncError;
-        } catch (_) {}
+              .state = NotesStrings(_appLocale(settings)).oneNoteSyncError;
+        } catch (_) {
+          ref!
+              .read(oneNoteSyncStatusProvider.notifier)
+              .state = const NotesStrings(Locale('en')).oneNoteSyncError;
+        }
       }
     } finally {
       _syncing = false;
@@ -193,13 +202,16 @@ final oneNoteSyncControllerProvider = Provider<OneNoteSyncController>((ref) {
 });
 
 final _notesChangeStreamProvider = StreamProvider<int>((ref) {
+  ref.keepAlive();
   final db = ref.watch(appDatabaseProvider);
-  return db.select(db.notes).watch().map((_) => 1);
+  var seq = 0;
+  return db.select(db.notes).watch().map((_) => ++seq);
 });
 
 /// Debounced auto-sync on first watch and after note writes, gated by the
 /// opt-in setting and a signed-in Microsoft account.
 final oneNoteAutoSyncProvider = Provider<void>((ref) {
+  ref.keepAlive();
   final controller = ref.read(oneNoteSyncControllerProvider);
   controller.schedule();
   ref.listen(_notesChangeStreamProvider, (_, _) => controller.schedule());
@@ -208,7 +220,12 @@ final oneNoteAutoSyncProvider = Provider<void>((ref) {
       .select(db.folders)
       .watch()
       .listen((_) => controller.schedule());
+  final sub2 = db
+      .select(db.notes)
+      .watch()
+      .listen((_) => controller.schedule());
   ref.onDispose(sub.cancel);
+  ref.onDispose(sub2.cancel);
 });
 
 class SelectedFolder extends Notifier<String?> {

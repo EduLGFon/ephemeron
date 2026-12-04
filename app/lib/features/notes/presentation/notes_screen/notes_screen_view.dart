@@ -132,7 +132,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
             onNavigate: (id) => _navigateFolder(id),
           ),
           const SizedBox(height: DsSpace.x8),
-          Text(ref.watch(oneNoteSyncStatusProvider) ?? ''),
+          if ((ref.watch(oneNoteSyncStatusProvider) ?? '').isNotEmpty)
+            Text(ref.watch(oneNoteSyncStatusProvider)!),
           Expanded(
             child: AppAnimatedSwitcher(
               child: foldersAsync.when(
@@ -199,6 +200,9 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
       final next = !repo.onenoteSyncEnabled;
       await repo.setOnenoteSyncEnabled(next);
       ref.invalidate(onenoteSyncEnabledProvider);
+      if (next) {
+        unawaited(ref.read(oneNoteSyncControllerProvider).syncNow());
+      }
       if (mounted) {
         showAppSnackBar(
           context,
