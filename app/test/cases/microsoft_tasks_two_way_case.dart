@@ -476,7 +476,7 @@ void main() {
         db.tasks,
       )..where((x) => x.id.equals('t1'))).getSingle();
       expect(t.dirty, false);
-      expect(t.remoteEtag, 'fresh');
+      expect(t.remoteEtag, 'final');
     });
   });
 }

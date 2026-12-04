@@ -619,13 +619,13 @@ class MicrosoftTaskPushEngine {
       if (e.status != 412) rethrow;
       final fresh = await refetch();
       final freshEtag = _etagOf(fresh);
-      await client.requestJson(
+      final retried = await client.requestJson(
         'PATCH',
         path,
         body: body,
         headers: _matchHeader(freshEtag),
       );
-      return (etag: freshEtag, retried: true);
+      return (etag: _etagOf(retried) ?? freshEtag, retried: true);
     }
   }
 
