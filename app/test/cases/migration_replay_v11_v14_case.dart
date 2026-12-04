@@ -56,7 +56,7 @@ void main() {
 
         final db = AppDatabase.forTesting(NativeDatabase(File(path)));
         try {
-          expect(db.schemaVersion, 15);
+          expect(db.schemaVersion, 16);
           await _verifyV15(db, from);
         } finally {
           await db.close();
