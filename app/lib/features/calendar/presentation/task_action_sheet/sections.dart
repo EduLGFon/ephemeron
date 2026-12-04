@@ -175,12 +175,7 @@ mixin _TaskActionSheetSections
     ];
   }
 
-  Widget _buildSubtasks(
-    BuildContext context,
-    TaskRepository repo, {
-    required bool isMs,
-    required TaskList? list,
-  }) {
+  Widget _buildSubtasks(BuildContext context, TaskRepository repo) {
     return StreamBuilder<List<Task>>(
       stream: repo.watchSubtasks(taskId),
       builder: (context, subSnap) {
@@ -196,11 +191,6 @@ mixin _TaskActionSheetSections
             for (final s in subs)
               Builder(
                 builder: (context) {
-                  final subMs = isMicrosoftTask(
-                    taskMicrosoftAccount: s.microsoftAccount,
-                    listMicrosoftAccount: list?.microsoftAccount,
-                  );
-                  final readOnly = isMs || subMs;
                   return ListTile(
                     leading: IconButton(
                       icon: Icon(
@@ -208,37 +198,33 @@ mixin _TaskActionSheetSections
                             ? Icons.check_circle_rounded
                             : Icons.radio_button_unchecked_rounded,
                       ),
-                      onPressed: readOnly
-                          ? null
-                          : () async {
-                              final completing = s.completedAt == null;
-                              AppFeedback.success();
-                              await (completing
-                                  ? repo.completeTask(s.id)
-                                  : repo.uncompleteTask(s.id));
-                              if (!context.mounted) return;
-                              showUndoSnackBar(
-                                context,
-                                completing
-                                    ? 'Subtask completed'
-                                    : 'Subtask reopened',
-                                onUndo: () {
-                                  if (completing) {
-                                    repo.uncompleteTask(s.id);
-                                  } else {
-                                    repo.completeTask(s.id);
-                                  }
-                                },
-                              );
-                            },
+                      onPressed: () async {
+                        final completing = s.completedAt == null;
+                        AppFeedback.success();
+                        await (completing
+                            ? repo.completeTask(s.id)
+                            : repo.uncompleteTask(s.id));
+                        if (!context.mounted) return;
+                        showUndoSnackBar(
+                          context,
+                          completing
+                              ? 'Subtask completed'
+                              : 'Subtask reopened',
+                          onUndo: () {
+                            if (completing) {
+                              repo.uncompleteTask(s.id);
+                            } else {
+                              repo.completeTask(s.id);
+                            }
+                          },
+                        );
+                      },
                     ),
                     title: Text(s.title),
-                    onTap: readOnly
-                        ? null
-                        : () {
-                            Navigator.of(context).pop();
-                            showTaskEditor(context, task: s);
-                          },
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      showTaskEditor(context, task: s);
+                    },
                   );
                 },
               ),

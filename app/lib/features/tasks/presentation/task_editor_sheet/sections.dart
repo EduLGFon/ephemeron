@@ -10,7 +10,6 @@ mixin _TaskEditorSections on _TaskEditorStateBase {
     required String pickerKey,
   });
   String _fmtDue(DateTime d);
-  bool get _isMicrosoftTask;
   Future<void> _save();
   Widget _plannedIntervalSection(BuildContext context);
   Widget _repeatSection(BuildContext context);
@@ -259,9 +258,7 @@ mixin _TaskEditorSections on _TaskEditorStateBase {
               ),
               if (widget.task != null) _SubtaskSection(task: widget.task!),
               FilledButton(
-                onPressed: (widget.task != null && _isMicrosoftTask)
-                    ? null
-                    : _save,
+                onPressed: _save,
                 child: Text(widget.task == null ? 'Create' : 'Save'),
               ),
             ],

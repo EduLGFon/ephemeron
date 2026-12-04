@@ -18,27 +18,12 @@ class _DropZone extends ConsumerWidget {
       onWillAcceptWithDetails: (details) {
         final task = details.data;
         if (task.priority == priority) return false;
-        final lists = ref.read(taskListsByIdProvider);
-        final list = task.listId == null ? null : lists[task.listId];
-        if (isMicrosoftTask(
-          taskMicrosoftAccount: task.microsoftAccount,
-          listMicrosoftAccount: list?.microsoftAccount,
-        )) {
-          return false;
-        }
+        // Microsoft tasks sync two-way: priority changes push normally.
         return true;
       },
       onAcceptWithDetails: (details) async {
         final task = details.data;
         if (task.priority == priority) return;
-        final lists = ref.read(taskListsByIdProvider);
-        final list = task.listId == null ? null : lists[task.listId];
-        if (isMicrosoftTask(
-          taskMicrosoftAccount: task.microsoftAccount,
-          listMicrosoftAccount: list?.microsoftAccount,
-        )) {
-          return;
-        }
         final now = DateTime.now();
         final dueDate = task.dueDate == null
             ? null

@@ -5,6 +5,20 @@ extension on MicrosoftSyncEngine {
     List<MsTodoList> todoLists,
     int now,
   ) async {
+    // Two-way sync: upload local creates/updates/deletes first so the
+    // merge below sees freshly minted remote ids. Push failures are recorded
+    // on the outbox rows; pull still runs so one bad op never blocks it.
+    final requestClient = _client is MicrosoftGraphRequestClient
+        ? _client as MicrosoftGraphRequestClient
+        : null;
+    if (requestClient != null) {
+      final push = await MicrosoftTaskPushEngine.pushPending(
+        _db,
+        requestClient,
+        account,
+      );
+      if (push.authFailure) _authFailure = true;
+    }
     final listIdByRemote = <String, String>{};
     var listCount = 0;
     for (final l in todoLists) {
@@ -34,7 +48,8 @@ extension on MicrosoftSyncEngine {
             );
         listIdByRemote[remoteId] = id;
         listCount++;
-      } else {
+      } else if (!existing.dirty) {
+        // A dirty list has a queued push: never clobber the pending rename.
         await (_db.update(
           _db.taskLists,
         )..where((t) => t.id.equals(existing.id))).write(
@@ -110,6 +125,7 @@ extension on MicrosoftSyncEngine {
                   listId: Value(localListId),
                   title: Value(t.title),
                   notes: Value(t.body),
+                  priority: Value(_todoPriority(t.importance)),
                   dueDate: Value(dueDate),
                   dueTime: Value(dueTime),
                   completedAt: Value(completedAt),
@@ -121,7 +137,8 @@ extension on MicrosoftSyncEngine {
                 ),
               );
           taskCount++;
-        } else {
+        } else if (!existing.dirty) {
+          // A dirty task has a queued push: pull must not overwrite it.
           await (_db.update(
             _db.tasks,
           )..where((x) => x.id.equals(existing.id))).write(
@@ -238,5 +255,531 @@ extension on MicrosoftSyncEngine {
         ),
       );
     }
+  }
+
+  /// Maps Graph importance to the local priority wheel for fresh rows.
+  /// Updates preserve the local priority (see _syncTasks); only newly
+  /// pulled tasks are mapped.
+  int _todoPriority(String? importance) {
+    switch (importance?.toLowerCase()) {
+      case 'high':
+        return 4;
+      case 'normal':
+        return 2;
+      case 'low':
+        return 1;
+      default:
+        return 0;
+    }
+  }
+}
+
+// Two-way Microsoft To Do push. Uploads locally created, edited,
+// completed and deleted tasks and task lists to Graph for one account.
+//
+// Runs at the start of the To Do pull (see tasks_reconcile.dart) so freshly
+// minted remote ids are visible to the merge that follows. Only outbox rows
+// whose local row is stamped with the active account are pushed; local-only
+// and other-account rows are left for their own loop. Failures are recorded
+// on the outbox row (attempts/nextTryAt/lastError) and pull still runs, so
+// one bad op never blocks a sync. Never logs titles, bodies, ids or tokens:
+// failures record only the status code.
+//
+// Follow-up: Graph recurrence is not pushed; local rrule/repeatMode stay
+// device-local and pull preserves them untouched.
+
+
+
+/// Outcome of one [MicrosoftTaskPushEngine.pushPending] run.
+class MicrosoftTaskPushResult {
+  const MicrosoftTaskPushResult({
+    required this.pushed,
+    required this.authFailure,
+    required this.retriedConflicts,
+  });
+
+  /// Outbox rows resolved (remote write accepted or remote already gone).
+  final int pushed;
+
+  /// True when Graph answered 401/403: the credential needs a reconnect.
+  final bool authFailure;
+
+  /// PATCHes that hit 412, refetched the remote etag and retried once.
+  final int retriedConflicts;
+}
+
+/// Pushes due `task`/`task_list` outbox rows to Microsoft To Do.
+class MicrosoftTaskPushEngine {
+  MicrosoftTaskPushEngine._();
+
+  static int _nowMs() => DateTime.now().toUtc().millisecondsSinceEpoch;
+
+  static int _backoffMs(int attempts) {
+    final base = 5000 * (1 << attempts.clamp(0, 5));
+    return base + (DateTime.now().microsecondsSinceEpoch % 1000);
+  }
+
+  static Map<String, String>? _matchHeader(String? etag) =>
+      (etag == null || etag.isEmpty)
+          ? null
+          : <String, String>{'If-Match': etag};
+
+  static String? _etagOf(Map<String, dynamic> body) {
+    // Graph surfaces etags under different keys depending on endpoint;
+    // requestJson only returns the decoded body, so probe the known ones.
+    for (final key in const <String>['eTag', 'cTag', '@odata.etag']) {
+      final v = body[key];
+      if (v is String && v.isNotEmpty) return v;
+    }
+    return null;
+  }
+
+  /// Reads the same due outbox rows as the Google push (ordered by
+  /// createdAt) but only applies Microsoft-owned `task`/`task_list` ops.
+  /// List ops run before task ops so a new list remote id exists before
+  /// its tasks are posted.
+  static Future<MicrosoftTaskPushResult> pushPending(
+    AppDatabase db,
+    MicrosoftGraphRequestClient client,
+    String account,
+  ) async {
+    final now = _nowMs();
+    final ops =
+        await (db.select(db.outbox)
+              ..where(
+                (o) =>
+                    o.nextTryAt.isNull() |
+                    o.nextTryAt.isSmallerOrEqualValue(now),
+              )
+              ..orderBy([(o) => OrderingTerm.asc(o.createdAt)]))
+            .get();
+    final ordered = <OutboxData>[
+      for (final op in ops)
+        if (op.entity == 'task_list') op,
+      for (final op in ops)
+        if (op.entity == 'task') op,
+    ];
+    var pushed = 0;
+    var authFailure = false;
+    var retried = 0;
+    for (final op in ordered) {
+      try {
+        final owned = await _ownedByActiveAccount(db, op, account);
+        if (!owned) continue;
+        if (await _applyOp(db, client, op)) retried++;
+        await _deleteOp(db, op);
+        pushed++;
+      } on MicrosoftGraphException catch (e) {
+        // Status only: never log payloads or identifiers.
+        if (e.status == 401 || e.status == 403) {
+          authFailure = true;
+          await _defer(
+            db,
+            op,
+            _backoffMs(op.attempts),
+            'auth error: reconnect Microsoft',
+          );
+        } else if (e.status == 404 || e.status == 410) {
+          await _handleGone(db, op);
+          pushed++;
+        } else if (e.status == 429) {
+          await _defer(
+            db,
+            op,
+            (e.retryAfterSec ?? 60) * 1000,
+            'rate limited',
+          );
+        } else if (e.status >= 500 && e.status <= 599) {
+          await _defer(db, op, _backoffMs(op.attempts), 'server error');
+        } else {
+          await _defer(db, op, _backoffMs(op.attempts), 'push failed');
+        }
+      } on Exception {
+        await _defer(db, op, _backoffMs(op.attempts), 'sync failed');
+      }
+    }
+    return MicrosoftTaskPushResult(
+      pushed: pushed,
+      authFailure: authFailure,
+      retriedConflicts: retried,
+    );
+  }
+
+  /// Whether [op]s local row is stamped with [account]. Missing rows are
+  /// treated as owned so the op is dropped. Local-only and other-account
+  /// rows belong to another loop and are skipped without touching them.
+  static Future<bool> _ownedByActiveAccount(
+    AppDatabase db,
+    OutboxData op,
+    String account,
+  ) async {
+    if (op.entity == 'task_list') {
+      final list = await (db.select(
+        db.taskLists,
+      )..where((l) => l.id.equals(op.entityId))).getSingleOrNull();
+      if (list == null) return true;
+      // Legacy/local rows (null stamp) stay pushable under the active account.
+      return list.microsoftAccount == null || list.microsoftAccount == account;
+    }
+    final task = await (db.select(
+      db.tasks,
+    )..where((t) => t.id.equals(op.entityId))).getSingleOrNull();
+    if (task == null) return true;
+    return task.microsoftAccount == null || task.microsoftAccount == account;
+  }
+
+  static Future<void> _deleteOp(AppDatabase db, OutboxData op) async {
+    await (db.delete(db.outbox)..where((o) => o.id.equals(op.id))).go();
+  }
+
+  static Future<void> _defer(
+    AppDatabase db,
+    OutboxData op,
+    int waitMs,
+    String error,
+  ) async {
+    await (db.update(db.outbox)..where((o) => o.id.equals(op.id))).write(
+      OutboxCompanion(
+        attempts: Value(op.attempts + 1),
+        nextTryAt: Value(_nowMs() + waitMs),
+        lastError: Value(error),
+      ),
+    );
+  }
+
+  /// Applies one outbox row. Returns true when a 412 conflict was
+  /// refetched and retried.
+  static Future<bool> _applyOp(
+    AppDatabase db,
+    MicrosoftGraphRequestClient client,
+    OutboxData op,
+  ) async {
+    if (op.entity == 'task_list') {
+      final list = await (db.select(
+        db.taskLists,
+      )..where((l) => l.id.equals(op.entityId))).getSingleOrNull();
+      if (list == null) return false;
+      return _applyListOp(db, client, op, list);
+    }
+    final task = await (db.select(
+      db.tasks,
+    )..where((t) => t.id.equals(op.entityId))).getSingleOrNull();
+    if (task == null) return false;
+    return _applyTaskOp(db, client, op, task);
+  }
+
+  static Future<bool> _applyListOp(
+    AppDatabase db,
+    MicrosoftGraphRequestClient client,
+    OutboxData op,
+    TaskList list,
+  ) async {
+    final now = _nowMs();
+    if (op.op == 'delete' || list.deletedAt != null) {
+      final remoteId = list.remoteId;
+      if (remoteId != null && remoteId.isNotEmpty) {
+        await client.requestJson(
+          'DELETE',
+          '/me/todo/lists/${Uri.encodeComponent(remoteId)}',
+        );
+      }
+      // Remote delete accepted: detach remaining tasks (including trashed
+      // ones) so the foreign key stays valid, then drop the local list so
+      // discovery cannot revive it.
+      await (db.update(
+        db.tasks,
+      )..where((t) => t.listId.equals(list.id))).write(
+        const TasksCompanion(listId: Value(null)),
+      );
+      await (db.delete(
+        db.taskLists,
+      )..where((l) => l.id.equals(list.id))).go();
+      return false;
+    }
+    if (list.remoteId == null || list.remoteId!.isEmpty) {
+      final created = await client.requestJson(
+        'POST',
+        '/me/todo/lists',
+        body: <String, dynamic>{'displayName': list.name},
+      );
+      final id = created['id'];
+      if (id is! String || id.isEmpty) {
+        throw MicrosoftGraphException(0, 'malformed create response');
+      }
+      await (db.update(
+        db.taskLists,
+      )..where((l) => l.id.equals(list.id))).write(
+        TaskListsCompanion(
+          remoteId: Value(id),
+          remoteEtag: Value(_etagOf(created)),
+          dirty: const Value(false),
+          updatedAt: Value(now),
+        ),
+      );
+      return false;
+    }
+    final path = '/me/todo/lists/${Uri.encodeComponent(list.remoteId!)}';
+    final outcome = await _patchWithEtagRetry(
+      client,
+      path,
+      <String, dynamic>{'displayName': list.name},
+      list.remoteEtag,
+      () => client.requestJson('GET', path),
+    );
+    await (db.update(
+      db.taskLists,
+    )..where((l) => l.id.equals(list.id))).write(
+      TaskListsCompanion(
+        remoteEtag: Value(outcome.etag),
+        dirty: const Value(false),
+        updatedAt: Value(now),
+      ),
+    );
+    return outcome.retried;
+  }
+
+  static Future<bool> _applyTaskOp(
+    AppDatabase db,
+    MicrosoftGraphRequestClient client,
+    OutboxData op,
+    Task task,
+  ) async {
+    final now = _nowMs();
+    if (op.op == 'delete' || task.deletedAt != null) {
+      final remoteId = task.remoteId;
+      final listRemote = await _remoteListId(db, task.listId);
+      if (remoteId != null && remoteId.isNotEmpty && listRemote != null) {
+        await client.requestJson(
+          'DELETE',
+          '/me/todo/lists/${Uri.encodeComponent(listRemote)}/tasks/${Uri.encodeComponent(remoteId)}',
+        );
+      }
+      // Keep the tombstone for Trash/undo, but detach it from the remote
+      // row and mark it clean so pull reconciliation treats it as settled.
+      await (db.update(db.tasks)..where((t) => t.id.equals(task.id))).write(
+        TasksCompanion(
+          remoteId: const Value(null),
+          remoteEtag: const Value(null),
+          dirty: const Value(false),
+          updatedAt: Value(now),
+        ),
+      );
+      return false;
+    }
+    final listRemote = await _remoteListId(db, task.listId);
+    if (listRemote == null) {
+      // The parent list has no remote id (local list or parked outside any
+      // Microsoft list). Back off instead of hot-looping; list ops run
+      // first, so this only happens for tasks with no remote parent.
+      throw MicrosoftGraphException(0, 'missing remote list');
+    }
+    if (task.remoteId == null || task.remoteId!.isEmpty) {
+      final created = await client.requestJson(
+        'POST',
+        '/me/todo/lists/${Uri.encodeComponent(listRemote)}/tasks',
+        body: _taskBody(task, forCreate: true),
+      );
+      final id = created['id'];
+      if (id is! String || id.isEmpty) {
+        throw MicrosoftGraphException(0, 'malformed create response');
+      }
+      await (db.update(db.tasks)..where((t) => t.id.equals(task.id))).write(
+        TasksCompanion(
+          remoteId: Value(id),
+          remoteEtag: Value(_etagOf(created)),
+          dirty: const Value(false),
+          updatedAt: Value(now),
+        ),
+      );
+      return false;
+    }
+    final path =
+        '/me/todo/lists/${Uri.encodeComponent(listRemote)}/tasks/${Uri.encodeComponent(task.remoteId!)}';
+    final outcome = await _patchWithEtagRetry(
+      client,
+      path,
+      _taskBody(task, forCreate: false),
+      task.remoteEtag,
+      () => client.requestJson('GET', path),
+    );
+    await (db.update(db.tasks)..where((t) => t.id.equals(task.id))).write(
+      TasksCompanion(
+        remoteEtag: Value(outcome.etag),
+        dirty: const Value(false),
+        updatedAt: Value(now),
+      ),
+    );
+    return outcome.retried;
+  }
+
+  /// PATCHes [path] with If-Match when [etag] is present. On 412 the remote
+  /// row is refetched once via [refetch], its etag adopted, and the PATCH
+  /// retried once; then last-writer-wins and the outcome is recorded.
+  static Future<({String? etag, bool retried})> _patchWithEtagRetry(
+    MicrosoftGraphRequestClient client,
+    String path,
+    Map<String, dynamic> body,
+    String? etag,
+    Future<Map<String, dynamic>> Function() refetch,
+  ) async {
+    try {
+      final updated = await client.requestJson(
+        'PATCH',
+        path,
+        body: body,
+        headers: _matchHeader(etag),
+      );
+      return (etag: _etagOf(updated) ?? etag, retried: false);
+    } on MicrosoftGraphException catch (e) {
+      if (e.status != 412) rethrow;
+      final fresh = await refetch();
+      final freshEtag = _etagOf(fresh);
+      await client.requestJson(
+        'PATCH',
+        path,
+        body: body,
+        headers: _matchHeader(freshEtag),
+      );
+      return (etag: freshEtag, retried: true);
+    }
+  }
+
+  /// The remote id of [listId], or null when the list is local-only or the
+  /// task is parked outside any list.
+  static Future<String?> _remoteListId(AppDatabase db, String? listId) async {
+    if (listId == null) return null;
+    final list = await (db.select(
+      db.taskLists,
+    )..where((l) => l.id.equals(listId))).getSingleOrNull();
+    final remoteId = list?.remoteId;
+    return (remoteId == null || remoteId.isEmpty) ? null : remoteId;
+  }
+
+  /// Builds the Graph todoTask payload. Mirrors the pull derivation:
+  /// dueDate/dueTime are UTC fields, completedAt maps to status plus
+  /// completedDateTime, and priority maps to importance.
+  static Map<String, dynamic> _taskBody(Task task, {required bool forCreate}) {
+    final body = <String, dynamic>{
+      'title': task.title,
+      'body': <String, dynamic>{
+        'contentType': 'text',
+        'content': task.notes ?? '',
+      },
+      'importance': task.priority >= 3
+          ? 'high'
+          : task.priority == 2
+          ? 'normal'
+          : 'low',
+    };
+    final due = _dueUtc(task);
+    if (due != null) {
+      body['dueDateTime'] = <String, dynamic>{
+        'dateTime': _graphTime(due),
+        'timeZone': 'UTC',
+      };
+    } else if (!forCreate) {
+      body['dueDateTime'] = null;
+    }
+    final completedAt = task.completedAt;
+    if (completedAt != null) {
+      body['status'] = 'completed';
+      body['completedDateTime'] = <String, dynamic>{
+        'dateTime': _graphTime(
+          DateTime.fromMillisecondsSinceEpoch(completedAt, isUtc: true),
+        ),
+        'timeZone': 'UTC',
+      };
+    } else {
+      body['status'] = 'notStarted';
+      if (!forCreate) body['completedDateTime'] = null;
+    }
+    return body;
+  }
+
+  /// Inverse of the pull derivation: pull reads dueDateTime.utc into a
+  /// YYYY-MM-DD date plus minutes-since-midnight, so push rebuilds that
+  /// same UTC instant from the local fields.
+  static DateTime? _dueUtc(Task task) {
+    final raw = task.dueDate;
+    if (raw == null || raw.isEmpty) return null;
+    final parts = raw.split('-');
+    if (parts.length != 3) return null;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return null;
+    final mins = task.dueTime ?? 0;
+    return DateTime.utc(y, m, d, mins ~/ 60, mins % 60);
+  }
+
+  static String _graphTime(DateTime d) {
+    final u = d.toUtc();
+    String p(int v, [int w = 2]) => v.toString().padLeft(w, '0');
+    return '${p(u.year, 4)}-${p(u.month)}-${p(u.day)}T'
+        '${p(u.hour)}:${p(u.minute)}:${p(u.second)}';
+  }
+
+  /// Converges a 404/410: the remote row is genuinely gone. Delete ops
+  /// finish the local teardown; other ops drop the queued write and mark
+  /// the row clean so pull deletion-reconciliation can tombstone it.
+  static Future<void> _handleGone(AppDatabase db, OutboxData op) async {
+    final now = _nowMs();
+    if (op.entity == 'task_list') {
+      final list = await (db.select(
+        db.taskLists,
+      )..where((l) => l.id.equals(op.entityId))).getSingleOrNull();
+      if (list == null) {
+        await _deleteOp(db, op);
+        return;
+      }
+      if (op.op == 'delete' || list.deletedAt != null) {
+        await (db.update(
+          db.tasks,
+        )..where((t) => t.listId.equals(list.id))).write(
+          const TasksCompanion(listId: Value(null)),
+        );
+        await (db.delete(
+          db.taskLists,
+        )..where((l) => l.id.equals(list.id))).go();
+        await _deleteOp(db, op);
+        return;
+      }
+      await (db.update(
+        db.taskLists,
+      )..where((l) => l.id.equals(list.id))).write(
+        TaskListsCompanion(
+          dirty: const Value(false),
+          updatedAt: Value(now),
+        ),
+      );
+      await _deleteOp(db, op);
+      return;
+    }
+    final task = await (db.select(
+      db.tasks,
+    )..where((t) => t.id.equals(op.entityId))).getSingleOrNull();
+    if (task == null) {
+      await _deleteOp(db, op);
+      return;
+    }
+    if (op.op == 'delete' || task.deletedAt != null) {
+      await (db.update(db.tasks)..where((t) => t.id.equals(task.id))).write(
+        TasksCompanion(
+          remoteId: const Value(null),
+          remoteEtag: const Value(null),
+          dirty: const Value(false),
+          updatedAt: Value(now),
+        ),
+      );
+      await _deleteOp(db, op);
+      return;
+    }
+    await (db.update(db.tasks)..where((t) => t.id.equals(task.id))).write(
+      TasksCompanion(
+        dirty: const Value(false),
+        updatedAt: Value(now),
+      ),
+    );
+    await _deleteOp(db, op);
   }
 }

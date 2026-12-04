@@ -31,6 +31,7 @@ mixin _TaskCrudOps on _TaskRepositoryBase {
     var list = listId;
     list ??= await _defaultListId();
     final account = await _accountOfList(list);
+    final msAccount = await _microsoftAccountOfList(list);
     String? sid = seriesId;
     String? rkey = recurrenceKey;
     if (rrule != null && rrule.isNotEmpty) {
@@ -66,6 +67,7 @@ mixin _TaskCrudOps on _TaskRepositoryBase {
             reminders: Value(reminders),
             dirty: const Value(true),
             googleAccount: Value(account),
+            microsoftAccount: Value(msAccount),
             createdAt: now,
             updatedAt: now,
           ),
@@ -113,6 +115,7 @@ mixin _TaskCrudOps on _TaskRepositoryBase {
       )..where((t) => t.id.equals(id))).getSingleOrNull())?.dueDate;
     }
     final newDueDate = dueDate == null ? null : dueDate();
+    final msStamp = await _msStampForListChange(id, listId);
     await (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(
       TasksCompanion(
         title: title == null ? const Value.absent() : Value(title),
@@ -134,6 +137,7 @@ mixin _TaskCrudOps on _TaskRepositoryBase {
             : Value(durationMin()),
         rrule: rrule == null ? const Value.absent() : Value(rrule()),
         listId: listId == null ? const Value.absent() : Value(listId),
+        microsoftAccount: msStamp,
         pinned: pinned == null ? const Value.absent() : Value(pinned),
         wontDo: wontDo == null ? const Value.absent() : Value(wontDo),
         sortOrder: sortOrder == null ? const Value.absent() : Value(sortOrder),

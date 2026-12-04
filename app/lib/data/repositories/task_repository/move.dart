@@ -19,6 +19,7 @@ mixin _TaskMoveOps on _TaskRepositoryBase {
       throw SourceMoveException('Task list not found.');
     }
     final targetAccount = target?.googleAccount;
+    final targetMs = target?.microsoftAccount;
     final targetRemoteList = target?.remoteId;
     final targetIsGoogle = targetRemoteList != null;
     final prev = <String, String?>{};
@@ -58,6 +59,16 @@ mixin _TaskMoveOps on _TaskRepositoryBase {
         final sourceAccount = task.googleAccount ?? source?.googleAccount;
         final sourceRemoteList = source?.remoteId;
         final sourceRemoteId = task.remoteId;
+        // Graph has no move endpoint: a cross-source move cannot be
+        // represented as delete+create without risking orphans or
+        // duplicates, so block it with a clear message instead.
+        final sourceMs = task.microsoftAccount ?? source?.microsoftAccount;
+        if (sourceMs != null || targetMs != null) {
+          throw SourceMoveException(
+            'Moving tasks between Microsoft and other lists '
+            'is not supported yet.',
+          );
+        }
         final wasDirty = task.dirty;
         // Preserve the first source when a move is still queued.
         var remoteFrom = sourceRemoteList;
@@ -112,6 +123,7 @@ mixin _TaskMoveOps on _TaskRepositoryBase {
           TasksCompanion(
             listId: Value(listId),
             googleAccount: Value(targetAccount),
+            microsoftAccount: Value(targetMs),
             remoteId: const Value(null),
             remoteEtag: const Value(null),
             updatedAt: Value(now),

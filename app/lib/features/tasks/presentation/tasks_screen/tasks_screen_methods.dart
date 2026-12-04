@@ -102,15 +102,8 @@ extension on TasksScreen {
     final today = dateKey(DateTime.now());
     var count = 0;
     for (final task in overdue) {
-      final list = task.listId == null
-          ? null
-          : ref.read(taskListsByIdProvider)[task.listId];
-      if (isMicrosoftTask(
-        taskMicrosoftAccount: task.microsoftAccount,
-        listMicrosoftAccount: list?.microsoftAccount,
-      )) {
-        continue;
-      }
+      // Microsoft tasks sync two-way, so bulk reschedule pushes a due-date
+      // update like any other edit.
       await repo.updateTask(task.id, dueDate: () => today);
       count++;
     }

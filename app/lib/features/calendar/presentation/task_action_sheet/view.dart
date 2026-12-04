@@ -37,10 +37,6 @@ mixin _TaskActionSheetView
           }
         }
         final sourceLabel = list?.name ?? 'Tasks';
-        final isMs = isMicrosoftTask(
-          taskMicrosoftAccount: task.microsoftAccount,
-          listMicrosoftAccount: list?.microsoftAccount,
-        );
 
         DateTime? plannedDt;
         String? timeStr;
@@ -112,8 +108,7 @@ mixin _TaskActionSheetView
                 isFuture: isFuture,
               ),
               const Divider(height: 1),
-              if (!isMs)
-                ..._buildStatusActions(
+              ..._buildStatusActions(
                   context,
                   repo,
                   task,
@@ -123,8 +118,7 @@ mixin _TaskActionSheetView
                   wontDo: wontDo,
                   previousCompletedAt: previousCompletedAt,
                 ),
-              if (!isMs &&
-                  !done &&
+              if (!done &&
                   !wontDo &&
                   !isProjectedOccurrence &&
                   (task.plannedStart == null || task.plannedStart!.isEmpty) &&
@@ -240,7 +234,7 @@ mixin _TaskActionSheetView
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
               ),
-              _buildSubtasks(context, repo, isMs: isMs, list: list),
+              _buildSubtasks(context, repo),
               const SizedBox(height: 8),
             ],
           ),
