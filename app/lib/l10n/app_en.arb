@@ -430,5 +430,11 @@
     "placeholders": {
       "label": {}
     }
-  }
+  },
+  "fabWeekly": "Weekly",
+  "fabMonthly": "Monthly",
+  "fabCustom": "Custom",
+  "fabLocal": "Local",
+  "fabInvalidEmail": "Enter a valid email",
+  "fabApply": "Apply"
 }

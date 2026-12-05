@@ -342,5 +342,11 @@
     "placeholders": {
       "label": {}
     }
-  }
+  },
+  "fabWeekly": "Semanal",
+  "fabMonthly": "Mensal",
+  "fabCustom": "Personalizado",
+  "fabLocal": "Local",
+  "fabInvalidEmail": "Insira um email válido",
+  "fabApply": "Aplicar"
 }
