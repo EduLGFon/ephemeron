@@ -265,9 +265,9 @@ HabitCreateArgs buildHabitArgs(HabitDraft draft) {
     name: draft.name.trim(),
     sectionId: draft.sectionId,
     frequency: draft.frequency,
-    weekdaysMask: draft.weekdaysMask,
-    weeklyTarget: draft.weeklyTarget,
-    intervalDays: draft.intervalDays,
+    weekdaysMask: draft.frequency == 'weekdays' ? draft.weekdaysMask : 0,
+    weeklyTarget: draft.frequency == 'weekly' ? draft.weeklyTarget : null,
+    intervalDays: draft.frequency == 'interval' ? draft.intervalDays : null,
     goalType: draft.goalType,
     goalAmount: draft.goalAmount,
     unit: _trimmedOrNull(draft.unit ?? ''),
@@ -282,10 +282,10 @@ HabitCreateArgs buildHabitArgs(HabitDraft draft) {
 }
 
 NoteCreateArgs buildNoteArgs(NoteDraft draft) {
-  final body = draft.body.trim();
+  final body = draft.body;
   return NoteCreateArgs(
     title: draft.title.trim(),
-    body: body.isEmpty ? null : body,
+    body: body.trim().isEmpty ? null : body,
     folderId: draft.folderId,
     pinned: draft.pinned,
   );

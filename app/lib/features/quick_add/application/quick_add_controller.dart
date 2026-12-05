@@ -104,9 +104,16 @@ class QuickAddController extends Notifier<QuickAddState> {
     final supported = _supportedFields(nextKind);
     final tokens = <ParsedToken>[
       for (final token in state.tokens)
-        if (supported.contains(_fieldForTokenKind(token.kind))) token,
+        if (supported.contains(_fieldForTokenKind(token.kind)) &&
+            _tokenSurvived(token, old, next, state.kind, nextKind))
+          token,
     ];
-    final userSet = state.userSet.intersection(supported);
+    final userSet = <FabField>{
+      for (final field in state.userSet)
+        if (supported.contains(field) &&
+            _userFieldSurvived(field, old, next, state.kind, nextKind))
+          field,
+    };
     state = state.copyWith(
       kind: nextKind,
       draft: next,
@@ -299,7 +306,7 @@ class QuickAddController extends Notifier<QuickAddState> {
           value: rrule,
         );
       case FabField.priority:
-        if (draft is! TaskDraft) return null;
+        if (draft is! TaskDraft || draft.priority == 0) return null;
         return ParsedToken(
           kind: token.kind,
           raw: token.raw,
@@ -619,3 +626,64 @@ String? _containerOf(QuickAddDraft draft) => switch (draft) {
   NoteDraft d => d.folderId,
   CountdownDraft d => d.yearlyRepeat ? 'yearly' : null,
 };
+
+bool _tokenSurvived(
+  ParsedToken token,
+  QuickAddDraft old,
+  QuickAddDraft next,
+  QuickAddKind oldKind,
+  QuickAddKind nextKind,
+) {
+  final field = _fieldForTokenKind(token.kind);
+  return switch (field) {
+    FabField.date =>
+      _dateOf(old) != null &&
+          _dateOf(next) != null &&
+          dateOnly(_dateOf(old)!) == dateOnly(_dateOf(next)!),
+    FabField.time => _timeOf(old) != null && _timeOf(old) == _timeOf(next),
+    FabField.duration =>
+      _durationOf(old) != null && _durationOf(old) == _durationOf(next),
+    FabField.repeat => _rruleOf(old) != null && _rruleOf(old) == _rruleOf(next),
+    FabField.priority =>
+      old is TaskDraft &&
+          next is TaskDraft &&
+          old.priority == next.priority &&
+          old.priority != 0,
+    FabField.tag =>
+      next is TaskDraft &&
+          token.value is String &&
+          next.tags.any(
+            (tag) =>
+                tag.toLowerCase() == (token.value! as String).toLowerCase(),
+          ),
+    FabField.container =>
+      oldKind == nextKind &&
+          _containerOf(old) != null &&
+          _containerOf(old) == _containerOf(next),
+  };
+}
+
+bool _userFieldSurvived(
+  FabField field,
+  QuickAddDraft old,
+  QuickAddDraft next,
+  QuickAddKind oldKind,
+  QuickAddKind nextKind,
+) {
+  return switch (field) {
+    FabField.date =>
+      _dateOf(old) != null &&
+          _dateOf(next) != null &&
+          dateOnly(_dateOf(old)!) == dateOnly(_dateOf(next)!),
+    FabField.time => _timeOf(old) != null && _timeOf(old) == _timeOf(next),
+    FabField.duration =>
+      _durationOf(old) != null && _durationOf(old) == _durationOf(next),
+    FabField.repeat => _rruleOf(old) != null && _rruleOf(old) == _rruleOf(next),
+    FabField.priority => old is TaskDraft && next is TaskDraft,
+    FabField.tag => old is TaskDraft && next is TaskDraft,
+    FabField.container =>
+      oldKind == nextKind &&
+          _containerOf(old) != null &&
+          _containerOf(old) == _containerOf(next),
+  };
+}

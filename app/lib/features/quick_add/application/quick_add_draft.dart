@@ -40,7 +40,7 @@ int nextFullHourMinute(DateTime now) =>
     now.add(const Duration(hours: 1)).hour * 60;
 
 class EventDraft extends QuickAddDraft {
-  const EventDraft({
+  EventDraft({
     required this.title,
     required this.description,
     this.calendarId,
@@ -54,10 +54,11 @@ class EventDraft extends QuickAddDraft {
     required this.location,
     this.colorId,
     required this.createMeet,
-    required this.guests,
-    required this.reminderMinutes,
+    required List<String> guests,
+    required List<int> reminderMinutes,
     required this.alarmPreset,
-  });
+  }) : guests = List<String>.unmodifiable(guests),
+       reminderMinutes = List<int>.unmodifiable(reminderMinutes);
 
   factory EventDraft.defaults(DateTime now) => EventDraft(
     title: '',
@@ -145,7 +146,7 @@ class EventDraft extends QuickAddDraft {
 }
 
 class TaskDraft extends QuickAddDraft {
-  const TaskDraft({
+  TaskDraft({
     required this.title,
     required this.notes,
     this.listId,
@@ -158,11 +159,12 @@ class TaskDraft extends QuickAddDraft {
     required this.priority,
     this.rrule,
     required this.pinned,
-    required this.tags,
+    required List<String> tags,
     this.parentId,
-    required this.reminderMinutes,
+    required List<int> reminderMinutes,
     required this.alarmPreset,
-  });
+  }) : tags = List<String>.unmodifiable(tags),
+       reminderMinutes = List<int>.unmodifiable(reminderMinutes);
 
   factory TaskDraft.defaults(DateTime now) => TaskDraft(
     title: '',

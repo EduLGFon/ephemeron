@@ -1,6 +1,12 @@
 import 'dart:convert';
 
+import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/data/repositories/event_repository.dart';
+import 'package:ephemeron/data/repositories/occurrence_repository.dart';
+import 'package:ephemeron/data/repositories/note_repository.dart';
+import 'package:ephemeron/features/settings/application/settings_providers.dart';
+import '../support/test_fixtures.dart';
 import 'package:ephemeron/domain/alarms/alarm_preset.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_create.dart';
@@ -30,6 +36,8 @@ QuickAddController _controller({DateTime? now, String locale = 'en'}) {
     locale: locale,
   ).read(quickAddControllerProvider.notifier);
 }
+
+final _refProvider = Provider<Ref>((ref) => ref);
 
 void main() {
   group('draft defaults', () {
@@ -784,9 +792,9 @@ void main() {
       expect(args.name, 'Read');
       expect(args.sectionId, 'section-1');
       expect(args.frequency, 'weekly');
-      expect(args.weekdaysMask, 0x1F);
+      expect(args.weekdaysMask, 0);
       expect(args.weeklyTarget, 5);
-      expect(args.intervalDays, 2);
+      expect(args.intervalDays, isNull);
       expect(args.goalType, 'count');
       expect(args.goalAmount, 10);
       expect(args.unit, 'pages');
@@ -812,7 +820,7 @@ void main() {
       );
       final args = buildNoteArgs(draft);
       expect(args.title, 'Idea');
-      expect(args.body, 'Body');
+      expect(args.body, '  Body ');
       expect(args.folderId, 'folder-1');
       expect(args.pinned, isTrue);
 
@@ -849,4 +857,233 @@ void main() {
       expect(args.linkedId, 'event-1');
     });
   });
+
+  group('setKind survival', () {
+    test('task ~errands -> note drops container chip and folderId', () {
+      final c = _controller();
+      c.setKind(QuickAddKind.task);
+      c.commitText('Task ~errands');
+      expect(c.state.tokens.length, 1);
+      c.setKind(QuickAddKind.note);
+      expect(c.state.tokens, isEmpty);
+      expect((c.state.draft as NoteDraft).folderId, isNull);
+    });
+
+    test('event @work -> task drops container chip and listId', () {
+      final c = _controller();
+      c.setKind(QuickAddKind.event);
+      c.commitText('Event @work');
+      expect(c.state.tokens.length, 1);
+      c.setKind(QuickAddKind.task);
+      expect(c.state.tokens, isEmpty);
+      expect((c.state.draft as TaskDraft).listId, isNull);
+    });
+
+    test('daily -> countdown drops repeat chip and yearlyRepeat false', () {
+      final c = _controller();
+      c.commitText('Task daily');
+      expect(c.state.tokens.length, 1);
+      c.setKind(QuickAddKind.countdown);
+      expect(c.state.tokens, isEmpty);
+      expect((c.state.draft as CountdownDraft).yearlyRepeat, isFalse);
+    });
+
+    test('monthly -> habit drops repeat chip and frequency daily', () {
+      final c = _controller();
+      c.commitText('Task monthly');
+      expect(c.state.tokens.length, 1);
+      c.setKind(QuickAddKind.habit);
+      expect(c.state.tokens, isEmpty);
+      expect((c.state.draft as HabitDraft).frequency, 'daily');
+    });
+
+    test('yearly -> habit drops repeat chip and frequency daily', () {
+      final c = _controller();
+      c.commitText('Task yearly');
+      expect(c.state.tokens.length, 1);
+      c.setKind(QuickAddKind.habit);
+      expect(c.state.tokens, isEmpty);
+      expect((c.state.draft as HabitDraft).frequency, 'daily');
+    });
+  });
+
+  group('priority chip', () {
+    test('relabels to removed when priority is 0', () {
+      final c = _controller();
+      c.commitText('Task -p1');
+      expect(c.state.tokens.single.label, 'P1');
+      c.updateDraft(
+        (draft) => (draft as TaskDraft).copyWith(priority: 0),
+        userField: FabField.priority,
+      );
+      expect(c.state.tokens, isEmpty);
+    });
+  });
+
+  group('immutability', () {
+    test('draft list fields are defensively copied', () {
+      final guests = <String>['a@example.com'];
+      final reminders = <int>[10];
+      final tags = <String>['health'];
+      final event = EventDraft.defaults(_now).copyWith(
+        guests: guests,
+        reminderMinutes: reminders,
+      );
+      final task = TaskDraft.defaults(_now).copyWith(tags: tags);
+      guests.add('b@example.com');
+      reminders.add(30);
+      tags.add('other');
+      expect(event.guests, const <String>['a@example.com']);
+      expect(event.reminderMinutes, const <int>[10]);
+      expect(task.tags, const <String>['health']);
+      expect(() => event.guests.add('x'), throwsUnsupportedError);
+      expect(() => task.tags.add('x'), throwsUnsupportedError);
+    });
+  });
+
+  group('note body verbatim', () {
+    test('buildNoteArgs preserves whitespace', () {
+      final draft = NoteDraft.defaults(_now).copyWith(body: '  Body  ');
+      final args = buildNoteArgs(draft);
+      expect(args.body, '  Body  ');
+    });
+  });
+
+  group('submit success', () {
+    test('event submit sets busy and resets state', () async {
+      final db = newTestDb();
+      addTearDown(db.close);
+      final eventRepo = EventRepository(db, OccurrenceRepository(db));
+      await eventRepo.createCalendar('Work');
+      final calendars = await eventRepo.watchCalendars().first;
+      final container = ProviderContainer(
+        overrides: <Override>[
+          quickAddClockProvider.overrideWithValue(() => _now),
+          quickAddLocaleProvider.overrideWithValue('en'),
+          appDatabaseProvider.overrideWithValue(db),
+          quickAddCalendarsProvider.overrideWithValue(
+            Future<List<Calendar>>.value(calendars),
+          ),
+          settingsRepositoryProvider.overrideWith(
+            (ref) => Future.error(StateError('no settings')),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final c = container.read(quickAddControllerProvider.notifier);
+      c.setKind(QuickAddKind.event);
+      c.setPlainTitle('Launch');
+      final future = c.submit();
+      expect(c.state.busy, isTrue);
+      expect(await future, isTrue);
+      expect(c.state.busy, isFalse);
+      expect(c.state.maximized, isFalse);
+      expect(c.state.draft.title, '');
+      expect(c.state.plainTitle, '');
+      expect(c.state.tokens, isEmpty);
+      final events = await db.select(db.events).get();
+      expect(events, hasLength(1));
+      expect(events.single.title, 'Launch');
+    });
+
+    test('note submit sets busy and resets state', () async {
+      final db = newTestDb();
+      addTearDown(db.close);
+      final container = ProviderContainer(
+        overrides: <Override>[
+          quickAddClockProvider.overrideWithValue(() => _now),
+          quickAddLocaleProvider.overrideWithValue('en'),
+          appDatabaseProvider.overrideWithValue(db),
+        ],
+      );
+      addTearDown(container.dispose);
+      final c = container.read(quickAddControllerProvider.notifier);
+      c.setKind(QuickAddKind.note);
+      c.setPlainTitle('Idea');
+      c.updateDraft(
+        (draft) => (draft as NoteDraft).copyWith(body: 'Body', pinned: true),
+      );
+      final future = c.submit();
+      expect(c.state.busy, isTrue);
+      expect(await future, isTrue);
+      expect(c.state.busy, isFalse);
+      expect(c.state.maximized, isFalse);
+      final notes = await db.select(db.notes).get();
+      expect(notes, hasLength(1));
+      expect(notes.single.title, 'Idea');
+      expect(notes.single.body, 'Body');
+      expect(notes.single.pinned, isTrue);
+    });
+  });
+
+  group('create mapping calls', () {
+    test('createEventFromDraft calls setAttendees only when guests non-empty', () async {
+      final db = newTestDb();
+      addTearDown(db.close);
+      final eventRepo = EventRepository(db, OccurrenceRepository(db));
+      await eventRepo.createCalendar('Work');
+      final calendars = await eventRepo.watchCalendars().first;
+      final container = ProviderContainer(
+        overrides: <Override>[
+          appDatabaseProvider.overrideWithValue(db),
+          quickAddCalendarsProvider.overrideWithValue(
+            Future<List<Calendar>>.value(calendars),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final ref = container.read(_refProvider);
+
+      final withGuests = EventDraft.defaults(_now).copyWith(
+        title: 'Launch',
+        guests: const <String>['a@example.com', 'b@example.com'],
+      );
+      await createEventFromDraft(ref, withGuests);
+      final events = await db.select(db.events).get();
+      expect(events, hasLength(1));
+      final attendees = await eventRepo.attendeesOf(events.single.id);
+      expect(attendees.map((a) => a.email).toList(), <String>[
+        'a@example.com',
+        'b@example.com',
+      ]);
+
+      final emptyDraft = EventDraft.defaults(_now).copyWith(title: 'No guests');
+      await createEventFromDraft(ref, emptyDraft);
+      final allEvents = await db.select(db.events).get();
+      expect(allEvents, hasLength(2));
+      final lastAttendees = await eventRepo.attendeesOf(allEvents.last.id);
+      expect(lastAttendees, isEmpty);
+    });
+
+    test('createNoteFromDraft calls setPinned only when pinned', () async {
+      final db = newTestDb();
+      addTearDown(db.close);
+      final container = ProviderContainer(
+        overrides: <Override>[
+          appDatabaseProvider.overrideWithValue(db),
+        ],
+      );
+      addTearDown(container.dispose);
+      final ref = container.read(_refProvider);
+
+      final pinnedDraft = NoteDraft.defaults(_now).copyWith(
+        title: 'Pinned',
+        pinned: true,
+      );
+      await createNoteFromDraft(ref, pinnedDraft);
+      var notes = await db.select(db.notes).get();
+      expect(notes.single.pinned, isTrue);
+
+      final unpinnedDraft = NoteDraft.defaults(_now).copyWith(
+        title: 'Unpinned',
+        pinned: false,
+      );
+      await createNoteFromDraft(ref, unpinnedDraft);
+      notes = await db.select(db.notes).get();
+      expect(notes, hasLength(2));
+      expect(notes.last.pinned, isFalse);
+    });
+  });
+
+
 }
