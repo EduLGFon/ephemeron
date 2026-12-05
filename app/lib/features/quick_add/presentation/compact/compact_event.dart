@@ -1,6 +1,5 @@
-import 'dart:async';
-
 import 'package:ephemeron/core/design/tokens.dart';
+import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:ephemeron/core/time/picker_memory.dart' show formatHhmm;
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/calendar/presentation/google_calendar_colors.dart';
@@ -105,42 +104,69 @@ final List<_EventPreset> _eventPresets = <_EventPreset>[
         _dateOnly(d.date) == _dateOnly(now.add(const Duration(days: 1))) &&
         d.startMinute == 9 * 60,
   ),
-  _EventPreset('nextMon', (l) => l.fabNextMon, (d, now) {
-    var date = _dateOnly(now);
-    while (date.weekday != DateTime.monday || date == _dateOnly(now)) {
-      date = date.add(const Duration(days: 1));
-    }
-    return d.copyWith(
-      isAllDay: false,
-      date: date,
-      startMinute: 9 * 60,
-      durationMin: 60,
-      rrule: null,
-    );
-  }, (d, now) => false),
+  _EventPreset(
+    'nextMon',
+    (l) => l.fabNextMon,
+    (d, now) {
+      var date = _dateOnly(now);
+      while (date.weekday != DateTime.monday || date == _dateOnly(now)) {
+        date = date.add(const Duration(days: 1));
+      }
+      return d.copyWith(
+        isAllDay: false,
+        date: date,
+        startMinute: 9 * 60,
+        durationMin: 60,
+        rrule: null,
+      );
+    },
+    (d, now) {
+      var date = _dateOnly(now);
+      while (date.weekday != DateTime.monday || date == _dateOnly(now)) {
+        date = date.add(const Duration(days: 1));
+      }
+      return !d.isAllDay &&
+          _dateOnly(d.date) == date &&
+          d.startMinute == 9 * 60 &&
+          d.durationMin == 60;
+    },
+  ),
   _EventPreset(
     'allDay',
     (l) => l.fabAllDay,
     (d, now) => d.copyWith(isAllDay: !d.isAllDay),
     (d, now) => d.isAllDay,
   ),
-  _EventPreset('weekend', (l) => l.fabWeekend, (d, now) {
-    var date = _dateOnly(now);
-    while (date.weekday != DateTime.saturday) {
-      date = date.add(const Duration(days: 1));
-    }
-    return d.copyWith(
-      isAllDay: false,
-      date: date,
-      startMinute: 9 * 60,
-      durationMin: 120,
-      rrule: null,
-    );
-  }, (d, now) => false),
+  _EventPreset(
+    'weekend',
+    (l) => l.fabWeekend,
+    (d, now) {
+      var date = _dateOnly(now);
+      while (date.weekday != DateTime.saturday) {
+        date = date.add(const Duration(days: 1));
+      }
+      return d.copyWith(
+        isAllDay: false,
+        date: date,
+        startMinute: 9 * 60,
+        durationMin: 120,
+        rrule: null,
+      );
+    },
+    (d, now) {
+      var date = _dateOnly(now);
+      while (date.weekday != DateTime.saturday) {
+        date = date.add(const Duration(days: 1));
+      }
+      return !d.isAllDay &&
+          _dateOnly(d.date) == date &&
+          d.startMinute == 9 * 60 &&
+          d.durationMin == 120;
+    },
+  ),
 ];
 
 const Map<String?, String> _timezoneOptions = <String?, String>{
-  null: 'Local',
   'UTC': 'UTC',
   'America/Sao_Paulo': 'São Paulo',
   'America/New_York': 'New York',
@@ -163,6 +189,9 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
   late final TextEditingController _locationController;
   late final FocusNode _descriptionFocus;
   late final FocusNode _locationFocus;
+
+  QuickAddDraft? _prePresetDraft;
+  String? _activePresetId;
 
   @override
   void initState() {
@@ -271,12 +300,24 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
     ];
     for (var i = 2; i <= 14; i++) {
       final d = today.add(Duration(days: i));
-      dateEntries.add(WheelEntry(label: '${d.month}/${d.day}', value: d));
+      dateEntries.add(
+        WheelEntry(
+          label:
+              '${DeviceDateFormat.weekday(context, d)} ${DeviceDateFormat.shortDate(context, d)}',
+          value: d,
+        ),
+      );
     }
     for (var w = 3; w <= 52; w++) {
       final d = today.add(Duration(days: w * 7));
       if (d.isAfter(today.add(const Duration(days: 365)))) break;
-      dateEntries.add(WheelEntry(label: '${d.month}/${d.day}', value: d));
+      dateEntries.add(
+        WheelEntry(
+          label:
+              '${DeviceDateFormat.weekday(context, d)} ${DeviceDateFormat.shortDate(context, d)}',
+          value: d,
+        ),
+      );
     }
 
     int dateSelectedIndex = dateEntries.indexWhere(
@@ -322,11 +363,11 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
     // Repeat entries
     final repeatEntries2 = <WheelEntry>[
       WheelEntry(label: l10n.fabNone, value: null),
-      WheelEntry(label: 'Daily', value: 'FREQ=DAILY'),
-      WheelEntry(label: 'Weekdays', value: 'FREQ=WEEKDAYS'),
-      WheelEntry(label: 'Weekly', value: 'FREQ=WEEKLY'),
-      WheelEntry(label: 'Monthly', value: 'FREQ=MONTHLY'),
-      WheelEntry(label: 'Yearly', value: 'FREQ=YEARLY'),
+      WheelEntry(label: l10n.fabDailyPreset, value: 'FREQ=DAILY'),
+      WheelEntry(label: l10n.fabWeekdaysPreset, value: 'FREQ=WEEKDAYS'),
+      WheelEntry(label: l10n.fabWeekly, value: 'FREQ=WEEKLY'),
+      WheelEntry(label: l10n.fabMonthly, value: 'FREQ=MONTHLY'),
+      WheelEntry(label: l10n.fabYearly, value: 'FREQ=YEARLY'),
     ];
     int repeatSelectedIndex = repeatEntries2.indexWhere(
       (e) => e.value == draft.rrule,
@@ -458,7 +499,9 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
       for (var i = 1; i <= 11; i++)
         ColorDotSpec(
           id: '$i',
-          color: googleCalendarColors['$i'] ?? Colors.blue,
+          color:
+              googleCalendarColors['$i'] ??
+              Theme.of(context).colorScheme.primary,
         ),
     ];
 
@@ -489,22 +532,19 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
       // Presets
       PresetRow<_EventPreset>(
         presets: _eventPresets,
-        isActive: (p) => p.isActive(draft, now),
+        isActive: (p) => _activePresetId == p.id || p.isActive(draft, now),
         onSelected: (p) {
-          final active = p.isActive(draft, now);
+          final active = _activePresetId == p.id;
           if (active) {
-            controller.updateDraft(
-              (d) => (d as EventDraft).copyWith(
-                isAllDay: false,
-                date: _dateOnly(now),
-                startMinute:
-                    (ref.read(quickAddClockProvider)().hour * 60 +
-                    ref.read(quickAddClockProvider)().minute),
-                durationMin: 60,
-                rrule: null,
-              ),
-            );
+            if (_prePresetDraft != null) {
+              final stored = _prePresetDraft!;
+              controller.updateDraft((d) => stored);
+            }
+            _prePresetDraft = null;
+            _activePresetId = null;
           } else {
+            _prePresetDraft = draft;
+            _activePresetId = p.id;
             controller.updateDraft((d) => p.apply(d as EventDraft, now));
           }
         },
@@ -525,9 +565,12 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
         ),
         SettingTile(
           label: l10n.fabTimezone,
-          value: _timezoneOptions[draft.timezone] ?? 'Local',
+          value: draft.timezone == null
+              ? l10n.fabLocal
+              : (_timezoneOptions[draft.timezone] ?? draft.timezone!),
           onTap: () async {
             final entries = <WheelEntry>[
+              WheelEntry(label: l10n.fabLocal, value: null),
               for (final e in _timezoneOptions.entries)
                 WheelEntry(label: e.value, value: e.key),
             ];
@@ -578,7 +621,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
           hintText: l10n.fabGuests,
           validate: (c) {
             final ok = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(c);
-            return ok ? null : 'invalid';
+            return ok ? null : l10n.fabInvalidEmail;
           },
         ),
         SettingTile(
@@ -630,7 +673,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
                         );
                         Navigator.pop(ctx);
                       },
-                      child: Text(l10n.fabSaveFailed.split(' ').first),
+                      child: Text(l10n.fabApply),
                     ),
                   ],
                 ),
@@ -640,11 +683,11 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
         ),
         SettingTile(
           label: l10n.fabAlarmStyle,
-          value: draft.alarmPreset.name,
+          value: draft.alarmPreset.title,
           onTap: () async {
             final entries = <WheelEntry>[
               for (final p in AlarmPreset.values)
-                WheelEntry(label: p.name, value: p),
+                WheelEntry(label: p.title, value: p),
             ];
             final idx = entries.indexWhere((e) => e.value == draft.alarmPreset);
             await showBigWheelOverlay<dynamic>(

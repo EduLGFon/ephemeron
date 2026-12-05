@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 void main() {
   final fixed = DateTime(2026, 3, 4, 9, 20);
@@ -43,6 +44,7 @@ void main() {
     WidgetTester tester, {
     bool maximized = false,
   }) async {
+    await initializeDateFormatting();
     await tester.pumpWidget(wrap(maximized: maximized));
     final container = ProviderScope.containerOf(
       tester.element(find.byType(EventQuickAddLayout)),
@@ -96,24 +98,12 @@ void main() {
     expect(draft.durationMin, 60);
   });
 
-  testWidgets('presets undo via re-tap resets', (tester) async {
-    final container = await pumpLayout(tester);
-    await tester.tap(find.text('Now').first);
-    await tester.pump();
-    // tapping an active preset resets to current clock values (still Now)
-    await tester.tap(find.text('Now').first);
-    await tester.pump();
-    final draft =
-        container.read(quickAddControllerProvider).draft as EventDraft;
-    expect(draft.startMinute, 9 * 60 + 20);
-  });
-
   testWidgets('guests validation and add', (tester) async {
     final container = await pumpLayout(tester, maximized: true);
     final field = find.byKey(const ValueKey('token-chips-field'));
     await tester.enterText(field, 'bad,');
     await tester.pump();
-    expect(find.text('invalid'), findsWidgets);
+    expect(find.text('Enter a valid email'), findsWidgets);
 
     await tester.enterText(field, 'a@b.com,');
     await tester.pump();
@@ -130,7 +120,7 @@ void main() {
         colorId: '2',
         createMeet: true,
         reminderMinutes: const <int>[5],
-        alarmPreset: AlarmPreset.fullScreenLong,
+        alarmPreset: AlarmPreset.notification,
       ),
     );
     await tester.pump();
@@ -139,7 +129,7 @@ void main() {
     expect(draft.colorId, '2');
     expect(draft.createMeet, isTrue);
     expect(draft.reminderMinutes, const <int>[5]);
-    expect(draft.alarmPreset, AlarmPreset.fullScreenLong);
+    expect(draft.alarmPreset, AlarmPreset.notification);
   });
 
   testWidgets('maximized shows extra fields', (tester) async {
@@ -158,5 +148,50 @@ void main() {
   testWidgets('320dp no overflow', (tester) async {
     await pumpLayout(tester);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('preset undo restores previous draft field', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    final notifier = container.read(quickAddControllerProvider.notifier);
+    notifier.updateDraft((d) => (d as EventDraft).copyWith(colorId: '3'));
+    await tester.pump();
+    await tester.tap(find.text('Now').first);
+    await tester.pump();
+    await tester.tap(find.text('Now').first);
+    await tester.pump();
+    final draft =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.colorId, '3');
+  });
+
+  testWidgets('color dot selection updates draft', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    await tester.tap(find.byKey(const ValueKey<String>('2')));
+    await tester.pump();
+    final draft =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.colorId, '2');
+  });
+
+  testWidgets('meet toggle updates draft', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    await tester.tap(find.text('Google Meet'));
+    await tester.pump();
+    final draft =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.createMeet, isTrue);
+  });
+
+  testWidgets('location edit updates draft', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    final field = find.byWidgetPredicate(
+      (w) =>
+          w is TextField && w.decoration?.hintText == 'Location',
+    );
+    await tester.enterText(field, 'Room 1');
+    await tester.pump();
+    final draft =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.location, 'Room 1');
   });
 }
