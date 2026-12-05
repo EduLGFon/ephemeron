@@ -1,0 +1,689 @@
+// Riverpod state controller for the FAB quick-add pill.
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/time/picker_memory.dart';
+import '../../../domain/alarms/alarm_preset.dart';
+import '../domain/quick_add_parser.dart';
+import 'quick_add_create.dart';
+import 'quick_add_draft.dart';
+import 'quick_add_state.dart';
+
+/// Clock injected by the shell so tests can make defaults deterministic.
+final quickAddClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
+/// Parser locale. The shell may override this from settings later.
+final quickAddLocaleProvider = Provider<String>((ref) => 'en');
+
+final quickAddControllerProvider =
+    NotifierProvider<QuickAddController, QuickAddState>(QuickAddController.new);
+
+class QuickAddController extends Notifier<QuickAddState> {
+  @override
+  QuickAddState build() {
+    final now = _now();
+    return QuickAddState(
+      kind: QuickAddKind.task,
+      draft: TaskDraft.defaults(now),
+    );
+  }
+
+  QuickAddKind get kind => state.kind;
+
+  bool get canSubmit {
+    final title = state.draft.title.trim();
+    if (title.isNotEmpty) return true;
+    return state.kind == QuickAddKind.note &&
+        (state.draft as NoteDraft).body.trim().isNotEmpty;
+  }
+
+  DateTime _now() => ref.read(quickAddClockProvider)();
+
+  FabParser _parser() => FabParser(locale: ref.read(quickAddLocaleProvider));
+
+  /// Resets transient UI state; the draft survives a dismiss.
+  void open() {
+    state = state.copyWith(maximized: false, error: null);
+  }
+
+  void close() {
+    state = state.copyWith(maximized: false, error: null);
+  }
+
+  void setKind(QuickAddKind nextKind) {
+    if (nextKind == state.kind) return;
+    final old = state.draft;
+    final now = _now();
+    final defaults = QuickAddDraft.defaults(nextKind, now);
+    final title = old.title;
+    final longText = _longTextOf(old);
+    final date = _dateOf(old);
+    final time = _timeOf(old);
+    final duration = _durationOf(old);
+    final rrule = _rruleOf(old);
+    final alarm = _alarmOf(old);
+
+    final QuickAddDraft next = switch (defaults) {
+      EventDraft d => d.copyWith(
+        title: title,
+        description: longText,
+        date: date ?? d.date,
+        startMinute: time ?? d.startMinute,
+        durationMin: duration ?? d.durationMin,
+        rrule: rrule,
+        alarmPreset: alarm ?? d.alarmPreset,
+      ),
+      TaskDraft d => d.copyWith(
+        title: title,
+        notes: longText,
+        dueDate: date,
+        dueTimeMinute: time,
+        durationMin: duration,
+        rrule: rrule,
+        alarmPreset: alarm ?? d.alarmPreset,
+      ),
+      HabitDraft d => d.copyWith(
+        name: title,
+        startDate: date ?? d.startDate,
+        reminderMinute: time,
+        frequency: _frequencyForRrule(rrule) ?? d.frequency,
+        alarmPreset: alarm ?? d.alarmPreset,
+      ),
+      NoteDraft d => d.copyWith(title: title, body: longText),
+      CountdownDraft d => d.copyWith(
+        title: title,
+        notes: longText,
+        targetDate: date ?? d.targetDate,
+        alertTimeMinute: time ?? d.alertTimeMinute,
+        yearlyRepeat: rrule == 'FREQ=YEARLY',
+        alarmPreset: alarm ?? d.alarmPreset,
+      ),
+    };
+
+    final supported = _supportedFields(nextKind);
+    final tokens = <ParsedToken>[
+      for (final token in state.tokens)
+        if (supported.contains(_fieldForTokenKind(token.kind)) &&
+            _tokenSurvived(token, old, next, state.kind, nextKind))
+          token,
+    ];
+    final userSet = <FabField>{
+      for (final field in state.userSet)
+        if (supported.contains(field) &&
+            _userFieldSurvived(field, old, next, state.kind, nextKind))
+          field,
+    };
+    state = state.copyWith(
+      kind: nextKind,
+      draft: next,
+      plainTitle: title,
+      tokens: tokens,
+      userSet: userSet,
+    );
+  }
+
+  void setPlainTitle(String text) {
+    state = state.copyWith(
+      plainTitle: text,
+      draft: state.draft.copyWithTitle(text),
+    );
+  }
+
+  String commitText(String text) {
+    final parsed = _parser().parseAtCommit(text, now: _now());
+    var draft = state.draft;
+    final tokens = <ParsedToken>[...state.tokens];
+    final leftovers = <String>[];
+    final supported = _supportedFields(state.kind);
+    for (final token in parsed.tokens) {
+      final field = _fieldForTokenKind(token.kind);
+      if (!supported.contains(field)) {
+        leftovers.add(token.raw);
+        continue;
+      }
+      final applied = _applyToken(draft, token);
+      if (!applied.applied) {
+        leftovers.add(token.raw);
+        continue;
+      }
+      if (!state.userSet.contains(field)) draft = applied.draft;
+      tokens.add(token);
+    }
+    var plain = parsed.plainText;
+    if (leftovers.isNotEmpty) {
+      plain = [plain, ...leftovers].where((s) => s.isNotEmpty).join(' ');
+    }
+    state = state.copyWith(
+      draft: draft.copyWithTitle(plain),
+      plainTitle: plain,
+      tokens: tokens,
+      error: null,
+    );
+    return plain;
+  }
+
+  void removeToken(int index) {
+    if (index < 0 || index >= state.tokens.length) return;
+    _removeAt(index);
+  }
+
+  String? undoLastToken() {
+    if (state.tokens.isEmpty) return null;
+    final raw = state.tokens.last.raw;
+    _removeAt(state.tokens.length - 1);
+    return raw;
+  }
+
+  void updateDraft(
+    QuickAddDraft Function(QuickAddDraft) update, {
+    FabField? userField,
+  }) {
+    final old = state.draft;
+    final next = update(old);
+    var tokens = state.tokens;
+    final userSet = {...state.userSet};
+    if (userField != null) {
+      userSet.add(userField);
+      tokens = _relabelTokens(tokens, userField, next);
+    }
+    final plainTitle = next.title == old.title ? state.plainTitle : next.title;
+    state = state.copyWith(
+      draft: next,
+      tokens: tokens,
+      userSet: userSet,
+      plainTitle: plainTitle,
+    );
+  }
+
+  void setMaximized(bool value) {
+    state = state.copyWith(maximized: value);
+  }
+
+  void clear() {
+    final now = _now();
+    state = state.copyWith(
+      draft: QuickAddDraft.defaults(state.kind, now),
+      plainTitle: '',
+      tokens: const <ParsedToken>[],
+      userSet: const <FabField>{},
+      busy: false,
+      error: null,
+    );
+  }
+
+  Future<bool> submit() async {
+    if (state.busy || !canSubmit) return false;
+    final draft = state.draft;
+    state = state.copyWith(busy: true, error: null);
+    try {
+      switch (draft) {
+        case EventDraft d:
+          await createEventFromDraft(ref, d);
+        case TaskDraft d:
+          await createTaskFromDraft(ref, d);
+        case HabitDraft d:
+          await createHabitFromDraft(ref, d);
+        case NoteDraft d:
+          await createNoteFromDraft(ref, d);
+        case CountdownDraft d:
+          await createCountdownFromDraft(ref, d);
+      }
+      close();
+      clear();
+      return true;
+    } on NoWritableCalendar {
+      state = state.copyWith(busy: false, error: 'no_calendar');
+      return false;
+    } catch (_) {
+      state = state.copyWith(busy: false, error: 'save_failed');
+      return false;
+    }
+  }
+
+  void _removeAt(int index) {
+    final parsed = state.tokens[index];
+    final field = _fieldForTokenKind(parsed.kind);
+    final tokens = <ParsedToken>[...state.tokens]..removeAt(index);
+    final userSet = {...state.userSet}..remove(field);
+    final draft = _resetField(state.draft, field, token: parsed);
+    state = state.copyWith(draft: draft, tokens: tokens, userSet: userSet);
+  }
+
+  List<ParsedToken> _relabelTokens(
+    List<ParsedToken> tokens,
+    FabField field,
+    QuickAddDraft draft,
+  ) {
+    final out = <ParsedToken>[];
+    for (final token in tokens) {
+      if (_fieldForTokenKind(token.kind) != field) {
+        out.add(token);
+        continue;
+      }
+      final updated = _relabelToken(token, draft);
+      if (updated != null) out.add(updated);
+    }
+    return out;
+  }
+
+  ParsedToken? _relabelToken(ParsedToken token, QuickAddDraft draft) {
+    switch (_fieldForTokenKind(token.kind)) {
+      case FabField.date:
+        final date = _dateOf(draft);
+        if (date == null) return null;
+        return ParsedToken(
+          kind: token.kind,
+          raw: token.raw,
+          label: formatYmd(dateOnly(date)),
+          value: dateOnly(date),
+        );
+      case FabField.time:
+        final minute = _timeOf(draft);
+        if (minute == null) return null;
+        return ParsedToken(
+          kind: token.kind,
+          raw: token.raw,
+          label: formatHhmm(minute ~/ 60, minute % 60),
+          value: minute,
+        );
+      case FabField.duration:
+        final minutes = _durationOf(draft);
+        if (minutes == null) return null;
+        return ParsedToken(
+          kind: token.kind,
+          raw: token.raw,
+          label: '${minutes}m',
+          value: minutes,
+        );
+      case FabField.repeat:
+        final rrule = _rruleOf(draft);
+        if (rrule == null) return null;
+        return ParsedToken(
+          kind: token.kind,
+          raw: token.raw,
+          label: rrule,
+          value: rrule,
+        );
+      case FabField.priority:
+        if (draft is! TaskDraft || draft.priority == 0) return null;
+        return ParsedToken(
+          kind: token.kind,
+          raw: token.raw,
+          label: 'P${5 - draft.priority}',
+          value: draft.priority,
+        );
+      case FabField.tag:
+        if (draft is! TaskDraft || token.value is! String) return null;
+        final value = token.value! as String;
+        final exists = draft.tags.any(
+          (tag) => tag.toLowerCase() == value.toLowerCase(),
+        );
+        if (!exists) return null;
+        return ParsedToken(
+          kind: token.kind,
+          raw: token.raw,
+          label: '#$value',
+          value: value,
+        );
+      case FabField.container:
+        final value = _containerOf(draft);
+        if (value == null) return null;
+        final prefix =
+            token.raw.isNotEmpty && (token.raw[0] == '@' || token.raw[0] == '~')
+            ? token.raw[0]
+            : '@';
+        return ParsedToken(
+          kind: token.kind,
+          raw: token.raw,
+          label: '$prefix$value',
+          value: value,
+        );
+    }
+  }
+
+  QuickAddDraft _resetField(
+    QuickAddDraft draft,
+    FabField field, {
+    ParsedToken? token,
+  }) {
+    final now = _now();
+    switch (draft) {
+      case EventDraft d:
+        return switch (field) {
+          FabField.date => d.copyWith(date: dateOnly(now)),
+          FabField.time => d.copyWith(startMinute: nextFullHourMinute(now)),
+          FabField.duration => d.copyWith(durationMin: 60),
+          FabField.repeat => d.copyWith(rrule: null),
+          FabField.container => d.copyWith(calendarId: null),
+          _ => d,
+        };
+      case TaskDraft d:
+        return switch (field) {
+          FabField.date => d.copyWith(dueDate: null),
+          FabField.time => d.copyWith(dueTimeMinute: null),
+          FabField.duration => d.copyWith(durationMin: null),
+          FabField.repeat => d.copyWith(rrule: null),
+          FabField.priority => d.copyWith(priority: 0),
+          FabField.tag => d.copyWith(tags: _removeTag(d.tags, token)),
+          FabField.container => d.copyWith(listId: null),
+        };
+      case HabitDraft d:
+        return switch (field) {
+          FabField.date => d.copyWith(startDate: dateOnly(now)),
+          FabField.time => d.copyWith(reminderMinute: null),
+          FabField.repeat => d.copyWith(frequency: 'daily'),
+          FabField.container => d.copyWith(sectionId: null),
+          _ => d,
+        };
+      case NoteDraft d:
+        return field == FabField.container ? d.copyWith(folderId: null) : d;
+      case CountdownDraft d:
+        return switch (field) {
+          FabField.date => d.copyWith(targetDate: dateOnly(now)),
+          FabField.time => d.copyWith(alertTimeMinute: 9 * 60),
+          FabField.repeat => d.copyWith(yearlyRepeat: false),
+          FabField.container => d.copyWith(yearlyRepeat: false),
+          _ => d,
+        };
+    }
+  }
+
+  ({QuickAddDraft draft, bool applied}) _applyToken(
+    QuickAddDraft draft,
+    ParsedToken token,
+  ) {
+    final value = token.value;
+    switch (draft) {
+      case EventDraft d:
+        switch (token.kind) {
+          case ParsedTokenKind.date:
+            if (value is! DateTime) return (draft: draft, applied: false);
+            return (draft: d.copyWith(date: dateOnly(value)), applied: true);
+          case ParsedTokenKind.time:
+            if (value is! int) return (draft: draft, applied: false);
+            return (draft: d.copyWith(startMinute: value), applied: true);
+          case ParsedTokenKind.duration:
+            if (value is! int) return (draft: draft, applied: false);
+            return (draft: d.copyWith(durationMin: value), applied: true);
+          case ParsedTokenKind.repeat:
+            if (value is! String) return (draft: draft, applied: false);
+            return (draft: d.copyWith(rrule: value), applied: true);
+          case ParsedTokenKind.container:
+            if (value is! String) return (draft: draft, applied: false);
+            return (draft: d.copyWith(calendarId: value), applied: true);
+          case ParsedTokenKind.priority:
+          case ParsedTokenKind.tag:
+            return (draft: draft, applied: false);
+        }
+      case TaskDraft d:
+        switch (token.kind) {
+          case ParsedTokenKind.date:
+            if (value is! DateTime) return (draft: draft, applied: false);
+            return (draft: d.copyWith(dueDate: dateOnly(value)), applied: true);
+          case ParsedTokenKind.time:
+            if (value is! int) return (draft: draft, applied: false);
+            return (draft: d.copyWith(dueTimeMinute: value), applied: true);
+          case ParsedTokenKind.duration:
+            if (value is! int) return (draft: draft, applied: false);
+            return (draft: d.copyWith(durationMin: value), applied: true);
+          case ParsedTokenKind.repeat:
+            if (value is! String) return (draft: draft, applied: false);
+            return (draft: d.copyWith(rrule: value), applied: true);
+          case ParsedTokenKind.priority:
+            if (value is! int) return (draft: draft, applied: false);
+            return (draft: d.copyWith(priority: value), applied: true);
+          case ParsedTokenKind.tag:
+            if (value is! String) return (draft: draft, applied: false);
+            final tags = [...d.tags];
+            if (!tags.any((tag) => tag.toLowerCase() == value.toLowerCase())) {
+              tags.add(value);
+            }
+            return (draft: d.copyWith(tags: tags), applied: true);
+          case ParsedTokenKind.container:
+            if (value is! String) return (draft: draft, applied: false);
+            return (draft: d.copyWith(listId: value), applied: true);
+        }
+      case HabitDraft d:
+        switch (token.kind) {
+          case ParsedTokenKind.date:
+            if (value is! DateTime) return (draft: draft, applied: false);
+            return (
+              draft: d.copyWith(startDate: dateOnly(value)),
+              applied: true,
+            );
+          case ParsedTokenKind.time:
+            if (value is! int) return (draft: draft, applied: false);
+            return (draft: d.copyWith(reminderMinute: value), applied: true);
+          case ParsedTokenKind.repeat:
+            final frequency = value is String
+                ? _frequencyForRrule(value)
+                : null;
+            if (frequency == null) return (draft: draft, applied: false);
+            return (draft: d.copyWith(frequency: frequency), applied: true);
+          case ParsedTokenKind.container:
+            if (value is! String) return (draft: draft, applied: false);
+            return (draft: d.copyWith(sectionId: value), applied: true);
+          case ParsedTokenKind.duration:
+          case ParsedTokenKind.priority:
+          case ParsedTokenKind.tag:
+            return (draft: draft, applied: false);
+        }
+      case NoteDraft d:
+        if (token.kind == ParsedTokenKind.container && value is String) {
+          return (draft: d.copyWith(folderId: value), applied: true);
+        }
+        return (draft: draft, applied: false);
+      case CountdownDraft d:
+        switch (token.kind) {
+          case ParsedTokenKind.date:
+            if (value is! DateTime) return (draft: draft, applied: false);
+            return (
+              draft: d.copyWith(targetDate: dateOnly(value)),
+              applied: true,
+            );
+          case ParsedTokenKind.time:
+            if (value is! int) return (draft: draft, applied: false);
+            return (draft: d.copyWith(alertTimeMinute: value), applied: true);
+          case ParsedTokenKind.repeat:
+            if (value == 'FREQ=YEARLY') {
+              return (draft: d.copyWith(yearlyRepeat: true), applied: true);
+            }
+            return (draft: draft, applied: false);
+          case ParsedTokenKind.container:
+            if (value is String &&
+                (value.toLowerCase() == 'yearly' ||
+                    value.toLowerCase() == 'anual')) {
+              return (draft: d.copyWith(yearlyRepeat: true), applied: true);
+            }
+            return (draft: draft, applied: false);
+          case ParsedTokenKind.duration:
+          case ParsedTokenKind.priority:
+          case ParsedTokenKind.tag:
+            return (draft: draft, applied: false);
+        }
+    }
+  }
+}
+
+List<String> _removeTag(List<String> tags, ParsedToken? token) {
+  final value = token?.value;
+  if (value is! String) return const <String>[];
+  return [
+    for (final tag in tags)
+      if (tag.toLowerCase() != value.toLowerCase()) tag,
+  ];
+}
+
+FabField _fieldForTokenKind(ParsedTokenKind kind) => switch (kind) {
+  ParsedTokenKind.date => FabField.date,
+  ParsedTokenKind.time => FabField.time,
+  ParsedTokenKind.duration => FabField.duration,
+  ParsedTokenKind.repeat => FabField.repeat,
+  ParsedTokenKind.priority => FabField.priority,
+  ParsedTokenKind.tag => FabField.tag,
+  ParsedTokenKind.container => FabField.container,
+};
+
+Set<FabField> _supportedFields(QuickAddKind kind) => switch (kind) {
+  QuickAddKind.event => const <FabField>{
+    FabField.date,
+    FabField.time,
+    FabField.duration,
+    FabField.repeat,
+    FabField.container,
+  },
+  QuickAddKind.task => const <FabField>{
+    FabField.date,
+    FabField.time,
+    FabField.duration,
+    FabField.repeat,
+    FabField.priority,
+    FabField.tag,
+    FabField.container,
+  },
+  QuickAddKind.habit => const <FabField>{
+    FabField.date,
+    FabField.time,
+    FabField.repeat,
+    FabField.container,
+  },
+  QuickAddKind.note => const <FabField>{FabField.container},
+  QuickAddKind.countdown => const <FabField>{
+    FabField.date,
+    FabField.time,
+    FabField.repeat,
+    FabField.container,
+  },
+};
+
+String? _frequencyForRrule(String? rrule) => switch (rrule) {
+  'FREQ=DAILY' => 'daily',
+  'FREQ=WEEKDAYS' => 'weekdays',
+  'FREQ=WEEKLY' => 'weekly',
+  _ => null,
+};
+
+String? _rruleForFrequency(String frequency) => switch (frequency) {
+  'daily' => 'FREQ=DAILY',
+  'weekdays' => 'FREQ=WEEKDAYS',
+  'weekly' => 'FREQ=WEEKLY',
+  _ => null,
+};
+
+String _longTextOf(QuickAddDraft draft) => switch (draft) {
+  EventDraft d => d.description,
+  TaskDraft d => d.notes,
+  HabitDraft() => '',
+  NoteDraft d => d.body,
+  CountdownDraft d => d.notes,
+};
+
+DateTime? _dateOf(QuickAddDraft draft) => switch (draft) {
+  EventDraft d => d.date,
+  TaskDraft d => d.dueDate ?? d.plannedDate,
+  HabitDraft d => d.startDate,
+  NoteDraft() => null,
+  CountdownDraft d => d.targetDate,
+};
+
+int? _timeOf(QuickAddDraft draft) => switch (draft) {
+  EventDraft d => d.startMinute,
+  TaskDraft d => d.dueTimeMinute,
+  HabitDraft d => d.reminderMinute,
+  NoteDraft() => null,
+  CountdownDraft d => d.alertTimeMinute,
+};
+
+int? _durationOf(QuickAddDraft draft) => switch (draft) {
+  EventDraft d => d.durationMin,
+  TaskDraft d => d.durationMin,
+  HabitDraft() => null,
+  NoteDraft() => null,
+  CountdownDraft() => null,
+};
+
+String? _rruleOf(QuickAddDraft draft) => switch (draft) {
+  EventDraft d => d.rrule,
+  TaskDraft d => d.rrule,
+  HabitDraft d => _rruleForFrequency(d.frequency),
+  NoteDraft() => null,
+  CountdownDraft d => d.yearlyRepeat ? 'FREQ=YEARLY' : null,
+};
+
+AlarmPreset? _alarmOf(QuickAddDraft draft) => switch (draft) {
+  EventDraft d => d.alarmPreset,
+  TaskDraft d => d.alarmPreset,
+  HabitDraft d => d.alarmPreset,
+  NoteDraft() => null,
+  CountdownDraft d => d.alarmPreset,
+};
+
+String? _containerOf(QuickAddDraft draft) => switch (draft) {
+  EventDraft d => d.calendarId,
+  TaskDraft d => d.listId,
+  HabitDraft d => d.sectionId,
+  NoteDraft d => d.folderId,
+  CountdownDraft d => d.yearlyRepeat ? 'yearly' : null,
+};
+
+bool _tokenSurvived(
+  ParsedToken token,
+  QuickAddDraft old,
+  QuickAddDraft next,
+  QuickAddKind oldKind,
+  QuickAddKind nextKind,
+) {
+  final field = _fieldForTokenKind(token.kind);
+  return switch (field) {
+    FabField.date =>
+      _dateOf(old) != null &&
+          _dateOf(next) != null &&
+          dateOnly(_dateOf(old)!) == dateOnly(_dateOf(next)!),
+    FabField.time => _timeOf(old) != null && _timeOf(old) == _timeOf(next),
+    FabField.duration =>
+      _durationOf(old) != null && _durationOf(old) == _durationOf(next),
+    FabField.repeat => _rruleOf(old) != null && _rruleOf(old) == _rruleOf(next),
+    FabField.priority =>
+      old is TaskDraft &&
+          next is TaskDraft &&
+          old.priority == next.priority &&
+          old.priority != 0,
+    FabField.tag =>
+      next is TaskDraft &&
+          token.value is String &&
+          next.tags.any(
+            (tag) =>
+                tag.toLowerCase() == (token.value! as String).toLowerCase(),
+          ),
+    FabField.container =>
+      oldKind == nextKind &&
+          _containerOf(old) != null &&
+          _containerOf(old) == _containerOf(next),
+  };
+}
+
+bool _userFieldSurvived(
+  FabField field,
+  QuickAddDraft old,
+  QuickAddDraft next,
+  QuickAddKind oldKind,
+  QuickAddKind nextKind,
+) {
+  return switch (field) {
+    FabField.date =>
+      _dateOf(old) != null &&
+          _dateOf(next) != null &&
+          dateOnly(_dateOf(old)!) == dateOnly(_dateOf(next)!),
+    FabField.time => _timeOf(old) != null && _timeOf(old) == _timeOf(next),
+    FabField.duration =>
+      _durationOf(old) != null && _durationOf(old) == _durationOf(next),
+    FabField.repeat => _rruleOf(old) != null && _rruleOf(old) == _rruleOf(next),
+    FabField.priority => old is TaskDraft && next is TaskDraft,
+    FabField.tag => old is TaskDraft && next is TaskDraft,
+    FabField.container =>
+      oldKind == nextKind &&
+          _containerOf(old) != null &&
+          _containerOf(old) == _containerOf(next),
+  };
+}
