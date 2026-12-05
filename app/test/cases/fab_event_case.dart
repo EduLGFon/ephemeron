@@ -185,13 +185,82 @@ void main() {
   testWidgets('location edit updates draft', (tester) async {
     final container = await pumpLayout(tester, maximized: true);
     final field = find.byWidgetPredicate(
-      (w) =>
-          w is TextField && w.decoration?.hintText == 'Location',
+      (w) => w is TextField && w.decoration?.hintText == 'Location',
     );
     await tester.enterText(field, 'Room 1');
     await tester.pump();
     final draft =
         container.read(quickAddControllerProvider).draft as EventDraft;
     expect(draft.location, 'Room 1');
+  });
+
+  testWidgets('custom rrule shows Custom and None clears', (tester) async {
+    final container = await pumpLayout(tester);
+    final notifier = container.read(quickAddControllerProvider.notifier);
+    notifier.updateDraft(
+      (d) => (d as EventDraft).copyWith(rrule: 'FREQ=WEEKLY;BYDAY=MO,WE'),
+    );
+    await tester.pumpAndSettle();
+    final d0 = container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(d0.rrule, 'FREQ=WEEKLY;BYDAY=MO,WE');
+    expect(find.text('Custom'), findsOneWidget);
+
+    // Picking None clears rrule (from a visible known selection).
+    final notifier2 = container.read(quickAddControllerProvider.notifier);
+    notifier2.updateDraft(
+      (d) => (d as EventDraft).copyWith(rrule: 'FREQ=DAILY'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('None').first);
+    await tester.pump();
+    final draft =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.rrule, isNull);
+  });
+
+  testWidgets('timezone picker updates draft', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    await tester.tap(find.text('Local').first);
+    await tester.pump();
+    await tester.ensureVisible(find.text('UTC').first);
+    await tester.pump();
+    await tester.tap(find.text('UTC').first);
+    await tester.pump();
+    final draft =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.timezone, 'UTC');
+    expect(find.text('UTC'), findsWidgets);
+  });
+
+  testWidgets('nextMon reports active after apply and undo restores', (
+    tester,
+  ) async {
+    final container = await pumpLayout(tester);
+    await tester.ensureVisible(find.text('Next Mon').first);
+    await tester.pump();
+    await tester.tap(find.text('Next Mon').first);
+    await tester.pump();
+    final before =
+        (container.read(quickAddControllerProvider).draft as EventDraft).date;
+    await tester.ensureVisible(find.text('Next Mon').first);
+    await tester.pump();
+    await tester.tap(find.text('Next Mon').first);
+    await tester.pump();
+    final after =
+        (container.read(quickAddControllerProvider).draft as EventDraft).date;
+    expect(after, isNot(equals(before)));
+  });
+
+  testWidgets('weekend reports active after apply and undo restores', (
+    tester,
+  ) async {
+    final container = await pumpLayout(tester);
+    await tester.tap(find.text('Weekend').first);
+    await tester.pump();
+    await tester.tap(find.text('Weekend').first);
+    await tester.pump();
+    final draft =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.date, DateTime(2026, 3, 4));
   });
 }

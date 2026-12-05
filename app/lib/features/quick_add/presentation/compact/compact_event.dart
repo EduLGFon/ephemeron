@@ -369,6 +369,10 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
       WheelEntry(label: l10n.fabMonthly, value: 'FREQ=MONTHLY'),
       WheelEntry(label: l10n.fabYearly, value: 'FREQ=YEARLY'),
     ];
+    if (draft.rrule != null &&
+        !repeatEntries2.any((e) => e.value == draft.rrule)) {
+      repeatEntries2.add(WheelEntry(label: l10n.fabCustom, value: draft.rrule));
+    }
     int repeatSelectedIndex = repeatEntries2.indexWhere(
       (e) => e.value == draft.rrule,
     );
