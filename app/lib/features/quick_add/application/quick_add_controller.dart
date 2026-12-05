@@ -242,11 +242,11 @@ class QuickAddController extends Notifier<QuickAddState> {
   }
 
   void _removeAt(int index) {
-    final token = state.tokens[index];
-    final field = _fieldForTokenKind(token.kind);
+    final parsed = state.tokens[index];
+    final field = _fieldForTokenKind(parsed.kind);
     final tokens = <ParsedToken>[...state.tokens]..removeAt(index);
     final userSet = {...state.userSet}..remove(field);
-    final draft = _resetField(state.draft, field, token: token);
+    final draft = _resetField(state.draft, field, token: parsed);
     state = state.copyWith(draft: draft, tokens: tokens, userSet: userSet);
   }
 
