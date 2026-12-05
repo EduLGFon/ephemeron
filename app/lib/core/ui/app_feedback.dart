@@ -71,6 +71,7 @@ void showAppSnackBar(
           ],
         ),
         duration: duration,
+        persist: false,
         showCloseIcon: showCloseIcon,
         action: actionLabel != null && onAction != null
             ? SnackBarAction(label: actionLabel, onPressed: onAction)

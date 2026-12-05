@@ -95,6 +95,7 @@ extension _AppShellSheetRestore on _AppShellState {
       SnackBar(
         content: const Text('Restore unsaved draft?'),
         duration: const Duration(seconds: 12),
+        persist: false,
         action: SnackBarAction(label: 'Restore', onPressed: () => onRestore()),
       ),
     );

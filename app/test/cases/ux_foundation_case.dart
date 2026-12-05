@@ -100,6 +100,38 @@ void main() {
     expect(undone, isTrue);
   });
 
+  testWidgets('undo snack bar auto-dismisses without user action', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: FilledButton(
+                onPressed: () =>
+                    showUndoSnackBar(context, 'Task deleted', onUndo: () {}),
+                child: const Text('delete'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('delete'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Task deleted'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Task deleted'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    await settle(tester);
+    expect(find.text('Task deleted'), findsNothing);
+  });
+
   testWidgets('skeleton list builds without reduced motion', (tester) async {
     await tester.pumpWidget(
       _app(
