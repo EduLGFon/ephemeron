@@ -1,9 +1,10 @@
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_countdown.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter/semantics.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,11 +30,9 @@ Widget _app(WidgetTester tester, {Size? size, bool maximized = false}) {
       supportedLocales: AppLocalizations.supportedLocales,
       theme: ThemeData(useMaterial3: true),
       home: Scaffold(
-        body: maximized
-            ? CountdownQuickAddLayout(maximized: true)
-            : SingleChildScrollView(
-                child: CountdownQuickAddLayout(maximized: false),
-              ),
+        body: SingleChildScrollView(
+          child: CountdownQuickAddLayout(maximized: maximized),
+        ),
       ),
     ),
   );
@@ -70,15 +69,41 @@ void main() {
   ) async {
     await tester.pumpWidget(_app(tester));
     await _openCountdown(tester);
-    await tester.tap(find.text('Feb').first);
+    final semantics = tester.ensureSemantics();
+
+    // Initial draft date is valid.
+    var draft =
+        _container(tester).read(quickAddControllerProvider).draft
+            as CountdownDraft;
+    expect(draft.targetDate.year, _fixedNow.year);
+    expect(draft.targetDate.month, _fixedNow.month);
+    expect(draft.targetDate.day, _fixedNow.day);
+
+    // Month wheel: March -> February.
+    var node = tester.semantics.find(find.byKey(sharedWheelColumnKey(1)));
+    node.owner!.performAction(node.id, SemanticsAction.decrease);
     await tester.pump();
-    await tester.tap(find.text('31').first);
+
+    // Day wheel: climb to 31, clamped to February's last day.
+    for (var i = 0; i < 27; i++) {
+      node = tester.semantics.find(find.byKey(sharedWheelColumnKey(0)));
+      node.owner!.performAction(node.id, SemanticsAction.increase);
+      await tester.pump();
+    }
+
+    // Year wheel: +1 year.
+    node = tester.semantics.find(find.byKey(sharedWheelColumnKey(2)));
+    node.owner!.performAction(node.id, SemanticsAction.increase);
     await tester.pump();
-    final draft =
+
+    draft =
         _container(tester).read(quickAddControllerProvider).draft
             as CountdownDraft;
     expect(draft.targetDate.month, 2);
     expect(draft.targetDate.day, lessThanOrEqualTo(29));
+    expect(draft.targetDate.year, _fixedNow.year + 1);
+
+    semantics.dispose();
   });
 
   testWidgets('alert offset wheel updates draft', (tester) async {
@@ -165,13 +190,13 @@ void main() {
   testWidgets('linked to dialog selects type', (tester) async {
     await tester.pumpWidget(_app(tester, maximized: true));
     await _openCountdown(tester);
+    await tester.ensureVisible(find.text('Linked to'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Linked to'));
     await tester.pumpAndSettle();
     expect(find.text('Task'), findsWidgets);
     await tester.tap(find.text('Task').first);
     await tester.pump();
-    await tester.tap(find.text('OK').first);
-    await tester.pumpAndSettle();
     final draft =
         _container(tester).read(quickAddControllerProvider).draft
             as CountdownDraft;

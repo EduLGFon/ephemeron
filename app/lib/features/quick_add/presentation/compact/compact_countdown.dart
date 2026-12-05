@@ -368,6 +368,13 @@ class _CountdownQuickAddLayoutState
                           _updateDraft(
                             _draft().copyWith(linkedType: null, linkedId: null),
                           );
+                        } else {
+                          _updateDraft(
+                            _draft().copyWith(
+                              linkedType: selection.first,
+                              linkedId: null,
+                            ),
+                          );
                         }
                       },
                     ),
@@ -466,6 +473,7 @@ class _CountdownQuickAddLayoutState
         .toList(growable: false);
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Row(
