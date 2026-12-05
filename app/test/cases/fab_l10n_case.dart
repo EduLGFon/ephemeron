@@ -28,6 +28,12 @@ void main() {
     expect(l10n.fabNoDate, 'No date');
     expect(l10n.fabNow, 'Now');
     expect(l10n.fabRemoveToken('x'), 'Remove x');
+    expect(l10n.fabWeekly, 'Weekly');
+    expect(l10n.fabMonthly, 'Monthly');
+    expect(l10n.fabCustom, 'Custom');
+    expect(l10n.fabApply, 'Apply');
+    expect(l10n.fabInvalidEmail, 'Enter a valid email');
+    expect(l10n.fabLocal, 'Local');
   });
 
   testWidgets('pt resolves fab quick add getters', (tester) async {
@@ -39,5 +45,11 @@ void main() {
     expect(l10n.fabNoDate, 'Sem data');
     expect(l10n.fabNow, 'Agora');
     expect(l10n.fabRemoveToken('x'), 'Remover x');
+    expect(l10n.fabWeekly, 'Semanal');
+    expect(l10n.fabMonthly, 'Mensal');
+    expect(l10n.fabCustom, 'Personalizado');
+    expect(l10n.fabApply, 'Aplicar');
+    expect(l10n.fabInvalidEmail, 'Insira um email válido');
+    expect(l10n.fabLocal, 'Local');
   });
 }
