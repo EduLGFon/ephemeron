@@ -4,9 +4,10 @@ import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
-import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
+
 import '../support/test_fixtures.dart';
+
 import 'package:ephemeron/domain/alarms/alarm_preset.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_create.dart';
@@ -925,10 +926,8 @@ void main() {
       final guests = <String>['a@example.com'];
       final reminders = <int>[10];
       final tags = <String>['health'];
-      final event = EventDraft.defaults(_now).copyWith(
-        guests: guests,
-        reminderMinutes: reminders,
-      );
+      final event = EventDraft.defaults(_now)
+          .copyWith(guests: guests, reminderMinutes: reminders);
       final task = TaskDraft.defaults(_now).copyWith(tags: tags);
       guests.add('b@example.com');
       reminders.add(30);
@@ -1017,73 +1016,69 @@ void main() {
   });
 
   group('create mapping calls', () {
-    test('createEventFromDraft calls setAttendees only when guests non-empty', () async {
-      final db = newTestDb();
-      addTearDown(db.close);
-      final eventRepo = EventRepository(db, OccurrenceRepository(db));
-      await eventRepo.createCalendar('Work');
-      final calendars = await eventRepo.watchCalendars().first;
-      final container = ProviderContainer(
-        overrides: <Override>[
-          appDatabaseProvider.overrideWithValue(db),
-          quickAddCalendarsProvider.overrideWithValue(
-            Future<List<Calendar>>.value(calendars),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-      final ref = container.read(_refProvider);
+    test(
+      'createEventFromDraft calls setAttendees only when guests non-empty',
+      () async {
+        final db = newTestDb();
+        addTearDown(db.close);
+        final eventRepo = EventRepository(db, OccurrenceRepository(db));
+        await eventRepo.createCalendar('Work');
+        final calendars = await eventRepo.watchCalendars().first;
+        final container = ProviderContainer(
+          overrides: <Override>[
+            appDatabaseProvider.overrideWithValue(db),
+            quickAddCalendarsProvider.overrideWithValue(
+              Future<List<Calendar>>.value(calendars),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final ref = container.read(_refProvider);
 
-      final withGuests = EventDraft.defaults(_now).copyWith(
-        title: 'Launch',
-        guests: const <String>['a@example.com', 'b@example.com'],
-      );
-      await createEventFromDraft(ref, withGuests);
-      final events = await db.select(db.events).get();
-      expect(events, hasLength(1));
-      final attendees = await eventRepo.attendeesOf(events.single.id);
-      expect(attendees.map((a) => a.email).toList(), <String>[
-        'a@example.com',
-        'b@example.com',
-      ]);
+        final withGuests = EventDraft.defaults(_now).copyWith(
+          title: 'Launch',
+          guests: const <String>['a@example.com', 'b@example.com'],
+        );
+        await createEventFromDraft(ref, withGuests);
+        final events = await db.select(db.events).get();
+        expect(events, hasLength(1));
+        final attendees = await eventRepo.attendeesOf(events.single.id);
+        expect(attendees.map((a) => a.email).toList(), <String>[
+          'a@example.com',
+          'b@example.com',
+        ]);
 
-      final emptyDraft = EventDraft.defaults(_now).copyWith(title: 'No guests');
-      await createEventFromDraft(ref, emptyDraft);
-      final allEvents = await db.select(db.events).get();
-      expect(allEvents, hasLength(2));
-      final lastAttendees = await eventRepo.attendeesOf(allEvents.last.id);
-      expect(lastAttendees, isEmpty);
-    });
+        final emptyDraft = EventDraft.defaults(_now)
+            .copyWith(title: 'No guests');
+        await createEventFromDraft(ref, emptyDraft);
+        final allEvents = await db.select(db.events).get();
+        expect(allEvents, hasLength(2));
+        final lastAttendees = await eventRepo.attendeesOf(allEvents.last.id);
+        expect(lastAttendees, isEmpty);
+      },
+    );
 
     test('createNoteFromDraft calls setPinned only when pinned', () async {
       final db = newTestDb();
       addTearDown(db.close);
       final container = ProviderContainer(
-        overrides: <Override>[
-          appDatabaseProvider.overrideWithValue(db),
-        ],
+        overrides: <Override>[appDatabaseProvider.overrideWithValue(db)],
       );
       addTearDown(container.dispose);
       final ref = container.read(_refProvider);
 
-      final pinnedDraft = NoteDraft.defaults(_now).copyWith(
-        title: 'Pinned',
-        pinned: true,
-      );
+      final pinnedDraft = NoteDraft.defaults(_now)
+          .copyWith(title: 'Pinned', pinned: true);
       await createNoteFromDraft(ref, pinnedDraft);
       var notes = await db.select(db.notes).get();
       expect(notes.single.pinned, isTrue);
 
-      final unpinnedDraft = NoteDraft.defaults(_now).copyWith(
-        title: 'Unpinned',
-        pinned: false,
-      );
+      final unpinnedDraft = NoteDraft.defaults(_now)
+          .copyWith(title: 'Unpinned', pinned: false);
       await createNoteFromDraft(ref, unpinnedDraft);
       notes = await db.select(db.notes).get();
       expect(notes, hasLength(2));
       expect(notes.last.pinned, isFalse);
     });
   });
-
-
 }
