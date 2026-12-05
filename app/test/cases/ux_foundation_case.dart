@@ -87,6 +87,13 @@ void main() {
     expect(find.text('Task deleted'), findsOneWidget);
     expect(find.text('Undo'), findsOneWidget);
 
+    final bar = tester.widget<SnackBar>(find.byType(SnackBar));
+    expect(bar.duration, const Duration(seconds: 6));
+
+    // Still inside the undo window after five seconds.
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.text('Task deleted'), findsOneWidget);
+
     await tester.tap(find.text('Undo'));
     await settle(tester);
 
