@@ -273,13 +273,29 @@ String _frequencyKey(HabitDraft draft) => switch (draft.frequency) {
   _ => 'daily',
 };
 
+/// Keeps only the fields belonging to the selected frequency so stale mode
+/// settings never leak into another repeat mode.
+HabitDraft _withFrequencyFields(
+  HabitDraft draft,
+  String frequency, {
+  int? weeklyTarget,
+  int? intervalDays,
+}) {
+  return draft.copyWith(
+    frequency: frequency,
+    weekdaysMask: frequency == 'weekdays' ? draft.weekdaysMask : 0,
+    weeklyTarget: frequency == 'weekly' ? (weeklyTarget ?? 1) : null,
+    intervalDays: frequency == 'interval' ? (intervalDays ?? 2) : null,
+  );
+}
+
 HabitDraft _withFrequency(HabitDraft draft, String key) => switch (key) {
-  'weekdays' => draft.copyWith(frequency: 'weekdays'),
-  'three' => draft.copyWith(frequency: 'weekly', weeklyTarget: 3),
-  'twoDays' => draft.copyWith(frequency: 'interval', intervalDays: 2),
-  'weekly' => draft.copyWith(frequency: 'weekly', weeklyTarget: 1),
-  'interval' => draft.copyWith(frequency: 'interval', intervalDays: null),
-  _ => draft.copyWith(frequency: 'daily'),
+  'weekdays' => _withFrequencyFields(draft, 'weekdays'),
+  'three' => _withFrequencyFields(draft, 'weekly', weeklyTarget: 3),
+  'twoDays' => _withFrequencyFields(draft, 'interval', intervalDays: 2),
+  'weekly' => _withFrequencyFields(draft, 'weekly', weeklyTarget: 1),
+  'interval' => _withFrequencyFields(draft, 'interval', intervalDays: 2),
+  _ => _withFrequencyFields(draft, 'daily'),
 };
 
 /// Pure frequency presets. Pressing an active preset restores the defaults of
@@ -309,11 +325,11 @@ class _DailyHabitPreset extends _HabitPreset {
 
   @override
   HabitDraft apply(HabitDraft draft, DateTime now) =>
-      draft.copyWith(frequency: 'daily');
+      _withFrequencyFields(draft, 'daily');
 
   @override
   HabitDraft undo(HabitDraft draft, DateTime now) =>
-      draft.copyWith(frequency: HabitDraft.defaults(now).frequency);
+      _withFrequencyFields(draft, HabitDraft.defaults(now).frequency);
 
   @override
   bool isActive(HabitDraft draft, DateTime now) => draft.frequency == 'daily';
@@ -330,11 +346,11 @@ class _WeekdaysHabitPreset extends _HabitPreset {
 
   @override
   HabitDraft apply(HabitDraft draft, DateTime now) =>
-      draft.copyWith(frequency: 'weekdays');
+      _withFrequencyFields(draft, 'weekdays');
 
   @override
   HabitDraft undo(HabitDraft draft, DateTime now) =>
-      draft.copyWith(frequency: HabitDraft.defaults(now).frequency);
+      _withFrequencyFields(draft, HabitDraft.defaults(now).frequency);
 
   @override
   bool isActive(HabitDraft draft, DateTime now) =>
@@ -352,13 +368,11 @@ class _ThreePerWeekHabitPreset extends _HabitPreset {
 
   @override
   HabitDraft apply(HabitDraft draft, DateTime now) =>
-      draft.copyWith(frequency: 'weekly', weeklyTarget: 3);
+      _withFrequencyFields(draft, 'weekly', weeklyTarget: 3);
 
   @override
-  HabitDraft undo(HabitDraft draft, DateTime now) => draft.copyWith(
-    frequency: HabitDraft.defaults(now).frequency,
-    weeklyTarget: null,
-  );
+  HabitDraft undo(HabitDraft draft, DateTime now) =>
+      _withFrequencyFields(draft, HabitDraft.defaults(now).frequency);
 
   @override
   bool isActive(HabitDraft draft, DateTime now) =>
@@ -376,13 +390,11 @@ class _Every2DaysHabitPreset extends _HabitPreset {
 
   @override
   HabitDraft apply(HabitDraft draft, DateTime now) =>
-      draft.copyWith(frequency: 'interval', intervalDays: 2);
+      _withFrequencyFields(draft, 'interval', intervalDays: 2);
 
   @override
-  HabitDraft undo(HabitDraft draft, DateTime now) => draft.copyWith(
-    frequency: HabitDraft.defaults(now).frequency,
-    intervalDays: null,
-  );
+  HabitDraft undo(HabitDraft draft, DateTime now) =>
+      _withFrequencyFields(draft, HabitDraft.defaults(now).frequency);
 
   @override
   bool isActive(HabitDraft draft, DateTime now) =>

@@ -68,11 +68,13 @@ List<WheelEntry> habitReminderEntries(AppLocalizations l10n) => <WheelEntry>[
 int habitReminderIndex(int? minute) {
   if (minute == null) return 0;
   final slot = ((minute - _kFirstReminderMinute) / _kReminderStepMinutes)
-      .round();
-  return slot.clamp(
-    0,
-    (_kLastReminderMinute - _kFirstReminderMinute) ~/ _kReminderStepMinutes + 1,
-  );
+      .round()
+      .clamp(
+        0,
+        (_kLastReminderMinute - _kFirstReminderMinute) ~/ _kReminderStepMinutes,
+      );
+  // Entry 0 is the 'none' slot, so the first five-minute value is index 1.
+  return slot + 1;
 }
 
 int? habitReminderMinute(int index) => index <= 0
@@ -135,39 +137,37 @@ class HabitMaximizedFields extends StatelessWidget {
   }
 
   Future<void> _pickUnit(BuildContext context) async {
-    final controller = TextEditingController(text: draft.unit ?? '');
-    try {
-      final next = await showDialog<String>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.fabUnit),
-          content: TextField(
-            controller: controller,
-            maxLines: 1,
-            decoration: InputDecoration(labelText: l10n.fabUnit),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(
-                MaterialLocalizations.of(dialogContext).cancelButtonLabel,
-              ),
-            ),
-            TextButton(
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(controller.text.trim()),
-              child: Text(
-                MaterialLocalizations.of(dialogContext).saveButtonLabel,
-              ),
-            ),
-          ],
+    var value = draft.unit ?? '';
+    // TextFormField owns and disposes its controller; a controller held here
+    // is still attached while the dialog plays its pop animation.
+    final next = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.fabUnit),
+        content: TextFormField(
+          initialValue: value,
+          maxLines: 1,
+          decoration: InputDecoration(labelText: l10n.fabUnit),
+          onChanged: (text) => value = text,
         ),
-      );
-      if (next == null) return;
-      update((d) => d.copyWith(unit: next.isEmpty ? null : next));
-    } finally {
-      controller.dispose();
-    }
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(
+              MaterialLocalizations.of(dialogContext).cancelButtonLabel,
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(value.trim()),
+            child: Text(
+              MaterialLocalizations.of(dialogContext).saveButtonLabel,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (next == null) return;
+    update((d) => d.copyWith(unit: next.isEmpty ? null : next));
   }
 
   void _openOverlay({
