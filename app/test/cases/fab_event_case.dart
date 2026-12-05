@@ -222,27 +222,53 @@ void main() {
     final container = await pumpLayout(tester, maximized: true);
     await tester.tap(find.text('Local').first);
     await tester.pump();
-    await tester.ensureVisible(find.text('UTC').first);
+    await tester.scrollUntilVisible(
+      find.text('São Paulo'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pump();
-    await tester.tap(find.text('UTC').first);
+    await tester.tap(find.text('São Paulo').first);
     await tester.pump();
     final draft =
         container.read(quickAddControllerProvider).draft as EventDraft;
-    expect(draft.timezone, 'UTC');
-    expect(find.text('UTC'), findsWidgets);
+    expect(draft.timezone, 'America/Sao_Paulo');
+    expect(find.text('São Paulo'), findsWidgets);
+
+    await tester.tap(find.text('São Paulo').first);
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('Local'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pump();
+    await tester.tap(find.text('Local').first);
+    await tester.pump();
+    final draft2 =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft2.timezone, isNull);
   });
 
   testWidgets('nextMon reports active after apply and undo restores', (
     tester,
   ) async {
     final container = await pumpLayout(tester);
-    await tester.ensureVisible(find.text('Next Mon').first);
+    await tester.scrollUntilVisible(
+      find.text('Next Mon'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pump();
     await tester.tap(find.text('Next Mon').first);
     await tester.pump();
     final before =
         (container.read(quickAddControllerProvider).draft as EventDraft).date;
-    await tester.ensureVisible(find.text('Next Mon').first);
+    await tester.scrollUntilVisible(
+      find.text('Next Mon'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pump();
     await tester.tap(find.text('Next Mon').first);
     await tester.pump();
@@ -255,12 +281,28 @@ void main() {
     tester,
   ) async {
     final container = await pumpLayout(tester);
-    await tester.tap(find.text('Weekend').first);
+    await tester.scrollUntilVisible(
+      find.text('Weekend'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pump();
     await tester.tap(find.text('Weekend').first);
     await tester.pump();
-    final draft =
+    final applied =
         container.read(quickAddControllerProvider).draft as EventDraft;
-    expect(draft.date, DateTime(2026, 3, 4));
+    final expectedDate = applied.date;
+    await tester.scrollUntilVisible(
+      find.text('Weekend'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pump();
+    await tester.tap(find.text('Weekend').first);
+    await tester.pump();
+    final restored =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(restored.date, DateTime(2026, 3, 4));
+    expect(expectedDate, isNot(equals(DateTime(2026, 3, 4))));
   });
 }

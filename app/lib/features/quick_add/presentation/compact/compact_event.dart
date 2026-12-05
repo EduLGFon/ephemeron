@@ -166,6 +166,8 @@ final List<_EventPreset> _eventPresets = <_EventPreset>[
   ),
 ];
 
+// Timezone city names and unit symbols (15m, 1h, ...) are proper nouns/unit
+// symbols, not localized words.
 const Map<String?, String> _timezoneOptions = <String?, String>{
   'UTC': 'UTC',
   'America/Sao_Paulo': 'São Paulo',
@@ -341,7 +343,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
       );
     }
 
-    // Length entries
+    // Length entries (unit symbols are not localized words).
     final lengthEntries = <WheelEntry>[
       WheelEntry(label: '15m', value: 15),
       WheelEntry(label: '30m', value: 30),
