@@ -1,0 +1,162 @@
+import 'package:ephemeron/data/drift/app_database.dart' show Calendar;
+import 'package:ephemeron/domain/alarms/alarm_preset.dart';
+import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/presentation/compact/compact_event.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/token_chips_input.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/tokenized_title_field.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final fixed = DateTime(2026, 3, 4, 9, 20);
+
+  Widget wrap({bool maximized = false}) {
+    return ProviderScope(
+      overrides: [
+        quickAddClockProvider.overrideWithValue(() => fixed),
+        calendarsProvider.overrideWith(
+          (ref) => Stream.value(const <Calendar>[]),
+        ),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: const [AppLocalizations.delegate],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Material(
+            type: MaterialType.transparency,
+            child: SizedBox(
+              width: 320,
+              height: 800,
+              child: EventQuickAddLayout(maximized: maximized),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<ProviderContainer> pumpLayout(
+    WidgetTester tester, {
+    bool maximized = false,
+  }) async {
+    await tester.pumpWidget(wrap(maximized: maximized));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(EventQuickAddLayout)),
+    );
+    container
+        .read(quickAddControllerProvider.notifier)
+        .setKind(QuickAddKind.event);
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  testWidgets('title and container render', (tester) async {
+    await pumpLayout(tester);
+    expect(find.byType(EventQuickAddLayout), findsOneWidget);
+    expect(find.byType(TokenizedTitleField), findsOneWidget);
+    expect(find.text('Calendar'), findsOneWidget);
+  });
+
+  testWidgets('wheel selection updates draft and userSet', (tester) async {
+    final container = await pumpLayout(tester);
+    final before =
+        (container.read(quickAddControllerProvider).draft as EventDraft).date;
+    await tester.tap(find.text('Tomorrow').first);
+    await tester.pump();
+    final state = container.read(quickAddControllerProvider);
+    final after = (state.draft as EventDraft).date;
+    expect(after, isNot(equals(before)));
+    expect(state.userSet, contains(FabField.date));
+  });
+
+  testWidgets('all-day swaps wheels', (tester) async {
+    final container = await pumpLayout(tester);
+    final notifier = container.read(quickAddControllerProvider.notifier);
+    notifier.updateDraft(
+      (d) => (d as EventDraft).copyWith(isAllDay: true),
+      userField: FabField.duration,
+    );
+    await tester.pump();
+    expect(find.text('DAYS'), findsOneWidget);
+    expect(find.text('Start'), findsNothing);
+  });
+
+  testWidgets('presets apply', (tester) async {
+    final container = await pumpLayout(tester);
+    await tester.tap(find.text('Now').first);
+    await tester.pump();
+    final draft =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.isAllDay, isFalse);
+    expect(draft.startMinute, 9 * 60 + 20);
+    expect(draft.durationMin, 60);
+  });
+
+  testWidgets('presets undo via re-tap resets', (tester) async {
+    final container = await pumpLayout(tester);
+    await tester.tap(find.text('Now').first);
+    await tester.pump();
+    // tapping an active preset resets to current clock values (still Now)
+    await tester.tap(find.text('Now').first);
+    await tester.pump();
+    final draft =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.startMinute, 9 * 60 + 20);
+  });
+
+  testWidgets('guests validation and add', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    final field = find.byKey(const ValueKey('token-chips-field'));
+    await tester.enterText(field, 'bad,');
+    await tester.pump();
+    expect(find.text('invalid'), findsWidgets);
+
+    await tester.enterText(field, 'a@b.com,');
+    await tester.pump();
+    final draft =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.guests, contains('a@b.com'));
+  });
+
+  testWidgets('color meet reminder alarm update', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    final notifier = container.read(quickAddControllerProvider.notifier);
+    notifier.updateDraft(
+      (d) => (d as EventDraft).copyWith(
+        colorId: '2',
+        createMeet: true,
+        reminderMinutes: const <int>[5],
+        alarmPreset: AlarmPreset.fullScreenLong,
+      ),
+    );
+    await tester.pump();
+    final draft =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.colorId, '2');
+    expect(draft.createMeet, isTrue);
+    expect(draft.reminderMinutes, const <int>[5]);
+    expect(draft.alarmPreset, AlarmPreset.fullScreenLong);
+  });
+
+  testWidgets('maximized shows extra fields', (tester) async {
+    await pumpLayout(tester, maximized: true);
+    expect(find.text('Google Meet'), findsOneWidget);
+    expect(find.text('Reminders'), findsOneWidget);
+    expect(find.byType(TokenChipsInput), findsOneWidget);
+  });
+
+  testWidgets('compact hides maximized extra fields', (tester) async {
+    await pumpLayout(tester, maximized: false);
+    expect(find.text('Google Meet'), findsNothing);
+    expect(find.byType(TokenChipsInput), findsNothing);
+  });
+
+  testWidgets('320dp no overflow', (tester) async {
+    await pumpLayout(tester);
+    expect(tester.takeException(), isNull);
+  });
+}
