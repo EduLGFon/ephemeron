@@ -77,6 +77,13 @@ app/android/app/src/main/res/xml/*
 !app/android/app/src/main/res/values/
 app/android/app/src/main/res/values/*
 !app/android/app/src/main/res/values/strings.xml
+!app/android/app/src/main/res/values/colors.xml
+!app/android/app/src/main/res/values-v31/
+app/android/app/src/main/res/values-v31/*
+!app/android/app/src/main/res/values-v31/styles.xml
+!app/android/app/src/main/res/drawable/
+app/android/app/src/main/res/drawable/*
+!app/android/app/src/main/res/drawable/boot_mark.xml
 # android/.gradle/
 app/android/local.properties
 app/android/app/src/main/java/

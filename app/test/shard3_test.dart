@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_slipped_trail_case.dart' as stream_slipped_trail;
 import 'cases/stream_slipped_trail_host_case.dart' as stream_slipped_trail_host;
 import 'cases/stream_slipped_triage_case.dart' as stream_slipped_triage;
 import 'cases/stream_states_case.dart' as stream_states;
@@ -98,6 +99,7 @@ const _allCases = <String>{
   'backend_auth_case.dart',
   'backend_sync_case.dart',
   'backup_case.dart',
+  'boot_screen_case.dart',
   'calendar_atomic_load_case.dart',
   'calendar_cache_coordinator_case.dart',
   'calendar_color_case.dart',
@@ -341,6 +343,7 @@ void main() {
     );
   });
 
+  group('stream_slipped_trail', stream_slipped_trail.main);
   group('stream_slipped_trail_host', stream_slipped_trail_host.main);
   group('stream_slipped_triage', stream_slipped_triage.main);
   group('stream_states', stream_states.main);

@@ -174,3 +174,9 @@ Date: 2026-12-04
 Decision: rebuildWindow preserves a future scheduled focus alarm row only while the matching focus session exists, is unfinished, and has a targetEndUtc equal to the row's fireAtUtc. Deleted, ended, or mismatched focus rows are removed and their native request codes cancelled.
 Reason: close the crash-window ghost alarm left when a session disappears without cancelling its mirror row.
 Consequences: focus mirror rows cannot outlive their sessions; normal alarm rebuild cancel semantics apply to ghosts.
+
+## D56 - Branded boot screen
+Date: 2026-12-05
+Decision: Android uses a dark Android 12 splash with a custom ember vector mark and a dark legacy launch background. Flutter renders an animated ember accretion gate for at least 450ms and at most 2.6s, then fades in 240ms; the web boot uses the same dark CSS mark. Cold-start alarm routes skip the gate and reduced motion shows a static mark.
+Reason: replace the default white icon splash with a branded, fast transition without adding artificial startup delay beyond engine and settings load.
+Consequences: no bitmap assets; one painter and two controllers run only during boot; status and navigation bars stay dark until the app takes over.

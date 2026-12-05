@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'app/boot/boot_gate.dart';
 import 'app/router/app_router.dart';
 import 'core/design/theme.dart';
 import 'core/platform/system_accent.dart';
@@ -209,7 +210,11 @@ class _EphemeronAppState extends ConsumerState<EphemeronApp>
                 (repo?.reduceAnimations ?? false) ||
                 powerSavingAnimationsDisabled,
           ),
-          child: child ?? const SizedBox.shrink(),
+          child: BootGate(
+            ready: repo != null,
+            enabled: !ringActive,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
     );

@@ -33,14 +33,48 @@
   <title>Ephemeron</title>
   <link rel="manifest" href="manifest.json">
   <style>
-    #ephemeron-boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#FAF9F7;z-index:2147483647;transition:opacity .24s ease;opacity:1}
-    #ephemeron-boot .d{width:48px;height:48px;border-radius:50%;background:#C2410C;opacity:.85;animation:eph-boot 1.2s ease-in-out infinite alternate}
-    @keyframes eph-boot{from{opacity:.35}to{opacity:1}}
-    @media (prefers-reduced-motion:reduce){#ephemeron-boot .d{animation:none;opacity:.85}}
+    html,body{margin:0;background:#090807}
+    #ephemeron-boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 38%,#1b0f09 0%,#0c0907 48%,#060505 100%);z-index:2147483647;transition:opacity .26s ease;opacity:1}
+    #ephemeron-boot.out{opacity:0;pointer-events:none}
+    #ephemeron-boot .stage{display:flex;flex-direction:column;align-items:center;gap:26px;animation:eph-in .55s cubic-bezier(.2,.7,.2,1) both}
+    #ephemeron-boot .mark{position:relative;width:132px;height:132px}
+    #ephemeron-boot .ring{position:absolute;border-radius:50%;border:3px solid transparent}
+    #ephemeron-boot .r1{inset:0;border-top-color:#ff7a3d;border-right-color:#ff7a3d;animation:eph-spin 2.6s linear infinite;box-shadow:0 0 24px rgba(255,122,61,.18)}
+    #ephemeron-boot .r2{inset:18px;border-bottom-color:#ffb27a;border-left-color:#ffb27a;animation:eph-spin 3.8s linear infinite reverse}
+    #ephemeron-boot .r3{inset:34px;border-top-color:#ffd7b4;animation:eph-spin 5.2s linear infinite}
+    #ephemeron-boot .core{position:absolute;inset:47px;border-radius:50%;background:#050505;border:2px solid #ff8a4c;box-shadow:0 0 18px rgba(255,122,61,.35),inset 0 0 8px rgba(255,122,61,.35)}
+    #ephemeron-boot .spark{position:absolute;width:4px;height:4px;border-radius:50%;background:#ff9a5c;box-shadow:0 0 8px #ff7a3d;animation:eph-pulse 2.2s ease-in-out infinite}
+    #ephemeron-boot .s1{top:-2px;left:64px}
+    #ephemeron-boot .s2{right:2px;bottom:24px;animation-delay:.7s}
+    #ephemeron-boot .s3{left:10px;bottom:30px;animation-delay:1.3s}
+    #ephemeron-boot .word{font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1;letter-spacing:.4px;color:#f6e9dc}
+    #ephemeron-boot .tag{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:9px;font-weight:600;letter-spacing:3.4px;color:#b99c86}
+    @keyframes eph-in{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+    @keyframes eph-spin{to{transform:rotate(360deg)}}
+    @keyframes eph-pulse{0%,100%{opacity:.3;transform:scale(.85)}50%{opacity:1;transform:scale(1.15)}}
+    @media (prefers-reduced-motion:reduce){
+      #ephemeron-boot .stage{animation:none}
+      #ephemeron-boot .ring,#ephemeron-boot .spark{animation:none}
+      #ephemeron-boot{transition:none}
+    }
   </style>
 </head>
 <body>
-  <div id="ephemeron-boot" aria-hidden="true"><div class="d"></div></div>
+  <div id="ephemeron-boot" role="status" aria-label="Loading Ephemeron">
+    <div class="stage">
+      <div class="mark">
+        <span class="ring r1"></span>
+        <span class="ring r2"></span>
+        <span class="ring r3"></span>
+        <span class="core"></span>
+        <span class="spark s1"></span>
+        <span class="spark s2"></span>
+        <span class="spark s3"></span>
+      </div>
+      <div class="word">Ephemeron</div>
+      <div class="tag">LOCAL-FIRST</div>
+    </div>
+  </div>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
@@ -56,7 +90,7 @@
       var b=document.getElementById('ephemeron-boot');
       if(!b)return;
       var done=false;
-      function hide(){if(done)return;done=true;b.style.opacity='0';setTimeout(function(){if(b.parentNode)b.remove();},260);}
+      function hide(){if(done)return;done=true;b.classList.add('out');setTimeout(function(){if(b.parentNode)b.remove();},280);}
       window.addEventListener('flutter-first-frame',hide,{once:true});
       window.addEventListener('load',function(){setTimeout(hide,4000);},{once:true});
     })();

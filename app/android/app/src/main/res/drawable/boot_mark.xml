@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+    <!-- Outer accretion ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF7A3D"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M64,8 A56,56 0 1,1 64,120 A56,56 0 1,1 64,8" />
+    <!-- Secondary orbit -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFB27A"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M64,28 A36,36 0 1,0 64,100 A36,36 0 1,0 64,28" />
+    <!-- Bright sweep -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFD7B4"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M64,14 A50,50 0 0,1 108,86" />
+    <!-- Event horizon -->
+    <path
+        android:fillColor="#050505"
+        android:strokeColor="#FF8A4C"
+        android:strokeWidth="2"
+        android:pathData="M64,46 A18,18 0 1,1 64,82 A18,18 0 1,1 64,46" />
+    <!-- Ember highlight -->
+    <path
+        android:fillColor="#B3FFD1A8"
+        android:pathData="M60,60 A3,3 0 1,1 60,66 A3,3 0 1,1 60,60" />
+    <!-- In-fall sparks -->
+    <path
+        android:fillColor="#CCFF9A5C"
+        android:pathData="M64,2 A2,2 0 1,1 64,6 A2,2 0 1,1 64,2" />
+    <path
+        android:fillColor="#CCFF9A5C"
+        android:pathData="M118,94 A2,2 0 1,1 118,98 A2,2 0 1,1 118,94" />
+    <path
+        android:fillColor="#CCFF9A5C"
+        android:pathData="M18,98 A2,2 0 1,1 18,102 A2,2 0 1,1 18,98" />
+</vector>

@@ -22,6 +22,7 @@ import 'cases/auth_screen_case.dart' as auth_screen;
 import 'cases/backend_auth_case.dart' as backend_auth;
 import 'cases/backend_sync_case.dart' as backend_sync;
 import 'cases/backup_case.dart' as backup;
+import 'cases/boot_screen_case.dart' as boot_screen;
 import 'cases/calendar_atomic_load_case.dart' as calendar_atomic_load;
 import 'cases/calendar_cache_coordinator_case.dart'
     as calendar_cache_coordinator;
@@ -89,6 +90,7 @@ const _allCases = <String>{
   'backend_auth_case.dart',
   'backend_sync_case.dart',
   'backup_case.dart',
+  'boot_screen_case.dart',
   'calendar_atomic_load_case.dart',
   'calendar_cache_coordinator_case.dart',
   'calendar_color_case.dart',
@@ -346,6 +348,7 @@ void main() {
   group('backend_auth', backend_auth.main);
   group('backend_sync', backend_sync.main);
   group('backup', backup.main);
+  group('boot_screen', boot_screen.main);
   group('calendar_atomic_load', calendar_atomic_load.main);
   group('calendar_cache_coordinator', calendar_cache_coordinator.main);
   group('calendar_color', calendar_color.main);

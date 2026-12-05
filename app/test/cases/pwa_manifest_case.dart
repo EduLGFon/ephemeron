@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ephemeron/core/design/theme.dart';
-import 'package:ephemeron/core/design/tokens.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _pngSignature = <int>[137, 80, 78, 71, 13, 10, 26, 10];
@@ -86,7 +85,7 @@ void main() {
         manifest['theme_color'],
         _hex(EphemeronTheme.brandAccent.toARGB32()),
       );
-      expect(manifest['background_color'], _hex(DsSurfaces.light.toARGB32()));
+      expect(manifest['background_color'], _hex(0xFF090807));
     });
 
     test('every declared icon exists and matches its declared size', () {
