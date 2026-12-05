@@ -219,4 +219,34 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('token input commits multiple pasted tokens at once', (
+    tester,
+  ) async {
+    var values = <String>[];
+    await _pumpThemed(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) => TokenChipsInput(
+          values: values,
+          hintText: 'Add email',
+          onChanged: (next) => setState(() => values = next),
+        ),
+      ),
+      size: const Size(320, 800),
+    );
+
+    final field = find.byKey(const ValueKey<String>('token-chips-field'));
+    await tester.tap(field);
+    await tester.pump();
+
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(text: 'a@b.com,c@d.com,'),
+    );
+    await tester.pump();
+    expect(values, <String>['a@b.com', 'c@d.com']);
+
+    final editable = tester.widget<EditableText>(find.byType(EditableText));
+    expect(editable.focusNode.hasFocus, isTrue);
+  });
 }

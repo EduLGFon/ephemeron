@@ -13,12 +13,16 @@ class WeekdayMaskRow extends StatelessWidget {
     super.key,
     required this.value,
     required this.onChanged,
+    this.semanticsLabel,
   });
 
   /// Bitmask Mon = bit0 .. Sun = bit6.
   final int value;
 
   final ValueChanged<int> onChanged;
+
+  /// Optional localized label for the row's semantics wrapper.
+  final String? semanticsLabel;
 
   // A known Monday; weekdays repeat weekly so any fixed week works.
   static DateTime _day(int index) => DateTime(2024, 1, 1 + index);
@@ -27,25 +31,24 @@ class WeekdayMaskRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return Semantics(
-      label: 'Weekdays',
-      child: Row(
-        children: <Widget>[
-          for (var i = 0; i < 7; i++)
-            Expanded(
-              child: _DayToggle(
-                index: i,
-                shortLabel: DeviceDateFormat.weekday(context, _day(i)),
-                fullLabel: DeviceDateFormat.weekdayFull(context, _day(i)),
-                selected: (value & (1 << i)) != 0,
-                scheme: scheme,
-                textTheme: textTheme,
-                onTap: () => onChanged(value ^ (1 << i)),
-              ),
+    final row = Row(
+      children: <Widget>[
+        for (var i = 0; i < 7; i++)
+          Expanded(
+            child: _DayToggle(
+              index: i,
+              shortLabel: DeviceDateFormat.weekday(context, _day(i)),
+              fullLabel: DeviceDateFormat.weekdayFull(context, _day(i)),
+              selected: (value & (1 << i)) != 0,
+              scheme: scheme,
+              textTheme: textTheme,
+              onTap: () => onChanged(value ^ (1 << i)),
             ),
-        ],
-      ),
+          ),
+      ],
     );
+    if (semanticsLabel == null) return row;
+    return Semantics(label: semanticsLabel, child: row);
   }
 }
 

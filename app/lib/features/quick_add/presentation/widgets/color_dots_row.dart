@@ -23,6 +23,7 @@ class ColorDotsRow extends StatelessWidget {
     required this.value,
     required this.onChanged,
     required this.colors,
+    this.semanticsLabel,
   });
 
   /// Selected dot id, or null for none.
@@ -32,30 +33,32 @@ class ColorDotsRow extends StatelessWidget {
 
   final List<ColorDotSpec> colors;
 
+  /// Optional localized label for the row's semantics wrapper.
+  final String? semanticsLabel;
+
   @override
   Widget build(BuildContext context) {
     if (colors.isEmpty) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      label: 'Color',
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            for (var i = 0; i < colors.length; i++) ...<Widget>[
-              if (i > 0) const SizedBox(width: DsSpace.x4),
-              _ColorDot(
-                spec: colors[i],
-                selected: value == colors[i].id,
-                scheme: scheme,
-                onTap: () => onChanged(colors[i].id),
-              ),
-            ],
+    final scroll = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (var i = 0; i < colors.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: DsSpace.x4),
+            _ColorDot(
+              spec: colors[i],
+              selected: value == colors[i].id,
+              scheme: scheme,
+              onTap: () => onChanged(colors[i].id),
+            ),
           ],
-        ),
+        ],
       ),
     );
+    if (semanticsLabel == null) return scroll;
+    return Semantics(label: semanticsLabel, child: scroll);
   }
 }
 

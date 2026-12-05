@@ -11,12 +11,13 @@ import 'package:material_ui/material_ui.dart';
 /// [value] is the stored priority (0 none .. 4 max). Renders the four
 /// coloured flags (Max, High, Medium, Low) plus a None option that clears
 /// back to 0. Tapping a flag reports the stored priority via [onChanged]
-/// using the shared [priorityFlagValue] mapping.
+/// (0..4).
 class PriorityFlagsRow extends StatelessWidget {
   const PriorityFlagsRow({
     super.key,
     required this.value,
     required this.onChanged,
+    this.semanticsLabel,
   });
 
   /// Stored priority 0..4.
@@ -24,28 +25,30 @@ class PriorityFlagsRow extends StatelessWidget {
 
   final ValueChanged<int> onChanged;
 
+  /// Optional localized label for the row's semantics wrapper.
+  final String? semanticsLabel;
+
   static const List<int> _order = <int>[4, 3, 2, 1, 0];
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      label: 'Priority',
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (var i = 0; i < _order.length; i++) ...<Widget>[
-            if (i > 0) const SizedBox(width: DsSpace.x4),
-            _FlagButton(
-              stored: _order[i],
-              selected: value == _order[i],
-              onChanged: onChanged,
-              scheme: scheme,
-            ),
-          ],
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (var i = 0; i < _order.length; i++) ...<Widget>[
+          if (i > 0) const SizedBox(width: DsSpace.x4),
+          _FlagButton(
+            stored: _order[i],
+            selected: value == _order[i],
+            onChanged: onChanged,
+            scheme: scheme,
+          ),
         ],
-      ),
+      ],
     );
+    if (semanticsLabel == null) return row;
+    return Semantics(label: semanticsLabel, child: row);
   }
 }
 
@@ -72,7 +75,7 @@ class _FlagButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: stored == 0 ? style.label : 'Priority $label',
+      label: stored == 0 ? style.label : label,
       child: InkWell(
         key: ValueKey<int>(stored),
         onTap: () => onChanged(stored),

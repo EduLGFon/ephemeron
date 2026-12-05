@@ -77,9 +77,27 @@ class _TokenChipsInputState extends State<TokenChipsInput> {
     if (!_trailingSeparator.hasMatch(text) && parts.isNotEmpty) {
       carry = parts.removeLast();
     }
+    final accepted = <String>[];
     var added = false;
+    var hasError = false;
+    String? lastError;
     for (final part in parts) {
-      if (_tryAdd(part)) added = true;
+      final candidate = part.trim();
+      if (candidate.isEmpty) continue;
+      if (widget.values.contains(candidate) || accepted.contains(candidate)) {
+        continue;
+      }
+      final message = widget.validate?.call(candidate);
+      if (message != null) {
+        hasError = true;
+        lastError = message;
+        continue;
+      }
+      accepted.add(candidate);
+      added = true;
+    }
+    if (accepted.isNotEmpty) {
+      widget.onChanged(<String>[...widget.values, ...accepted]);
     }
     _controller.value = TextEditingValue(
       text: carry,
@@ -87,6 +105,8 @@ class _TokenChipsInputState extends State<TokenChipsInput> {
     );
     if (added && _error != null) {
       setState(() => _error = null);
+    } else if (hasError && lastError != null && !added) {
+      setState(() => _error = lastError);
     }
   }
 
