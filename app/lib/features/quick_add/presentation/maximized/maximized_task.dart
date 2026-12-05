@@ -326,9 +326,7 @@ class TaskMaximizedSection extends ConsumerWidget {
     TaskDraft draft,
   ) async {
     final l10n = AppLocalizations.of(context);
-    var tasks = ref.read(openTasksProvider(null)).value;
-    tasks ??= await ref.read(openTasksProvider(null).future);
-    final list = tasks ?? const <Task>[];
+    final list = ref.read(openTasksProvider(null)).value ?? const <Task>[];
     if (!context.mounted) return;
     final entries = <WheelEntry>[
       WheelEntry(label: l10n.fabNone, value: '__NONE__'),

@@ -318,7 +318,9 @@ void main() {
           taskListsProvider.overrideWith(
             (ref) => Stream.value(const <TaskList>[]),
           ),
-          openTasksProvider(null).overrideWith((ref) => Stream.value(tasks)),
+          openTasksProvider.overrideWith(
+            (ref, arg) => Stream<List<Task>>.value(tasks),
+          ),
         ],
         child: Consumer(
           builder: (context, ref, _) {
@@ -330,6 +332,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Prime provider so synchronous .value read sees the emitted stream.
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TaskQuickAddLayout)),
+    );
+    final sub = container.listen(openTasksProvider(null), (_, _) {});
+    await tester.pump();
+    sub.close();
+
     final subtaskTile = find.widgetWithText(ListTile, 'Subtask of');
     expect(subtaskTile, findsOneWidget);
     await tester.ensureVisible(subtaskTile);
@@ -337,16 +347,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final parentFinder = find.text('Parent task');
-    if (parentFinder.evaluate().isNotEmpty) {
-      await tester.tap(parentFinder.last);
-      await tester.pumpAndSettle();
-    } else {
-      // Fallback only if tap path fails; do not hang.
-      captured
-          .read(quickAddControllerProvider.notifier)
-          .updateDraft((d) => (d as TaskDraft).copyWith(parentId: 't1'));
-      await tester.pumpAndSettle();
-    }
+    expect(parentFinder, findsWidgets);
+    await tester.tap(parentFinder.last);
+    await tester.pumpAndSettle();
 
     final draft = captured.read(quickAddControllerProvider).draft as TaskDraft;
     expect(draft.parentId, 't1');
