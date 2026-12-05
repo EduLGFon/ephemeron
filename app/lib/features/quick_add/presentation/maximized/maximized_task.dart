@@ -1,3 +1,4 @@
+import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/domain/alarms/alarm_preset.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
@@ -26,7 +27,7 @@ class TaskMaximizedSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const SizedBox(height: 8),
+        const SizedBox(height: DsSpace.x8),
         PriorityFlagsRow(
           value: draft.priority,
           onChanged: (v) => notifier.updateDraft(
@@ -35,7 +36,7 @@ class TaskMaximizedSection extends ConsumerWidget {
           ),
           semanticsLabel: l10n.fabPriority,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: DsSpace.x8),
         SettingTile(
           label: l10n.fabPlan,
           value: _planLabel(context, draft),
@@ -60,7 +61,7 @@ class TaskMaximizedSection extends ConsumerWidget {
           trailing: const SizedBox.shrink(),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.x12),
           child: TokenChipsInput(
             values: draft.tags,
             onChanged: (tags) => notifier.updateDraft(
@@ -75,7 +76,7 @@ class TaskMaximizedSection extends ConsumerWidget {
             },
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: DsSpace.x8),
         SettingTile(
           label: l10n.fabSubtaskOf,
           value: _parentLabel(context, ref, draft),
@@ -390,7 +391,7 @@ class TaskMaximizedSection extends ConsumerWidget {
                         },
                       ),
                     Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(DsSpace.x12),
                       child: FilledButton(
                         onPressed: () =>
                             Navigator.of(ctx).pop(current.toList()..sort()),
