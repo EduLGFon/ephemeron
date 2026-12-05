@@ -46,7 +46,7 @@ class _BootGateState extends State<BootGate> with TickerProviderStateMixin {
     _intro = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 520),
-    )..forward();
+    );
     _orbit = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 2600),
@@ -56,12 +56,12 @@ class _BootGateState extends State<BootGate> with TickerProviderStateMixin {
       _done = true;
       return;
     }
+    _intro.forward();
     _minTimer = Timer(_minVisible, () {
       _minElapsed = true;
       if (widget.ready) _dismiss();
     });
     _maxTimer = Timer(_maxVisible, _dismiss);
-    if (widget.ready && _minElapsed) _dismiss();
   }
 
   @override
