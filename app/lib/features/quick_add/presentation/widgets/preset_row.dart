@@ -8,11 +8,13 @@ class PresetRow<T> extends StatelessWidget {
     required this.presets,
     required this.isActive,
     required this.onSelected,
+    required this.labelOf,
   });
 
   final List<T> presets;
   final bool Function(T) isActive;
   final ValueChanged<T> onSelected;
+  final String Function(T) labelOf;
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +28,7 @@ class PresetRow<T> extends StatelessWidget {
               preset: presets[i],
               active: isActive(presets[i]),
               onSelected: onSelected,
+              label: labelOf(presets[i]),
             ),
           ],
         ],
@@ -39,17 +42,18 @@ class _PresetChip<T> extends StatelessWidget {
     required this.preset,
     required this.active,
     required this.onSelected,
+    required this.label,
   });
 
   final T preset;
   final bool active;
   final ValueChanged<T> onSelected;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final label = preset.toString();
     return Semantics(
       button: true,
       selected: active,

@@ -71,14 +71,16 @@ void main() {
             presets: const <String>['a', 'b'],
             isActive: (p) => p == 'a',
             onSelected: (p) => selected = p,
+            labelOf: (p) => 'Label $p',
           ),
         ),
       ),
     );
-    await tester.tap(find.text('b'));
+    await tester.tap(find.text('Label b'));
     await tester.pump();
     expect(selected, 'b');
-    expect(find.text('a'), findsOneWidget);
+    expect(find.text('Label a'), findsOneWidget);
+    expect(find.text('Label b'), findsOneWidget);
   });
 
   testWidgets('ToggleTile fires onChanged', (tester) async {
