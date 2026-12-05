@@ -4,6 +4,7 @@ import 'package:ephemeron/app/shell/adaptive_shell.dart';
 import 'package:ephemeron/app/shell/ephemeron_brand_mark.dart';
 import 'package:ephemeron/core/design/components/app_headers.dart';
 import 'package:ephemeron/core/design/components/black_hole_mark.dart';
+import 'package:ephemeron/core/design/components/ephemeron_mark.dart';
 import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/features/sync/data/sync_engine.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,6 +48,40 @@ void main() {
     await tester.tap(find.byType(EphemeronBrandMark));
     await tester.pump();
     expect(count, 2);
+  });
+
+  testWidgets('brand mark animates while sync is idle', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          combinedSyncStatusProvider.overrideWithValue(SyncStatus.synced),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: Center(child: EphemeronBrandMark(size: 32))),
+        ),
+      ),
+    );
+    await tester.pump();
+    final paint = tester.widget<CustomPaint>(
+      find.descendant(
+        of: find.byType(EphemeronBrandMark),
+        matching: find.byType(CustomPaint),
+      ),
+    );
+    final first = (paint.painter! as EphemeronMarkPainter).t;
+    await tester.pump(const Duration(milliseconds: 400));
+    final second =
+        (tester
+                    .widget<CustomPaint>(
+                      find.descendant(
+                        of: find.byType(EphemeronBrandMark),
+                        matching: find.byType(CustomPaint),
+                      ),
+                    )
+                    .painter!
+                as EphemeronMarkPainter)
+            .t;
+    expect(second, isNot(first));
   });
 
   testWidgets('black hole mark paints without exceptions when animating', (

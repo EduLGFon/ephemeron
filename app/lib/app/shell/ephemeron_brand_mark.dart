@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/design/components/black_hole_mark.dart';
+import '../../core/design/components/ephemeron_mark.dart';
 import '../../features/sync/application/sync_providers.dart';
 import '../../features/sync/data/sync_engine.dart';
 
@@ -43,7 +43,7 @@ class _EphemeronBrandMarkState extends ConsumerState<EphemeronBrandMark> {
           width: 48,
           height: 48,
           child: Center(
-            child: BlackHoleMark(size: widget.size, animating: syncing),
+            child: EphemeronMark(size: widget.size, animating: true),
           ),
         ),
       ),

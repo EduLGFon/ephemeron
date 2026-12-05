@@ -84,6 +84,11 @@ app/android/app/src/main/res/values-v31/*
 !app/android/app/src/main/res/drawable/
 app/android/app/src/main/res/drawable/*
 !app/android/app/src/main/res/drawable/boot_mark.xml
+!app/android/app/src/main/res/drawable/ic_launcher_foreground.xml
+!app/android/app/src/main/res/mipmap-anydpi-v26/
+app/android/app/src/main/res/mipmap-anydpi-v26/*
+!app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+!app/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 # android/.gradle/
 app/android/local.properties
 app/android/app/src/main/java/

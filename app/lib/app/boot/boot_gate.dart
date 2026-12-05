@@ -1,13 +1,13 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/design/components/ephemeron_mark.dart';
+
 /// First-frame brand gate. Renders a lightweight animated mark over the app
-/// while settings restore, then fades away. The trace is a single painter and
-/// two controllers; once dismissed it is removed from the tree, so it costs
-/// nothing at idle.
+/// while settings restore, then fades away. The mark owns one ticker; once the
+/// gate is dismissed it is removed from the tree, so it costs nothing at idle.
 class BootGate extends StatefulWidget {
   const BootGate({
     super.key,
@@ -32,7 +32,6 @@ class _BootGateState extends State<BootGate> with TickerProviderStateMixin {
   static const Duration _exitDuration = Duration(milliseconds: 240);
 
   late final AnimationController _intro;
-  late final AnimationController _orbit;
   late final AnimationController _exit;
   Timer? _minTimer;
   Timer? _maxTimer;
@@ -46,10 +45,6 @@ class _BootGateState extends State<BootGate> with TickerProviderStateMixin {
     _intro = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 520),
-    );
-    _orbit = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2600),
     );
     _exit = AnimationController(vsync: this, duration: _exitDuration);
     if (!widget.enabled) {
@@ -71,12 +66,9 @@ class _BootGateState extends State<BootGate> with TickerProviderStateMixin {
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     if (reduce) {
       _intro.value = 1;
-      _orbit.stop();
-      _orbit.value = 0;
       return;
     }
     if (!_intro.isAnimating && _intro.value == 0) _intro.forward();
-    if (!_orbit.isAnimating) _orbit.repeat();
   }
 
   @override
@@ -86,7 +78,6 @@ class _BootGateState extends State<BootGate> with TickerProviderStateMixin {
       _done = true;
       _minTimer?.cancel();
       _maxTimer?.cancel();
-      _orbit.stop();
       return;
     }
     if (widget.ready && _minElapsed) _dismiss();
@@ -109,7 +100,6 @@ class _BootGateState extends State<BootGate> with TickerProviderStateMixin {
       }
     }
     if (!mounted) return;
-    _orbit.stop();
     setState(() => _done = true);
   }
 
@@ -118,7 +108,6 @@ class _BootGateState extends State<BootGate> with TickerProviderStateMixin {
     _minTimer?.cancel();
     _maxTimer?.cancel();
     _intro.dispose();
-    _orbit.dispose();
     _exit.dispose();
     super.dispose();
   }
@@ -149,11 +138,7 @@ class _BootGateState extends State<BootGate> with TickerProviderStateMixin {
                 scale: Tween<double>(begin: 1, end: 1.035).animate(
                   CurvedAnimation(parent: _exit, curve: Curves.easeOut),
                 ),
-                child: _BootScreen(
-                  intro: _intro,
-                  orbit: _orbit,
-                  reduceMotion: reduce,
-                ),
+                child: _BootScreen(intro: _intro, reduceMotion: reduce),
               ),
             ),
           ),
@@ -164,14 +149,9 @@ class _BootGateState extends State<BootGate> with TickerProviderStateMixin {
 }
 
 class _BootScreen extends StatelessWidget {
-  const _BootScreen({
-    required this.intro,
-    required this.orbit,
-    required this.reduceMotion,
-  });
+  const _BootScreen({required this.intro, required this.reduceMotion});
 
   final Animation<double> intro;
-  final Animation<double> orbit;
   final bool reduceMotion;
 
   @override
@@ -232,7 +212,7 @@ class _BootScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _BootMark(orbit: orbit, reduceMotion: reduceMotion),
+                  EphemeronMark(size: 132, animating: !reduceMotion),
                   const SizedBox(height: 28),
                   const Text(
                     'Ephemeron',
@@ -290,128 +270,4 @@ class _Glow extends StatelessWidget {
       ),
     );
   }
-}
-
-class _BootMark extends StatelessWidget {
-  const _BootMark({required this.orbit, required this.reduceMotion});
-
-  final Animation<double> orbit;
-  final bool reduceMotion;
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: orbit,
-        builder: (context, _) => CustomPaint(
-          size: const Size.square(132),
-          painter: _BootMarkPainter(t: reduceMotion ? 0 : orbit.value),
-        ),
-      ),
-    );
-  }
-}
-
-class _BootMarkPainter extends CustomPainter {
-  const _BootMarkPainter({required this.t});
-
-  final double t;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = size.shortestSide / 2;
-    final turn = t * 2 * math.pi;
-
-    final halo = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          const Color(0xFFFF7A3D).withValues(alpha: 0.16),
-          const Color(0xFFFF7A3D).withValues(alpha: 0),
-        ],
-      ).createShader(Rect.fromCircle(center: center, radius: radius));
-    canvas.drawCircle(center, radius, halo);
-
-    _arc(
-      canvas,
-      center,
-      radius * 0.89,
-      turn,
-      math.pi * 1.22,
-      const Color(0xFFFF7A3D),
-      radius * 0.034,
-    );
-    _arc(
-      canvas,
-      center,
-      radius * 0.72,
-      -turn * 1.32,
-      math.pi * 0.96,
-      const Color(0xFFFFB27A),
-      radius * 0.024,
-    );
-    _arc(
-      canvas,
-      center,
-      radius * 0.55,
-      turn * 1.7,
-      math.pi * 0.72,
-      const Color(0xFFFFD7B4),
-      radius * 0.017,
-    );
-
-    final particle = Paint()..color = const Color(0xCCFF9A5C);
-    for (var i = 0; i < 8; i++) {
-      final angle = turn * (i.isEven ? 1 : -1) + i * math.pi / 4;
-      final distance = radius * (0.96 - 0.34 * ((t + i * 0.13) % 1));
-      final point =
-          center + Offset(math.cos(angle), math.sin(angle)) * distance;
-      canvas.drawCircle(point, radius * 0.016, particle);
-    }
-
-    canvas.drawCircle(
-      center,
-      radius * 0.285,
-      Paint()..color = const Color(0xFF050505),
-    );
-    canvas.drawCircle(
-      center,
-      radius * 0.285,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = radius * 0.024
-        ..color = const Color(0xFFFF8A4C),
-    );
-    canvas.drawCircle(
-      center + Offset(-radius * 0.045, -radius * 0.045),
-      radius * 0.035,
-      Paint()..color = const Color(0xB3FFD1A8),
-    );
-  }
-
-  void _arc(
-    Canvas canvas,
-    Offset center,
-    double radius,
-    double start,
-    double sweep,
-    Color color,
-    double width,
-  ) {
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      start,
-      sweep,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = width
-        ..strokeCap = StrokeCap.round
-        ..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _BootMarkPainter oldDelegate) =>
-      oldDelegate.t != t;
 }
