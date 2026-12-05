@@ -1,7 +1,9 @@
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_countdown.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
+import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +13,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 final _fixedNow = DateTime(2026, 3, 4, 9, 20);
 
-Widget _app(WidgetTester tester, {Size? size, bool maximized = false}) {
+Widget _app(
+  WidgetTester tester, {
+  Size? size,
+  bool maximized = false,
+  List<Override> overrides = const <Override>[],
+}) {
   if (size != null) {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -21,6 +28,7 @@ Widget _app(WidgetTester tester, {Size? size, bool maximized = false}) {
     overrides: <Override>[
       quickAddClockProvider.overrideWithValue(() => _fixedNow),
       quickAddLocaleProvider.overrideWithValue('en'),
+      ...overrides,
     ],
     child: MaterialApp(
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
@@ -117,9 +125,65 @@ void main() {
     expect(draft.alertOffsetDays, 7);
   });
 
+  testWidgets('notes field updates draft', (tester) async {
+    await tester.pumpWidget(_app(tester));
+    await _openCountdown(tester);
+    await tester.enterText(find.byType(TextField).last, 'hello notes');
+    await tester.pump();
+    final draft =
+        _container(tester).read(quickAddControllerProvider).draft
+            as CountdownDraft;
+    expect(draft.notes, 'hello notes');
+  });
+
+  testWidgets('alert time change updates draft', (tester) async {
+    await tester.pumpWidget(_app(tester, maximized: true));
+    await _openCountdown(tester);
+    await tester.ensureVisible(find.text('Alert time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alert time'));
+    await tester.pumpAndSettle();
+    final node = tester.semantics.find(
+      find.byKey(const ValueKey<String>('big-wheel-first')),
+    );
+    node.owner!.performAction(node.id, SemanticsAction.increase);
+    await tester.pump();
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    final draft =
+        _container(tester).read(quickAddControllerProvider).draft
+            as CountdownDraft;
+    expect(draft.alertTimeMinute, 10 * 60);
+  });
+
+  testWidgets('alarm preset picker changes draft', (tester) async {
+    await tester.pumpWidget(_app(tester, maximized: true));
+    await _openCountdown(tester);
+    await tester.ensureVisible(find.text('Alarm style'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alarm style'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Full screen - short sound').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply').first);
+    await tester.pumpAndSettle();
+    final draft =
+        _container(tester).read(quickAddControllerProvider).draft
+            as CountdownDraft;
+    expect(draft.alarmPreset.id, 'full_short');
+  });
+
   testWidgets('presets apply and undo', (tester) async {
     await tester.pumpWidget(_app(tester));
     await _openCountdown(tester);
+
+    final initialDraft =
+        _container(tester).read(quickAddControllerProvider).draft
+            as CountdownDraft;
+    final initialDate = initialDraft.targetDate;
+    final initialRepeat = initialDraft.yearlyRepeat;
 
     await tester.tap(find.text('New Year'));
     await tester.pump();
@@ -142,13 +206,31 @@ void main() {
         _container(tester).read(quickAddControllerProvider).draft
             as CountdownDraft;
     expect(draft.yearlyRepeat, isFalse);
+    expect(draft.targetDate, dateOnly(_fixedNow).add(const Duration(days: 30)));
+    await tester.tap(find.text('+30 days'));
+    await tester.pump();
+    draft =
+        _container(tester).read(quickAddControllerProvider).draft
+            as CountdownDraft;
+    expect(draft.targetDate, initialDate);
+    expect(draft.yearlyRepeat, initialRepeat);
 
     await tester.tap(find.text('+100 days'));
     await tester.pump();
     draft =
         _container(tester).read(quickAddControllerProvider).draft
             as CountdownDraft;
-    expect(draft.targetDate, isNotNull);
+    expect(
+      draft.targetDate,
+      dateOnly(_fixedNow).add(const Duration(days: 100)),
+    );
+    await tester.tap(find.text('+100 days'));
+    await tester.pump();
+    draft =
+        _container(tester).read(quickAddControllerProvider).draft
+            as CountdownDraft;
+    expect(draft.targetDate, initialDate);
+    expect(draft.yearlyRepeat, initialRepeat);
   });
 
   testWidgets('maximized shows repeat-yearly and show-age toggles', (
@@ -197,10 +279,53 @@ void main() {
     expect(find.text('Task'), findsWidgets);
     await tester.tap(find.text('Task').first);
     await tester.pump();
+    await tester.tap(find.text('Apply').first);
+    await tester.pumpAndSettle();
+    final draft =
+        _container(tester).read(quickAddControllerProvider).draft
+            as CountdownDraft;
+    expect(draft.linkedType, isNull);
+    expect(draft.linkedId, isNull);
+  });
+
+  testWidgets('linked to dialog sets linked id for a task', (tester) async {
+    final task = Task(
+      id: 't1',
+      title: 'My Task',
+      priority: 0,
+      pinned: false,
+      wontDo: false,
+      sortOrder: 0,
+      createdAt: 0,
+      updatedAt: 0,
+      dirty: true,
+    );
+    await tester.pumpWidget(
+      _app(
+        tester,
+        maximized: true,
+        overrides: <Override>[
+          openTasksProvider(null)
+              .overrideWith((ref) => Stream.value(<Task>[task])),
+        ],
+      ),
+    );
+    await _openCountdown(tester);
+    await tester.ensureVisible(find.text('Linked to'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Linked to'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Task').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('My Task').first);
+    await tester.pump();
+    await tester.tap(find.text('Apply').first);
+    await tester.pumpAndSettle();
     final draft =
         _container(tester).read(quickAddControllerProvider).draft
             as CountdownDraft;
     expect(draft.linkedType, 'task');
+    expect(draft.linkedId, 't1');
   });
 
   testWidgets('320dp no overflow', (tester) async {

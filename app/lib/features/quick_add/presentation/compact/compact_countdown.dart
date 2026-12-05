@@ -317,7 +317,7 @@ class _CountdownQuickAddLayoutState
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('OK'),
+              child: Text(l10n.fabApply),
             ),
           ],
         );
@@ -329,6 +329,7 @@ class _CountdownQuickAddLayoutState
     final l10n = AppLocalizations.of(context);
     final draft = _draft();
     String? type = draft.linkedType;
+    String? linkedId = draft.linkedId;
     await showDialog<void>(
       context: context,
       builder: (ctx) {
@@ -354,28 +355,19 @@ class _CountdownQuickAddLayoutState
                         ),
                         ButtonSegment<String?>(
                           value: 'task',
-                          label: const Text('Task'),
+                          label: Text(l10n.fabTypeTask),
                         ),
                         ButtonSegment<String?>(
                           value: 'habit',
-                          label: const Text('Habit'),
+                          label: Text(l10n.fabTypeHabit),
                         ),
                       ],
                       selected: <String?>{type},
                       onSelectionChanged: (selection) {
-                        setLocal(() => type = selection.first);
-                        if (selection.first == null) {
-                          _updateDraft(
-                            _draft().copyWith(linkedType: null, linkedId: null),
-                          );
-                        } else {
-                          _updateDraft(
-                            _draft().copyWith(
-                              linkedType: selection.first,
-                              linkedId: null,
-                            ),
-                          );
-                        }
+                        setLocal(() {
+                          type = selection.first;
+                          linkedId = null;
+                        });
                       },
                     ),
                     const SizedBox(height: DsSpace.x8),
@@ -388,13 +380,10 @@ class _CountdownQuickAddLayoutState
                               ListTile(
                                 title: Text(task.title as String? ?? ''),
                                 onTap: () {
-                                  _updateDraft(
-                                    _draft().copyWith(
-                                      linkedType: 'task',
-                                      linkedId: task.id as String?,
-                                    ),
-                                  );
-                                  Navigator.of(ctx).pop();
+                                  setLocal(() {
+                                    type = 'task';
+                                    linkedId = task.id as String?;
+                                  });
                                 },
                               ),
                           if (type == 'habit')
@@ -402,13 +391,10 @@ class _CountdownQuickAddLayoutState
                               ListTile(
                                 title: Text(habit.name as String? ?? ''),
                                 onTap: () {
-                                  _updateDraft(
-                                    _draft().copyWith(
-                                      linkedType: 'habit',
-                                      linkedId: habit.id as String?,
-                                    ),
-                                  );
-                                  Navigator.of(ctx).pop();
+                                  setLocal(() {
+                                    type = 'habit';
+                                    linkedId = habit.id as String?;
+                                  });
                                 },
                               ),
                         ],
@@ -419,8 +405,19 @@ class _CountdownQuickAddLayoutState
               ),
               actions: <Widget>[
                 TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('OK'),
+                  onPressed: () {
+                    if (type != null && linkedId != null) {
+                      _updateDraft(
+                        _draft().copyWith(linkedType: type, linkedId: linkedId),
+                      );
+                    } else {
+                      _updateDraft(
+                        _draft().copyWith(linkedType: null, linkedId: null),
+                      );
+                    }
+                    Navigator.of(ctx).pop();
+                  },
+                  child: Text(l10n.fabApply),
                 ),
               ],
             );
