@@ -50,7 +50,7 @@ void main() {
     expect(count, 2);
   });
 
-  testWidgets('brand mark animates while sync is idle', (tester) async {
+  testWidgets('brand mark is static while sync is idle', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -62,26 +62,34 @@ void main() {
       ),
     );
     await tester.pump();
-    final paint = tester.widget<CustomPaint>(
-      find.descendant(
-        of: find.byType(EphemeronBrandMark),
-        matching: find.byType(CustomPaint),
+    final first = _brandMarkT(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(_brandMarkT(tester), first);
+  });
+
+  testWidgets('brand mark animates while syncing', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          combinedSyncStatusProvider.overrideWithValue(SyncStatus.syncing),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: Center(child: EphemeronBrandMark(size: 32))),
+        ),
       ),
     );
-    final first = (paint.painter! as EphemeronMarkPainter).t;
+    await tester.pump();
+    final first = _brandMarkT(tester);
     await tester.pump(const Duration(milliseconds: 400));
-    final second =
-        (tester
-                    .widget<CustomPaint>(
-                      find.descendant(
-                        of: find.byType(EphemeronBrandMark),
-                        matching: find.byType(CustomPaint),
-                      ),
-                    )
-                    .painter!
-                as EphemeronMarkPainter)
-            .t;
-    expect(second, isNot(first));
+    expect(_brandMarkT(tester), isNot(first));
+  });
+
+  test('mark particles are continuous across the loop seam', () {
+    for (var i = 0; i < 8; i++) {
+      final start = EphemeronMarkPainter.particleOffset(0, i, 100);
+      final end = EphemeronMarkPainter.particleOffset(1, i, 100);
+      expect((end - start).distance, lessThan(0.000001));
+    }
   });
 
   testWidgets('black hole mark paints without exceptions when animating', (
@@ -245,6 +253,16 @@ void main() {
     await tester.pump();
     expect(find.byType(EphemeronBrandMark), findsOneWidget);
   });
+}
+
+double _brandMarkT(WidgetTester tester) {
+  final paint = tester.widget<CustomPaint>(
+    find.descendant(
+      of: find.byType(EphemeronBrandMark),
+      matching: find.byType(CustomPaint),
+    ),
+  );
+  return (paint.painter! as EphemeronMarkPainter).t;
 }
 
 double _blackHoleT(WidgetTester tester) {

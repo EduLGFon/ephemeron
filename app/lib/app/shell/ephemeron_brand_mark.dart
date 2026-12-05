@@ -43,7 +43,7 @@ class _EphemeronBrandMarkState extends ConsumerState<EphemeronBrandMark> {
           width: 48,
           height: 48,
           child: Center(
-            child: EphemeronMark(size: widget.size, animating: true),
+            child: EphemeronMark(size: widget.size, animating: syncing),
           ),
         ),
       ),

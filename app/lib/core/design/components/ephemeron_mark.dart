@@ -41,7 +41,9 @@ class _EphemeronMarkState extends State<EphemeronMark>
       if (!_controller.isAnimating) _controller.repeat();
     } else {
       _controller.stop();
-      _controller.value = 0;
+      // Freeze at the current phase so a finished sync does not snap back to
+      // the start. Reduced motion always shows the canonical first frame.
+      if (reduce) _controller.value = 0;
     }
   }
 
@@ -142,6 +144,15 @@ class EphemeronMarkPainter extends CustomPainter {
       math.max(1.0, radius * 0.035),
       Paint()..color = const Color(0xB3FFD1A8),
     );
+  }
+
+  /// Loop-continuous particle position. Uses a sine radial pulse instead of
+  /// a modulo sawtooth so the field has no teleport at the animation seam.
+  static Offset particleOffset(double t, int index, double radius) {
+    final turn = t * 2 * math.pi;
+    final angle = turn * (index.isEven ? 1 : -1) + index * math.pi / 4;
+    final distance = radius * (0.78 + 0.14 * math.sin(turn * 2 + index * 1.7));
+    return Offset(math.cos(angle), math.sin(angle)) * distance;
   }
 
   void _arc(
