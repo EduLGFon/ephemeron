@@ -35,10 +35,7 @@ class SettingTile extends StatelessWidget {
       );
     }
 
-    final trailingWidgets = <Widget>[
-      ?valueWidget,
-      ?trailing,
-    ];
+    final trailingWidgets = <Widget>[?valueWidget, ?trailing];
 
     return ListTile(
       dense: true,
