@@ -223,20 +223,24 @@ class _BandWheelState extends State<BandWheel> {
       _jumpTo(target);
       return;
     }
-    final token = ++_scrollToken;
+    final scrollGeneration = ++_scrollToken;
     _programmatic = true;
     _controller
         .animateToItem(target, duration: duration, curve: DsMotion.standard)
         .whenComplete(() {
-          if (mounted && token == _scrollToken) _programmatic = false;
+          if (mounted && scrollGeneration == _scrollToken) {
+            _programmatic = false;
+          }
         });
   }
 
   void _jumpTo(int raw) {
-    final token = ++_scrollToken;
+    final scrollGeneration = ++_scrollToken;
     _programmatic = true;
     _controller.jumpToItem(raw);
-    if (token == _scrollToken) _programmatic = false;
+    if (scrollGeneration == _scrollToken) {
+      _programmatic = false;
+    }
   }
 
   void _onSelectedItemChanged(int raw) {
