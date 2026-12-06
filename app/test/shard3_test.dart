@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_settings_sheet_case.dart' as stream_settings_sheet;
 import 'cases/stream_slipped_data_case.dart' as stream_slipped_data;
 import 'cases/stream_slipped_keyboard_case.dart' as stream_slipped_keyboard;
 import 'cases/stream_slipped_school_case.dart' as stream_slipped_school;
@@ -115,6 +116,7 @@ const _allCases = <String>{
   'calendar_swipe_case.dart',
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
+  'cloud_schema_case.dart',
   'countdown_link_case.dart',
   'countdowns_screen_case.dart',
   'day_plan_case.dart',
@@ -359,6 +361,7 @@ void main() {
     );
   });
 
+  group('stream_settings_sheet', stream_settings_sheet.main);
   group('stream_slipped_data', stream_slipped_data.main);
   group('stream_slipped_keyboard', stream_slipped_keyboard.main);
   group('stream_slipped_school', stream_slipped_school.main);

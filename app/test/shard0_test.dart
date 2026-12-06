@@ -35,6 +35,7 @@ import 'cases/calendar_settings_case.dart' as calendar_settings;
 import 'cases/calendar_swipe_case.dart' as calendar_swipe;
 import 'cases/calendar_ux_source_case.dart' as calendar_ux_source;
 import 'cases/calendar_week_nav_case.dart' as calendar_week_nav;
+import 'cases/cloud_schema_case.dart' as cloud_schema;
 import 'cases/countdown_link_case.dart' as countdown_link;
 import 'cases/countdowns_screen_case.dart' as countdowns_screen;
 import 'cases/day_plan_case.dart' as day_plan;
@@ -65,8 +66,6 @@ import 'cases/fab_task_case.dart' as fab_task;
 import 'cases/focus_breaks_metrics_case.dart' as focus_breaks_metrics;
 import 'cases/focus_goal_case.dart' as focus_goal;
 import 'cases/focus_overtime_case.dart' as focus_overtime;
-import 'cases/focus_screen_case.dart' as focus_screen;
-import 'cases/focus_stopwatch_case.dart' as focus_stopwatch;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -95,6 +94,7 @@ const _allCases = <String>{
   'calendar_swipe_case.dart',
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
+  'cloud_schema_case.dart',
   'countdown_link_case.dart',
   'countdowns_screen_case.dart',
   'day_plan_case.dart',
@@ -365,6 +365,7 @@ void main() {
   group('calendar_swipe', calendar_swipe.main);
   group('calendar_ux_source', calendar_ux_source.main);
   group('calendar_week_nav', calendar_week_nav.main);
+  group('cloud_schema', cloud_schema.main);
   group('countdown_link', countdown_link.main);
   group('countdowns_screen', countdowns_screen.main);
   group('day_plan', day_plan.main);
@@ -395,8 +396,6 @@ void main() {
   group('focus_breaks_metrics', focus_breaks_metrics.main);
   group('focus_goal', focus_goal.main);
   group('focus_overtime', focus_overtime.main);
-  group('focus_screen', focus_screen.main);
-  group('focus_stopwatch', focus_stopwatch.main);
 }
 
 Set<String> _caseFilesOnDisk() {

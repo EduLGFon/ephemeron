@@ -7,6 +7,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/focus_screen_case.dart' as focus_screen;
+import 'cases/focus_stopwatch_case.dart' as focus_stopwatch;
 import 'cases/google_restore_case.dart' as google_restore;
 import 'cases/google_sync_resilience_case.dart' as google_sync_resilience;
 import 'cases/habit_calendar_repository_case.dart' as habit_calendar_repository;
@@ -85,8 +87,6 @@ import 'cases/stream_capture_actions_case.dart' as stream_capture_actions;
 import 'cases/stream_capture_bar_case.dart' as stream_capture_bar;
 import 'cases/stream_capture_parser_case.dart' as stream_capture_parser;
 import 'cases/stream_capture_plan_case.dart' as stream_capture_plan;
-import 'cases/stream_chrome_widgets_case.dart' as stream_chrome_widgets;
-import 'cases/stream_command_actions_case.dart' as stream_command_actions;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -115,6 +115,7 @@ const _allCases = <String>{
   'calendar_swipe_case.dart',
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
+  'cloud_schema_case.dart',
   'countdown_link_case.dart',
   'countdowns_screen_case.dart',
   'day_plan_case.dart',
@@ -359,6 +360,8 @@ void main() {
     );
   });
 
+  group('focus_screen', focus_screen.main);
+  group('focus_stopwatch', focus_stopwatch.main);
   group('google_restore', google_restore.main);
   group('google_sync_resilience', google_sync_resilience.main);
   group('habit_calendar_repository', habit_calendar_repository.main);
@@ -434,8 +437,6 @@ void main() {
   group('stream_capture_bar', stream_capture_bar.main);
   group('stream_capture_parser', stream_capture_parser.main);
   group('stream_capture_plan', stream_capture_plan.main);
-  group('stream_chrome_widgets', stream_chrome_widgets.main);
-  group('stream_command_actions', stream_command_actions.main);
 }
 
 Set<String> _caseFilesOnDisk() {
