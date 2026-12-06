@@ -164,6 +164,119 @@ void main() {
     expect(hits.single.snippet.toLowerCase(), contains('oat'));
   });
 
+  test('create derives tags from body hashtags, body unchanged', () async {
+    final repo = NoteRepository(db, attachmentDir: null);
+    const body = 'Meeting notes #work #Home, follow up #work.';
+    final id = await repo.createNote(title: 'Tagged', body: body);
+    final note = (await repo.getNote(id))!;
+    // The stored body keeps the original hashtags verbatim.
+    expect(note.body, body);
+    expect((await db.select(db.tags).get()).map((t) => t.name).toSet(), {
+      'work',
+      'home',
+    });
+    expect((await repo.noteTagIds(id)).toSet(), hasLength(2));
+  });
+
+  test(
+    'update re-derives tags and unchanged body causes no tag churn',
+    () async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final id = await repo.createNote(title: 'Tags', body: 'plain #alpha');
+      expect((await db.select(db.tags).get()).map((t) => t.name).toSet(), {
+        'alpha',
+      });
+
+      // Adding a hashtag adds the tag; removing one removes it.
+      await repo.updateNote(id, body: () => 'plain #alpha #beta');
+      expect((await db.select(db.tags).get()).map((t) => t.name).toSet(), {
+        'alpha',
+        'beta',
+      });
+      expect((await repo.noteTagIds(id)), hasLength(2));
+      await repo.updateNote(id, body: () => 'plain text');
+      expect(await repo.noteTagIds(id), isEmpty);
+      // Tag rows are kept for reuse even when no note links them.
+      expect((await db.select(db.tags).get()).map((t) => t.name).toSet(), {
+        'alpha',
+        'beta',
+      });
+
+      // An unchanged body leaves the tag relation untouched: same rows and
+      // no extra setNoteTags write beyond the normal update.
+      await repo.updateNote(id, body: () => 'still #gamma here');
+      final rowsBefore = await db.select(db.noteTags).get();
+      final noteBefore = (await repo.getNote(id))!;
+      await repo.updateNote(id, body: () => 'still #gamma here');
+      final rowsAfter = await db.select(db.noteTags).get();
+      expect(
+        rowsAfter.map((r) => '${r.noteId}:${r.tagId}').toSet(),
+        rowsBefore.map((r) => '${r.noteId}:${r.tagId}').toSet(),
+      );
+      expect((await repo.getNote(id))!.dirty, noteBefore.dirty);
+
+      // A title-only update never touches the tags.
+      final tagIds = await repo.noteTagIds(id);
+      await repo.updateNote(id, title: 'Renamed');
+      expect(await repo.noteTagIds(id), tagIds);
+    },
+  );
+
+  test('hashtagsFromBody parses punctuation, dupes and unicode', () {
+    expect(NoteRepository.hashtagsFromBody(null), isEmpty);
+    expect(NoteRepository.hashtagsFromBody(''), isEmpty);
+    expect(NoteRepository.hashtagsFromBody('no tags here'), isEmpty);
+    expect(NoteRepository.hashtagsFromBody('#'), isEmpty);
+    expect(NoteRepository.hashtagsFromBody('Meeting #work, and #home.'), [
+      'work',
+      'home',
+    ]);
+    expect(NoteRepository.hashtagsFromBody('#Work #work #WORK'), ['work']);
+    expect(NoteRepository.hashtagsFromBody('café #café naïve #naïve!'), [
+      'café',
+      'naïve',
+    ]);
+    expect(NoteRepository.hashtagsFromBody('日本語 #日本語 #中文标签;'), ['日本語', '中文标签']);
+    expect(
+      NoteRepository.hashtagsFromBody('mix #tag-name #tag_name #tag123!'),
+      ['tag-name', 'tag_name', 'tag123'],
+    );
+    expect(NoteRepository.hashtagsFromBody('trailing #dash- and #under_ ok'), [
+      'dash',
+      'under',
+    ]);
+  });
+
+  test('searchNotes matches derived tag names via the tag relation', () async {
+    final repo = NoteRepository(db, attachmentDir: null);
+    // Body carries the hashtag, so both title/body LIKE and the tag
+    // relation can match; the relation path is exercised below with a
+    // directly-assigned tag whose name never appears in title/body.
+    final derived = await repo.createNote(
+      title: 'Sprint',
+      body: 'planning notes #sprint42',
+    );
+    expect(
+      (await repo.searchNotes('sprint42')).map((h) => h.note.id),
+      contains(derived),
+    );
+
+    final manual = await repo.createNote(
+      title: 'Grocery list',
+      body: 'eggs and milk',
+    );
+    await repo.setNoteTags(manual, ['groceries']);
+    expect(
+      (await repo.searchNotes('groceries')).map((h) => h.note.id),
+      contains(manual),
+    );
+    // Title/body matches keep working alongside tag matches.
+    expect(
+      (await repo.searchNotes('eggs')).map((h) => h.note.id),
+      contains(manual),
+    );
+  });
+
   test(
     'ensureDescriptionNote creates, updates, and clears the same note',
     () async {

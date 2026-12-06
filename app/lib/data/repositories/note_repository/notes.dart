@@ -25,6 +25,10 @@ mixin _NoteCrudOps on _NoteRepositoryBase {
           ),
         );
     await refreshLinks(id);
+    // Body hashtags become the note's tags; the body itself is unchanged.
+    // setNoteTags is a no-op when the derived set is empty/unchanged, so
+    // tag-less notes keep the clean insert (dirty stays false).
+    await _syncBodyHashtags(id, body);
     return id;
   }
 
@@ -61,6 +65,7 @@ mixin _NoteCrudOps on _NoteRepositoryBase {
       await _syncEventDescription(id, newBody);
     }
     if (body != null || title != null) await refreshLinks(id);
+    if (body != null) await _syncBodyHashtags(id, newBody);
   }
 
   /// Keeps Events.notes in step when the canonical description note changes.
@@ -203,6 +208,12 @@ mixin _NoteCrudOps on _NoteRepositoryBase {
             .get();
     return rows.map((r) => r.tagId).toList();
   }
+
+  /// Re-derives the note's tags from its body hashtags. A no-op when the
+  /// derived set matches the stored tags, so an unchanged body never churns
+  /// updatedAt/dirty beyond the normal update write above.
+  Future<void> _syncBodyHashtags(String noteId, String? body) =>
+      setNoteTags(noteId, NoteRepository.hashtagsFromBody(body));
 
   /// Replaces the note's tags with [names]. Names are trimmed, lowercased,
   /// de-duplicated and stripped of leading '#'; an empty list clears them.

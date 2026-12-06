@@ -59,6 +59,29 @@ class NoteRepository extends _NoteRepositoryBase
 
   static final _linkPattern = RegExp(r'\[\[([^\[\]]+)\]\]');
 
+  /// Matches `#tag` tokens in a note body. Letters and numbers are unicode
+  /// aware so accented and CJK tags work; `_` and `-` may appear inside a
+  /// tag. Trailing punctuation (`,.!?;:`) is excluded by the character
+  /// class, and stray leading/trailing `-`/`_` are trimmed.
+  static final _hashtagPattern = RegExp(r'#([\p{L}\p{N}_-]+)', unicode: true);
+
+  /// Hashtag names derived from [body], lowercased and de-duplicated.
+  /// The stored body is never altered; use the result with [setNoteTags].
+  static List<String> hashtagsFromBody(String? body) {
+    if (body == null || body.isEmpty) return [];
+    final out = <String>[];
+    final seen = <String>{};
+    for (final match in _hashtagPattern.allMatches(body)) {
+      var tag = match
+          .group(1)!
+          .toLowerCase()
+          .replaceAll(RegExp('^[-_]+|[-_]+\$'), '');
+      if (tag.isEmpty || !seen.add(tag)) continue;
+      out.add(tag);
+    }
+    return out;
+  }
+
   static List<String> extractLinkedTitles(String? body) {
     if (body == null || body.isEmpty) return [];
     final out = <String>[];

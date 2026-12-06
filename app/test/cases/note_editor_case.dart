@@ -616,4 +616,49 @@ void main() {
       contains('https://example.com/*x*'),
     );
   });
+
+  testWidgets('editing the body updates derived hashtags', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = NoteRepository(db, attachmentDir: null);
+    final id = await repo.createNote(title: 'Hashtags', body: 'plain');
+    expect(await repo.noteTagIds(id), isEmpty);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsRepositoryProvider.overrideWith(
+            (ref) async => SettingsRepository(prefs),
+          ),
+        ],
+        child: MaterialApp(home: NoteEditorScreen(noteId: id)),
+      ),
+    );
+    await settle(tester);
+
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const Key('note-body')),
+      'plain text #editor #notes-app',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    var tags = await db.select(db.tags).get();
+    expect(tags.map((t) => t.name).toSet(), {'editor', 'notes-app'});
+    expect((await repo.noteTagIds(id)), hasLength(2));
+    // The body keeps the typed hashtags verbatim.
+    expect((await repo.getNote(id))!.body, 'plain text #editor #notes-app');
+
+    await tester.enterText(find.byKey(const Key('note-body')), 'plain text');
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(await repo.noteTagIds(id), isEmpty);
+
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

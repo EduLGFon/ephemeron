@@ -355,24 +355,24 @@ class HabitDraft extends QuickAddDraft {
   }
 }
 
+// Note tags are not entered separately: they are derived from #hashtags
+// in the body by NoteRepository on create/update.
 class NoteDraft extends QuickAddDraft {
-  NoteDraft({
+  const NoteDraft({
     required this.title,
     required this.body,
     this.folderId,
     required this.pinned,
-    List<String> tags = const <String>[],
-  }) : tags = List<String>.unmodifiable(tags);
+  });
 
   factory NoteDraft.defaults(DateTime now) =>
-      NoteDraft(title: '', body: '', pinned: false);
+      const NoteDraft(title: '', body: '', pinned: false);
 
   @override
   final String title;
   final String body;
   final String? folderId;
   final bool pinned;
-  final List<String> tags;
 
   @override
   NoteDraft copyWithTitle(String title) => copyWith(title: title);
@@ -382,7 +382,6 @@ class NoteDraft extends QuickAddDraft {
     String? body,
     Object? folderId = _unset,
     bool? pinned,
-    List<String>? tags,
   }) {
     return NoteDraft(
       title: title ?? this.title,
@@ -391,7 +390,6 @@ class NoteDraft extends QuickAddDraft {
           ? this.folderId
           : folderId as String?,
       pinned: pinned ?? this.pinned,
-      tags: tags ?? this.tags,
     );
   }
 }
