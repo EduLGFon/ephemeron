@@ -1,8 +1,10 @@
+import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_create.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_note.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
@@ -12,7 +14,11 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/test_fixtures.dart';
+
 final _fixedNow = DateTime(2026, 3, 4, 9, 20);
+
+final _refProvider = Provider<Ref>((ref) => ref);
 
 Folder _folder({required String id, required String name, String? parentId}) {
   return Folder(
@@ -53,11 +59,9 @@ Widget _app(
         platformBrightness: Brightness.light,
       ),
       home: Scaffold(
-        body: maximized
-            ? const SizedBox.expand(child: NoteQuickAddLayout(maximized: true))
-            : const SingleChildScrollView(
-                child: NoteQuickAddLayout(maximized: false),
-              ),
+        body: SingleChildScrollView(
+          child: NoteQuickAddLayout(maximized: maximized),
+        ),
       ),
     ),
   );
@@ -160,6 +164,14 @@ void main() {
       find.byKey(const ValueKey<String>('note-pinned-tile')),
       findsOneWidget,
     );
+    expect(
+      find.byKey(const ValueKey<String>('note-tags-tile')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('note-tags-input')),
+      findsOneWidget,
+    );
 
     // Maximized body: tall multiline field (scrolls with page, no Expanded).
     final bodySize = tester.getSize(
@@ -167,6 +179,88 @@ void main() {
     );
     expect(bodySize.height, greaterThan(60));
   });
+
+  testWidgets('compact tag input updates draft tags', (tester) async {
+    await tester.pumpWidget(_app(tester));
+    await _openNote(tester);
+
+    expect(
+      find.byKey(const ValueKey<String>('note-tags-input')),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('token-chips-field')),
+      'work ',
+    );
+    await tester.pump();
+
+    final state = _container(tester).read(quickAddControllerProvider);
+    final draft = state.draft as NoteDraft;
+    expect(draft.tags, ['work']);
+    expect(state.userSet.contains(FabField.tag), isTrue);
+    expect(
+      find.byKey(const ValueKey<String>('token-chip-work')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('maximized tag input updates draft tags', (tester) async {
+    await tester.pumpWidget(_app(tester, maximized: true));
+    await _openNote(tester);
+
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('token-chips-field')),
+      '#home ',
+    );
+    await tester.pump();
+
+    final draft =
+        _container(tester).read(quickAddControllerProvider).draft as NoteDraft;
+    expect(draft.tags, ['#home']);
+
+    // A bare '#' is rejected by the same validation as task tags.
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('token-chips-field')),
+      '# ',
+    );
+    await tester.pump();
+    expect(
+      (_container(tester).read(quickAddControllerProvider).draft as NoteDraft)
+          .tags,
+      ['#home'],
+    );
+  });
+
+  test(
+    'buildNoteArgs sanitizes tags and createNoteFromDraft persists them',
+    () async {
+      final draft = NoteDraft.defaults(_fixedNow).copyWith(
+        title: 'Tagged',
+        tags: const <String>[' #Work ', 'work', 'home'],
+      );
+      expect(buildNoteArgs(draft).tags, ['Work', 'work', 'home']);
+
+      final db = newTestDb();
+      addTearDown(db.close);
+      final container = ProviderContainer(
+        overrides: <Override>[appDatabaseProvider.overrideWithValue(db)],
+      );
+      addTearDown(container.dispose);
+      await createNoteFromDraft(container.read(_refProvider), draft);
+
+      final notes = await db.select(db.notes).get();
+      expect(notes, hasLength(1));
+      final tagIds = await container
+          .read(noteRepositoryProvider)
+          .noteTagIds(notes.single.id);
+      expect(tagIds, hasLength(2));
+      expect((await db.select(db.tags).get()).map((t) => t.name).toSet(), {
+        'work',
+        'home',
+      });
+    },
+  );
 
   testWidgets('compact layout has no overflow at 320dp', (tester) async {
     await tester.pumpWidget(_app(tester, size: const Size(320, 700)));
@@ -227,13 +321,9 @@ void main() {
           home: Scaffold(
             body: ValueListenableBuilder<bool>(
               valueListenable: maximized,
-              builder: (context, isMax, _) => isMax
-                  ? const SizedBox.expand(
-                      child: NoteQuickAddLayout(maximized: true),
-                    )
-                  : const SingleChildScrollView(
-                      child: NoteQuickAddLayout(maximized: false),
-                    ),
+              builder: (context, isMax, _) => SingleChildScrollView(
+                child: NoteQuickAddLayout(maximized: isMax),
+              ),
             ),
           ),
         ),

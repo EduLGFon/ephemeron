@@ -49,6 +49,14 @@ class NoteLinks extends Table {
   Set<Column> get primaryKey => {fromNoteId, toNoteId};
 }
 
+class NoteTags extends Table {
+  TextColumn get noteId => text().references(Notes, #id)();
+  TextColumn get tagId => text().references(Tags, #id)();
+
+  @override
+  Set<Column> get primaryKey => {noteId, tagId};
+}
+
 class Attachments extends Table {
   TextColumn get id => text()();
   TextColumn get ownerType => text()();

@@ -1,4 +1,8 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import 'package:ephemeron/data/drift/app_database.dart';
 
@@ -42,9 +46,68 @@ void main() {
     expect(res, isNotEmpty);
   });
 
-  test('schema version is 18', () async {
-    expect(db.schemaVersion, 18);
+  test('schema version is 19', () async {
+    expect(db.schemaVersion, 19);
   });
+
+  test(
+    'v19 migration adds the note_tags join table without data loss',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('ephemeron_note_tags_');
+      addTearDown(() {
+        try {
+          dir.deleteSync(recursive: true);
+        } catch (_) {}
+      });
+      final path = '${dir.path}/v18.db';
+      final seed = sqlite3.open(path);
+      try {
+        seed.execute('''
+CREATE TABLE notes (
+  id TEXT NOT NULL PRIMARY KEY,
+  title TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
+        seed.execute('''
+CREATE TABLE tags (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  color TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
+        seed.execute(
+          "INSERT INTO notes (id, title, created_at, updated_at) VALUES ('n1', 'Kept', 1, 1);",
+        );
+        seed.execute('PRAGMA user_version = 18;');
+      } finally {
+        seed.close();
+      }
+
+      final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
+      addTearDown(migrated.close);
+      final table = await migrated
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='note_tags'",
+          )
+          .get();
+      expect(table, isNotEmpty);
+      final cols = await migrated
+          .customSelect('PRAGMA table_info(note_tags)')
+          .get();
+      expect(cols.map((r) => r.read<String>('name')).toSet(), {
+        'note_id',
+        'tag_id',
+      });
+      final note = await migrated
+          .customSelect("SELECT title FROM notes WHERE id = 'n1'")
+          .getSingle();
+      expect(note.read<String>('title'), 'Kept');
+    },
+  );
 
   test('events and tasks carry google_account', () async {
     for (final table in ['events', 'tasks']) {

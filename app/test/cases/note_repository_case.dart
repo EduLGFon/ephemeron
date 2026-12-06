@@ -6,6 +6,7 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
+import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/test_fixtures.dart';
@@ -88,6 +89,39 @@ void main() {
     expect((await repo.notesInFolder(null)).single.id, dup);
     await repo.restoreNote(id);
     expect(await repo.notesInFolder(null), hasLength(2));
+  });
+
+  test('note tags round-trip, dedupe and mark the note dirty', () async {
+    final repo = NoteRepository(db, attachmentDir: null);
+    final id = await repo.createNote(title: 'Tagged');
+    final before = (await repo.getNote(id))!;
+    expect(before.dirty, isFalse);
+    expect(await repo.noteTagIds(id), isEmpty);
+
+    // The tag itself is shared with tasks: one row in Tags.
+    final workId = await TaskRepository(db).ensureTag('work');
+    await repo.setNoteTags(id, [' Work ', 'work', '#home']);
+    final ids = await repo.noteTagIds(id);
+    expect(ids, hasLength(2));
+    expect(ids, contains(workId));
+    final tags = await db.select(db.tags).get();
+    expect(tags.map((t) => t.name).toSet(), {'work', 'home'});
+
+    final after = (await repo.getNote(id))!;
+    expect(after.dirty, isTrue);
+    expect(after.updatedAt, greaterThanOrEqualTo(before.updatedAt));
+    expect(await db.select(db.outbox).get(), isEmpty);
+
+    // Replacing with the same set is idempotent.
+    await repo.setNoteTags(id, ['home', 'work']);
+    expect((await repo.noteTagIds(id)).toSet(), ids.toSet());
+    expect(await db.select(db.noteTags).get(), hasLength(2));
+
+    // Empty clears the relation but keeps the tag rows.
+    await repo.setNoteTags(id, const <String>[]);
+    expect(await repo.noteTagIds(id), isEmpty);
+    expect(await db.select(db.noteTags).get(), isEmpty);
+    expect(await db.select(db.tags).get(), hasLength(2));
   });
 
   test('fts search finds snippet', () async {

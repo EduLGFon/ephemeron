@@ -189,6 +189,65 @@ mixin _NoteCrudOps on _NoteRepositoryBase {
     );
   }
 
+  // Tags. Notes share the Tags table with tasks; the note relation is local
+  // only, so no outbox row is queued.
+
+  Future<String> ensureTag(String name, {String? color}) async {
+    final clean = name.trim().toLowerCase();
+    final existing = await (_db.select(
+      _db.tags,
+    )..where((g) => g.name.equals(clean))).getSingleOrNull();
+    if (existing != null) return existing.id;
+    final id = newId();
+    final now = nowMs();
+    await _db
+        .into(_db.tags)
+        .insert(
+          TagsCompanion.insert(
+            id: id,
+            name: clean,
+            color: Value(color),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    return id;
+  }
+
+  Future<List<String>> noteTagIds(String noteId) async {
+    final rows =
+        await (_db.select(_db.noteTags)
+              ..where((nt) => nt.noteId.equals(noteId))
+              ..orderBy([(nt) => OrderingTerm.asc(nt.tagId)]))
+            .get();
+    return rows.map((r) => r.tagId).toList();
+  }
+
+  /// Replaces the note's tags with [names]. Names are trimmed, lowercased,
+  /// de-duplicated and stripped of leading '#'; an empty list clears them.
+  /// The note is marked dirty so a later sync can pick up the change.
+  Future<void> setNoteTags(String noteId, List<String> names) async {
+    final clean = <String>{};
+    for (final raw in names) {
+      final value = raw.replaceAll('#', '').trim().toLowerCase();
+      if (value.isNotEmpty) clean.add(value);
+    }
+    await _db.transaction(() async {
+      await (_db.delete(
+        _db.noteTags,
+      )..where((nt) => nt.noteId.equals(noteId))).go();
+      for (final name in clean) {
+        final tagId = await ensureTag(name);
+        await _db
+            .into(_db.noteTags)
+            .insert(NoteTagsCompanion.insert(noteId: noteId, tagId: tagId));
+      }
+      await (_db.update(_db.notes)..where((n) => n.id.equals(noteId))).write(
+        NotesCompanion(updatedAt: Value(nowMs()), dirty: const Value(true)),
+      );
+    });
+  }
+
   Future<String> duplicateNote(String id) async {
     final src = await getNote(id);
     if (src == null) throw StateError('note $id not found');
