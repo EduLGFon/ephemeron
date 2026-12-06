@@ -26,6 +26,8 @@
 - [ ] Owner/macOS+Xcode: iOS home-screen widgets (WidgetKit extension, App Group, signing, SwiftUI; docs/IOS_WIDGETS.md) and Critical Alerts entitlement + App Store Connect request.
 
 ### Blocked / follow-up
+- [ ] Note search: add a regression test that a soft-deleted note with a matching hashtag is excluded from tag-relation search.
+- [ ] Note updateNote: align or document the unchanged-body `updatedAt` behavior versus the tag no-churn acceptance wording.
 - [ ] Linux token sharing for background sync: blocked on an owner-approved secret-sharing design; no insecure fallback.
 - [ ] Google Calendar incremental sync 410 on primary calendar: needs real-account/API reproduction.
 - [ ] Backend deploy hardening (reverse-proxy client_max_body_size ~1MB, strip/overwrite X-Forwarded-For, run API as non-root with least-privilege deno flags): deploy owner.
