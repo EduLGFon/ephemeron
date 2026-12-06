@@ -278,7 +278,7 @@ void main() {
     test('schema version is 18', () {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      expect(db.schemaVersion, 18);
+      expect(db.schemaVersion, 19);
     });
 
     test('calendars has shared column', () async {
