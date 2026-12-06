@@ -13,7 +13,7 @@ import '../../core/time/device_date_format.dart';
 import 'destinations.dart';
 import 'ephemeron_brand_mark.dart';
 import 'modal_visibility.dart';
-import 'quick_create_pill.dart';
+import '../../features/quick_add/presentation/quick_add_pill.dart';
 
 /// Adaptive navigation bar for switching between screens. [name] names the
 /// bar for assistive technology; every destination keeps its own label.
@@ -536,7 +536,7 @@ class _PillFab extends ConsumerWidget {
     if (ref.watch(modalVisibilityProvider)) {
       return const SizedBox.shrink();
     }
-    return const QuickCreatePill();
+    return const QuickAddPill();
   }
 }
 

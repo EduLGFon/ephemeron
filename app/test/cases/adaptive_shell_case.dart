@@ -1,6 +1,7 @@
 import 'package:ephemeron/app/shell/adaptive_shell.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/app/shell/modal_visibility.dart';
-import 'package:ephemeron/app/shell/quick_create_pill.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/design/components/wheel_picker.dart';
 import 'package:ephemeron/core/ui/app_sheet.dart';
@@ -14,6 +15,7 @@ import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,6 +36,8 @@ Widget _harness({
   return ProviderScope(
     overrides: [appDatabaseProvider.overrideWithValue(db)],
     child: MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: MediaQuery(
         data: MediaQueryData(
           textScaler: TextScaler.linear(textScale),
@@ -90,10 +94,12 @@ Future<ProviderContainer> _pumpPill(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: Stack(
             children: <Widget>[
-              const Center(child: QuickCreatePill()),
+              const Center(child: QuickAddPill()),
               ?extra,
             ],
           ),
@@ -149,9 +155,7 @@ void main() {
   setUpAll(() async {
     db = newTestDb();
   });
-  setUp(() {
-    QuickCreatePill.debugResetLastKind();
-  });
+  setUp(() {});
   tearDownAll(() async {
     await db.close();
   });
@@ -403,6 +407,8 @@ void main() {
             ),
           ],
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: MediaQuery(
               data: const MediaQueryData(
                 viewInsets: EdgeInsets.only(bottom: 320),
@@ -460,7 +466,9 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: Scaffold(body: Center(child: QuickCreatePill())),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: Center(child: QuickAddPill())),
         ),
       ),
     );
@@ -531,7 +539,9 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: Scaffold(body: Center(child: QuickCreatePill())),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: Center(child: QuickAddPill())),
         ),
       ),
     );
@@ -589,7 +599,9 @@ void main() {
             ),
           ],
           child: const MaterialApp(
-            home: Scaffold(body: Center(child: QuickCreatePill())),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: Center(child: QuickAddPill())),
           ),
         ),
       );
@@ -1017,7 +1029,9 @@ void main() {
           ),
         ],
         child: const MaterialApp(
-          home: Scaffold(body: Center(child: QuickCreatePill())),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: Center(child: QuickAddPill())),
         ),
       ),
     );
@@ -1197,7 +1211,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    final wheel = tester.widget<WheelPicker<QuickCreateKind>>(
+    final wheel = tester.widget<WheelPicker<QuickAddKind>>(
       find.byKey(const ValueKey<String>('quick-create-kind-wheel')),
     );
     expect(wheel.itemExtent, 40.0);
@@ -1248,12 +1262,14 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: MediaQuery(
             data: const MediaQueryData(
               size: Size(320, 800),
               textScaler: TextScaler.linear(2.0),
             ),
-            child: const Scaffold(body: Center(child: QuickCreatePill())),
+            child: const Scaffold(body: Center(child: QuickAddPill())),
           ),
         ),
       ),
@@ -1264,7 +1280,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    final wheel = tester.widget<WheelPicker<QuickCreateKind>>(
+    final wheel = tester.widget<WheelPicker<QuickAddKind>>(
       find.byKey(const ValueKey<String>('quick-create-kind-wheel')),
     );
     expect(wheel.itemExtent, greaterThan(40.0));
@@ -1384,6 +1400,8 @@ void main() {
           modalVisibilityProvider.overrideWith(() => visibility),
         ],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           navigatorObservers: [rootObserver],
           home: MediaQuery(
             data: const MediaQueryData(),
@@ -1418,14 +1436,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(QuickCreatePill), findsOneWidget);
+    expect(find.byType(QuickAddPill), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey<String>('open-branch-sheet')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Branch sheet'), findsOneWidget);
     expect(
-      find.byType(QuickCreatePill),
+      find.byType(QuickAddPill),
       findsNothing,
       reason: 'pill hides under nested-navigator sheets',
     );
@@ -1434,7 +1452,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Branch sheet'), findsNothing);
     expect(
-      find.byType(QuickCreatePill),
+      find.byType(QuickAddPill),
       findsOneWidget,
       reason: 'pill returns after the sheet closes',
     );
@@ -1455,6 +1473,8 @@ void main() {
           modalVisibilityProvider.overrideWith(() => visibility),
         ],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           navigatorObservers: [rootObserver],
           home: MediaQuery(
             data: const MediaQueryData(),
@@ -1489,14 +1509,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(QuickCreatePill), findsOneWidget);
+    expect(find.byType(QuickAddPill), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey<String>('open-branch-dialog')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Branch dialog'), findsOneWidget);
     expect(
-      find.byType(QuickCreatePill),
+      find.byType(QuickAddPill),
       findsNothing,
       reason: 'pill hides under nested-navigator dialogs',
     );

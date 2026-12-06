@@ -1,4 +1,5 @@
-import 'package:ephemeron/app/shell/quick_create_pill.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/core/design/components/wheel_picker.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/habits/application/habits_providers.dart';
@@ -6,6 +7,7 @@ import 'package:ephemeron/features/settings/application/settings_providers.dart'
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,7 +24,6 @@ Future<ProviderContainer> _pumpPill(
   Size size = const Size(500, 900),
   List<TaskList> lists = const <TaskList>[],
 }) async {
-  QuickCreatePill.debugResetLastKind();
   _setSize(tester, size);
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final prefs = await SharedPreferences.getInstance();
@@ -42,7 +43,9 @@ Future<ProviderContainer> _pumpPill(
     UncontrolledProviderScope(
       container: container,
       child: const MaterialApp(
-        home: Scaffold(body: Center(child: QuickCreatePill())),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: Center(child: QuickAddPill())),
       ),
     ),
   );
@@ -94,8 +97,8 @@ void main() {
 
     expect(_header(tester, 'quick-create-kind-label'), 'Type');
     expect(
-      _wheelValue<QuickCreateKind>(tester, 'quick-create-kind-wheel'),
-      QuickCreateKind.habit,
+      _wheelValue<QuickAddKind>(tester, 'quick-create-kind-wheel'),
+      QuickAddKind.habit,
     );
     expect(
       tester
