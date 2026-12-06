@@ -219,6 +219,35 @@ void main() {
     await _unmount(tester);
   });
 
+  testWidgets('minute ticks keep the injected wall clock', (tester) async {
+    _setSize(tester, const Size(400, 800));
+    // A fixed date far from the machine clock keeps this assertion
+    // deterministic: with a DateTime.now() tick the label would reflect a
+    // delta of days, never the 30 minutes implied by the injected clock.
+    final now = DateTime(2020, 1, 1, 9, 30);
+    final fixture = _Fixture(db, now, dateKey(now));
+
+    await tester.pumpWidget(
+      _app(
+        fixture: fixture,
+        occurrences: <OccurrenceCacheData>[_event(fixture)],
+      ),
+    );
+    await _settle(tester);
+
+    expect(find.textContaining('in 30 min'), findsOneWidget);
+
+    // Cross the next-minute boundary so the aligned timer and the periodic
+    // timer both fire against the fake clock.
+    await tester.pump(const Duration(minutes: 2));
+    await _settle(tester);
+
+    expect(find.textContaining('in 30 min'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _unmount(tester);
+  });
+
   testWidgets('shows the calm empty state when the day is clear', (
     tester,
   ) async {
