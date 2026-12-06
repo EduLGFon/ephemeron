@@ -199,20 +199,23 @@ void main() {
     expect(find.text('Friday'), findsOneWidget);
   });
 
-  testWidgets('tap, arrow keys and label tap drive the wheel row', (
+  testWidgets('arrow keys and the centred tap drive the wheel row', (
     tester,
   ) async {
     await tester.pumpWidget(_app(const _RowHarness()));
     final harness = tester.state<_RowHarnessState>(find.byType(_RowHarness));
 
-    await tester.tap(find.text('Tuesday'));
+    // Tapping the centred value focuses the wheel, opens that column's
+    // alternative and does not report a new selection.
+    await tester.tap(find.byKey(sharedWheelColumnKey(0)));
     await tester.pump();
-    expect(harness.dateCalls, isEmpty, reason: 'tapping centre is a no-op');
+    expect(harness.tappedColumn, 0);
     expect(
-      harness.tappedColumn,
-      isNull,
-      reason: 'tapping a wheel entry must not open the alternative',
+      harness.dateCalls,
+      isEmpty,
+      reason: 'tapping the centred value must not change the selection',
     );
+    harness.tappedColumn = null;
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
@@ -224,11 +227,7 @@ void main() {
     expect(harness.dateCalls, <int>[2, 1]);
     expect(harness.date, 1);
 
-    await tester.tap(find.text('DATE'));
-    await tester.pump();
-    expect(harness.tappedColumn, 0);
-
-    await tester.tap(find.text('START'));
+    await tester.tap(find.byKey(sharedWheelColumnKey(1)));
     await tester.pump();
     expect(harness.tappedColumn, 1);
 
@@ -238,6 +237,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(harness.timeCalls, <int>[4]);
     expect(harness.time, 4);
+  });
+
+  testWidgets('column titles never open the alternative', (tester) async {
+    await tester.pumpWidget(_app(const _RowHarness()));
+    final harness = tester.state<_RowHarnessState>(find.byType(_RowHarness));
+
+    await tester.tap(find.text('DATE'));
+    await tester.pump();
+    expect(harness.tappedColumn, isNull);
+    expect(harness.dateCalls, isEmpty);
+
+    await tester.tap(find.text('START'));
+    await tester.pump();
+    expect(harness.tappedColumn, isNull);
+    expect(harness.timeCalls, isEmpty);
   });
 
   testWidgets('mouse drag scrolls and snaps the column', (tester) async {

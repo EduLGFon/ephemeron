@@ -3,6 +3,7 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_task.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -138,16 +139,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Due: pick Today via preset interaction through wheel is hard; use controller check after tapping preset.
-    // Directly invoke by finding the Due wheel and tapping an entry is non-trivial in list wheel.
-    // Use presets for due and verify via state; wheels are rendered.
+    // Columns: 0 due, 1 hour, 2 minute, 3 priority, 4 length.
     expect(find.text('DUE'), findsOneWidget);
     expect(find.text('TIME'), findsOneWidget);
     expect(find.text('PRIORITY'), findsOneWidget);
     expect(find.text('LENGTH'), findsOneWidget);
 
-    // Priority: tapping the label opens the flags dialog.
-    await tester.tap(find.text('PRIORITY'));
+    // Priority: tapping the centred value opens the flags dialog.
+    await tester.tap(find.byKey(sharedWheelColumnKey(3)));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<int>(3)));
     await tester.tap(find.text('OK'));
@@ -156,8 +155,8 @@ void main() {
     var draft = captured.read(quickAddControllerProvider).draft as TaskDraft;
     expect(draft.priority, 3);
 
-    // Length: tapping the label opens a numeric input.
-    await tester.tap(find.text('LENGTH'));
+    // Length: tapping the centred value opens a numeric input.
+    await tester.tap(find.byKey(sharedWheelColumnKey(4)));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '60');
     await tester.tap(find.text('OK'));
@@ -165,8 +164,8 @@ void main() {
     draft = captured.read(quickAddControllerProvider).draft as TaskDraft;
     expect(draft.durationMin, 60);
 
-    // Time: tapping the label opens a HH:mm text input.
-    await tester.tap(find.text('TIME'));
+    // Time: tapping the centred hour value opens a HH:mm text input.
+    await tester.tap(find.byKey(sharedWheelColumnKey(1)));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '00:00');
     await tester.tap(find.text('OK'));
@@ -174,8 +173,8 @@ void main() {
     draft = captured.read(quickAddControllerProvider).draft as TaskDraft;
     expect(draft.dueTimeMinute, 0);
 
-    // Due: tapping the label opens a monthly calendar.
-    await tester.tap(find.text('DUE'));
+    // Due: tapping the centred value opens a monthly calendar.
+    await tester.tap(find.byKey(sharedWheelColumnKey(0)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('5').last);
     await tester.tap(find.text('OK'));

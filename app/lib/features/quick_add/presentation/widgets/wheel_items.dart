@@ -137,6 +137,7 @@ class BandWheel extends StatefulWidget {
     this.itemStyle,
     this.loop = false,
     this.semanticsKey,
+    this.onSelectedTap,
   });
 
   final List<WheelEntry> entries;
@@ -149,6 +150,12 @@ class BandWheel extends StatefulWidget {
   final TextStyle? itemStyle;
   final bool loop;
   final Key? semanticsKey;
+
+  /// Called when the user taps the entry that is currently centred.
+  ///
+  /// Tapping any other entry only scrolls and selects it, so a host can open
+  /// a detail picker from the selected value without hijacking scrolling.
+  final VoidCallback? onSelectedTap;
 
   @override
   State<BandWheel> createState() => _BandWheelState();
@@ -365,7 +372,11 @@ class _BandWheelState extends State<BandWheel> {
       ],
     );
     return InkWell(
-      onTap: () => _select(raw),
+      onTap: () {
+        final centred = raw == _rawSelected;
+        _select(raw);
+        if (centred) widget.onSelectedTap?.call();
+      },
       child: SizedBox(
         height: widget.itemExtent,
         child: Center(child: content),

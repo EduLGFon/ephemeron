@@ -13,9 +13,11 @@ import 'package:ephemeron/features/quick_add/presentation/compact/compact_note.d
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_task.dart';
 import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
 import 'package:ephemeron/features/quick_add/presentation/summary.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/type_segmented_control.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -230,6 +232,43 @@ void main() {
         find.byKey(const ValueKey<String>('quick-create-card')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('disposing the pill clears the shell open flag', (
+      tester,
+    ) async {
+      final container = ProviderContainer(overrides: _overrides());
+      addTearDown(container.dispose);
+      Widget app(Widget child) => UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(420, 900)),
+            child: Scaffold(body: child),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        app(
+          const Align(alignment: Alignment.bottomCenter, child: QuickAddPill()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+      expect(container.read(quickCreatePillOpenProvider), isTrue);
+
+      // Unmount the pill while the sheet is open.
+      await tester.pumpWidget(app(const SizedBox.expand()));
+      await tester.pumpAndSettle();
+
+      expect(container.read(quickCreatePillOpenProvider), isFalse);
     });
 
     testWidgets('switching type renders the correct layout widget', (
@@ -607,6 +646,29 @@ void main() {
     expect(find.byTooltip('Collapse'), findsOneWidget);
   });
 
+  testWidgets('mouse drag upward on the handle maximizes', (tester) async {
+    await tester.pumpWidget(_host(tester));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+    await tester.pumpAndSettle();
+
+    final handle = find.byKey(
+      const ValueKey<String>('quick-create-drag-handle'),
+    );
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.down(tester.getCenter(handle));
+    await tester.pump(const Duration(milliseconds: 16));
+    await gesture.moveBy(const Offset(0, -20));
+    await tester.pump(const Duration(milliseconds: 16));
+    await gesture.moveBy(const Offset(0, -20));
+    await tester.pump(const Duration(milliseconds: 16));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.close_fullscreen), findsOneWidget);
+    expect(find.byTooltip('Collapse'), findsOneWidget);
+  });
+
   testWidgets('dragging the handle down keeps the sheet compact', (
     tester,
   ) async {
@@ -743,6 +805,46 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Dialog draft'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'tapping a wheel alternative opens the real picker over the sheet',
+      (tester) async {
+        await tester.pumpWidget(_shellFabHost(tester));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey<String>('quick-create-pill')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField).first, 'Due draft');
+        await tester.pump();
+
+        // Default kind is Task; column 0 is the due wheel.
+        final dueWheel = find.byKey(sharedWheelColumnKey(0));
+        await tester.ensureVisible(dueWheel);
+        await tester.pumpAndSettle();
+        await tester.tap(dueWheel);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(DatePickerDialog), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('quick-create-card')),
+          findsOneWidget,
+        );
+        expect(find.text('Due draft'), findsOneWidget);
+
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(DatePickerDialog), findsNothing);
+        expect(
+          find.byKey(const ValueKey<String>('quick-create-card')),
+          findsOneWidget,
+        );
+        expect(find.text('Due draft'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

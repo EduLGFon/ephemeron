@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:ephemeron/core/design/tokens.dart';
@@ -36,6 +38,10 @@ class _PillShellState extends ConsumerState<PillShell>
   /// so the sheet must escape it to get real screen constraints.
   final OverlayPortalController _sheetPortal = OverlayPortalController();
 
+  /// Captured controller for the shell-level open flag. [ref] cannot be used
+  /// from [dispose], so the notifier is saved when the state mounts.
+  late final StateController<bool> _pillOpen;
+
   /// Touch-down position of the drag-handle swipe and the net travel since,
   /// so a small slow swipe can maximize just like a fast fling.
   Offset? _handleDown;
@@ -48,6 +54,7 @@ class _PillShellState extends ConsumerState<PillShell>
   @override
   void initState() {
     super.initState();
+    _pillOpen = ref.read(quickCreatePillOpenProvider.notifier);
     _sheetController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 220),
@@ -56,13 +63,25 @@ class _PillShellState extends ConsumerState<PillShell>
 
   @override
   void dispose() {
+    // The element is unmounting, so ref is already unsafe here and Riverpod
+    // rejects provider writes during dispose. Defer the reset through the
+    // captured controller once the build phase is over.
+    final pillOpen = _pillOpen;
+    if (pillOpen.mounted) {
+      unawaited(
+        Future<void>.microtask(() {
+          if (!pillOpen.mounted) return;
+          pillOpen.state = false;
+        }),
+      );
+    }
     _sheetController.dispose();
     super.dispose();
   }
 
   void _openPill() {
     if (_open) return;
-    ref.read(quickCreatePillOpenProvider.notifier).state = true;
+    _pillOpen.state = true;
     // The portal is unmounted while the pill is closed, so showing it here
     // only records the request; the overlay child attaches on the rebuild.
     if (!_sheetPortal.isShowing) _sheetPortal.show();
@@ -76,17 +95,26 @@ class _PillShellState extends ConsumerState<PillShell>
   }
 
   void _close() {
-    ref.read(quickCreatePillOpenProvider.notifier).state = false;
+    _pillOpen.state = false;
     ref.read(quickAddControllerProvider.notifier).close();
     if (AppMotion.reduced(context)) {
+      _sheetPortal.hide();
       setState(() => _open = false);
       _sheetController.value = 0;
       return;
     }
     _sheetController.reverse().whenComplete(() {
       if (!mounted) return;
+      // Hide the overlay explicitly instead of relying on the rebuild to
+      // detach it, so the portal lifecycle stays deterministic.
+      _sheetPortal.hide();
       setState(() => _open = false);
     });
+  }
+
+  void _resetHandleDrag() {
+    _handleDown = null;
+    _handleTravel = 0;
   }
 
   Future<void> _submit() async {
@@ -266,56 +294,55 @@ class _PillShellState extends ConsumerState<PillShell>
                                       Semantics(
                                         button: true,
                                         label: l10n.fabMaximize,
-                                        child: GestureDetector(
-                                          key: const ValueKey<String>(
-                                            'quick-create-drag-handle',
-                                          ),
-                                          onTap: () =>
-                                              notifier.setMaximized(true),
-                                          onVerticalDragDown: (details) {
-                                            _handleDown = details.localPosition;
+                                        child: Listener(
+                                          // Raw pointer tracking works for
+                                          // touch, mouse and trackpad. The
+                                          // GestureDetector below keeps the tap
+                                          // shortcut and its semantics action.
+                                          onPointerDown: (event) {
+                                            _handleDown = event.localPosition;
                                             _handleTravel = 0;
                                           },
-                                          onVerticalDragUpdate: (details) {
+                                          onPointerMove: (event) {
                                             final down = _handleDown;
                                             if (down == null) return;
                                             _handleTravel =
-                                                details.localPosition.dy -
+                                                event.localPosition.dy -
                                                 down.dy;
-                                            // Expand as soon as the swipe passes
-                                            // the threshold, while the finger is
-                                            // still down.
+                                            // Expand as soon as the swipe
+                                            // passes the threshold, while the
+                                            // pointer is still down.
                                             if (_handleTravel <=
                                                 -_maximizeDragPx) {
                                               notifier.setMaximized(true);
                                             }
                                           },
-                                          onVerticalDragEnd: (details) {
-                                            // Any committed upward swipe
-                                            // maximizes, not only a fast fling:
-                                            // the recognizer has already consumed
-                                            // its touch slop, so a small swipe
-                                            // reports real travel here.
-                                            final flungUp =
-                                                (details.primaryVelocity ?? 0) <
-                                                -200;
-                                            if (_handleTravel < 0 || flungUp) {
-                                              notifier.setMaximized(true);
-                                            }
-                                          },
-                                          child: SizedBox(
-                                            height: 44,
-                                            child: Center(
-                                              child: Container(
-                                                width: 32,
-                                                height: 4,
-                                                decoration: BoxDecoration(
-                                                  color: scheme.onSurfaceVariant
-                                                      .withValues(alpha: 0.4),
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                        DsRadius.pill,
-                                                      ),
+                                          onPointerUp: (_) =>
+                                              _resetHandleDrag(),
+                                          onPointerCancel: (_) =>
+                                              _resetHandleDrag(),
+                                          child: GestureDetector(
+                                            key: const ValueKey<String>(
+                                              'quick-create-drag-handle',
+                                            ),
+                                            behavior: HitTestBehavior.opaque,
+                                            onTap: () =>
+                                                notifier.setMaximized(true),
+                                            child: SizedBox(
+                                              height: 44,
+                                              child: Center(
+                                                child: Container(
+                                                  width: 32,
+                                                  height: 4,
+                                                  decoration: BoxDecoration(
+                                                    color: scheme
+                                                        .onSurfaceVariant
+                                                        .withValues(alpha: 0.4),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          DsRadius.pill,
+                                                        ),
+                                                  ),
                                                 ),
                                               ),
                                             ),

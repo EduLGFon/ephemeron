@@ -17,9 +17,10 @@ ValueKey<String> sharedWheelColumnKey(int index) =>
 
 /// A row of lazy wheels over one shared selection band.
 ///
-/// Columns are sized by [WheelColumnSpec.flex]. Tapping a column label calls
-/// [onTapColumn] with that column index when provided; tapping a wheel entry
-/// only selects it and never opens the alternative.
+/// Columns are sized by [WheelColumnSpec.flex]. Tapping the entry that is
+/// currently centred in a column calls [onTapColumn] with that column index
+/// when provided; tapping any other entry only selects and scrolls it. The
+/// small column label is not interactive.
 class SharedBandWheelRow extends StatelessWidget {
   const SharedBandWheelRow({
     super.key,
@@ -36,7 +37,7 @@ class SharedBandWheelRow extends StatelessWidget {
   /// Height of the wheel area, labels excluded.
   final double height;
 
-  /// Called with the column index when its label is tapped.
+  /// Called with the column index when its centred entry is tapped.
   final ValueChanged<int>? onTapColumn;
 
   @override
@@ -77,24 +78,18 @@ class SharedBandWheelRow extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: onTapColumn == null
-                              ? null
-                              : () => onTapColumn!(index),
-                          child: SizedBox(
-                            height: labelHeight,
-                            child: Align(
-                              alignment: Alignment.bottomLeft,
-                              child: ExcludeSemantics(
-                                child: Text(
-                                  column.label.toUpperCase(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: labelStyle.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                    letterSpacing: 0.8,
-                                  ),
+                        SizedBox(
+                          height: labelHeight,
+                          child: Align(
+                            alignment: Alignment.bottomLeft,
+                            child: ExcludeSemantics(
+                              child: Text(
+                                column.label.toUpperCase(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: labelStyle.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  letterSpacing: 0.8,
                                 ),
                               ),
                             ),
@@ -111,6 +106,9 @@ class SharedBandWheelRow extends StatelessWidget {
                           semanticsLabel: column.label,
                           semanticsKey: sharedWheelColumnKey(index),
                           itemStyle: theme.textTheme.bodyLarge,
+                          onSelectedTap: onTapColumn == null
+                              ? null
+                              : () => onTapColumn!(index),
                         ),
                       ],
                     ),
