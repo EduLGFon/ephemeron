@@ -161,7 +161,7 @@ void main() {
       findsOneWidget,
     );
 
-    // Expanded body: the text field should take more than a single line height.
+    // Maximized body: tall multiline field (scrolls with page, no Expanded).
     final bodySize = tester.getSize(
       find.byKey(const ValueKey<String>('note-body-field')),
     );
