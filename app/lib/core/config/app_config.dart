@@ -59,10 +59,16 @@ class AppConfig {
   static const List<String> googleScopes = [
     'https://www.googleapis.com/auth/calendar',
     'https://www.googleapis.com/auth/tasks',
+    // Cloud parity: read-only contacts import and Drive app-folder storage.
+    'https://www.googleapis.com/auth/contacts.readonly',
+    'https://www.googleapis.com/auth/drive.appdata',
   ];
   static const String calendarApiBase =
       'https://www.googleapis.com/calendar/v3';
   static const String tasksApiBase = 'https://www.googleapis.com/tasks/v1';
+  static const String driveApiBase = 'https://www.googleapis.com/drive/v3';
+  static const String driveUploadApiBase =
+      'https://www.googleapis.com/upload/drive/v3';
   static const String backendBaseUrl = String.fromEnvironment(
     'BACKEND_BASE_URL',
     defaultValue: '',
@@ -99,6 +105,9 @@ class AppConfig {
     'https://graph.microsoft.com/Calendars.Read.Shared',
     'https://graph.microsoft.com/Tasks.ReadWrite',
     'https://graph.microsoft.com/Notes.ReadWrite',
+    // Cloud parity: read-only contacts import and OneDrive app-folder storage.
+    'https://graph.microsoft.com/Contacts.Read',
+    'https://graph.microsoft.com/Files.ReadWrite.AppFolder',
   ];
   static const String microsoftGraphBase = 'https://graph.microsoft.com/v1.0';
 

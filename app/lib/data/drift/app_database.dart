@@ -11,9 +11,12 @@ part 'app_database.g.dart';
     Calendars,
     Events,
     EventAttendees,
+    EventAttachments,
     OccurrenceCache,
     TaskLists,
     Tasks,
+    TaskChecklistItems,
+    TaskAttachments,
     TaskTags,
     SmartLists,
     Tags,
@@ -25,9 +28,18 @@ part 'app_database.g.dart';
     FocusSessions,
     Folders,
     Notes,
+    OneNoteNotebooks,
+    OneNoteSections,
+    OneNotePages,
+    OneNotePageTags,
     NoteLinks,
     NoteTags,
     Attachments,
+    OneNoteResources,
+    OneNoteSyncCursors,
+    Contacts,
+    CloudBackups,
+    CloudAttachments,
     AlarmsIndex,
     Outbox,
     SyncState,
@@ -43,7 +55,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -166,6 +178,51 @@ class AppDatabase extends _$AppDatabase {
       if (from < 19) {
         await m.createTable(noteTags);
       }
+      if (from < 20) {
+        // Cloud parity: Google/Microsoft event and calendar metadata.
+        await m.addColumn(calendars, calendars.defaultRemindersJson);
+        await m.addColumn(calendars, calendars.timeZone);
+        await m.addColumn(calendars, calendars.workingHoursJson);
+        await m.addColumn(calendars, calendars.calendarGroup);
+        await m.addColumn(events, events.showAs);
+        await m.addColumn(events, events.eventType);
+        await m.addColumn(events, events.conferenceJson);
+        await m.addColumn(events, events.guestPermissionsJson);
+        await m.addColumn(events, events.extendedPropertiesJson);
+        await m.addColumn(events, events.organizerJson);
+        await m.addColumn(events, events.sourceJson);
+        await m.addColumn(events, events.createdUtc);
+        await m.addColumn(events, events.updatedUtc);
+        await m.createTable(eventAttachments);
+
+        // Cloud parity: Google Tasks / Microsoft To Do metadata.
+        await m.addColumn(taskLists, taskLists.isHidden);
+        await m.addColumn(tasks, tasks.startDate);
+        await m.addColumn(tasks, tasks.orderPosition);
+        await m.addColumn(tasks, tasks.bodyContentType);
+        await m.addColumn(tasks, tasks.remoteRecurrenceJson);
+        await m.createTable(taskChecklistItems);
+        await m.createTable(taskAttachments);
+
+        // Remote task categories reuse the local Tags table.
+        await m.addColumn(tags, tags.source);
+        await m.addColumn(tags, tags.remoteId);
+
+        // OneNote hierarchy, pages, native tags, resources and cursors.
+        await m.createTable(oneNoteNotebooks);
+        await m.createTable(oneNoteSections);
+        await m.createTable(oneNotePages);
+        await m.createTable(oneNotePageTags);
+        await m.createTable(oneNoteResources);
+        await m.createTable(oneNoteSyncCursors);
+
+        // Contacts import and Drive/OneDrive app-folder storage.
+        await m.createTable(contacts);
+        await m.createTable(cloudBackups);
+        await m.createTable(cloudAttachments);
+
+        await _createCloudParityIndexes(this);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON;');
@@ -224,6 +281,8 @@ Future<void> _createIndexesAndFts(AppDatabase db) async {
     'CREATE INDEX IF NOT EXISTS idx_countdowns_linked ON countdowns(linked_type, linked_id);',
   );
 
+  await _createCloudParityIndexes(db);
+
   await db.customStatement(
     "CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(title, body, content='notes', content_rowid='rowid');",
   );
@@ -257,4 +316,81 @@ CREATE TRIGGER IF NOT EXISTS tasks_au AFTER UPDATE ON tasks BEGIN
   INSERT INTO tasks_fts(tasks_fts, rowid, title, notes) VALUES ('delete', old.rowid, old.title, old.notes);
   INSERT INTO tasks_fts(rowid, title, notes) VALUES (new.rowid, new.title, new.notes);
 END;''');
+}
+
+/// Cloud-parity lookups shared by onCreate and the v19 -> v20 migration.
+/// Table names follow Drift's snake_case conversion of the table classes.
+Future<void> _createCloudParityIndexes(AppDatabase db) async {
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_events_remote ON events(remote_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_tasks_remote ON tasks(remote_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_task_lists_remote ON task_lists(remote_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_tags_source_remote ON tags(source, remote_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_event_attachments_event ON event_attachments(event_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_event_attachments_remote ON event_attachments(provider, remote_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_task_checklist_items_task ON task_checklist_items(task_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_task_checklist_items_remote ON task_checklist_items(remote_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_task_attachments_task ON task_attachments(task_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_task_attachments_remote ON task_attachments(provider, remote_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_one_note_notebooks_account_remote ON one_note_notebooks(account, remote_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_one_note_sections_notebook ON one_note_sections(notebook_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_one_note_sections_account_remote ON one_note_sections(account, remote_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_one_note_pages_note ON one_note_pages(note_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_one_note_pages_section ON one_note_pages(section_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_one_note_pages_account_remote ON one_note_pages(account, remote_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_one_note_page_tags_page ON one_note_page_tags(page_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_one_note_resources_page ON one_note_resources(page_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_one_note_resources_attachment ON one_note_resources(attachment_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_one_note_resources_remote ON one_note_resources(remote_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_contacts_account_remote ON contacts(account, remote_id);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_contacts_email ON contacts(email);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_cloud_backups_provider_modified ON cloud_backups(provider, modified_utc);',
+  );
+  await db.customStatement(
+    'CREATE INDEX IF NOT EXISTS idx_cloud_attachments_provider_remote ON cloud_attachments(provider, remote_id);',
+  );
 }

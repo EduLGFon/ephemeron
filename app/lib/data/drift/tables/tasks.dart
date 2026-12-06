@@ -4,7 +4,9 @@ class TaskLists extends Table {
   TextColumn get id => text()();
   TextColumn get remoteId => text().nullable()();
   TextColumn get name => text()();
+  // Remote list color; reused for Google/Microsoft list color.
   TextColumn get color => text().nullable()();
+  // Remote list order; reused for Google/Microsoft list ordering.
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
@@ -13,6 +15,10 @@ class TaskLists extends Table {
   TextColumn get remoteEtag => text().nullable()();
   TextColumn get googleAccount => text().nullable()();
   TextColumn get microsoftAccount => text().nullable()();
+  // Google Tasks has no hidden-list API but Microsoft To Do exposes
+  // wellknownListName; a hidden flag keeps the local list picker clean. Null
+  // means the provider gave no opinion, so old rows stay visible.
+  BoolColumn get isHidden => boolean().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -52,6 +58,14 @@ class Tasks extends Table {
   TextColumn get remoteEtag => text().nullable()();
   TextColumn get googleAccount => text().nullable()();
   TextColumn get microsoftAccount => text().nullable()();
+  // Cloud parity (v20). startDate is Microsoft startDateTime (YYYY-MM-DD);
+  // orderPosition keeps the provider's opaque position token (Google Tasks
+  // `position` or Microsoft To Do ordering); recurrence JSON preserves the
+  // provider shape that the app does not model.
+  TextColumn get startDate => text().nullable()();
+  TextColumn get orderPosition => text().nullable()();
+  TextColumn get bodyContentType => text().nullable()();
+  TextColumn get remoteRecurrenceJson => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -82,6 +96,10 @@ class Tags extends Table {
   TextColumn get color => text().nullable()();
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
+  // Remote categories (Google/Microsoft task categories). Local tags leave
+  // both columns null; only imported categories carry a provider identity.
+  TextColumn get source => text().nullable()();
+  TextColumn get remoteId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -107,4 +125,36 @@ class TaskOccurrenceStates extends Table {
 
   @override
   Set<Column> get primaryKey => {seriesId, occurrenceDate};
+}
+
+/// Microsoft To Do checklist item (subtask). Google Tasks has no subtask API,
+/// so rows only exist for provider-backed lists.
+class TaskChecklistItems extends Table {
+  TextColumn get id => text()();
+  TextColumn get taskId => text().references(Tasks, #id)();
+  TextColumn get remoteId => text().nullable()();
+  TextColumn get displayName => text().withDefault(const Constant(''))();
+  BoolColumn get isChecked => boolean().withDefault(const Constant(false))();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Remote task attachment/linked resource. Bytes stay in the provider; only
+/// metadata is stored locally.
+class TaskAttachments extends Table {
+  TextColumn get id => text()();
+  TextColumn get taskId => text().references(Tasks, #id)();
+  TextColumn get remoteId => text().nullable()();
+  TextColumn get name => text().nullable()();
+  TextColumn get contentType => text().nullable()();
+  IntColumn get size => integer().nullable()();
+  TextColumn get url => text().nullable()();
+  TextColumn get provider => text().nullable()(); // google/microsoft
+  TextColumn get etag => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
 }

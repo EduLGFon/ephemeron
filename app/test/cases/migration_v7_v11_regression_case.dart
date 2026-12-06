@@ -175,6 +175,15 @@ CREATE TABLE notes (
 );
 ''');
       db.execute('''
+CREATE TABLE tags (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  color TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
+      db.execute('''
 CREATE TABLE alarms_index (
   id TEXT NOT NULL PRIMARY KEY,
   source_type TEXT NOT NULL,
@@ -195,7 +204,7 @@ CREATE TABLE alarms_index (
 
     final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
     try {
-      expect(migrated.schemaVersion, 19);
+      expect(migrated.schemaVersion, 20);
 
       final tos = await migrated
           .customSelect(
@@ -339,6 +348,24 @@ CREATE TABLE calendars (
 );
 ''');
         db.execute('''
+CREATE TABLE events (
+  id TEXT NOT NULL PRIMARY KEY,
+  remote_id TEXT
+);
+''');
+        db.execute('''
+CREATE TABLE task_lists (
+  id TEXT NOT NULL PRIMARY KEY,
+  remote_id TEXT
+);
+''');
+        db.execute('''
+CREATE TABLE tasks (
+  id TEXT NOT NULL PRIMARY KEY,
+  remote_id TEXT
+);
+''');
+        db.execute('''
 CREATE TABLE folders (
   id TEXT NOT NULL PRIMARY KEY,
   name TEXT NOT NULL,
@@ -350,6 +377,15 @@ CREATE TABLE folders (
 CREATE TABLE notes (
   id TEXT NOT NULL PRIMARY KEY,
   title TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
+        db.execute('''
+CREATE TABLE tags (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  color TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -375,7 +411,7 @@ CREATE TABLE alarms_index (
 
       final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
       try {
-        expect(migrated.schemaVersion, 19);
+        expect(migrated.schemaVersion, 20);
         final cols = await migrated
             .customSelect('PRAGMA table_info(occurrence_cache)')
             .get();
@@ -450,6 +486,24 @@ CREATE TABLE calendars (
 );
 ''');
       db.execute('''
+CREATE TABLE events (
+  id TEXT NOT NULL PRIMARY KEY,
+  remote_id TEXT
+);
+''');
+      db.execute('''
+CREATE TABLE task_lists (
+  id TEXT NOT NULL PRIMARY KEY,
+  remote_id TEXT
+);
+''');
+      db.execute('''
+CREATE TABLE tasks (
+  id TEXT NOT NULL PRIMARY KEY,
+  remote_id TEXT
+);
+''');
+      db.execute('''
 CREATE TABLE folders (
   id TEXT NOT NULL PRIMARY KEY,
   name TEXT NOT NULL,
@@ -461,6 +515,15 @@ CREATE TABLE folders (
 CREATE TABLE notes (
   id TEXT NOT NULL PRIMARY KEY,
   title TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''');
+      db.execute('''
+CREATE TABLE tags (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  color TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -486,7 +549,7 @@ CREATE TABLE alarms_index (
 
     final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
     try {
-      expect(migrated.schemaVersion, 19);
+      expect(migrated.schemaVersion, 20);
       final cols = await migrated
           .customSelect('PRAGMA table_info(countdowns)')
           .get();

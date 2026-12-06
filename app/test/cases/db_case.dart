@@ -46,8 +46,8 @@ void main() {
     expect(res, isNotEmpty);
   });
 
-  test('schema version is 19', () async {
-    expect(db.schemaVersion, 19);
+  test('schema version is 20', () async {
+    expect(db.schemaVersion, 20);
   });
 
   test(
@@ -77,6 +77,27 @@ CREATE TABLE tags (
   color TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
+);
+''');
+        seed.execute('''
+CREATE TABLE calendars (id TEXT NOT NULL PRIMARY KEY);
+''');
+        seed.execute('''
+CREATE TABLE events (
+  id TEXT NOT NULL PRIMARY KEY,
+  remote_id TEXT
+);
+''');
+        seed.execute('''
+CREATE TABLE task_lists (
+  id TEXT NOT NULL PRIMARY KEY,
+  remote_id TEXT
+);
+''');
+        seed.execute('''
+CREATE TABLE tasks (
+  id TEXT NOT NULL PRIMARY KEY,
+  remote_id TEXT
 );
 ''');
         seed.execute(

@@ -179,6 +179,50 @@ class $CalendarsTable extends Calendars
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _defaultRemindersJsonMeta =
+      const VerificationMeta('defaultRemindersJson');
+  @override
+  late final GeneratedColumn<String> defaultRemindersJson =
+      GeneratedColumn<String>(
+        'default_reminders_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _timeZoneMeta = const VerificationMeta(
+    'timeZone',
+  );
+  @override
+  late final GeneratedColumn<String> timeZone = GeneratedColumn<String>(
+    'time_zone',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _workingHoursJsonMeta = const VerificationMeta(
+    'workingHoursJson',
+  );
+  @override
+  late final GeneratedColumn<String> workingHoursJson = GeneratedColumn<String>(
+    'working_hours_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _calendarGroupMeta = const VerificationMeta(
+    'calendarGroup',
+  );
+  @override
+  late final GeneratedColumn<String> calendarGroup = GeneratedColumn<String>(
+    'calendar_group',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -196,6 +240,10 @@ class $CalendarsTable extends Calendars
     googleAccount,
     microsoftAccount,
     shared,
+    defaultRemindersJson,
+    timeZone,
+    workingHoursJson,
+    calendarGroup,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -310,6 +358,39 @@ class $CalendarsTable extends Calendars
         shared.isAcceptableOrUnknown(data['shared']!, _sharedMeta),
       );
     }
+    if (data.containsKey('default_reminders_json')) {
+      context.handle(
+        _defaultRemindersJsonMeta,
+        defaultRemindersJson.isAcceptableOrUnknown(
+          data['default_reminders_json']!,
+          _defaultRemindersJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('time_zone')) {
+      context.handle(
+        _timeZoneMeta,
+        timeZone.isAcceptableOrUnknown(data['time_zone']!, _timeZoneMeta),
+      );
+    }
+    if (data.containsKey('working_hours_json')) {
+      context.handle(
+        _workingHoursJsonMeta,
+        workingHoursJson.isAcceptableOrUnknown(
+          data['working_hours_json']!,
+          _workingHoursJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('calendar_group')) {
+      context.handle(
+        _calendarGroupMeta,
+        calendarGroup.isAcceptableOrUnknown(
+          data['calendar_group']!,
+          _calendarGroupMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -379,6 +460,22 @@ class $CalendarsTable extends Calendars
         DriftSqlType.bool,
         data['${effectivePrefix}shared'],
       )!,
+      defaultRemindersJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}default_reminders_json'],
+      ),
+      timeZone: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time_zone'],
+      ),
+      workingHoursJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}working_hours_json'],
+      ),
+      calendarGroup: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}calendar_group'],
+      ),
     );
   }
 
@@ -404,6 +501,10 @@ class Calendar extends DataClass implements Insertable<Calendar> {
   final String? googleAccount;
   final String? microsoftAccount;
   final bool shared;
+  final String? defaultRemindersJson;
+  final String? timeZone;
+  final String? workingHoursJson;
+  final String? calendarGroup;
   const Calendar({
     required this.id,
     this.remoteId,
@@ -420,6 +521,10 @@ class Calendar extends DataClass implements Insertable<Calendar> {
     this.googleAccount,
     this.microsoftAccount,
     required this.shared,
+    this.defaultRemindersJson,
+    this.timeZone,
+    this.workingHoursJson,
+    this.calendarGroup,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -451,6 +556,18 @@ class Calendar extends DataClass implements Insertable<Calendar> {
       map['microsoft_account'] = Variable<String>(microsoftAccount);
     }
     map['shared'] = Variable<bool>(shared);
+    if (!nullToAbsent || defaultRemindersJson != null) {
+      map['default_reminders_json'] = Variable<String>(defaultRemindersJson);
+    }
+    if (!nullToAbsent || timeZone != null) {
+      map['time_zone'] = Variable<String>(timeZone);
+    }
+    if (!nullToAbsent || workingHoursJson != null) {
+      map['working_hours_json'] = Variable<String>(workingHoursJson);
+    }
+    if (!nullToAbsent || calendarGroup != null) {
+      map['calendar_group'] = Variable<String>(calendarGroup);
+    }
     return map;
   }
 
@@ -483,6 +600,18 @@ class Calendar extends DataClass implements Insertable<Calendar> {
           ? const Value.absent()
           : Value(microsoftAccount),
       shared: Value(shared),
+      defaultRemindersJson: defaultRemindersJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(defaultRemindersJson),
+      timeZone: timeZone == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeZone),
+      workingHoursJson: workingHoursJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(workingHoursJson),
+      calendarGroup: calendarGroup == null && nullToAbsent
+          ? const Value.absent()
+          : Value(calendarGroup),
     );
   }
 
@@ -507,6 +636,12 @@ class Calendar extends DataClass implements Insertable<Calendar> {
       googleAccount: serializer.fromJson<String?>(json['googleAccount']),
       microsoftAccount: serializer.fromJson<String?>(json['microsoftAccount']),
       shared: serializer.fromJson<bool>(json['shared']),
+      defaultRemindersJson: serializer.fromJson<String?>(
+        json['defaultRemindersJson'],
+      ),
+      timeZone: serializer.fromJson<String?>(json['timeZone']),
+      workingHoursJson: serializer.fromJson<String?>(json['workingHoursJson']),
+      calendarGroup: serializer.fromJson<String?>(json['calendarGroup']),
     );
   }
   @override
@@ -528,6 +663,10 @@ class Calendar extends DataClass implements Insertable<Calendar> {
       'googleAccount': serializer.toJson<String?>(googleAccount),
       'microsoftAccount': serializer.toJson<String?>(microsoftAccount),
       'shared': serializer.toJson<bool>(shared),
+      'defaultRemindersJson': serializer.toJson<String?>(defaultRemindersJson),
+      'timeZone': serializer.toJson<String?>(timeZone),
+      'workingHoursJson': serializer.toJson<String?>(workingHoursJson),
+      'calendarGroup': serializer.toJson<String?>(calendarGroup),
     };
   }
 
@@ -547,6 +686,10 @@ class Calendar extends DataClass implements Insertable<Calendar> {
     Value<String?> googleAccount = const Value.absent(),
     Value<String?> microsoftAccount = const Value.absent(),
     bool? shared,
+    Value<String?> defaultRemindersJson = const Value.absent(),
+    Value<String?> timeZone = const Value.absent(),
+    Value<String?> workingHoursJson = const Value.absent(),
+    Value<String?> calendarGroup = const Value.absent(),
   }) => Calendar(
     id: id ?? this.id,
     remoteId: remoteId.present ? remoteId.value : this.remoteId,
@@ -567,6 +710,16 @@ class Calendar extends DataClass implements Insertable<Calendar> {
         ? microsoftAccount.value
         : this.microsoftAccount,
     shared: shared ?? this.shared,
+    defaultRemindersJson: defaultRemindersJson.present
+        ? defaultRemindersJson.value
+        : this.defaultRemindersJson,
+    timeZone: timeZone.present ? timeZone.value : this.timeZone,
+    workingHoursJson: workingHoursJson.present
+        ? workingHoursJson.value
+        : this.workingHoursJson,
+    calendarGroup: calendarGroup.present
+        ? calendarGroup.value
+        : this.calendarGroup,
   );
   Calendar copyWithCompanion(CalendarsCompanion data) {
     return Calendar(
@@ -591,6 +744,16 @@ class Calendar extends DataClass implements Insertable<Calendar> {
           ? data.microsoftAccount.value
           : this.microsoftAccount,
       shared: data.shared.present ? data.shared.value : this.shared,
+      defaultRemindersJson: data.defaultRemindersJson.present
+          ? data.defaultRemindersJson.value
+          : this.defaultRemindersJson,
+      timeZone: data.timeZone.present ? data.timeZone.value : this.timeZone,
+      workingHoursJson: data.workingHoursJson.present
+          ? data.workingHoursJson.value
+          : this.workingHoursJson,
+      calendarGroup: data.calendarGroup.present
+          ? data.calendarGroup.value
+          : this.calendarGroup,
     );
   }
 
@@ -611,7 +774,11 @@ class Calendar extends DataClass implements Insertable<Calendar> {
           ..write('remoteEtag: $remoteEtag, ')
           ..write('googleAccount: $googleAccount, ')
           ..write('microsoftAccount: $microsoftAccount, ')
-          ..write('shared: $shared')
+          ..write('shared: $shared, ')
+          ..write('defaultRemindersJson: $defaultRemindersJson, ')
+          ..write('timeZone: $timeZone, ')
+          ..write('workingHoursJson: $workingHoursJson, ')
+          ..write('calendarGroup: $calendarGroup')
           ..write(')'))
         .toString();
   }
@@ -633,6 +800,10 @@ class Calendar extends DataClass implements Insertable<Calendar> {
     googleAccount,
     microsoftAccount,
     shared,
+    defaultRemindersJson,
+    timeZone,
+    workingHoursJson,
+    calendarGroup,
   );
   @override
   bool operator ==(Object other) =>
@@ -652,7 +823,11 @@ class Calendar extends DataClass implements Insertable<Calendar> {
           other.remoteEtag == this.remoteEtag &&
           other.googleAccount == this.googleAccount &&
           other.microsoftAccount == this.microsoftAccount &&
-          other.shared == this.shared);
+          other.shared == this.shared &&
+          other.defaultRemindersJson == this.defaultRemindersJson &&
+          other.timeZone == this.timeZone &&
+          other.workingHoursJson == this.workingHoursJson &&
+          other.calendarGroup == this.calendarGroup);
 }
 
 class CalendarsCompanion extends UpdateCompanion<Calendar> {
@@ -671,6 +846,10 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
   final Value<String?> googleAccount;
   final Value<String?> microsoftAccount;
   final Value<bool> shared;
+  final Value<String?> defaultRemindersJson;
+  final Value<String?> timeZone;
+  final Value<String?> workingHoursJson;
+  final Value<String?> calendarGroup;
   final Value<int> rowid;
   const CalendarsCompanion({
     this.id = const Value.absent(),
@@ -688,6 +867,10 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
     this.googleAccount = const Value.absent(),
     this.microsoftAccount = const Value.absent(),
     this.shared = const Value.absent(),
+    this.defaultRemindersJson = const Value.absent(),
+    this.timeZone = const Value.absent(),
+    this.workingHoursJson = const Value.absent(),
+    this.calendarGroup = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CalendarsCompanion.insert({
@@ -706,6 +889,10 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
     this.googleAccount = const Value.absent(),
     this.microsoftAccount = const Value.absent(),
     this.shared = const Value.absent(),
+    this.defaultRemindersJson = const Value.absent(),
+    this.timeZone = const Value.absent(),
+    this.workingHoursJson = const Value.absent(),
+    this.calendarGroup = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -727,6 +914,10 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
     Expression<String>? googleAccount,
     Expression<String>? microsoftAccount,
     Expression<bool>? shared,
+    Expression<String>? defaultRemindersJson,
+    Expression<String>? timeZone,
+    Expression<String>? workingHoursJson,
+    Expression<String>? calendarGroup,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -745,6 +936,11 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
       if (googleAccount != null) 'google_account': googleAccount,
       if (microsoftAccount != null) 'microsoft_account': microsoftAccount,
       if (shared != null) 'shared': shared,
+      if (defaultRemindersJson != null)
+        'default_reminders_json': defaultRemindersJson,
+      if (timeZone != null) 'time_zone': timeZone,
+      if (workingHoursJson != null) 'working_hours_json': workingHoursJson,
+      if (calendarGroup != null) 'calendar_group': calendarGroup,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -765,6 +961,10 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
     Value<String?>? googleAccount,
     Value<String?>? microsoftAccount,
     Value<bool>? shared,
+    Value<String?>? defaultRemindersJson,
+    Value<String?>? timeZone,
+    Value<String?>? workingHoursJson,
+    Value<String?>? calendarGroup,
     Value<int>? rowid,
   }) {
     return CalendarsCompanion(
@@ -783,6 +983,10 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
       googleAccount: googleAccount ?? this.googleAccount,
       microsoftAccount: microsoftAccount ?? this.microsoftAccount,
       shared: shared ?? this.shared,
+      defaultRemindersJson: defaultRemindersJson ?? this.defaultRemindersJson,
+      timeZone: timeZone ?? this.timeZone,
+      workingHoursJson: workingHoursJson ?? this.workingHoursJson,
+      calendarGroup: calendarGroup ?? this.calendarGroup,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -835,6 +1039,20 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
     if (shared.present) {
       map['shared'] = Variable<bool>(shared.value);
     }
+    if (defaultRemindersJson.present) {
+      map['default_reminders_json'] = Variable<String>(
+        defaultRemindersJson.value,
+      );
+    }
+    if (timeZone.present) {
+      map['time_zone'] = Variable<String>(timeZone.value);
+    }
+    if (workingHoursJson.present) {
+      map['working_hours_json'] = Variable<String>(workingHoursJson.value);
+    }
+    if (calendarGroup.present) {
+      map['calendar_group'] = Variable<String>(calendarGroup.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -859,6 +1077,10 @@ class CalendarsCompanion extends UpdateCompanion<Calendar> {
           ..write('googleAccount: $googleAccount, ')
           ..write('microsoftAccount: $microsoftAccount, ')
           ..write('shared: $shared, ')
+          ..write('defaultRemindersJson: $defaultRemindersJson, ')
+          ..write('timeZone: $timeZone, ')
+          ..write('workingHoursJson: $workingHoursJson, ')
+          ..write('calendarGroup: $calendarGroup, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1224,6 +1446,103 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _showAsMeta = const VerificationMeta('showAs');
+  @override
+  late final GeneratedColumn<String> showAs = GeneratedColumn<String>(
+    'show_as',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _eventTypeMeta = const VerificationMeta(
+    'eventType',
+  );
+  @override
+  late final GeneratedColumn<String> eventType = GeneratedColumn<String>(
+    'event_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _conferenceJsonMeta = const VerificationMeta(
+    'conferenceJson',
+  );
+  @override
+  late final GeneratedColumn<String> conferenceJson = GeneratedColumn<String>(
+    'conference_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _guestPermissionsJsonMeta =
+      const VerificationMeta('guestPermissionsJson');
+  @override
+  late final GeneratedColumn<String> guestPermissionsJson =
+      GeneratedColumn<String>(
+        'guest_permissions_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _extendedPropertiesJsonMeta =
+      const VerificationMeta('extendedPropertiesJson');
+  @override
+  late final GeneratedColumn<String> extendedPropertiesJson =
+      GeneratedColumn<String>(
+        'extended_properties_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _organizerJsonMeta = const VerificationMeta(
+    'organizerJson',
+  );
+  @override
+  late final GeneratedColumn<String> organizerJson = GeneratedColumn<String>(
+    'organizer_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceJsonMeta = const VerificationMeta(
+    'sourceJson',
+  );
+  @override
+  late final GeneratedColumn<String> sourceJson = GeneratedColumn<String>(
+    'source_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdUtcMeta = const VerificationMeta(
+    'createdUtc',
+  );
+  @override
+  late final GeneratedColumn<int> createdUtc = GeneratedColumn<int>(
+    'created_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedUtcMeta = const VerificationMeta(
+    'updatedUtc',
+  );
+  @override
+  late final GeneratedColumn<int> updatedUtc = GeneratedColumn<int>(
+    'updated_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1258,6 +1577,15 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
     remoteEtag,
     googleAccount,
     microsoftAccount,
+    showAs,
+    eventType,
+    conferenceJson,
+    guestPermissionsJson,
+    extendedPropertiesJson,
+    organizerJson,
+    sourceJson,
+    createdUtc,
+    updatedUtc,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1489,6 +1817,72 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
         ),
       );
     }
+    if (data.containsKey('show_as')) {
+      context.handle(
+        _showAsMeta,
+        showAs.isAcceptableOrUnknown(data['show_as']!, _showAsMeta),
+      );
+    }
+    if (data.containsKey('event_type')) {
+      context.handle(
+        _eventTypeMeta,
+        eventType.isAcceptableOrUnknown(data['event_type']!, _eventTypeMeta),
+      );
+    }
+    if (data.containsKey('conference_json')) {
+      context.handle(
+        _conferenceJsonMeta,
+        conferenceJson.isAcceptableOrUnknown(
+          data['conference_json']!,
+          _conferenceJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('guest_permissions_json')) {
+      context.handle(
+        _guestPermissionsJsonMeta,
+        guestPermissionsJson.isAcceptableOrUnknown(
+          data['guest_permissions_json']!,
+          _guestPermissionsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('extended_properties_json')) {
+      context.handle(
+        _extendedPropertiesJsonMeta,
+        extendedPropertiesJson.isAcceptableOrUnknown(
+          data['extended_properties_json']!,
+          _extendedPropertiesJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('organizer_json')) {
+      context.handle(
+        _organizerJsonMeta,
+        organizerJson.isAcceptableOrUnknown(
+          data['organizer_json']!,
+          _organizerJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('source_json')) {
+      context.handle(
+        _sourceJsonMeta,
+        sourceJson.isAcceptableOrUnknown(data['source_json']!, _sourceJsonMeta),
+      );
+    }
+    if (data.containsKey('created_utc')) {
+      context.handle(
+        _createdUtcMeta,
+        createdUtc.isAcceptableOrUnknown(data['created_utc']!, _createdUtcMeta),
+      );
+    }
+    if (data.containsKey('updated_utc')) {
+      context.handle(
+        _updatedUtcMeta,
+        updatedUtc.isAcceptableOrUnknown(data['updated_utc']!, _updatedUtcMeta),
+      );
+    }
     return context;
   }
 
@@ -1626,6 +2020,42 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
         DriftSqlType.string,
         data['${effectivePrefix}microsoft_account'],
       ),
+      showAs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}show_as'],
+      ),
+      eventType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_type'],
+      ),
+      conferenceJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}conference_json'],
+      ),
+      guestPermissionsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}guest_permissions_json'],
+      ),
+      extendedPropertiesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}extended_properties_json'],
+      ),
+      organizerJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}organizer_json'],
+      ),
+      sourceJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_json'],
+      ),
+      createdUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_utc'],
+      ),
+      updatedUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_utc'],
+      ),
     );
   }
 
@@ -1668,6 +2098,15 @@ class Event extends DataClass implements Insertable<Event> {
   final String? remoteEtag;
   final String? googleAccount;
   final String? microsoftAccount;
+  final String? showAs;
+  final String? eventType;
+  final String? conferenceJson;
+  final String? guestPermissionsJson;
+  final String? extendedPropertiesJson;
+  final String? organizerJson;
+  final String? sourceJson;
+  final int? createdUtc;
+  final int? updatedUtc;
   const Event({
     required this.id,
     required this.calendarId,
@@ -1701,6 +2140,15 @@ class Event extends DataClass implements Insertable<Event> {
     this.remoteEtag,
     this.googleAccount,
     this.microsoftAccount,
+    this.showAs,
+    this.eventType,
+    this.conferenceJson,
+    this.guestPermissionsJson,
+    this.extendedPropertiesJson,
+    this.organizerJson,
+    this.sourceJson,
+    this.createdUtc,
+    this.updatedUtc,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1783,6 +2231,35 @@ class Event extends DataClass implements Insertable<Event> {
     if (!nullToAbsent || microsoftAccount != null) {
       map['microsoft_account'] = Variable<String>(microsoftAccount);
     }
+    if (!nullToAbsent || showAs != null) {
+      map['show_as'] = Variable<String>(showAs);
+    }
+    if (!nullToAbsent || eventType != null) {
+      map['event_type'] = Variable<String>(eventType);
+    }
+    if (!nullToAbsent || conferenceJson != null) {
+      map['conference_json'] = Variable<String>(conferenceJson);
+    }
+    if (!nullToAbsent || guestPermissionsJson != null) {
+      map['guest_permissions_json'] = Variable<String>(guestPermissionsJson);
+    }
+    if (!nullToAbsent || extendedPropertiesJson != null) {
+      map['extended_properties_json'] = Variable<String>(
+        extendedPropertiesJson,
+      );
+    }
+    if (!nullToAbsent || organizerJson != null) {
+      map['organizer_json'] = Variable<String>(organizerJson);
+    }
+    if (!nullToAbsent || sourceJson != null) {
+      map['source_json'] = Variable<String>(sourceJson);
+    }
+    if (!nullToAbsent || createdUtc != null) {
+      map['created_utc'] = Variable<int>(createdUtc);
+    }
+    if (!nullToAbsent || updatedUtc != null) {
+      map['updated_utc'] = Variable<int>(updatedUtc);
+    }
     return map;
   }
 
@@ -1864,6 +2341,33 @@ class Event extends DataClass implements Insertable<Event> {
       microsoftAccount: microsoftAccount == null && nullToAbsent
           ? const Value.absent()
           : Value(microsoftAccount),
+      showAs: showAs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(showAs),
+      eventType: eventType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(eventType),
+      conferenceJson: conferenceJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(conferenceJson),
+      guestPermissionsJson: guestPermissionsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(guestPermissionsJson),
+      extendedPropertiesJson: extendedPropertiesJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(extendedPropertiesJson),
+      organizerJson: organizerJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(organizerJson),
+      sourceJson: sourceJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceJson),
+      createdUtc: createdUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdUtc),
+      updatedUtc: updatedUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedUtc),
     );
   }
 
@@ -1909,6 +2413,19 @@ class Event extends DataClass implements Insertable<Event> {
       remoteEtag: serializer.fromJson<String?>(json['remoteEtag']),
       googleAccount: serializer.fromJson<String?>(json['googleAccount']),
       microsoftAccount: serializer.fromJson<String?>(json['microsoftAccount']),
+      showAs: serializer.fromJson<String?>(json['showAs']),
+      eventType: serializer.fromJson<String?>(json['eventType']),
+      conferenceJson: serializer.fromJson<String?>(json['conferenceJson']),
+      guestPermissionsJson: serializer.fromJson<String?>(
+        json['guestPermissionsJson'],
+      ),
+      extendedPropertiesJson: serializer.fromJson<String?>(
+        json['extendedPropertiesJson'],
+      ),
+      organizerJson: serializer.fromJson<String?>(json['organizerJson']),
+      sourceJson: serializer.fromJson<String?>(json['sourceJson']),
+      createdUtc: serializer.fromJson<int?>(json['createdUtc']),
+      updatedUtc: serializer.fromJson<int?>(json['updatedUtc']),
     );
   }
   @override
@@ -1947,6 +2464,17 @@ class Event extends DataClass implements Insertable<Event> {
       'remoteEtag': serializer.toJson<String?>(remoteEtag),
       'googleAccount': serializer.toJson<String?>(googleAccount),
       'microsoftAccount': serializer.toJson<String?>(microsoftAccount),
+      'showAs': serializer.toJson<String?>(showAs),
+      'eventType': serializer.toJson<String?>(eventType),
+      'conferenceJson': serializer.toJson<String?>(conferenceJson),
+      'guestPermissionsJson': serializer.toJson<String?>(guestPermissionsJson),
+      'extendedPropertiesJson': serializer.toJson<String?>(
+        extendedPropertiesJson,
+      ),
+      'organizerJson': serializer.toJson<String?>(organizerJson),
+      'sourceJson': serializer.toJson<String?>(sourceJson),
+      'createdUtc': serializer.toJson<int?>(createdUtc),
+      'updatedUtc': serializer.toJson<int?>(updatedUtc),
     };
   }
 
@@ -1983,6 +2511,15 @@ class Event extends DataClass implements Insertable<Event> {
     Value<String?> remoteEtag = const Value.absent(),
     Value<String?> googleAccount = const Value.absent(),
     Value<String?> microsoftAccount = const Value.absent(),
+    Value<String?> showAs = const Value.absent(),
+    Value<String?> eventType = const Value.absent(),
+    Value<String?> conferenceJson = const Value.absent(),
+    Value<String?> guestPermissionsJson = const Value.absent(),
+    Value<String?> extendedPropertiesJson = const Value.absent(),
+    Value<String?> organizerJson = const Value.absent(),
+    Value<String?> sourceJson = const Value.absent(),
+    Value<int?> createdUtc = const Value.absent(),
+    Value<int?> updatedUtc = const Value.absent(),
   }) => Event(
     id: id ?? this.id,
     calendarId: calendarId ?? this.calendarId,
@@ -2026,6 +2563,23 @@ class Event extends DataClass implements Insertable<Event> {
     microsoftAccount: microsoftAccount.present
         ? microsoftAccount.value
         : this.microsoftAccount,
+    showAs: showAs.present ? showAs.value : this.showAs,
+    eventType: eventType.present ? eventType.value : this.eventType,
+    conferenceJson: conferenceJson.present
+        ? conferenceJson.value
+        : this.conferenceJson,
+    guestPermissionsJson: guestPermissionsJson.present
+        ? guestPermissionsJson.value
+        : this.guestPermissionsJson,
+    extendedPropertiesJson: extendedPropertiesJson.present
+        ? extendedPropertiesJson.value
+        : this.extendedPropertiesJson,
+    organizerJson: organizerJson.present
+        ? organizerJson.value
+        : this.organizerJson,
+    sourceJson: sourceJson.present ? sourceJson.value : this.sourceJson,
+    createdUtc: createdUtc.present ? createdUtc.value : this.createdUtc,
+    updatedUtc: updatedUtc.present ? updatedUtc.value : this.updatedUtc,
   );
   Event copyWithCompanion(EventsCompanion data) {
     return Event(
@@ -2083,6 +2637,29 @@ class Event extends DataClass implements Insertable<Event> {
       microsoftAccount: data.microsoftAccount.present
           ? data.microsoftAccount.value
           : this.microsoftAccount,
+      showAs: data.showAs.present ? data.showAs.value : this.showAs,
+      eventType: data.eventType.present ? data.eventType.value : this.eventType,
+      conferenceJson: data.conferenceJson.present
+          ? data.conferenceJson.value
+          : this.conferenceJson,
+      guestPermissionsJson: data.guestPermissionsJson.present
+          ? data.guestPermissionsJson.value
+          : this.guestPermissionsJson,
+      extendedPropertiesJson: data.extendedPropertiesJson.present
+          ? data.extendedPropertiesJson.value
+          : this.extendedPropertiesJson,
+      organizerJson: data.organizerJson.present
+          ? data.organizerJson.value
+          : this.organizerJson,
+      sourceJson: data.sourceJson.present
+          ? data.sourceJson.value
+          : this.sourceJson,
+      createdUtc: data.createdUtc.present
+          ? data.createdUtc.value
+          : this.createdUtc,
+      updatedUtc: data.updatedUtc.present
+          ? data.updatedUtc.value
+          : this.updatedUtc,
     );
   }
 
@@ -2120,7 +2697,16 @@ class Event extends DataClass implements Insertable<Event> {
           ..write('remoteId: $remoteId, ')
           ..write('remoteEtag: $remoteEtag, ')
           ..write('googleAccount: $googleAccount, ')
-          ..write('microsoftAccount: $microsoftAccount')
+          ..write('microsoftAccount: $microsoftAccount, ')
+          ..write('showAs: $showAs, ')
+          ..write('eventType: $eventType, ')
+          ..write('conferenceJson: $conferenceJson, ')
+          ..write('guestPermissionsJson: $guestPermissionsJson, ')
+          ..write('extendedPropertiesJson: $extendedPropertiesJson, ')
+          ..write('organizerJson: $organizerJson, ')
+          ..write('sourceJson: $sourceJson, ')
+          ..write('createdUtc: $createdUtc, ')
+          ..write('updatedUtc: $updatedUtc')
           ..write(')'))
         .toString();
   }
@@ -2159,6 +2745,15 @@ class Event extends DataClass implements Insertable<Event> {
     remoteEtag,
     googleAccount,
     microsoftAccount,
+    showAs,
+    eventType,
+    conferenceJson,
+    guestPermissionsJson,
+    extendedPropertiesJson,
+    organizerJson,
+    sourceJson,
+    createdUtc,
+    updatedUtc,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -2195,7 +2790,16 @@ class Event extends DataClass implements Insertable<Event> {
           other.remoteId == this.remoteId &&
           other.remoteEtag == this.remoteEtag &&
           other.googleAccount == this.googleAccount &&
-          other.microsoftAccount == this.microsoftAccount);
+          other.microsoftAccount == this.microsoftAccount &&
+          other.showAs == this.showAs &&
+          other.eventType == this.eventType &&
+          other.conferenceJson == this.conferenceJson &&
+          other.guestPermissionsJson == this.guestPermissionsJson &&
+          other.extendedPropertiesJson == this.extendedPropertiesJson &&
+          other.organizerJson == this.organizerJson &&
+          other.sourceJson == this.sourceJson &&
+          other.createdUtc == this.createdUtc &&
+          other.updatedUtc == this.updatedUtc);
 }
 
 class EventsCompanion extends UpdateCompanion<Event> {
@@ -2231,6 +2835,15 @@ class EventsCompanion extends UpdateCompanion<Event> {
   final Value<String?> remoteEtag;
   final Value<String?> googleAccount;
   final Value<String?> microsoftAccount;
+  final Value<String?> showAs;
+  final Value<String?> eventType;
+  final Value<String?> conferenceJson;
+  final Value<String?> guestPermissionsJson;
+  final Value<String?> extendedPropertiesJson;
+  final Value<String?> organizerJson;
+  final Value<String?> sourceJson;
+  final Value<int?> createdUtc;
+  final Value<int?> updatedUtc;
   final Value<int> rowid;
   const EventsCompanion({
     this.id = const Value.absent(),
@@ -2265,6 +2878,15 @@ class EventsCompanion extends UpdateCompanion<Event> {
     this.remoteEtag = const Value.absent(),
     this.googleAccount = const Value.absent(),
     this.microsoftAccount = const Value.absent(),
+    this.showAs = const Value.absent(),
+    this.eventType = const Value.absent(),
+    this.conferenceJson = const Value.absent(),
+    this.guestPermissionsJson = const Value.absent(),
+    this.extendedPropertiesJson = const Value.absent(),
+    this.organizerJson = const Value.absent(),
+    this.sourceJson = const Value.absent(),
+    this.createdUtc = const Value.absent(),
+    this.updatedUtc = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   EventsCompanion.insert({
@@ -2300,6 +2922,15 @@ class EventsCompanion extends UpdateCompanion<Event> {
     this.remoteEtag = const Value.absent(),
     this.googleAccount = const Value.absent(),
     this.microsoftAccount = const Value.absent(),
+    this.showAs = const Value.absent(),
+    this.eventType = const Value.absent(),
+    this.conferenceJson = const Value.absent(),
+    this.guestPermissionsJson = const Value.absent(),
+    this.extendedPropertiesJson = const Value.absent(),
+    this.organizerJson = const Value.absent(),
+    this.sourceJson = const Value.absent(),
+    this.createdUtc = const Value.absent(),
+    this.updatedUtc = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        calendarId = Value(calendarId),
@@ -2338,6 +2969,15 @@ class EventsCompanion extends UpdateCompanion<Event> {
     Expression<String>? remoteEtag,
     Expression<String>? googleAccount,
     Expression<String>? microsoftAccount,
+    Expression<String>? showAs,
+    Expression<String>? eventType,
+    Expression<String>? conferenceJson,
+    Expression<String>? guestPermissionsJson,
+    Expression<String>? extendedPropertiesJson,
+    Expression<String>? organizerJson,
+    Expression<String>? sourceJson,
+    Expression<int>? createdUtc,
+    Expression<int>? updatedUtc,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2374,6 +3014,17 @@ class EventsCompanion extends UpdateCompanion<Event> {
       if (remoteEtag != null) 'remote_etag': remoteEtag,
       if (googleAccount != null) 'google_account': googleAccount,
       if (microsoftAccount != null) 'microsoft_account': microsoftAccount,
+      if (showAs != null) 'show_as': showAs,
+      if (eventType != null) 'event_type': eventType,
+      if (conferenceJson != null) 'conference_json': conferenceJson,
+      if (guestPermissionsJson != null)
+        'guest_permissions_json': guestPermissionsJson,
+      if (extendedPropertiesJson != null)
+        'extended_properties_json': extendedPropertiesJson,
+      if (organizerJson != null) 'organizer_json': organizerJson,
+      if (sourceJson != null) 'source_json': sourceJson,
+      if (createdUtc != null) 'created_utc': createdUtc,
+      if (updatedUtc != null) 'updated_utc': updatedUtc,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2411,6 +3062,15 @@ class EventsCompanion extends UpdateCompanion<Event> {
     Value<String?>? remoteEtag,
     Value<String?>? googleAccount,
     Value<String?>? microsoftAccount,
+    Value<String?>? showAs,
+    Value<String?>? eventType,
+    Value<String?>? conferenceJson,
+    Value<String?>? guestPermissionsJson,
+    Value<String?>? extendedPropertiesJson,
+    Value<String?>? organizerJson,
+    Value<String?>? sourceJson,
+    Value<int?>? createdUtc,
+    Value<int?>? updatedUtc,
     Value<int>? rowid,
   }) {
     return EventsCompanion(
@@ -2446,6 +3106,16 @@ class EventsCompanion extends UpdateCompanion<Event> {
       remoteEtag: remoteEtag ?? this.remoteEtag,
       googleAccount: googleAccount ?? this.googleAccount,
       microsoftAccount: microsoftAccount ?? this.microsoftAccount,
+      showAs: showAs ?? this.showAs,
+      eventType: eventType ?? this.eventType,
+      conferenceJson: conferenceJson ?? this.conferenceJson,
+      guestPermissionsJson: guestPermissionsJson ?? this.guestPermissionsJson,
+      extendedPropertiesJson:
+          extendedPropertiesJson ?? this.extendedPropertiesJson,
+      organizerJson: organizerJson ?? this.organizerJson,
+      sourceJson: sourceJson ?? this.sourceJson,
+      createdUtc: createdUtc ?? this.createdUtc,
+      updatedUtc: updatedUtc ?? this.updatedUtc,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2551,6 +3221,37 @@ class EventsCompanion extends UpdateCompanion<Event> {
     if (microsoftAccount.present) {
       map['microsoft_account'] = Variable<String>(microsoftAccount.value);
     }
+    if (showAs.present) {
+      map['show_as'] = Variable<String>(showAs.value);
+    }
+    if (eventType.present) {
+      map['event_type'] = Variable<String>(eventType.value);
+    }
+    if (conferenceJson.present) {
+      map['conference_json'] = Variable<String>(conferenceJson.value);
+    }
+    if (guestPermissionsJson.present) {
+      map['guest_permissions_json'] = Variable<String>(
+        guestPermissionsJson.value,
+      );
+    }
+    if (extendedPropertiesJson.present) {
+      map['extended_properties_json'] = Variable<String>(
+        extendedPropertiesJson.value,
+      );
+    }
+    if (organizerJson.present) {
+      map['organizer_json'] = Variable<String>(organizerJson.value);
+    }
+    if (sourceJson.present) {
+      map['source_json'] = Variable<String>(sourceJson.value);
+    }
+    if (createdUtc.present) {
+      map['created_utc'] = Variable<int>(createdUtc.value);
+    }
+    if (updatedUtc.present) {
+      map['updated_utc'] = Variable<int>(updatedUtc.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2592,6 +3293,15 @@ class EventsCompanion extends UpdateCompanion<Event> {
           ..write('remoteEtag: $remoteEtag, ')
           ..write('googleAccount: $googleAccount, ')
           ..write('microsoftAccount: $microsoftAccount, ')
+          ..write('showAs: $showAs, ')
+          ..write('eventType: $eventType, ')
+          ..write('conferenceJson: $conferenceJson, ')
+          ..write('guestPermissionsJson: $guestPermissionsJson, ')
+          ..write('extendedPropertiesJson: $extendedPropertiesJson, ')
+          ..write('organizerJson: $organizerJson, ')
+          ..write('sourceJson: $sourceJson, ')
+          ..write('createdUtc: $createdUtc, ')
+          ..write('updatedUtc: $updatedUtc, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3049,6 +3759,604 @@ class EventAttendeesCompanion extends UpdateCompanion<EventAttendee> {
           ..write('rsvp: $rsvp, ')
           ..write('isOrganizer: $isOrganizer, ')
           ..write('isSelf: $isSelf, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $EventAttachmentsTable extends EventAttachments
+    with TableInfo<$EventAttachmentsTable, EventAttachment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EventAttachmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _eventIdMeta = const VerificationMeta(
+    'eventId',
+  );
+  @override
+  late final GeneratedColumn<String> eventId = GeneratedColumn<String>(
+    'event_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES events (id)',
+    ),
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mimeMeta = const VerificationMeta('mime');
+  @override
+  late final GeneratedColumn<String> mime = GeneratedColumn<String>(
+    'mime',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sizeMeta = const VerificationMeta('size');
+  @override
+  late final GeneratedColumn<int> size = GeneratedColumn<int>(
+    'size',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _urlMeta = const VerificationMeta('url');
+  @override
+  late final GeneratedColumn<String> url = GeneratedColumn<String>(
+    'url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _providerMeta = const VerificationMeta(
+    'provider',
+  );
+  @override
+  late final GeneratedColumn<String> provider = GeneratedColumn<String>(
+    'provider',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _etagMeta = const VerificationMeta('etag');
+  @override
+  late final GeneratedColumn<String> etag = GeneratedColumn<String>(
+    'etag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    eventId,
+    remoteId,
+    name,
+    mime,
+    size,
+    url,
+    provider,
+    etag,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'event_attachments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EventAttachment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('event_id')) {
+      context.handle(
+        _eventIdMeta,
+        eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_eventIdMeta);
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('mime')) {
+      context.handle(
+        _mimeMeta,
+        mime.isAcceptableOrUnknown(data['mime']!, _mimeMeta),
+      );
+    }
+    if (data.containsKey('size')) {
+      context.handle(
+        _sizeMeta,
+        size.isAcceptableOrUnknown(data['size']!, _sizeMeta),
+      );
+    }
+    if (data.containsKey('url')) {
+      context.handle(
+        _urlMeta,
+        url.isAcceptableOrUnknown(data['url']!, _urlMeta),
+      );
+    }
+    if (data.containsKey('provider')) {
+      context.handle(
+        _providerMeta,
+        provider.isAcceptableOrUnknown(data['provider']!, _providerMeta),
+      );
+    }
+    if (data.containsKey('etag')) {
+      context.handle(
+        _etagMeta,
+        etag.isAcceptableOrUnknown(data['etag']!, _etagMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  EventAttachment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EventAttachment(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      eventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_id'],
+      )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
+      mime: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mime'],
+      ),
+      size: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size'],
+      ),
+      url: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}url'],
+      ),
+      provider: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider'],
+      ),
+      etag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}etag'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $EventAttachmentsTable createAlias(String alias) {
+    return $EventAttachmentsTable(attachedDatabase, alias);
+  }
+}
+
+class EventAttachment extends DataClass implements Insertable<EventAttachment> {
+  final String id;
+  final String eventId;
+  final String? remoteId;
+  final String? name;
+  final String? mime;
+  final int? size;
+  final String? url;
+  final String? provider;
+  final String? etag;
+  final int createdAt;
+  const EventAttachment({
+    required this.id,
+    required this.eventId,
+    this.remoteId,
+    this.name,
+    this.mime,
+    this.size,
+    this.url,
+    this.provider,
+    this.etag,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['event_id'] = Variable<String>(eventId);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
+    if (!nullToAbsent || mime != null) {
+      map['mime'] = Variable<String>(mime);
+    }
+    if (!nullToAbsent || size != null) {
+      map['size'] = Variable<int>(size);
+    }
+    if (!nullToAbsent || url != null) {
+      map['url'] = Variable<String>(url);
+    }
+    if (!nullToAbsent || provider != null) {
+      map['provider'] = Variable<String>(provider);
+    }
+    if (!nullToAbsent || etag != null) {
+      map['etag'] = Variable<String>(etag);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+
+  EventAttachmentsCompanion toCompanion(bool nullToAbsent) {
+    return EventAttachmentsCompanion(
+      id: Value(id),
+      eventId: Value(eventId),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
+      mime: mime == null && nullToAbsent ? const Value.absent() : Value(mime),
+      size: size == null && nullToAbsent ? const Value.absent() : Value(size),
+      url: url == null && nullToAbsent ? const Value.absent() : Value(url),
+      provider: provider == null && nullToAbsent
+          ? const Value.absent()
+          : Value(provider),
+      etag: etag == null && nullToAbsent ? const Value.absent() : Value(etag),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory EventAttachment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EventAttachment(
+      id: serializer.fromJson<String>(json['id']),
+      eventId: serializer.fromJson<String>(json['eventId']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
+      name: serializer.fromJson<String?>(json['name']),
+      mime: serializer.fromJson<String?>(json['mime']),
+      size: serializer.fromJson<int?>(json['size']),
+      url: serializer.fromJson<String?>(json['url']),
+      provider: serializer.fromJson<String?>(json['provider']),
+      etag: serializer.fromJson<String?>(json['etag']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'eventId': serializer.toJson<String>(eventId),
+      'remoteId': serializer.toJson<String?>(remoteId),
+      'name': serializer.toJson<String?>(name),
+      'mime': serializer.toJson<String?>(mime),
+      'size': serializer.toJson<int?>(size),
+      'url': serializer.toJson<String?>(url),
+      'provider': serializer.toJson<String?>(provider),
+      'etag': serializer.toJson<String?>(etag),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  EventAttachment copyWith({
+    String? id,
+    String? eventId,
+    Value<String?> remoteId = const Value.absent(),
+    Value<String?> name = const Value.absent(),
+    Value<String?> mime = const Value.absent(),
+    Value<int?> size = const Value.absent(),
+    Value<String?> url = const Value.absent(),
+    Value<String?> provider = const Value.absent(),
+    Value<String?> etag = const Value.absent(),
+    int? createdAt,
+  }) => EventAttachment(
+    id: id ?? this.id,
+    eventId: eventId ?? this.eventId,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
+    name: name.present ? name.value : this.name,
+    mime: mime.present ? mime.value : this.mime,
+    size: size.present ? size.value : this.size,
+    url: url.present ? url.value : this.url,
+    provider: provider.present ? provider.value : this.provider,
+    etag: etag.present ? etag.value : this.etag,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  EventAttachment copyWithCompanion(EventAttachmentsCompanion data) {
+    return EventAttachment(
+      id: data.id.present ? data.id.value : this.id,
+      eventId: data.eventId.present ? data.eventId.value : this.eventId,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      name: data.name.present ? data.name.value : this.name,
+      mime: data.mime.present ? data.mime.value : this.mime,
+      size: data.size.present ? data.size.value : this.size,
+      url: data.url.present ? data.url.value : this.url,
+      provider: data.provider.present ? data.provider.value : this.provider,
+      etag: data.etag.present ? data.etag.value : this.etag,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventAttachment(')
+          ..write('id: $id, ')
+          ..write('eventId: $eventId, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('name: $name, ')
+          ..write('mime: $mime, ')
+          ..write('size: $size, ')
+          ..write('url: $url, ')
+          ..write('provider: $provider, ')
+          ..write('etag: $etag, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    eventId,
+    remoteId,
+    name,
+    mime,
+    size,
+    url,
+    provider,
+    etag,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EventAttachment &&
+          other.id == this.id &&
+          other.eventId == this.eventId &&
+          other.remoteId == this.remoteId &&
+          other.name == this.name &&
+          other.mime == this.mime &&
+          other.size == this.size &&
+          other.url == this.url &&
+          other.provider == this.provider &&
+          other.etag == this.etag &&
+          other.createdAt == this.createdAt);
+}
+
+class EventAttachmentsCompanion extends UpdateCompanion<EventAttachment> {
+  final Value<String> id;
+  final Value<String> eventId;
+  final Value<String?> remoteId;
+  final Value<String?> name;
+  final Value<String?> mime;
+  final Value<int?> size;
+  final Value<String?> url;
+  final Value<String?> provider;
+  final Value<String?> etag;
+  final Value<int> createdAt;
+  final Value<int> rowid;
+  const EventAttachmentsCompanion({
+    this.id = const Value.absent(),
+    this.eventId = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.mime = const Value.absent(),
+    this.size = const Value.absent(),
+    this.url = const Value.absent(),
+    this.provider = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EventAttachmentsCompanion.insert({
+    required String id,
+    required String eventId,
+    this.remoteId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.mime = const Value.absent(),
+    this.size = const Value.absent(),
+    this.url = const Value.absent(),
+    this.provider = const Value.absent(),
+    this.etag = const Value.absent(),
+    required int createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       eventId = Value(eventId),
+       createdAt = Value(createdAt);
+  static Insertable<EventAttachment> custom({
+    Expression<String>? id,
+    Expression<String>? eventId,
+    Expression<String>? remoteId,
+    Expression<String>? name,
+    Expression<String>? mime,
+    Expression<int>? size,
+    Expression<String>? url,
+    Expression<String>? provider,
+    Expression<String>? etag,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (eventId != null) 'event_id': eventId,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (name != null) 'name': name,
+      if (mime != null) 'mime': mime,
+      if (size != null) 'size': size,
+      if (url != null) 'url': url,
+      if (provider != null) 'provider': provider,
+      if (etag != null) 'etag': etag,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EventAttachmentsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? eventId,
+    Value<String?>? remoteId,
+    Value<String?>? name,
+    Value<String?>? mime,
+    Value<int?>? size,
+    Value<String?>? url,
+    Value<String?>? provider,
+    Value<String?>? etag,
+    Value<int>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return EventAttachmentsCompanion(
+      id: id ?? this.id,
+      eventId: eventId ?? this.eventId,
+      remoteId: remoteId ?? this.remoteId,
+      name: name ?? this.name,
+      mime: mime ?? this.mime,
+      size: size ?? this.size,
+      url: url ?? this.url,
+      provider: provider ?? this.provider,
+      etag: etag ?? this.etag,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (eventId.present) {
+      map['event_id'] = Variable<String>(eventId.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (mime.present) {
+      map['mime'] = Variable<String>(mime.value);
+    }
+    if (size.present) {
+      map['size'] = Variable<int>(size.value);
+    }
+    if (url.present) {
+      map['url'] = Variable<String>(url.value);
+    }
+    if (provider.present) {
+      map['provider'] = Variable<String>(provider.value);
+    }
+    if (etag.present) {
+      map['etag'] = Variable<String>(etag.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EventAttachmentsCompanion(')
+          ..write('id: $id, ')
+          ..write('eventId: $eventId, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('name: $name, ')
+          ..write('mime: $mime, ')
+          ..write('size: $size, ')
+          ..write('url: $url, ')
+          ..write('provider: $provider, ')
+          ..write('etag: $etag, ')
+          ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3809,6 +5117,20 @@ class $TaskListsTable extends TaskLists
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isHiddenMeta = const VerificationMeta(
+    'isHidden',
+  );
+  @override
+  late final GeneratedColumn<bool> isHidden = GeneratedColumn<bool>(
+    'is_hidden',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_hidden" IN (0, 1))',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3823,6 +5145,7 @@ class $TaskListsTable extends TaskLists
     remoteEtag,
     googleAccount,
     microsoftAccount,
+    isHidden,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3919,6 +5242,12 @@ class $TaskListsTable extends TaskLists
         ),
       );
     }
+    if (data.containsKey('is_hidden')) {
+      context.handle(
+        _isHiddenMeta,
+        isHidden.isAcceptableOrUnknown(data['is_hidden']!, _isHiddenMeta),
+      );
+    }
     return context;
   }
 
@@ -3976,6 +5305,10 @@ class $TaskListsTable extends TaskLists
         DriftSqlType.string,
         data['${effectivePrefix}microsoft_account'],
       ),
+      isHidden: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_hidden'],
+      ),
     );
   }
 
@@ -3998,6 +5331,7 @@ class TaskList extends DataClass implements Insertable<TaskList> {
   final String? remoteEtag;
   final String? googleAccount;
   final String? microsoftAccount;
+  final bool? isHidden;
   const TaskList({
     required this.id,
     this.remoteId,
@@ -4011,6 +5345,7 @@ class TaskList extends DataClass implements Insertable<TaskList> {
     this.remoteEtag,
     this.googleAccount,
     this.microsoftAccount,
+    this.isHidden,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4038,6 +5373,9 @@ class TaskList extends DataClass implements Insertable<TaskList> {
     }
     if (!nullToAbsent || microsoftAccount != null) {
       map['microsoft_account'] = Variable<String>(microsoftAccount);
+    }
+    if (!nullToAbsent || isHidden != null) {
+      map['is_hidden'] = Variable<bool>(isHidden);
     }
     return map;
   }
@@ -4068,6 +5406,9 @@ class TaskList extends DataClass implements Insertable<TaskList> {
       microsoftAccount: microsoftAccount == null && nullToAbsent
           ? const Value.absent()
           : Value(microsoftAccount),
+      isHidden: isHidden == null && nullToAbsent
+          ? const Value.absent()
+          : Value(isHidden),
     );
   }
 
@@ -4089,6 +5430,7 @@ class TaskList extends DataClass implements Insertable<TaskList> {
       remoteEtag: serializer.fromJson<String?>(json['remoteEtag']),
       googleAccount: serializer.fromJson<String?>(json['googleAccount']),
       microsoftAccount: serializer.fromJson<String?>(json['microsoftAccount']),
+      isHidden: serializer.fromJson<bool?>(json['isHidden']),
     );
   }
   @override
@@ -4107,6 +5449,7 @@ class TaskList extends DataClass implements Insertable<TaskList> {
       'remoteEtag': serializer.toJson<String?>(remoteEtag),
       'googleAccount': serializer.toJson<String?>(googleAccount),
       'microsoftAccount': serializer.toJson<String?>(microsoftAccount),
+      'isHidden': serializer.toJson<bool?>(isHidden),
     };
   }
 
@@ -4123,6 +5466,7 @@ class TaskList extends DataClass implements Insertable<TaskList> {
     Value<String?> remoteEtag = const Value.absent(),
     Value<String?> googleAccount = const Value.absent(),
     Value<String?> microsoftAccount = const Value.absent(),
+    Value<bool?> isHidden = const Value.absent(),
   }) => TaskList(
     id: id ?? this.id,
     remoteId: remoteId.present ? remoteId.value : this.remoteId,
@@ -4140,6 +5484,7 @@ class TaskList extends DataClass implements Insertable<TaskList> {
     microsoftAccount: microsoftAccount.present
         ? microsoftAccount.value
         : this.microsoftAccount,
+    isHidden: isHidden.present ? isHidden.value : this.isHidden,
   );
   TaskList copyWithCompanion(TaskListsCompanion data) {
     return TaskList(
@@ -4161,6 +5506,7 @@ class TaskList extends DataClass implements Insertable<TaskList> {
       microsoftAccount: data.microsoftAccount.present
           ? data.microsoftAccount.value
           : this.microsoftAccount,
+      isHidden: data.isHidden.present ? data.isHidden.value : this.isHidden,
     );
   }
 
@@ -4178,7 +5524,8 @@ class TaskList extends DataClass implements Insertable<TaskList> {
           ..write('dirty: $dirty, ')
           ..write('remoteEtag: $remoteEtag, ')
           ..write('googleAccount: $googleAccount, ')
-          ..write('microsoftAccount: $microsoftAccount')
+          ..write('microsoftAccount: $microsoftAccount, ')
+          ..write('isHidden: $isHidden')
           ..write(')'))
         .toString();
   }
@@ -4197,6 +5544,7 @@ class TaskList extends DataClass implements Insertable<TaskList> {
     remoteEtag,
     googleAccount,
     microsoftAccount,
+    isHidden,
   );
   @override
   bool operator ==(Object other) =>
@@ -4213,7 +5561,8 @@ class TaskList extends DataClass implements Insertable<TaskList> {
           other.dirty == this.dirty &&
           other.remoteEtag == this.remoteEtag &&
           other.googleAccount == this.googleAccount &&
-          other.microsoftAccount == this.microsoftAccount);
+          other.microsoftAccount == this.microsoftAccount &&
+          other.isHidden == this.isHidden);
 }
 
 class TaskListsCompanion extends UpdateCompanion<TaskList> {
@@ -4229,6 +5578,7 @@ class TaskListsCompanion extends UpdateCompanion<TaskList> {
   final Value<String?> remoteEtag;
   final Value<String?> googleAccount;
   final Value<String?> microsoftAccount;
+  final Value<bool?> isHidden;
   final Value<int> rowid;
   const TaskListsCompanion({
     this.id = const Value.absent(),
@@ -4243,6 +5593,7 @@ class TaskListsCompanion extends UpdateCompanion<TaskList> {
     this.remoteEtag = const Value.absent(),
     this.googleAccount = const Value.absent(),
     this.microsoftAccount = const Value.absent(),
+    this.isHidden = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TaskListsCompanion.insert({
@@ -4258,6 +5609,7 @@ class TaskListsCompanion extends UpdateCompanion<TaskList> {
     this.remoteEtag = const Value.absent(),
     this.googleAccount = const Value.absent(),
     this.microsoftAccount = const Value.absent(),
+    this.isHidden = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -4276,6 +5628,7 @@ class TaskListsCompanion extends UpdateCompanion<TaskList> {
     Expression<String>? remoteEtag,
     Expression<String>? googleAccount,
     Expression<String>? microsoftAccount,
+    Expression<bool>? isHidden,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -4291,6 +5644,7 @@ class TaskListsCompanion extends UpdateCompanion<TaskList> {
       if (remoteEtag != null) 'remote_etag': remoteEtag,
       if (googleAccount != null) 'google_account': googleAccount,
       if (microsoftAccount != null) 'microsoft_account': microsoftAccount,
+      if (isHidden != null) 'is_hidden': isHidden,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4308,6 +5662,7 @@ class TaskListsCompanion extends UpdateCompanion<TaskList> {
     Value<String?>? remoteEtag,
     Value<String?>? googleAccount,
     Value<String?>? microsoftAccount,
+    Value<bool?>? isHidden,
     Value<int>? rowid,
   }) {
     return TaskListsCompanion(
@@ -4323,6 +5678,7 @@ class TaskListsCompanion extends UpdateCompanion<TaskList> {
       remoteEtag: remoteEtag ?? this.remoteEtag,
       googleAccount: googleAccount ?? this.googleAccount,
       microsoftAccount: microsoftAccount ?? this.microsoftAccount,
+      isHidden: isHidden ?? this.isHidden,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4366,6 +5722,9 @@ class TaskListsCompanion extends UpdateCompanion<TaskList> {
     if (microsoftAccount.present) {
       map['microsoft_account'] = Variable<String>(microsoftAccount.value);
     }
+    if (isHidden.present) {
+      map['is_hidden'] = Variable<bool>(isHidden.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4387,6 +5746,7 @@ class TaskListsCompanion extends UpdateCompanion<TaskList> {
           ..write('remoteEtag: $remoteEtag, ')
           ..write('googleAccount: $googleAccount, ')
           ..write('microsoftAccount: $microsoftAccount, ')
+          ..write('isHidden: $isHidden, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4730,6 +6090,50 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<String> startDate = GeneratedColumn<String>(
+    'start_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _orderPositionMeta = const VerificationMeta(
+    'orderPosition',
+  );
+  @override
+  late final GeneratedColumn<String> orderPosition = GeneratedColumn<String>(
+    'order_position',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bodyContentTypeMeta = const VerificationMeta(
+    'bodyContentType',
+  );
+  @override
+  late final GeneratedColumn<String> bodyContentType = GeneratedColumn<String>(
+    'body_content_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteRecurrenceJsonMeta =
+      const VerificationMeta('remoteRecurrenceJson');
+  @override
+  late final GeneratedColumn<String> remoteRecurrenceJson =
+      GeneratedColumn<String>(
+        'remote_recurrence_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4762,6 +6166,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     remoteEtag,
     googleAccount,
     microsoftAccount,
+    startDate,
+    orderPosition,
+    bodyContentType,
+    remoteRecurrenceJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4982,6 +6390,39 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         ),
       );
     }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    }
+    if (data.containsKey('order_position')) {
+      context.handle(
+        _orderPositionMeta,
+        orderPosition.isAcceptableOrUnknown(
+          data['order_position']!,
+          _orderPositionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('body_content_type')) {
+      context.handle(
+        _bodyContentTypeMeta,
+        bodyContentType.isAcceptableOrUnknown(
+          data['body_content_type']!,
+          _bodyContentTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('remote_recurrence_json')) {
+      context.handle(
+        _remoteRecurrenceJsonMeta,
+        remoteRecurrenceJson.isAcceptableOrUnknown(
+          data['remote_recurrence_json']!,
+          _remoteRecurrenceJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5111,6 +6552,22 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         DriftSqlType.string,
         data['${effectivePrefix}microsoft_account'],
       ),
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_date'],
+      ),
+      orderPosition: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}order_position'],
+      ),
+      bodyContentType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body_content_type'],
+      ),
+      remoteRecurrenceJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_recurrence_json'],
+      ),
     );
   }
 
@@ -5151,6 +6608,10 @@ class Task extends DataClass implements Insertable<Task> {
   final String? remoteEtag;
   final String? googleAccount;
   final String? microsoftAccount;
+  final String? startDate;
+  final String? orderPosition;
+  final String? bodyContentType;
+  final String? remoteRecurrenceJson;
   const Task({
     required this.id,
     this.listId,
@@ -5182,6 +6643,10 @@ class Task extends DataClass implements Insertable<Task> {
     this.remoteEtag,
     this.googleAccount,
     this.microsoftAccount,
+    this.startDate,
+    this.orderPosition,
+    this.bodyContentType,
+    this.remoteRecurrenceJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5257,6 +6722,18 @@ class Task extends DataClass implements Insertable<Task> {
     }
     if (!nullToAbsent || microsoftAccount != null) {
       map['microsoft_account'] = Variable<String>(microsoftAccount);
+    }
+    if (!nullToAbsent || startDate != null) {
+      map['start_date'] = Variable<String>(startDate);
+    }
+    if (!nullToAbsent || orderPosition != null) {
+      map['order_position'] = Variable<String>(orderPosition);
+    }
+    if (!nullToAbsent || bodyContentType != null) {
+      map['body_content_type'] = Variable<String>(bodyContentType);
+    }
+    if (!nullToAbsent || remoteRecurrenceJson != null) {
+      map['remote_recurrence_json'] = Variable<String>(remoteRecurrenceJson);
     }
     return map;
   }
@@ -5335,6 +6812,18 @@ class Task extends DataClass implements Insertable<Task> {
       microsoftAccount: microsoftAccount == null && nullToAbsent
           ? const Value.absent()
           : Value(microsoftAccount),
+      startDate: startDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startDate),
+      orderPosition: orderPosition == null && nullToAbsent
+          ? const Value.absent()
+          : Value(orderPosition),
+      bodyContentType: bodyContentType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bodyContentType),
+      remoteRecurrenceJson: remoteRecurrenceJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteRecurrenceJson),
     );
   }
 
@@ -5374,6 +6863,12 @@ class Task extends DataClass implements Insertable<Task> {
       remoteEtag: serializer.fromJson<String?>(json['remoteEtag']),
       googleAccount: serializer.fromJson<String?>(json['googleAccount']),
       microsoftAccount: serializer.fromJson<String?>(json['microsoftAccount']),
+      startDate: serializer.fromJson<String?>(json['startDate']),
+      orderPosition: serializer.fromJson<String?>(json['orderPosition']),
+      bodyContentType: serializer.fromJson<String?>(json['bodyContentType']),
+      remoteRecurrenceJson: serializer.fromJson<String?>(
+        json['remoteRecurrenceJson'],
+      ),
     );
   }
   @override
@@ -5410,6 +6905,10 @@ class Task extends DataClass implements Insertable<Task> {
       'remoteEtag': serializer.toJson<String?>(remoteEtag),
       'googleAccount': serializer.toJson<String?>(googleAccount),
       'microsoftAccount': serializer.toJson<String?>(microsoftAccount),
+      'startDate': serializer.toJson<String?>(startDate),
+      'orderPosition': serializer.toJson<String?>(orderPosition),
+      'bodyContentType': serializer.toJson<String?>(bodyContentType),
+      'remoteRecurrenceJson': serializer.toJson<String?>(remoteRecurrenceJson),
     };
   }
 
@@ -5444,6 +6943,10 @@ class Task extends DataClass implements Insertable<Task> {
     Value<String?> remoteEtag = const Value.absent(),
     Value<String?> googleAccount = const Value.absent(),
     Value<String?> microsoftAccount = const Value.absent(),
+    Value<String?> startDate = const Value.absent(),
+    Value<String?> orderPosition = const Value.absent(),
+    Value<String?> bodyContentType = const Value.absent(),
+    Value<String?> remoteRecurrenceJson = const Value.absent(),
   }) => Task(
     id: id ?? this.id,
     listId: listId.present ? listId.value : this.listId,
@@ -5481,6 +6984,16 @@ class Task extends DataClass implements Insertable<Task> {
     microsoftAccount: microsoftAccount.present
         ? microsoftAccount.value
         : this.microsoftAccount,
+    startDate: startDate.present ? startDate.value : this.startDate,
+    orderPosition: orderPosition.present
+        ? orderPosition.value
+        : this.orderPosition,
+    bodyContentType: bodyContentType.present
+        ? bodyContentType.value
+        : this.bodyContentType,
+    remoteRecurrenceJson: remoteRecurrenceJson.present
+        ? remoteRecurrenceJson.value
+        : this.remoteRecurrenceJson,
   );
   Task copyWithCompanion(TasksCompanion data) {
     return Task(
@@ -5536,6 +7049,16 @@ class Task extends DataClass implements Insertable<Task> {
       microsoftAccount: data.microsoftAccount.present
           ? data.microsoftAccount.value
           : this.microsoftAccount,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      orderPosition: data.orderPosition.present
+          ? data.orderPosition.value
+          : this.orderPosition,
+      bodyContentType: data.bodyContentType.present
+          ? data.bodyContentType.value
+          : this.bodyContentType,
+      remoteRecurrenceJson: data.remoteRecurrenceJson.present
+          ? data.remoteRecurrenceJson.value
+          : this.remoteRecurrenceJson,
     );
   }
 
@@ -5571,7 +7094,11 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('remoteId: $remoteId, ')
           ..write('remoteEtag: $remoteEtag, ')
           ..write('googleAccount: $googleAccount, ')
-          ..write('microsoftAccount: $microsoftAccount')
+          ..write('microsoftAccount: $microsoftAccount, ')
+          ..write('startDate: $startDate, ')
+          ..write('orderPosition: $orderPosition, ')
+          ..write('bodyContentType: $bodyContentType, ')
+          ..write('remoteRecurrenceJson: $remoteRecurrenceJson')
           ..write(')'))
         .toString();
   }
@@ -5608,6 +7135,10 @@ class Task extends DataClass implements Insertable<Task> {
     remoteEtag,
     googleAccount,
     microsoftAccount,
+    startDate,
+    orderPosition,
+    bodyContentType,
+    remoteRecurrenceJson,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -5642,7 +7173,11 @@ class Task extends DataClass implements Insertable<Task> {
           other.remoteId == this.remoteId &&
           other.remoteEtag == this.remoteEtag &&
           other.googleAccount == this.googleAccount &&
-          other.microsoftAccount == this.microsoftAccount);
+          other.microsoftAccount == this.microsoftAccount &&
+          other.startDate == this.startDate &&
+          other.orderPosition == this.orderPosition &&
+          other.bodyContentType == this.bodyContentType &&
+          other.remoteRecurrenceJson == this.remoteRecurrenceJson);
 }
 
 class TasksCompanion extends UpdateCompanion<Task> {
@@ -5676,6 +7211,10 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<String?> remoteEtag;
   final Value<String?> googleAccount;
   final Value<String?> microsoftAccount;
+  final Value<String?> startDate;
+  final Value<String?> orderPosition;
+  final Value<String?> bodyContentType;
+  final Value<String?> remoteRecurrenceJson;
   final Value<int> rowid;
   const TasksCompanion({
     this.id = const Value.absent(),
@@ -5708,6 +7247,10 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.remoteEtag = const Value.absent(),
     this.googleAccount = const Value.absent(),
     this.microsoftAccount = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.orderPosition = const Value.absent(),
+    this.bodyContentType = const Value.absent(),
+    this.remoteRecurrenceJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TasksCompanion.insert({
@@ -5741,6 +7284,10 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.remoteEtag = const Value.absent(),
     this.googleAccount = const Value.absent(),
     this.microsoftAccount = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.orderPosition = const Value.absent(),
+    this.bodyContentType = const Value.absent(),
+    this.remoteRecurrenceJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -5776,6 +7323,10 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<String>? remoteEtag,
     Expression<String>? googleAccount,
     Expression<String>? microsoftAccount,
+    Expression<String>? startDate,
+    Expression<String>? orderPosition,
+    Expression<String>? bodyContentType,
+    Expression<String>? remoteRecurrenceJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5809,6 +7360,11 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (remoteEtag != null) 'remote_etag': remoteEtag,
       if (googleAccount != null) 'google_account': googleAccount,
       if (microsoftAccount != null) 'microsoft_account': microsoftAccount,
+      if (startDate != null) 'start_date': startDate,
+      if (orderPosition != null) 'order_position': orderPosition,
+      if (bodyContentType != null) 'body_content_type': bodyContentType,
+      if (remoteRecurrenceJson != null)
+        'remote_recurrence_json': remoteRecurrenceJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5844,6 +7400,10 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Value<String?>? remoteEtag,
     Value<String?>? googleAccount,
     Value<String?>? microsoftAccount,
+    Value<String?>? startDate,
+    Value<String?>? orderPosition,
+    Value<String?>? bodyContentType,
+    Value<String?>? remoteRecurrenceJson,
     Value<int>? rowid,
   }) {
     return TasksCompanion(
@@ -5877,6 +7437,10 @@ class TasksCompanion extends UpdateCompanion<Task> {
       remoteEtag: remoteEtag ?? this.remoteEtag,
       googleAccount: googleAccount ?? this.googleAccount,
       microsoftAccount: microsoftAccount ?? this.microsoftAccount,
+      startDate: startDate ?? this.startDate,
+      orderPosition: orderPosition ?? this.orderPosition,
+      bodyContentType: bodyContentType ?? this.bodyContentType,
+      remoteRecurrenceJson: remoteRecurrenceJson ?? this.remoteRecurrenceJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5974,6 +7538,20 @@ class TasksCompanion extends UpdateCompanion<Task> {
     if (microsoftAccount.present) {
       map['microsoft_account'] = Variable<String>(microsoftAccount.value);
     }
+    if (startDate.present) {
+      map['start_date'] = Variable<String>(startDate.value);
+    }
+    if (orderPosition.present) {
+      map['order_position'] = Variable<String>(orderPosition.value);
+    }
+    if (bodyContentType.present) {
+      map['body_content_type'] = Variable<String>(bodyContentType.value);
+    }
+    if (remoteRecurrenceJson.present) {
+      map['remote_recurrence_json'] = Variable<String>(
+        remoteRecurrenceJson.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6013,6 +7591,1036 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('remoteEtag: $remoteEtag, ')
           ..write('googleAccount: $googleAccount, ')
           ..write('microsoftAccount: $microsoftAccount, ')
+          ..write('startDate: $startDate, ')
+          ..write('orderPosition: $orderPosition, ')
+          ..write('bodyContentType: $bodyContentType, ')
+          ..write('remoteRecurrenceJson: $remoteRecurrenceJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TaskChecklistItemsTable extends TaskChecklistItems
+    with TableInfo<$TaskChecklistItemsTable, TaskChecklistItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TaskChecklistItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES tasks (id)',
+    ),
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _displayNameMeta = const VerificationMeta(
+    'displayName',
+  );
+  @override
+  late final GeneratedColumn<String> displayName = GeneratedColumn<String>(
+    'display_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _isCheckedMeta = const VerificationMeta(
+    'isChecked',
+  );
+  @override
+  late final GeneratedColumn<bool> isChecked = GeneratedColumn<bool>(
+    'is_checked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_checked" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    taskId,
+    remoteId,
+    displayName,
+    isChecked,
+    sortOrder,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'task_checklist_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TaskChecklistItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
+    if (data.containsKey('display_name')) {
+      context.handle(
+        _displayNameMeta,
+        displayName.isAcceptableOrUnknown(
+          data['display_name']!,
+          _displayNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_checked')) {
+      context.handle(
+        _isCheckedMeta,
+        isChecked.isAcceptableOrUnknown(data['is_checked']!, _isCheckedMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TaskChecklistItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TaskChecklistItem(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
+      displayName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_name'],
+      )!,
+      isChecked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_checked'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $TaskChecklistItemsTable createAlias(String alias) {
+    return $TaskChecklistItemsTable(attachedDatabase, alias);
+  }
+}
+
+class TaskChecklistItem extends DataClass
+    implements Insertable<TaskChecklistItem> {
+  final String id;
+  final String taskId;
+  final String? remoteId;
+  final String displayName;
+  final bool isChecked;
+  final int sortOrder;
+  final int updatedAt;
+  const TaskChecklistItem({
+    required this.id,
+    required this.taskId,
+    this.remoteId,
+    required this.displayName,
+    required this.isChecked,
+    required this.sortOrder,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['task_id'] = Variable<String>(taskId);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
+    map['display_name'] = Variable<String>(displayName);
+    map['is_checked'] = Variable<bool>(isChecked);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  TaskChecklistItemsCompanion toCompanion(bool nullToAbsent) {
+    return TaskChecklistItemsCompanion(
+      id: Value(id),
+      taskId: Value(taskId),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
+      displayName: Value(displayName),
+      isChecked: Value(isChecked),
+      sortOrder: Value(sortOrder),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory TaskChecklistItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TaskChecklistItem(
+      id: serializer.fromJson<String>(json['id']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
+      displayName: serializer.fromJson<String>(json['displayName']),
+      isChecked: serializer.fromJson<bool>(json['isChecked']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'taskId': serializer.toJson<String>(taskId),
+      'remoteId': serializer.toJson<String?>(remoteId),
+      'displayName': serializer.toJson<String>(displayName),
+      'isChecked': serializer.toJson<bool>(isChecked),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  TaskChecklistItem copyWith({
+    String? id,
+    String? taskId,
+    Value<String?> remoteId = const Value.absent(),
+    String? displayName,
+    bool? isChecked,
+    int? sortOrder,
+    int? updatedAt,
+  }) => TaskChecklistItem(
+    id: id ?? this.id,
+    taskId: taskId ?? this.taskId,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
+    displayName: displayName ?? this.displayName,
+    isChecked: isChecked ?? this.isChecked,
+    sortOrder: sortOrder ?? this.sortOrder,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  TaskChecklistItem copyWithCompanion(TaskChecklistItemsCompanion data) {
+    return TaskChecklistItem(
+      id: data.id.present ? data.id.value : this.id,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      displayName: data.displayName.present
+          ? data.displayName.value
+          : this.displayName,
+      isChecked: data.isChecked.present ? data.isChecked.value : this.isChecked,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TaskChecklistItem(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('displayName: $displayName, ')
+          ..write('isChecked: $isChecked, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    taskId,
+    remoteId,
+    displayName,
+    isChecked,
+    sortOrder,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TaskChecklistItem &&
+          other.id == this.id &&
+          other.taskId == this.taskId &&
+          other.remoteId == this.remoteId &&
+          other.displayName == this.displayName &&
+          other.isChecked == this.isChecked &&
+          other.sortOrder == this.sortOrder &&
+          other.updatedAt == this.updatedAt);
+}
+
+class TaskChecklistItemsCompanion extends UpdateCompanion<TaskChecklistItem> {
+  final Value<String> id;
+  final Value<String> taskId;
+  final Value<String?> remoteId;
+  final Value<String> displayName;
+  final Value<bool> isChecked;
+  final Value<int> sortOrder;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const TaskChecklistItemsCompanion({
+    this.id = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.isChecked = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TaskChecklistItemsCompanion.insert({
+    required String id,
+    required String taskId,
+    this.remoteId = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.isChecked = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       taskId = Value(taskId),
+       updatedAt = Value(updatedAt);
+  static Insertable<TaskChecklistItem> custom({
+    Expression<String>? id,
+    Expression<String>? taskId,
+    Expression<String>? remoteId,
+    Expression<String>? displayName,
+    Expression<bool>? isChecked,
+    Expression<int>? sortOrder,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (taskId != null) 'task_id': taskId,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (displayName != null) 'display_name': displayName,
+      if (isChecked != null) 'is_checked': isChecked,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TaskChecklistItemsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? taskId,
+    Value<String?>? remoteId,
+    Value<String>? displayName,
+    Value<bool>? isChecked,
+    Value<int>? sortOrder,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return TaskChecklistItemsCompanion(
+      id: id ?? this.id,
+      taskId: taskId ?? this.taskId,
+      remoteId: remoteId ?? this.remoteId,
+      displayName: displayName ?? this.displayName,
+      isChecked: isChecked ?? this.isChecked,
+      sortOrder: sortOrder ?? this.sortOrder,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (isChecked.present) {
+      map['is_checked'] = Variable<bool>(isChecked.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TaskChecklistItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('displayName: $displayName, ')
+          ..write('isChecked: $isChecked, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TaskAttachmentsTable extends TaskAttachments
+    with TableInfo<$TaskAttachmentsTable, TaskAttachment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TaskAttachmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES tasks (id)',
+    ),
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _contentTypeMeta = const VerificationMeta(
+    'contentType',
+  );
+  @override
+  late final GeneratedColumn<String> contentType = GeneratedColumn<String>(
+    'content_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sizeMeta = const VerificationMeta('size');
+  @override
+  late final GeneratedColumn<int> size = GeneratedColumn<int>(
+    'size',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _urlMeta = const VerificationMeta('url');
+  @override
+  late final GeneratedColumn<String> url = GeneratedColumn<String>(
+    'url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _providerMeta = const VerificationMeta(
+    'provider',
+  );
+  @override
+  late final GeneratedColumn<String> provider = GeneratedColumn<String>(
+    'provider',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _etagMeta = const VerificationMeta('etag');
+  @override
+  late final GeneratedColumn<String> etag = GeneratedColumn<String>(
+    'etag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    taskId,
+    remoteId,
+    name,
+    contentType,
+    size,
+    url,
+    provider,
+    etag,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'task_attachments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TaskAttachment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('content_type')) {
+      context.handle(
+        _contentTypeMeta,
+        contentType.isAcceptableOrUnknown(
+          data['content_type']!,
+          _contentTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('size')) {
+      context.handle(
+        _sizeMeta,
+        size.isAcceptableOrUnknown(data['size']!, _sizeMeta),
+      );
+    }
+    if (data.containsKey('url')) {
+      context.handle(
+        _urlMeta,
+        url.isAcceptableOrUnknown(data['url']!, _urlMeta),
+      );
+    }
+    if (data.containsKey('provider')) {
+      context.handle(
+        _providerMeta,
+        provider.isAcceptableOrUnknown(data['provider']!, _providerMeta),
+      );
+    }
+    if (data.containsKey('etag')) {
+      context.handle(
+        _etagMeta,
+        etag.isAcceptableOrUnknown(data['etag']!, _etagMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TaskAttachment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TaskAttachment(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
+      contentType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content_type'],
+      ),
+      size: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size'],
+      ),
+      url: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}url'],
+      ),
+      provider: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider'],
+      ),
+      etag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}etag'],
+      ),
+    );
+  }
+
+  @override
+  $TaskAttachmentsTable createAlias(String alias) {
+    return $TaskAttachmentsTable(attachedDatabase, alias);
+  }
+}
+
+class TaskAttachment extends DataClass implements Insertable<TaskAttachment> {
+  final String id;
+  final String taskId;
+  final String? remoteId;
+  final String? name;
+  final String? contentType;
+  final int? size;
+  final String? url;
+  final String? provider;
+  final String? etag;
+  const TaskAttachment({
+    required this.id,
+    required this.taskId,
+    this.remoteId,
+    this.name,
+    this.contentType,
+    this.size,
+    this.url,
+    this.provider,
+    this.etag,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['task_id'] = Variable<String>(taskId);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
+    if (!nullToAbsent || contentType != null) {
+      map['content_type'] = Variable<String>(contentType);
+    }
+    if (!nullToAbsent || size != null) {
+      map['size'] = Variable<int>(size);
+    }
+    if (!nullToAbsent || url != null) {
+      map['url'] = Variable<String>(url);
+    }
+    if (!nullToAbsent || provider != null) {
+      map['provider'] = Variable<String>(provider);
+    }
+    if (!nullToAbsent || etag != null) {
+      map['etag'] = Variable<String>(etag);
+    }
+    return map;
+  }
+
+  TaskAttachmentsCompanion toCompanion(bool nullToAbsent) {
+    return TaskAttachmentsCompanion(
+      id: Value(id),
+      taskId: Value(taskId),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
+      contentType: contentType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(contentType),
+      size: size == null && nullToAbsent ? const Value.absent() : Value(size),
+      url: url == null && nullToAbsent ? const Value.absent() : Value(url),
+      provider: provider == null && nullToAbsent
+          ? const Value.absent()
+          : Value(provider),
+      etag: etag == null && nullToAbsent ? const Value.absent() : Value(etag),
+    );
+  }
+
+  factory TaskAttachment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TaskAttachment(
+      id: serializer.fromJson<String>(json['id']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
+      name: serializer.fromJson<String?>(json['name']),
+      contentType: serializer.fromJson<String?>(json['contentType']),
+      size: serializer.fromJson<int?>(json['size']),
+      url: serializer.fromJson<String?>(json['url']),
+      provider: serializer.fromJson<String?>(json['provider']),
+      etag: serializer.fromJson<String?>(json['etag']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'taskId': serializer.toJson<String>(taskId),
+      'remoteId': serializer.toJson<String?>(remoteId),
+      'name': serializer.toJson<String?>(name),
+      'contentType': serializer.toJson<String?>(contentType),
+      'size': serializer.toJson<int?>(size),
+      'url': serializer.toJson<String?>(url),
+      'provider': serializer.toJson<String?>(provider),
+      'etag': serializer.toJson<String?>(etag),
+    };
+  }
+
+  TaskAttachment copyWith({
+    String? id,
+    String? taskId,
+    Value<String?> remoteId = const Value.absent(),
+    Value<String?> name = const Value.absent(),
+    Value<String?> contentType = const Value.absent(),
+    Value<int?> size = const Value.absent(),
+    Value<String?> url = const Value.absent(),
+    Value<String?> provider = const Value.absent(),
+    Value<String?> etag = const Value.absent(),
+  }) => TaskAttachment(
+    id: id ?? this.id,
+    taskId: taskId ?? this.taskId,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
+    name: name.present ? name.value : this.name,
+    contentType: contentType.present ? contentType.value : this.contentType,
+    size: size.present ? size.value : this.size,
+    url: url.present ? url.value : this.url,
+    provider: provider.present ? provider.value : this.provider,
+    etag: etag.present ? etag.value : this.etag,
+  );
+  TaskAttachment copyWithCompanion(TaskAttachmentsCompanion data) {
+    return TaskAttachment(
+      id: data.id.present ? data.id.value : this.id,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      name: data.name.present ? data.name.value : this.name,
+      contentType: data.contentType.present
+          ? data.contentType.value
+          : this.contentType,
+      size: data.size.present ? data.size.value : this.size,
+      url: data.url.present ? data.url.value : this.url,
+      provider: data.provider.present ? data.provider.value : this.provider,
+      etag: data.etag.present ? data.etag.value : this.etag,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TaskAttachment(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('name: $name, ')
+          ..write('contentType: $contentType, ')
+          ..write('size: $size, ')
+          ..write('url: $url, ')
+          ..write('provider: $provider, ')
+          ..write('etag: $etag')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    taskId,
+    remoteId,
+    name,
+    contentType,
+    size,
+    url,
+    provider,
+    etag,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TaskAttachment &&
+          other.id == this.id &&
+          other.taskId == this.taskId &&
+          other.remoteId == this.remoteId &&
+          other.name == this.name &&
+          other.contentType == this.contentType &&
+          other.size == this.size &&
+          other.url == this.url &&
+          other.provider == this.provider &&
+          other.etag == this.etag);
+}
+
+class TaskAttachmentsCompanion extends UpdateCompanion<TaskAttachment> {
+  final Value<String> id;
+  final Value<String> taskId;
+  final Value<String?> remoteId;
+  final Value<String?> name;
+  final Value<String?> contentType;
+  final Value<int?> size;
+  final Value<String?> url;
+  final Value<String?> provider;
+  final Value<String?> etag;
+  final Value<int> rowid;
+  const TaskAttachmentsCompanion({
+    this.id = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.contentType = const Value.absent(),
+    this.size = const Value.absent(),
+    this.url = const Value.absent(),
+    this.provider = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TaskAttachmentsCompanion.insert({
+    required String id,
+    required String taskId,
+    this.remoteId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.contentType = const Value.absent(),
+    this.size = const Value.absent(),
+    this.url = const Value.absent(),
+    this.provider = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       taskId = Value(taskId);
+  static Insertable<TaskAttachment> custom({
+    Expression<String>? id,
+    Expression<String>? taskId,
+    Expression<String>? remoteId,
+    Expression<String>? name,
+    Expression<String>? contentType,
+    Expression<int>? size,
+    Expression<String>? url,
+    Expression<String>? provider,
+    Expression<String>? etag,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (taskId != null) 'task_id': taskId,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (name != null) 'name': name,
+      if (contentType != null) 'content_type': contentType,
+      if (size != null) 'size': size,
+      if (url != null) 'url': url,
+      if (provider != null) 'provider': provider,
+      if (etag != null) 'etag': etag,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TaskAttachmentsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? taskId,
+    Value<String?>? remoteId,
+    Value<String?>? name,
+    Value<String?>? contentType,
+    Value<int?>? size,
+    Value<String?>? url,
+    Value<String?>? provider,
+    Value<String?>? etag,
+    Value<int>? rowid,
+  }) {
+    return TaskAttachmentsCompanion(
+      id: id ?? this.id,
+      taskId: taskId ?? this.taskId,
+      remoteId: remoteId ?? this.remoteId,
+      name: name ?? this.name,
+      contentType: contentType ?? this.contentType,
+      size: size ?? this.size,
+      url: url ?? this.url,
+      provider: provider ?? this.provider,
+      etag: etag ?? this.etag,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (contentType.present) {
+      map['content_type'] = Variable<String>(contentType.value);
+    }
+    if (size.present) {
+      map['size'] = Variable<int>(size.value);
+    }
+    if (url.present) {
+      map['url'] = Variable<String>(url.value);
+    }
+    if (provider.present) {
+      map['provider'] = Variable<String>(provider.value);
+    }
+    if (etag.present) {
+      map['etag'] = Variable<String>(etag.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TaskAttachmentsCompanion(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('name: $name, ')
+          ..write('contentType: $contentType, ')
+          ..write('size: $size, ')
+          ..write('url: $url, ')
+          ..write('provider: $provider, ')
+          ..write('etag: $etag, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6073,8 +8681,36 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
   @override
-  List<GeneratedColumn> get $columns => [id, name, color, createdAt, updatedAt];
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    color,
+    createdAt,
+    updatedAt,
+    source,
+    remoteId,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -6122,6 +8758,18 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
     return context;
   }
 
@@ -6151,6 +8799,14 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
       )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      ),
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
     );
   }
 
@@ -6166,12 +8822,16 @@ class Tag extends DataClass implements Insertable<Tag> {
   final String? color;
   final int createdAt;
   final int updatedAt;
+  final String? source;
+  final String? remoteId;
   const Tag({
     required this.id,
     required this.name,
     this.color,
     required this.createdAt,
     required this.updatedAt,
+    this.source,
+    this.remoteId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6183,6 +8843,12 @@ class Tag extends DataClass implements Insertable<Tag> {
     }
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || source != null) {
+      map['source'] = Variable<String>(source);
+    }
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
     return map;
   }
 
@@ -6195,6 +8861,12 @@ class Tag extends DataClass implements Insertable<Tag> {
           : Value(color),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      source: source == null && nullToAbsent
+          ? const Value.absent()
+          : Value(source),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
     );
   }
 
@@ -6209,6 +8881,8 @@ class Tag extends DataClass implements Insertable<Tag> {
       color: serializer.fromJson<String?>(json['color']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      source: serializer.fromJson<String?>(json['source']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
     );
   }
   @override
@@ -6220,6 +8894,8 @@ class Tag extends DataClass implements Insertable<Tag> {
       'color': serializer.toJson<String?>(color),
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
+      'source': serializer.toJson<String?>(source),
+      'remoteId': serializer.toJson<String?>(remoteId),
     };
   }
 
@@ -6229,12 +8905,16 @@ class Tag extends DataClass implements Insertable<Tag> {
     Value<String?> color = const Value.absent(),
     int? createdAt,
     int? updatedAt,
+    Value<String?> source = const Value.absent(),
+    Value<String?> remoteId = const Value.absent(),
   }) => Tag(
     id: id ?? this.id,
     name: name ?? this.name,
     color: color.present ? color.value : this.color,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    source: source.present ? source.value : this.source,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
   );
   Tag copyWithCompanion(TagsCompanion data) {
     return Tag(
@@ -6243,6 +8923,8 @@ class Tag extends DataClass implements Insertable<Tag> {
       color: data.color.present ? data.color.value : this.color,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      source: data.source.present ? data.source.value : this.source,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
     );
   }
 
@@ -6253,13 +8935,16 @@ class Tag extends DataClass implements Insertable<Tag> {
           ..write('name: $name, ')
           ..write('color: $color, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('source: $source, ')
+          ..write('remoteId: $remoteId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, color, createdAt, updatedAt);
+  int get hashCode =>
+      Object.hash(id, name, color, createdAt, updatedAt, source, remoteId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -6268,7 +8953,9 @@ class Tag extends DataClass implements Insertable<Tag> {
           other.name == this.name &&
           other.color == this.color &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.source == this.source &&
+          other.remoteId == this.remoteId);
 }
 
 class TagsCompanion extends UpdateCompanion<Tag> {
@@ -6277,6 +8964,8 @@ class TagsCompanion extends UpdateCompanion<Tag> {
   final Value<String?> color;
   final Value<int> createdAt;
   final Value<int> updatedAt;
+  final Value<String?> source;
+  final Value<String?> remoteId;
   final Value<int> rowid;
   const TagsCompanion({
     this.id = const Value.absent(),
@@ -6284,6 +8973,8 @@ class TagsCompanion extends UpdateCompanion<Tag> {
     this.color = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.source = const Value.absent(),
+    this.remoteId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TagsCompanion.insert({
@@ -6292,6 +8983,8 @@ class TagsCompanion extends UpdateCompanion<Tag> {
     this.color = const Value.absent(),
     required int createdAt,
     required int updatedAt,
+    this.source = const Value.absent(),
+    this.remoteId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -6303,6 +8996,8 @@ class TagsCompanion extends UpdateCompanion<Tag> {
     Expression<String>? color,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
+    Expression<String>? source,
+    Expression<String>? remoteId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -6311,6 +9006,8 @@ class TagsCompanion extends UpdateCompanion<Tag> {
       if (color != null) 'color': color,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (source != null) 'source': source,
+      if (remoteId != null) 'remote_id': remoteId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6321,6 +9018,8 @@ class TagsCompanion extends UpdateCompanion<Tag> {
     Value<String?>? color,
     Value<int>? createdAt,
     Value<int>? updatedAt,
+    Value<String?>? source,
+    Value<String?>? remoteId,
     Value<int>? rowid,
   }) {
     return TagsCompanion(
@@ -6329,6 +9028,8 @@ class TagsCompanion extends UpdateCompanion<Tag> {
       color: color ?? this.color,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      source: source ?? this.source,
+      remoteId: remoteId ?? this.remoteId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6351,6 +9052,12 @@ class TagsCompanion extends UpdateCompanion<Tag> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -6365,6 +9072,8 @@ class TagsCompanion extends UpdateCompanion<Tag> {
           ..write('color: $color, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('source: $source, ')
+          ..write('remoteId: $remoteId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -12477,6 +15186,2557 @@ class NotesCompanion extends UpdateCompanion<Note> {
   }
 }
 
+class $OneNoteNotebooksTable extends OneNoteNotebooks
+    with TableInfo<$OneNoteNotebooksTable, OneNoteNotebook> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OneNoteNotebooksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountMeta = const VerificationMeta(
+    'account',
+  );
+  @override
+  late final GeneratedColumn<String> account = GeneratedColumn<String>(
+    'account',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _displayNameMeta = const VerificationMeta(
+    'displayName',
+  );
+  @override
+  late final GeneratedColumn<String> displayName = GeneratedColumn<String>(
+    'display_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _isSelectedMeta = const VerificationMeta(
+    'isSelected',
+  );
+  @override
+  late final GeneratedColumn<bool> isSelected = GeneratedColumn<bool>(
+    'is_selected',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_selected" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _isDefaultMeta = const VerificationMeta(
+    'isDefault',
+  );
+  @override
+  late final GeneratedColumn<bool> isDefault = GeneratedColumn<bool>(
+    'is_default',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_default" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdUtcMeta = const VerificationMeta(
+    'createdUtc',
+  );
+  @override
+  late final GeneratedColumn<int> createdUtc = GeneratedColumn<int>(
+    'created_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _modifiedUtcMeta = const VerificationMeta(
+    'modifiedUtc',
+  );
+  @override
+  late final GeneratedColumn<int> modifiedUtc = GeneratedColumn<int>(
+    'modified_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _etagMeta = const VerificationMeta('etag');
+  @override
+  late final GeneratedColumn<String> etag = GeneratedColumn<String>(
+    'etag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastSyncedUtcMeta = const VerificationMeta(
+    'lastSyncedUtc',
+  );
+  @override
+  late final GeneratedColumn<int> lastSyncedUtc = GeneratedColumn<int>(
+    'last_synced_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    account,
+    remoteId,
+    displayName,
+    isSelected,
+    isDefault,
+    createdUtc,
+    modifiedUtc,
+    etag,
+    lastSyncedUtc,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'one_note_notebooks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OneNoteNotebook> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('account')) {
+      context.handle(
+        _accountMeta,
+        account.isAcceptableOrUnknown(data['account']!, _accountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountMeta);
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_remoteIdMeta);
+    }
+    if (data.containsKey('display_name')) {
+      context.handle(
+        _displayNameMeta,
+        displayName.isAcceptableOrUnknown(
+          data['display_name']!,
+          _displayNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_selected')) {
+      context.handle(
+        _isSelectedMeta,
+        isSelected.isAcceptableOrUnknown(data['is_selected']!, _isSelectedMeta),
+      );
+    }
+    if (data.containsKey('is_default')) {
+      context.handle(
+        _isDefaultMeta,
+        isDefault.isAcceptableOrUnknown(data['is_default']!, _isDefaultMeta),
+      );
+    }
+    if (data.containsKey('created_utc')) {
+      context.handle(
+        _createdUtcMeta,
+        createdUtc.isAcceptableOrUnknown(data['created_utc']!, _createdUtcMeta),
+      );
+    }
+    if (data.containsKey('modified_utc')) {
+      context.handle(
+        _modifiedUtcMeta,
+        modifiedUtc.isAcceptableOrUnknown(
+          data['modified_utc']!,
+          _modifiedUtcMeta,
+        ),
+      );
+    }
+    if (data.containsKey('etag')) {
+      context.handle(
+        _etagMeta,
+        etag.isAcceptableOrUnknown(data['etag']!, _etagMeta),
+      );
+    }
+    if (data.containsKey('last_synced_utc')) {
+      context.handle(
+        _lastSyncedUtcMeta,
+        lastSyncedUtc.isAcceptableOrUnknown(
+          data['last_synced_utc']!,
+          _lastSyncedUtcMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OneNoteNotebook map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OneNoteNotebook(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      account: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account'],
+      )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      )!,
+      displayName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_name'],
+      )!,
+      isSelected: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_selected'],
+      )!,
+      isDefault: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_default'],
+      )!,
+      createdUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_utc'],
+      ),
+      modifiedUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}modified_utc'],
+      ),
+      etag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}etag'],
+      ),
+      lastSyncedUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_synced_utc'],
+      ),
+    );
+  }
+
+  @override
+  $OneNoteNotebooksTable createAlias(String alias) {
+    return $OneNoteNotebooksTable(attachedDatabase, alias);
+  }
+}
+
+class OneNoteNotebook extends DataClass implements Insertable<OneNoteNotebook> {
+  final String id;
+  final String account;
+  final String remoteId;
+  final String displayName;
+  final bool isSelected;
+  final bool isDefault;
+  final int? createdUtc;
+  final int? modifiedUtc;
+  final String? etag;
+  final int? lastSyncedUtc;
+  const OneNoteNotebook({
+    required this.id,
+    required this.account,
+    required this.remoteId,
+    required this.displayName,
+    required this.isSelected,
+    required this.isDefault,
+    this.createdUtc,
+    this.modifiedUtc,
+    this.etag,
+    this.lastSyncedUtc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['account'] = Variable<String>(account);
+    map['remote_id'] = Variable<String>(remoteId);
+    map['display_name'] = Variable<String>(displayName);
+    map['is_selected'] = Variable<bool>(isSelected);
+    map['is_default'] = Variable<bool>(isDefault);
+    if (!nullToAbsent || createdUtc != null) {
+      map['created_utc'] = Variable<int>(createdUtc);
+    }
+    if (!nullToAbsent || modifiedUtc != null) {
+      map['modified_utc'] = Variable<int>(modifiedUtc);
+    }
+    if (!nullToAbsent || etag != null) {
+      map['etag'] = Variable<String>(etag);
+    }
+    if (!nullToAbsent || lastSyncedUtc != null) {
+      map['last_synced_utc'] = Variable<int>(lastSyncedUtc);
+    }
+    return map;
+  }
+
+  OneNoteNotebooksCompanion toCompanion(bool nullToAbsent) {
+    return OneNoteNotebooksCompanion(
+      id: Value(id),
+      account: Value(account),
+      remoteId: Value(remoteId),
+      displayName: Value(displayName),
+      isSelected: Value(isSelected),
+      isDefault: Value(isDefault),
+      createdUtc: createdUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdUtc),
+      modifiedUtc: modifiedUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(modifiedUtc),
+      etag: etag == null && nullToAbsent ? const Value.absent() : Value(etag),
+      lastSyncedUtc: lastSyncedUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncedUtc),
+    );
+  }
+
+  factory OneNoteNotebook.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OneNoteNotebook(
+      id: serializer.fromJson<String>(json['id']),
+      account: serializer.fromJson<String>(json['account']),
+      remoteId: serializer.fromJson<String>(json['remoteId']),
+      displayName: serializer.fromJson<String>(json['displayName']),
+      isSelected: serializer.fromJson<bool>(json['isSelected']),
+      isDefault: serializer.fromJson<bool>(json['isDefault']),
+      createdUtc: serializer.fromJson<int?>(json['createdUtc']),
+      modifiedUtc: serializer.fromJson<int?>(json['modifiedUtc']),
+      etag: serializer.fromJson<String?>(json['etag']),
+      lastSyncedUtc: serializer.fromJson<int?>(json['lastSyncedUtc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'account': serializer.toJson<String>(account),
+      'remoteId': serializer.toJson<String>(remoteId),
+      'displayName': serializer.toJson<String>(displayName),
+      'isSelected': serializer.toJson<bool>(isSelected),
+      'isDefault': serializer.toJson<bool>(isDefault),
+      'createdUtc': serializer.toJson<int?>(createdUtc),
+      'modifiedUtc': serializer.toJson<int?>(modifiedUtc),
+      'etag': serializer.toJson<String?>(etag),
+      'lastSyncedUtc': serializer.toJson<int?>(lastSyncedUtc),
+    };
+  }
+
+  OneNoteNotebook copyWith({
+    String? id,
+    String? account,
+    String? remoteId,
+    String? displayName,
+    bool? isSelected,
+    bool? isDefault,
+    Value<int?> createdUtc = const Value.absent(),
+    Value<int?> modifiedUtc = const Value.absent(),
+    Value<String?> etag = const Value.absent(),
+    Value<int?> lastSyncedUtc = const Value.absent(),
+  }) => OneNoteNotebook(
+    id: id ?? this.id,
+    account: account ?? this.account,
+    remoteId: remoteId ?? this.remoteId,
+    displayName: displayName ?? this.displayName,
+    isSelected: isSelected ?? this.isSelected,
+    isDefault: isDefault ?? this.isDefault,
+    createdUtc: createdUtc.present ? createdUtc.value : this.createdUtc,
+    modifiedUtc: modifiedUtc.present ? modifiedUtc.value : this.modifiedUtc,
+    etag: etag.present ? etag.value : this.etag,
+    lastSyncedUtc: lastSyncedUtc.present
+        ? lastSyncedUtc.value
+        : this.lastSyncedUtc,
+  );
+  OneNoteNotebook copyWithCompanion(OneNoteNotebooksCompanion data) {
+    return OneNoteNotebook(
+      id: data.id.present ? data.id.value : this.id,
+      account: data.account.present ? data.account.value : this.account,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      displayName: data.displayName.present
+          ? data.displayName.value
+          : this.displayName,
+      isSelected: data.isSelected.present
+          ? data.isSelected.value
+          : this.isSelected,
+      isDefault: data.isDefault.present ? data.isDefault.value : this.isDefault,
+      createdUtc: data.createdUtc.present
+          ? data.createdUtc.value
+          : this.createdUtc,
+      modifiedUtc: data.modifiedUtc.present
+          ? data.modifiedUtc.value
+          : this.modifiedUtc,
+      etag: data.etag.present ? data.etag.value : this.etag,
+      lastSyncedUtc: data.lastSyncedUtc.present
+          ? data.lastSyncedUtc.value
+          : this.lastSyncedUtc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneNoteNotebook(')
+          ..write('id: $id, ')
+          ..write('account: $account, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('displayName: $displayName, ')
+          ..write('isSelected: $isSelected, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('createdUtc: $createdUtc, ')
+          ..write('modifiedUtc: $modifiedUtc, ')
+          ..write('etag: $etag, ')
+          ..write('lastSyncedUtc: $lastSyncedUtc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    account,
+    remoteId,
+    displayName,
+    isSelected,
+    isDefault,
+    createdUtc,
+    modifiedUtc,
+    etag,
+    lastSyncedUtc,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OneNoteNotebook &&
+          other.id == this.id &&
+          other.account == this.account &&
+          other.remoteId == this.remoteId &&
+          other.displayName == this.displayName &&
+          other.isSelected == this.isSelected &&
+          other.isDefault == this.isDefault &&
+          other.createdUtc == this.createdUtc &&
+          other.modifiedUtc == this.modifiedUtc &&
+          other.etag == this.etag &&
+          other.lastSyncedUtc == this.lastSyncedUtc);
+}
+
+class OneNoteNotebooksCompanion extends UpdateCompanion<OneNoteNotebook> {
+  final Value<String> id;
+  final Value<String> account;
+  final Value<String> remoteId;
+  final Value<String> displayName;
+  final Value<bool> isSelected;
+  final Value<bool> isDefault;
+  final Value<int?> createdUtc;
+  final Value<int?> modifiedUtc;
+  final Value<String?> etag;
+  final Value<int?> lastSyncedUtc;
+  final Value<int> rowid;
+  const OneNoteNotebooksCompanion({
+    this.id = const Value.absent(),
+    this.account = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.isSelected = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    this.createdUtc = const Value.absent(),
+    this.modifiedUtc = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.lastSyncedUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OneNoteNotebooksCompanion.insert({
+    required String id,
+    required String account,
+    required String remoteId,
+    this.displayName = const Value.absent(),
+    this.isSelected = const Value.absent(),
+    this.isDefault = const Value.absent(),
+    this.createdUtc = const Value.absent(),
+    this.modifiedUtc = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.lastSyncedUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       account = Value(account),
+       remoteId = Value(remoteId);
+  static Insertable<OneNoteNotebook> custom({
+    Expression<String>? id,
+    Expression<String>? account,
+    Expression<String>? remoteId,
+    Expression<String>? displayName,
+    Expression<bool>? isSelected,
+    Expression<bool>? isDefault,
+    Expression<int>? createdUtc,
+    Expression<int>? modifiedUtc,
+    Expression<String>? etag,
+    Expression<int>? lastSyncedUtc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (account != null) 'account': account,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (displayName != null) 'display_name': displayName,
+      if (isSelected != null) 'is_selected': isSelected,
+      if (isDefault != null) 'is_default': isDefault,
+      if (createdUtc != null) 'created_utc': createdUtc,
+      if (modifiedUtc != null) 'modified_utc': modifiedUtc,
+      if (etag != null) 'etag': etag,
+      if (lastSyncedUtc != null) 'last_synced_utc': lastSyncedUtc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OneNoteNotebooksCompanion copyWith({
+    Value<String>? id,
+    Value<String>? account,
+    Value<String>? remoteId,
+    Value<String>? displayName,
+    Value<bool>? isSelected,
+    Value<bool>? isDefault,
+    Value<int?>? createdUtc,
+    Value<int?>? modifiedUtc,
+    Value<String?>? etag,
+    Value<int?>? lastSyncedUtc,
+    Value<int>? rowid,
+  }) {
+    return OneNoteNotebooksCompanion(
+      id: id ?? this.id,
+      account: account ?? this.account,
+      remoteId: remoteId ?? this.remoteId,
+      displayName: displayName ?? this.displayName,
+      isSelected: isSelected ?? this.isSelected,
+      isDefault: isDefault ?? this.isDefault,
+      createdUtc: createdUtc ?? this.createdUtc,
+      modifiedUtc: modifiedUtc ?? this.modifiedUtc,
+      etag: etag ?? this.etag,
+      lastSyncedUtc: lastSyncedUtc ?? this.lastSyncedUtc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (account.present) {
+      map['account'] = Variable<String>(account.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (isSelected.present) {
+      map['is_selected'] = Variable<bool>(isSelected.value);
+    }
+    if (isDefault.present) {
+      map['is_default'] = Variable<bool>(isDefault.value);
+    }
+    if (createdUtc.present) {
+      map['created_utc'] = Variable<int>(createdUtc.value);
+    }
+    if (modifiedUtc.present) {
+      map['modified_utc'] = Variable<int>(modifiedUtc.value);
+    }
+    if (etag.present) {
+      map['etag'] = Variable<String>(etag.value);
+    }
+    if (lastSyncedUtc.present) {
+      map['last_synced_utc'] = Variable<int>(lastSyncedUtc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneNoteNotebooksCompanion(')
+          ..write('id: $id, ')
+          ..write('account: $account, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('displayName: $displayName, ')
+          ..write('isSelected: $isSelected, ')
+          ..write('isDefault: $isDefault, ')
+          ..write('createdUtc: $createdUtc, ')
+          ..write('modifiedUtc: $modifiedUtc, ')
+          ..write('etag: $etag, ')
+          ..write('lastSyncedUtc: $lastSyncedUtc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OneNoteSectionsTable extends OneNoteSections
+    with TableInfo<$OneNoteSectionsTable, OneNoteSection> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OneNoteSectionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountMeta = const VerificationMeta(
+    'account',
+  );
+  @override
+  late final GeneratedColumn<String> account = GeneratedColumn<String>(
+    'account',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _notebookIdMeta = const VerificationMeta(
+    'notebookId',
+  );
+  @override
+  late final GeneratedColumn<String> notebookId = GeneratedColumn<String>(
+    'notebook_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES one_note_notebooks (id)',
+    ),
+  );
+  static const VerificationMeta _parentGroupIdMeta = const VerificationMeta(
+    'parentGroupId',
+  );
+  @override
+  late final GeneratedColumn<String> parentGroupId = GeneratedColumn<String>(
+    'parent_group_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _displayNameMeta = const VerificationMeta(
+    'displayName',
+  );
+  @override
+  late final GeneratedColumn<String> displayName = GeneratedColumn<String>(
+    'display_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _isSectionGroupMeta = const VerificationMeta(
+    'isSectionGroup',
+  );
+  @override
+  late final GeneratedColumn<bool> isSectionGroup = GeneratedColumn<bool>(
+    'is_section_group',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_section_group" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _localFolderIdMeta = const VerificationMeta(
+    'localFolderId',
+  );
+  @override
+  late final GeneratedColumn<String> localFolderId = GeneratedColumn<String>(
+    'local_folder_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _etagMeta = const VerificationMeta('etag');
+  @override
+  late final GeneratedColumn<String> etag = GeneratedColumn<String>(
+    'etag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastSyncedUtcMeta = const VerificationMeta(
+    'lastSyncedUtc',
+  );
+  @override
+  late final GeneratedColumn<int> lastSyncedUtc = GeneratedColumn<int>(
+    'last_synced_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    account,
+    notebookId,
+    parentGroupId,
+    remoteId,
+    displayName,
+    isSectionGroup,
+    localFolderId,
+    etag,
+    lastSyncedUtc,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'one_note_sections';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OneNoteSection> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('account')) {
+      context.handle(
+        _accountMeta,
+        account.isAcceptableOrUnknown(data['account']!, _accountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountMeta);
+    }
+    if (data.containsKey('notebook_id')) {
+      context.handle(
+        _notebookIdMeta,
+        notebookId.isAcceptableOrUnknown(data['notebook_id']!, _notebookIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_notebookIdMeta);
+    }
+    if (data.containsKey('parent_group_id')) {
+      context.handle(
+        _parentGroupIdMeta,
+        parentGroupId.isAcceptableOrUnknown(
+          data['parent_group_id']!,
+          _parentGroupIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_remoteIdMeta);
+    }
+    if (data.containsKey('display_name')) {
+      context.handle(
+        _displayNameMeta,
+        displayName.isAcceptableOrUnknown(
+          data['display_name']!,
+          _displayNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_section_group')) {
+      context.handle(
+        _isSectionGroupMeta,
+        isSectionGroup.isAcceptableOrUnknown(
+          data['is_section_group']!,
+          _isSectionGroupMeta,
+        ),
+      );
+    }
+    if (data.containsKey('local_folder_id')) {
+      context.handle(
+        _localFolderIdMeta,
+        localFolderId.isAcceptableOrUnknown(
+          data['local_folder_id']!,
+          _localFolderIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('etag')) {
+      context.handle(
+        _etagMeta,
+        etag.isAcceptableOrUnknown(data['etag']!, _etagMeta),
+      );
+    }
+    if (data.containsKey('last_synced_utc')) {
+      context.handle(
+        _lastSyncedUtcMeta,
+        lastSyncedUtc.isAcceptableOrUnknown(
+          data['last_synced_utc']!,
+          _lastSyncedUtcMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OneNoteSection map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OneNoteSection(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      account: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account'],
+      )!,
+      notebookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notebook_id'],
+      )!,
+      parentGroupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_group_id'],
+      ),
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      )!,
+      displayName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_name'],
+      )!,
+      isSectionGroup: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_section_group'],
+      )!,
+      localFolderId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_folder_id'],
+      ),
+      etag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}etag'],
+      ),
+      lastSyncedUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_synced_utc'],
+      ),
+    );
+  }
+
+  @override
+  $OneNoteSectionsTable createAlias(String alias) {
+    return $OneNoteSectionsTable(attachedDatabase, alias);
+  }
+}
+
+class OneNoteSection extends DataClass implements Insertable<OneNoteSection> {
+  final String id;
+  final String account;
+  final String notebookId;
+  final String? parentGroupId;
+  final String remoteId;
+  final String displayName;
+  final bool isSectionGroup;
+  final String? localFolderId;
+  final String? etag;
+  final int? lastSyncedUtc;
+  const OneNoteSection({
+    required this.id,
+    required this.account,
+    required this.notebookId,
+    this.parentGroupId,
+    required this.remoteId,
+    required this.displayName,
+    required this.isSectionGroup,
+    this.localFolderId,
+    this.etag,
+    this.lastSyncedUtc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['account'] = Variable<String>(account);
+    map['notebook_id'] = Variable<String>(notebookId);
+    if (!nullToAbsent || parentGroupId != null) {
+      map['parent_group_id'] = Variable<String>(parentGroupId);
+    }
+    map['remote_id'] = Variable<String>(remoteId);
+    map['display_name'] = Variable<String>(displayName);
+    map['is_section_group'] = Variable<bool>(isSectionGroup);
+    if (!nullToAbsent || localFolderId != null) {
+      map['local_folder_id'] = Variable<String>(localFolderId);
+    }
+    if (!nullToAbsent || etag != null) {
+      map['etag'] = Variable<String>(etag);
+    }
+    if (!nullToAbsent || lastSyncedUtc != null) {
+      map['last_synced_utc'] = Variable<int>(lastSyncedUtc);
+    }
+    return map;
+  }
+
+  OneNoteSectionsCompanion toCompanion(bool nullToAbsent) {
+    return OneNoteSectionsCompanion(
+      id: Value(id),
+      account: Value(account),
+      notebookId: Value(notebookId),
+      parentGroupId: parentGroupId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentGroupId),
+      remoteId: Value(remoteId),
+      displayName: Value(displayName),
+      isSectionGroup: Value(isSectionGroup),
+      localFolderId: localFolderId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localFolderId),
+      etag: etag == null && nullToAbsent ? const Value.absent() : Value(etag),
+      lastSyncedUtc: lastSyncedUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncedUtc),
+    );
+  }
+
+  factory OneNoteSection.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OneNoteSection(
+      id: serializer.fromJson<String>(json['id']),
+      account: serializer.fromJson<String>(json['account']),
+      notebookId: serializer.fromJson<String>(json['notebookId']),
+      parentGroupId: serializer.fromJson<String?>(json['parentGroupId']),
+      remoteId: serializer.fromJson<String>(json['remoteId']),
+      displayName: serializer.fromJson<String>(json['displayName']),
+      isSectionGroup: serializer.fromJson<bool>(json['isSectionGroup']),
+      localFolderId: serializer.fromJson<String?>(json['localFolderId']),
+      etag: serializer.fromJson<String?>(json['etag']),
+      lastSyncedUtc: serializer.fromJson<int?>(json['lastSyncedUtc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'account': serializer.toJson<String>(account),
+      'notebookId': serializer.toJson<String>(notebookId),
+      'parentGroupId': serializer.toJson<String?>(parentGroupId),
+      'remoteId': serializer.toJson<String>(remoteId),
+      'displayName': serializer.toJson<String>(displayName),
+      'isSectionGroup': serializer.toJson<bool>(isSectionGroup),
+      'localFolderId': serializer.toJson<String?>(localFolderId),
+      'etag': serializer.toJson<String?>(etag),
+      'lastSyncedUtc': serializer.toJson<int?>(lastSyncedUtc),
+    };
+  }
+
+  OneNoteSection copyWith({
+    String? id,
+    String? account,
+    String? notebookId,
+    Value<String?> parentGroupId = const Value.absent(),
+    String? remoteId,
+    String? displayName,
+    bool? isSectionGroup,
+    Value<String?> localFolderId = const Value.absent(),
+    Value<String?> etag = const Value.absent(),
+    Value<int?> lastSyncedUtc = const Value.absent(),
+  }) => OneNoteSection(
+    id: id ?? this.id,
+    account: account ?? this.account,
+    notebookId: notebookId ?? this.notebookId,
+    parentGroupId: parentGroupId.present
+        ? parentGroupId.value
+        : this.parentGroupId,
+    remoteId: remoteId ?? this.remoteId,
+    displayName: displayName ?? this.displayName,
+    isSectionGroup: isSectionGroup ?? this.isSectionGroup,
+    localFolderId: localFolderId.present
+        ? localFolderId.value
+        : this.localFolderId,
+    etag: etag.present ? etag.value : this.etag,
+    lastSyncedUtc: lastSyncedUtc.present
+        ? lastSyncedUtc.value
+        : this.lastSyncedUtc,
+  );
+  OneNoteSection copyWithCompanion(OneNoteSectionsCompanion data) {
+    return OneNoteSection(
+      id: data.id.present ? data.id.value : this.id,
+      account: data.account.present ? data.account.value : this.account,
+      notebookId: data.notebookId.present
+          ? data.notebookId.value
+          : this.notebookId,
+      parentGroupId: data.parentGroupId.present
+          ? data.parentGroupId.value
+          : this.parentGroupId,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      displayName: data.displayName.present
+          ? data.displayName.value
+          : this.displayName,
+      isSectionGroup: data.isSectionGroup.present
+          ? data.isSectionGroup.value
+          : this.isSectionGroup,
+      localFolderId: data.localFolderId.present
+          ? data.localFolderId.value
+          : this.localFolderId,
+      etag: data.etag.present ? data.etag.value : this.etag,
+      lastSyncedUtc: data.lastSyncedUtc.present
+          ? data.lastSyncedUtc.value
+          : this.lastSyncedUtc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneNoteSection(')
+          ..write('id: $id, ')
+          ..write('account: $account, ')
+          ..write('notebookId: $notebookId, ')
+          ..write('parentGroupId: $parentGroupId, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('displayName: $displayName, ')
+          ..write('isSectionGroup: $isSectionGroup, ')
+          ..write('localFolderId: $localFolderId, ')
+          ..write('etag: $etag, ')
+          ..write('lastSyncedUtc: $lastSyncedUtc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    account,
+    notebookId,
+    parentGroupId,
+    remoteId,
+    displayName,
+    isSectionGroup,
+    localFolderId,
+    etag,
+    lastSyncedUtc,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OneNoteSection &&
+          other.id == this.id &&
+          other.account == this.account &&
+          other.notebookId == this.notebookId &&
+          other.parentGroupId == this.parentGroupId &&
+          other.remoteId == this.remoteId &&
+          other.displayName == this.displayName &&
+          other.isSectionGroup == this.isSectionGroup &&
+          other.localFolderId == this.localFolderId &&
+          other.etag == this.etag &&
+          other.lastSyncedUtc == this.lastSyncedUtc);
+}
+
+class OneNoteSectionsCompanion extends UpdateCompanion<OneNoteSection> {
+  final Value<String> id;
+  final Value<String> account;
+  final Value<String> notebookId;
+  final Value<String?> parentGroupId;
+  final Value<String> remoteId;
+  final Value<String> displayName;
+  final Value<bool> isSectionGroup;
+  final Value<String?> localFolderId;
+  final Value<String?> etag;
+  final Value<int?> lastSyncedUtc;
+  final Value<int> rowid;
+  const OneNoteSectionsCompanion({
+    this.id = const Value.absent(),
+    this.account = const Value.absent(),
+    this.notebookId = const Value.absent(),
+    this.parentGroupId = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.isSectionGroup = const Value.absent(),
+    this.localFolderId = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.lastSyncedUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OneNoteSectionsCompanion.insert({
+    required String id,
+    required String account,
+    required String notebookId,
+    this.parentGroupId = const Value.absent(),
+    required String remoteId,
+    this.displayName = const Value.absent(),
+    this.isSectionGroup = const Value.absent(),
+    this.localFolderId = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.lastSyncedUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       account = Value(account),
+       notebookId = Value(notebookId),
+       remoteId = Value(remoteId);
+  static Insertable<OneNoteSection> custom({
+    Expression<String>? id,
+    Expression<String>? account,
+    Expression<String>? notebookId,
+    Expression<String>? parentGroupId,
+    Expression<String>? remoteId,
+    Expression<String>? displayName,
+    Expression<bool>? isSectionGroup,
+    Expression<String>? localFolderId,
+    Expression<String>? etag,
+    Expression<int>? lastSyncedUtc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (account != null) 'account': account,
+      if (notebookId != null) 'notebook_id': notebookId,
+      if (parentGroupId != null) 'parent_group_id': parentGroupId,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (displayName != null) 'display_name': displayName,
+      if (isSectionGroup != null) 'is_section_group': isSectionGroup,
+      if (localFolderId != null) 'local_folder_id': localFolderId,
+      if (etag != null) 'etag': etag,
+      if (lastSyncedUtc != null) 'last_synced_utc': lastSyncedUtc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OneNoteSectionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? account,
+    Value<String>? notebookId,
+    Value<String?>? parentGroupId,
+    Value<String>? remoteId,
+    Value<String>? displayName,
+    Value<bool>? isSectionGroup,
+    Value<String?>? localFolderId,
+    Value<String?>? etag,
+    Value<int?>? lastSyncedUtc,
+    Value<int>? rowid,
+  }) {
+    return OneNoteSectionsCompanion(
+      id: id ?? this.id,
+      account: account ?? this.account,
+      notebookId: notebookId ?? this.notebookId,
+      parentGroupId: parentGroupId ?? this.parentGroupId,
+      remoteId: remoteId ?? this.remoteId,
+      displayName: displayName ?? this.displayName,
+      isSectionGroup: isSectionGroup ?? this.isSectionGroup,
+      localFolderId: localFolderId ?? this.localFolderId,
+      etag: etag ?? this.etag,
+      lastSyncedUtc: lastSyncedUtc ?? this.lastSyncedUtc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (account.present) {
+      map['account'] = Variable<String>(account.value);
+    }
+    if (notebookId.present) {
+      map['notebook_id'] = Variable<String>(notebookId.value);
+    }
+    if (parentGroupId.present) {
+      map['parent_group_id'] = Variable<String>(parentGroupId.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (isSectionGroup.present) {
+      map['is_section_group'] = Variable<bool>(isSectionGroup.value);
+    }
+    if (localFolderId.present) {
+      map['local_folder_id'] = Variable<String>(localFolderId.value);
+    }
+    if (etag.present) {
+      map['etag'] = Variable<String>(etag.value);
+    }
+    if (lastSyncedUtc.present) {
+      map['last_synced_utc'] = Variable<int>(lastSyncedUtc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneNoteSectionsCompanion(')
+          ..write('id: $id, ')
+          ..write('account: $account, ')
+          ..write('notebookId: $notebookId, ')
+          ..write('parentGroupId: $parentGroupId, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('displayName: $displayName, ')
+          ..write('isSectionGroup: $isSectionGroup, ')
+          ..write('localFolderId: $localFolderId, ')
+          ..write('etag: $etag, ')
+          ..write('lastSyncedUtc: $lastSyncedUtc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OneNotePagesTable extends OneNotePages
+    with TableInfo<$OneNotePagesTable, OneNotePage> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OneNotePagesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _noteIdMeta = const VerificationMeta('noteId');
+  @override
+  late final GeneratedColumn<String> noteId = GeneratedColumn<String>(
+    'note_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES notes (id)',
+    ),
+  );
+  static const VerificationMeta _accountMeta = const VerificationMeta(
+    'account',
+  );
+  @override
+  late final GeneratedColumn<String> account = GeneratedColumn<String>(
+    'account',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _notebookIdMeta = const VerificationMeta(
+    'notebookId',
+  );
+  @override
+  late final GeneratedColumn<String> notebookId = GeneratedColumn<String>(
+    'notebook_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sectionIdMeta = const VerificationMeta(
+    'sectionId',
+  );
+  @override
+  late final GeneratedColumn<String> sectionId = GeneratedColumn<String>(
+    'section_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _levelMeta = const VerificationMeta('level');
+  @override
+  late final GeneratedColumn<int> level = GeneratedColumn<int>(
+    'level',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _remoteCreatedUtcMeta = const VerificationMeta(
+    'remoteCreatedUtc',
+  );
+  @override
+  late final GeneratedColumn<int> remoteCreatedUtc = GeneratedColumn<int>(
+    'remote_created_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteModifiedUtcMeta = const VerificationMeta(
+    'remoteModifiedUtc',
+  );
+  @override
+  late final GeneratedColumn<int> remoteModifiedUtc = GeneratedColumn<int>(
+    'remote_modified_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _etagMeta = const VerificationMeta('etag');
+  @override
+  late final GeneratedColumn<String> etag = GeneratedColumn<String>(
+    'etag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _baseTitleMeta = const VerificationMeta(
+    'baseTitle',
+  );
+  @override
+  late final GeneratedColumn<String> baseTitle = GeneratedColumn<String>(
+    'base_title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _baseBodyMeta = const VerificationMeta(
+    'baseBody',
+  );
+  @override
+  late final GeneratedColumn<String> baseBody = GeneratedColumn<String>(
+    'base_body',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteHtmlMeta = const VerificationMeta(
+    'remoteHtml',
+  );
+  @override
+  late final GeneratedColumn<String> remoteHtml = GeneratedColumn<String>(
+    'remote_html',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastSyncedUtcMeta = const VerificationMeta(
+    'lastSyncedUtc',
+  );
+  @override
+  late final GeneratedColumn<int> lastSyncedUtc = GeneratedColumn<int>(
+    'last_synced_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    noteId,
+    account,
+    notebookId,
+    sectionId,
+    remoteId,
+    level,
+    sortOrder,
+    remoteCreatedUtc,
+    remoteModifiedUtc,
+    etag,
+    baseTitle,
+    baseBody,
+    remoteHtml,
+    lastSyncedUtc,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'one_note_pages';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OneNotePage> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('note_id')) {
+      context.handle(
+        _noteIdMeta,
+        noteId.isAcceptableOrUnknown(data['note_id']!, _noteIdMeta),
+      );
+    }
+    if (data.containsKey('account')) {
+      context.handle(
+        _accountMeta,
+        account.isAcceptableOrUnknown(data['account']!, _accountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountMeta);
+    }
+    if (data.containsKey('notebook_id')) {
+      context.handle(
+        _notebookIdMeta,
+        notebookId.isAcceptableOrUnknown(data['notebook_id']!, _notebookIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_notebookIdMeta);
+    }
+    if (data.containsKey('section_id')) {
+      context.handle(
+        _sectionIdMeta,
+        sectionId.isAcceptableOrUnknown(data['section_id']!, _sectionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sectionIdMeta);
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_remoteIdMeta);
+    }
+    if (data.containsKey('level')) {
+      context.handle(
+        _levelMeta,
+        level.isAcceptableOrUnknown(data['level']!, _levelMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('remote_created_utc')) {
+      context.handle(
+        _remoteCreatedUtcMeta,
+        remoteCreatedUtc.isAcceptableOrUnknown(
+          data['remote_created_utc']!,
+          _remoteCreatedUtcMeta,
+        ),
+      );
+    }
+    if (data.containsKey('remote_modified_utc')) {
+      context.handle(
+        _remoteModifiedUtcMeta,
+        remoteModifiedUtc.isAcceptableOrUnknown(
+          data['remote_modified_utc']!,
+          _remoteModifiedUtcMeta,
+        ),
+      );
+    }
+    if (data.containsKey('etag')) {
+      context.handle(
+        _etagMeta,
+        etag.isAcceptableOrUnknown(data['etag']!, _etagMeta),
+      );
+    }
+    if (data.containsKey('base_title')) {
+      context.handle(
+        _baseTitleMeta,
+        baseTitle.isAcceptableOrUnknown(data['base_title']!, _baseTitleMeta),
+      );
+    }
+    if (data.containsKey('base_body')) {
+      context.handle(
+        _baseBodyMeta,
+        baseBody.isAcceptableOrUnknown(data['base_body']!, _baseBodyMeta),
+      );
+    }
+    if (data.containsKey('remote_html')) {
+      context.handle(
+        _remoteHtmlMeta,
+        remoteHtml.isAcceptableOrUnknown(data['remote_html']!, _remoteHtmlMeta),
+      );
+    }
+    if (data.containsKey('last_synced_utc')) {
+      context.handle(
+        _lastSyncedUtcMeta,
+        lastSyncedUtc.isAcceptableOrUnknown(
+          data['last_synced_utc']!,
+          _lastSyncedUtcMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OneNotePage map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OneNotePage(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      noteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note_id'],
+      ),
+      account: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account'],
+      )!,
+      notebookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notebook_id'],
+      )!,
+      sectionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}section_id'],
+      )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      )!,
+      level: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}level'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      remoteCreatedUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remote_created_utc'],
+      ),
+      remoteModifiedUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remote_modified_utc'],
+      ),
+      etag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}etag'],
+      ),
+      baseTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}base_title'],
+      ),
+      baseBody: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}base_body'],
+      ),
+      remoteHtml: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_html'],
+      ),
+      lastSyncedUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_synced_utc'],
+      ),
+    );
+  }
+
+  @override
+  $OneNotePagesTable createAlias(String alias) {
+    return $OneNotePagesTable(attachedDatabase, alias);
+  }
+}
+
+class OneNotePage extends DataClass implements Insertable<OneNotePage> {
+  final String id;
+  final String? noteId;
+  final String account;
+  final String notebookId;
+  final String sectionId;
+  final String remoteId;
+  final int level;
+  final int sortOrder;
+  final int? remoteCreatedUtc;
+  final int? remoteModifiedUtc;
+  final String? etag;
+  final String? baseTitle;
+  final String? baseBody;
+  final String? remoteHtml;
+  final int? lastSyncedUtc;
+  const OneNotePage({
+    required this.id,
+    this.noteId,
+    required this.account,
+    required this.notebookId,
+    required this.sectionId,
+    required this.remoteId,
+    required this.level,
+    required this.sortOrder,
+    this.remoteCreatedUtc,
+    this.remoteModifiedUtc,
+    this.etag,
+    this.baseTitle,
+    this.baseBody,
+    this.remoteHtml,
+    this.lastSyncedUtc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || noteId != null) {
+      map['note_id'] = Variable<String>(noteId);
+    }
+    map['account'] = Variable<String>(account);
+    map['notebook_id'] = Variable<String>(notebookId);
+    map['section_id'] = Variable<String>(sectionId);
+    map['remote_id'] = Variable<String>(remoteId);
+    map['level'] = Variable<int>(level);
+    map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || remoteCreatedUtc != null) {
+      map['remote_created_utc'] = Variable<int>(remoteCreatedUtc);
+    }
+    if (!nullToAbsent || remoteModifiedUtc != null) {
+      map['remote_modified_utc'] = Variable<int>(remoteModifiedUtc);
+    }
+    if (!nullToAbsent || etag != null) {
+      map['etag'] = Variable<String>(etag);
+    }
+    if (!nullToAbsent || baseTitle != null) {
+      map['base_title'] = Variable<String>(baseTitle);
+    }
+    if (!nullToAbsent || baseBody != null) {
+      map['base_body'] = Variable<String>(baseBody);
+    }
+    if (!nullToAbsent || remoteHtml != null) {
+      map['remote_html'] = Variable<String>(remoteHtml);
+    }
+    if (!nullToAbsent || lastSyncedUtc != null) {
+      map['last_synced_utc'] = Variable<int>(lastSyncedUtc);
+    }
+    return map;
+  }
+
+  OneNotePagesCompanion toCompanion(bool nullToAbsent) {
+    return OneNotePagesCompanion(
+      id: Value(id),
+      noteId: noteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(noteId),
+      account: Value(account),
+      notebookId: Value(notebookId),
+      sectionId: Value(sectionId),
+      remoteId: Value(remoteId),
+      level: Value(level),
+      sortOrder: Value(sortOrder),
+      remoteCreatedUtc: remoteCreatedUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteCreatedUtc),
+      remoteModifiedUtc: remoteModifiedUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteModifiedUtc),
+      etag: etag == null && nullToAbsent ? const Value.absent() : Value(etag),
+      baseTitle: baseTitle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baseTitle),
+      baseBody: baseBody == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baseBody),
+      remoteHtml: remoteHtml == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteHtml),
+      lastSyncedUtc: lastSyncedUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncedUtc),
+    );
+  }
+
+  factory OneNotePage.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OneNotePage(
+      id: serializer.fromJson<String>(json['id']),
+      noteId: serializer.fromJson<String?>(json['noteId']),
+      account: serializer.fromJson<String>(json['account']),
+      notebookId: serializer.fromJson<String>(json['notebookId']),
+      sectionId: serializer.fromJson<String>(json['sectionId']),
+      remoteId: serializer.fromJson<String>(json['remoteId']),
+      level: serializer.fromJson<int>(json['level']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      remoteCreatedUtc: serializer.fromJson<int?>(json['remoteCreatedUtc']),
+      remoteModifiedUtc: serializer.fromJson<int?>(json['remoteModifiedUtc']),
+      etag: serializer.fromJson<String?>(json['etag']),
+      baseTitle: serializer.fromJson<String?>(json['baseTitle']),
+      baseBody: serializer.fromJson<String?>(json['baseBody']),
+      remoteHtml: serializer.fromJson<String?>(json['remoteHtml']),
+      lastSyncedUtc: serializer.fromJson<int?>(json['lastSyncedUtc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'noteId': serializer.toJson<String?>(noteId),
+      'account': serializer.toJson<String>(account),
+      'notebookId': serializer.toJson<String>(notebookId),
+      'sectionId': serializer.toJson<String>(sectionId),
+      'remoteId': serializer.toJson<String>(remoteId),
+      'level': serializer.toJson<int>(level),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'remoteCreatedUtc': serializer.toJson<int?>(remoteCreatedUtc),
+      'remoteModifiedUtc': serializer.toJson<int?>(remoteModifiedUtc),
+      'etag': serializer.toJson<String?>(etag),
+      'baseTitle': serializer.toJson<String?>(baseTitle),
+      'baseBody': serializer.toJson<String?>(baseBody),
+      'remoteHtml': serializer.toJson<String?>(remoteHtml),
+      'lastSyncedUtc': serializer.toJson<int?>(lastSyncedUtc),
+    };
+  }
+
+  OneNotePage copyWith({
+    String? id,
+    Value<String?> noteId = const Value.absent(),
+    String? account,
+    String? notebookId,
+    String? sectionId,
+    String? remoteId,
+    int? level,
+    int? sortOrder,
+    Value<int?> remoteCreatedUtc = const Value.absent(),
+    Value<int?> remoteModifiedUtc = const Value.absent(),
+    Value<String?> etag = const Value.absent(),
+    Value<String?> baseTitle = const Value.absent(),
+    Value<String?> baseBody = const Value.absent(),
+    Value<String?> remoteHtml = const Value.absent(),
+    Value<int?> lastSyncedUtc = const Value.absent(),
+  }) => OneNotePage(
+    id: id ?? this.id,
+    noteId: noteId.present ? noteId.value : this.noteId,
+    account: account ?? this.account,
+    notebookId: notebookId ?? this.notebookId,
+    sectionId: sectionId ?? this.sectionId,
+    remoteId: remoteId ?? this.remoteId,
+    level: level ?? this.level,
+    sortOrder: sortOrder ?? this.sortOrder,
+    remoteCreatedUtc: remoteCreatedUtc.present
+        ? remoteCreatedUtc.value
+        : this.remoteCreatedUtc,
+    remoteModifiedUtc: remoteModifiedUtc.present
+        ? remoteModifiedUtc.value
+        : this.remoteModifiedUtc,
+    etag: etag.present ? etag.value : this.etag,
+    baseTitle: baseTitle.present ? baseTitle.value : this.baseTitle,
+    baseBody: baseBody.present ? baseBody.value : this.baseBody,
+    remoteHtml: remoteHtml.present ? remoteHtml.value : this.remoteHtml,
+    lastSyncedUtc: lastSyncedUtc.present
+        ? lastSyncedUtc.value
+        : this.lastSyncedUtc,
+  );
+  OneNotePage copyWithCompanion(OneNotePagesCompanion data) {
+    return OneNotePage(
+      id: data.id.present ? data.id.value : this.id,
+      noteId: data.noteId.present ? data.noteId.value : this.noteId,
+      account: data.account.present ? data.account.value : this.account,
+      notebookId: data.notebookId.present
+          ? data.notebookId.value
+          : this.notebookId,
+      sectionId: data.sectionId.present ? data.sectionId.value : this.sectionId,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      level: data.level.present ? data.level.value : this.level,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      remoteCreatedUtc: data.remoteCreatedUtc.present
+          ? data.remoteCreatedUtc.value
+          : this.remoteCreatedUtc,
+      remoteModifiedUtc: data.remoteModifiedUtc.present
+          ? data.remoteModifiedUtc.value
+          : this.remoteModifiedUtc,
+      etag: data.etag.present ? data.etag.value : this.etag,
+      baseTitle: data.baseTitle.present ? data.baseTitle.value : this.baseTitle,
+      baseBody: data.baseBody.present ? data.baseBody.value : this.baseBody,
+      remoteHtml: data.remoteHtml.present
+          ? data.remoteHtml.value
+          : this.remoteHtml,
+      lastSyncedUtc: data.lastSyncedUtc.present
+          ? data.lastSyncedUtc.value
+          : this.lastSyncedUtc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneNotePage(')
+          ..write('id: $id, ')
+          ..write('noteId: $noteId, ')
+          ..write('account: $account, ')
+          ..write('notebookId: $notebookId, ')
+          ..write('sectionId: $sectionId, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('level: $level, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('remoteCreatedUtc: $remoteCreatedUtc, ')
+          ..write('remoteModifiedUtc: $remoteModifiedUtc, ')
+          ..write('etag: $etag, ')
+          ..write('baseTitle: $baseTitle, ')
+          ..write('baseBody: $baseBody, ')
+          ..write('remoteHtml: $remoteHtml, ')
+          ..write('lastSyncedUtc: $lastSyncedUtc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    noteId,
+    account,
+    notebookId,
+    sectionId,
+    remoteId,
+    level,
+    sortOrder,
+    remoteCreatedUtc,
+    remoteModifiedUtc,
+    etag,
+    baseTitle,
+    baseBody,
+    remoteHtml,
+    lastSyncedUtc,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OneNotePage &&
+          other.id == this.id &&
+          other.noteId == this.noteId &&
+          other.account == this.account &&
+          other.notebookId == this.notebookId &&
+          other.sectionId == this.sectionId &&
+          other.remoteId == this.remoteId &&
+          other.level == this.level &&
+          other.sortOrder == this.sortOrder &&
+          other.remoteCreatedUtc == this.remoteCreatedUtc &&
+          other.remoteModifiedUtc == this.remoteModifiedUtc &&
+          other.etag == this.etag &&
+          other.baseTitle == this.baseTitle &&
+          other.baseBody == this.baseBody &&
+          other.remoteHtml == this.remoteHtml &&
+          other.lastSyncedUtc == this.lastSyncedUtc);
+}
+
+class OneNotePagesCompanion extends UpdateCompanion<OneNotePage> {
+  final Value<String> id;
+  final Value<String?> noteId;
+  final Value<String> account;
+  final Value<String> notebookId;
+  final Value<String> sectionId;
+  final Value<String> remoteId;
+  final Value<int> level;
+  final Value<int> sortOrder;
+  final Value<int?> remoteCreatedUtc;
+  final Value<int?> remoteModifiedUtc;
+  final Value<String?> etag;
+  final Value<String?> baseTitle;
+  final Value<String?> baseBody;
+  final Value<String?> remoteHtml;
+  final Value<int?> lastSyncedUtc;
+  final Value<int> rowid;
+  const OneNotePagesCompanion({
+    this.id = const Value.absent(),
+    this.noteId = const Value.absent(),
+    this.account = const Value.absent(),
+    this.notebookId = const Value.absent(),
+    this.sectionId = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.level = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.remoteCreatedUtc = const Value.absent(),
+    this.remoteModifiedUtc = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.baseTitle = const Value.absent(),
+    this.baseBody = const Value.absent(),
+    this.remoteHtml = const Value.absent(),
+    this.lastSyncedUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OneNotePagesCompanion.insert({
+    required String id,
+    this.noteId = const Value.absent(),
+    required String account,
+    required String notebookId,
+    required String sectionId,
+    required String remoteId,
+    this.level = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.remoteCreatedUtc = const Value.absent(),
+    this.remoteModifiedUtc = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.baseTitle = const Value.absent(),
+    this.baseBody = const Value.absent(),
+    this.remoteHtml = const Value.absent(),
+    this.lastSyncedUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       account = Value(account),
+       notebookId = Value(notebookId),
+       sectionId = Value(sectionId),
+       remoteId = Value(remoteId);
+  static Insertable<OneNotePage> custom({
+    Expression<String>? id,
+    Expression<String>? noteId,
+    Expression<String>? account,
+    Expression<String>? notebookId,
+    Expression<String>? sectionId,
+    Expression<String>? remoteId,
+    Expression<int>? level,
+    Expression<int>? sortOrder,
+    Expression<int>? remoteCreatedUtc,
+    Expression<int>? remoteModifiedUtc,
+    Expression<String>? etag,
+    Expression<String>? baseTitle,
+    Expression<String>? baseBody,
+    Expression<String>? remoteHtml,
+    Expression<int>? lastSyncedUtc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (noteId != null) 'note_id': noteId,
+      if (account != null) 'account': account,
+      if (notebookId != null) 'notebook_id': notebookId,
+      if (sectionId != null) 'section_id': sectionId,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (level != null) 'level': level,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (remoteCreatedUtc != null) 'remote_created_utc': remoteCreatedUtc,
+      if (remoteModifiedUtc != null) 'remote_modified_utc': remoteModifiedUtc,
+      if (etag != null) 'etag': etag,
+      if (baseTitle != null) 'base_title': baseTitle,
+      if (baseBody != null) 'base_body': baseBody,
+      if (remoteHtml != null) 'remote_html': remoteHtml,
+      if (lastSyncedUtc != null) 'last_synced_utc': lastSyncedUtc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OneNotePagesCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? noteId,
+    Value<String>? account,
+    Value<String>? notebookId,
+    Value<String>? sectionId,
+    Value<String>? remoteId,
+    Value<int>? level,
+    Value<int>? sortOrder,
+    Value<int?>? remoteCreatedUtc,
+    Value<int?>? remoteModifiedUtc,
+    Value<String?>? etag,
+    Value<String?>? baseTitle,
+    Value<String?>? baseBody,
+    Value<String?>? remoteHtml,
+    Value<int?>? lastSyncedUtc,
+    Value<int>? rowid,
+  }) {
+    return OneNotePagesCompanion(
+      id: id ?? this.id,
+      noteId: noteId ?? this.noteId,
+      account: account ?? this.account,
+      notebookId: notebookId ?? this.notebookId,
+      sectionId: sectionId ?? this.sectionId,
+      remoteId: remoteId ?? this.remoteId,
+      level: level ?? this.level,
+      sortOrder: sortOrder ?? this.sortOrder,
+      remoteCreatedUtc: remoteCreatedUtc ?? this.remoteCreatedUtc,
+      remoteModifiedUtc: remoteModifiedUtc ?? this.remoteModifiedUtc,
+      etag: etag ?? this.etag,
+      baseTitle: baseTitle ?? this.baseTitle,
+      baseBody: baseBody ?? this.baseBody,
+      remoteHtml: remoteHtml ?? this.remoteHtml,
+      lastSyncedUtc: lastSyncedUtc ?? this.lastSyncedUtc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (noteId.present) {
+      map['note_id'] = Variable<String>(noteId.value);
+    }
+    if (account.present) {
+      map['account'] = Variable<String>(account.value);
+    }
+    if (notebookId.present) {
+      map['notebook_id'] = Variable<String>(notebookId.value);
+    }
+    if (sectionId.present) {
+      map['section_id'] = Variable<String>(sectionId.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (level.present) {
+      map['level'] = Variable<int>(level.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (remoteCreatedUtc.present) {
+      map['remote_created_utc'] = Variable<int>(remoteCreatedUtc.value);
+    }
+    if (remoteModifiedUtc.present) {
+      map['remote_modified_utc'] = Variable<int>(remoteModifiedUtc.value);
+    }
+    if (etag.present) {
+      map['etag'] = Variable<String>(etag.value);
+    }
+    if (baseTitle.present) {
+      map['base_title'] = Variable<String>(baseTitle.value);
+    }
+    if (baseBody.present) {
+      map['base_body'] = Variable<String>(baseBody.value);
+    }
+    if (remoteHtml.present) {
+      map['remote_html'] = Variable<String>(remoteHtml.value);
+    }
+    if (lastSyncedUtc.present) {
+      map['last_synced_utc'] = Variable<int>(lastSyncedUtc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneNotePagesCompanion(')
+          ..write('id: $id, ')
+          ..write('noteId: $noteId, ')
+          ..write('account: $account, ')
+          ..write('notebookId: $notebookId, ')
+          ..write('sectionId: $sectionId, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('level: $level, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('remoteCreatedUtc: $remoteCreatedUtc, ')
+          ..write('remoteModifiedUtc: $remoteModifiedUtc, ')
+          ..write('etag: $etag, ')
+          ..write('baseTitle: $baseTitle, ')
+          ..write('baseBody: $baseBody, ')
+          ..write('remoteHtml: $remoteHtml, ')
+          ..write('lastSyncedUtc: $lastSyncedUtc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OneNotePageTagsTable extends OneNotePageTags
+    with TableInfo<$OneNotePageTagsTable, OneNotePageTag> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OneNotePageTagsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pageIdMeta = const VerificationMeta('pageId');
+  @override
+  late final GeneratedColumn<String> pageId = GeneratedColumn<String>(
+    'page_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES one_note_pages (id)',
+    ),
+  );
+  static const VerificationMeta _tagMeta = const VerificationMeta('tag');
+  @override
+  late final GeneratedColumn<String> tag = GeneratedColumn<String>(
+    'tag',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _rawJsonMeta = const VerificationMeta(
+    'rawJson',
+  );
+  @override
+  late final GeneratedColumn<String> rawJson = GeneratedColumn<String>(
+    'raw_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    pageId,
+    tag,
+    status,
+    label,
+    rawJson,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'one_note_page_tags';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OneNotePageTag> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('page_id')) {
+      context.handle(
+        _pageIdMeta,
+        pageId.isAcceptableOrUnknown(data['page_id']!, _pageIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pageIdMeta);
+    }
+    if (data.containsKey('tag')) {
+      context.handle(
+        _tagMeta,
+        tag.isAcceptableOrUnknown(data['tag']!, _tagMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tagMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    }
+    if (data.containsKey('raw_json')) {
+      context.handle(
+        _rawJsonMeta,
+        rawJson.isAcceptableOrUnknown(data['raw_json']!, _rawJsonMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OneNotePageTag map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OneNotePageTag(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      pageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}page_id'],
+      )!,
+      tag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      ),
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      ),
+      rawJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_json'],
+      ),
+    );
+  }
+
+  @override
+  $OneNotePageTagsTable createAlias(String alias) {
+    return $OneNotePageTagsTable(attachedDatabase, alias);
+  }
+}
+
+class OneNotePageTag extends DataClass implements Insertable<OneNotePageTag> {
+  final String id;
+  final String pageId;
+  final String tag;
+  final String? status;
+  final String? label;
+  final String? rawJson;
+  const OneNotePageTag({
+    required this.id,
+    required this.pageId,
+    required this.tag,
+    this.status,
+    this.label,
+    this.rawJson,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['page_id'] = Variable<String>(pageId);
+    map['tag'] = Variable<String>(tag);
+    if (!nullToAbsent || status != null) {
+      map['status'] = Variable<String>(status);
+    }
+    if (!nullToAbsent || label != null) {
+      map['label'] = Variable<String>(label);
+    }
+    if (!nullToAbsent || rawJson != null) {
+      map['raw_json'] = Variable<String>(rawJson);
+    }
+    return map;
+  }
+
+  OneNotePageTagsCompanion toCompanion(bool nullToAbsent) {
+    return OneNotePageTagsCompanion(
+      id: Value(id),
+      pageId: Value(pageId),
+      tag: Value(tag),
+      status: status == null && nullToAbsent
+          ? const Value.absent()
+          : Value(status),
+      label: label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(label),
+      rawJson: rawJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawJson),
+    );
+  }
+
+  factory OneNotePageTag.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OneNotePageTag(
+      id: serializer.fromJson<String>(json['id']),
+      pageId: serializer.fromJson<String>(json['pageId']),
+      tag: serializer.fromJson<String>(json['tag']),
+      status: serializer.fromJson<String?>(json['status']),
+      label: serializer.fromJson<String?>(json['label']),
+      rawJson: serializer.fromJson<String?>(json['rawJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'pageId': serializer.toJson<String>(pageId),
+      'tag': serializer.toJson<String>(tag),
+      'status': serializer.toJson<String?>(status),
+      'label': serializer.toJson<String?>(label),
+      'rawJson': serializer.toJson<String?>(rawJson),
+    };
+  }
+
+  OneNotePageTag copyWith({
+    String? id,
+    String? pageId,
+    String? tag,
+    Value<String?> status = const Value.absent(),
+    Value<String?> label = const Value.absent(),
+    Value<String?> rawJson = const Value.absent(),
+  }) => OneNotePageTag(
+    id: id ?? this.id,
+    pageId: pageId ?? this.pageId,
+    tag: tag ?? this.tag,
+    status: status.present ? status.value : this.status,
+    label: label.present ? label.value : this.label,
+    rawJson: rawJson.present ? rawJson.value : this.rawJson,
+  );
+  OneNotePageTag copyWithCompanion(OneNotePageTagsCompanion data) {
+    return OneNotePageTag(
+      id: data.id.present ? data.id.value : this.id,
+      pageId: data.pageId.present ? data.pageId.value : this.pageId,
+      tag: data.tag.present ? data.tag.value : this.tag,
+      status: data.status.present ? data.status.value : this.status,
+      label: data.label.present ? data.label.value : this.label,
+      rawJson: data.rawJson.present ? data.rawJson.value : this.rawJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneNotePageTag(')
+          ..write('id: $id, ')
+          ..write('pageId: $pageId, ')
+          ..write('tag: $tag, ')
+          ..write('status: $status, ')
+          ..write('label: $label, ')
+          ..write('rawJson: $rawJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, pageId, tag, status, label, rawJson);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OneNotePageTag &&
+          other.id == this.id &&
+          other.pageId == this.pageId &&
+          other.tag == this.tag &&
+          other.status == this.status &&
+          other.label == this.label &&
+          other.rawJson == this.rawJson);
+}
+
+class OneNotePageTagsCompanion extends UpdateCompanion<OneNotePageTag> {
+  final Value<String> id;
+  final Value<String> pageId;
+  final Value<String> tag;
+  final Value<String?> status;
+  final Value<String?> label;
+  final Value<String?> rawJson;
+  final Value<int> rowid;
+  const OneNotePageTagsCompanion({
+    this.id = const Value.absent(),
+    this.pageId = const Value.absent(),
+    this.tag = const Value.absent(),
+    this.status = const Value.absent(),
+    this.label = const Value.absent(),
+    this.rawJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OneNotePageTagsCompanion.insert({
+    required String id,
+    required String pageId,
+    required String tag,
+    this.status = const Value.absent(),
+    this.label = const Value.absent(),
+    this.rawJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       pageId = Value(pageId),
+       tag = Value(tag);
+  static Insertable<OneNotePageTag> custom({
+    Expression<String>? id,
+    Expression<String>? pageId,
+    Expression<String>? tag,
+    Expression<String>? status,
+    Expression<String>? label,
+    Expression<String>? rawJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (pageId != null) 'page_id': pageId,
+      if (tag != null) 'tag': tag,
+      if (status != null) 'status': status,
+      if (label != null) 'label': label,
+      if (rawJson != null) 'raw_json': rawJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OneNotePageTagsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? pageId,
+    Value<String>? tag,
+    Value<String?>? status,
+    Value<String?>? label,
+    Value<String?>? rawJson,
+    Value<int>? rowid,
+  }) {
+    return OneNotePageTagsCompanion(
+      id: id ?? this.id,
+      pageId: pageId ?? this.pageId,
+      tag: tag ?? this.tag,
+      status: status ?? this.status,
+      label: label ?? this.label,
+      rawJson: rawJson ?? this.rawJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (pageId.present) {
+      map['page_id'] = Variable<String>(pageId.value);
+    }
+    if (tag.present) {
+      map['tag'] = Variable<String>(tag.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (rawJson.present) {
+      map['raw_json'] = Variable<String>(rawJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneNotePageTagsCompanion(')
+          ..write('id: $id, ')
+          ..write('pageId: $pageId, ')
+          ..write('tag: $tag, ')
+          ..write('status: $status, ')
+          ..write('label: $label, ')
+          ..write('rawJson: $rawJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $NoteLinksTable extends NoteLinks
     with TableInfo<$NoteLinksTable, NoteLink> {
   @override
@@ -13405,6 +18665,2393 @@ class AttachmentsCompanion extends UpdateCompanion<Attachment> {
           ..write('size: $size, ')
           ..write('hash: $hash, ')
           ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OneNoteResourcesTable extends OneNoteResources
+    with TableInfo<$OneNoteResourcesTable, OneNoteResource> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OneNoteResourcesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _attachmentIdMeta = const VerificationMeta(
+    'attachmentId',
+  );
+  @override
+  late final GeneratedColumn<String> attachmentId = GeneratedColumn<String>(
+    'attachment_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES attachments (id)',
+    ),
+  );
+  static const VerificationMeta _pageIdMeta = const VerificationMeta('pageId');
+  @override
+  late final GeneratedColumn<String> pageId = GeneratedColumn<String>(
+    'page_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES one_note_pages (id)',
+    ),
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _contentTypeMeta = const VerificationMeta(
+    'contentType',
+  );
+  @override
+  late final GeneratedColumn<String> contentType = GeneratedColumn<String>(
+    'content_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sizeMeta = const VerificationMeta('size');
+  @override
+  late final GeneratedColumn<int> size = GeneratedColumn<int>(
+    'size',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteUrlMeta = const VerificationMeta(
+    'remoteUrl',
+  );
+  @override
+  late final GeneratedColumn<String> remoteUrl = GeneratedColumn<String>(
+    'remote_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _etagMeta = const VerificationMeta('etag');
+  @override
+  late final GeneratedColumn<String> etag = GeneratedColumn<String>(
+    'etag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    attachmentId,
+    pageId,
+    remoteId,
+    contentType,
+    size,
+    remoteUrl,
+    etag,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'one_note_resources';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OneNoteResource> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('attachment_id')) {
+      context.handle(
+        _attachmentIdMeta,
+        attachmentId.isAcceptableOrUnknown(
+          data['attachment_id']!,
+          _attachmentIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('page_id')) {
+      context.handle(
+        _pageIdMeta,
+        pageId.isAcceptableOrUnknown(data['page_id']!, _pageIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pageIdMeta);
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
+    if (data.containsKey('content_type')) {
+      context.handle(
+        _contentTypeMeta,
+        contentType.isAcceptableOrUnknown(
+          data['content_type']!,
+          _contentTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('size')) {
+      context.handle(
+        _sizeMeta,
+        size.isAcceptableOrUnknown(data['size']!, _sizeMeta),
+      );
+    }
+    if (data.containsKey('remote_url')) {
+      context.handle(
+        _remoteUrlMeta,
+        remoteUrl.isAcceptableOrUnknown(data['remote_url']!, _remoteUrlMeta),
+      );
+    }
+    if (data.containsKey('etag')) {
+      context.handle(
+        _etagMeta,
+        etag.isAcceptableOrUnknown(data['etag']!, _etagMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OneNoteResource map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OneNoteResource(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      attachmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attachment_id'],
+      ),
+      pageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}page_id'],
+      )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
+      contentType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content_type'],
+      ),
+      size: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size'],
+      ),
+      remoteUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_url'],
+      ),
+      etag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}etag'],
+      ),
+    );
+  }
+
+  @override
+  $OneNoteResourcesTable createAlias(String alias) {
+    return $OneNoteResourcesTable(attachedDatabase, alias);
+  }
+}
+
+class OneNoteResource extends DataClass implements Insertable<OneNoteResource> {
+  final String id;
+  final String? attachmentId;
+  final String pageId;
+  final String? remoteId;
+  final String? contentType;
+  final int? size;
+  final String? remoteUrl;
+  final String? etag;
+  const OneNoteResource({
+    required this.id,
+    this.attachmentId,
+    required this.pageId,
+    this.remoteId,
+    this.contentType,
+    this.size,
+    this.remoteUrl,
+    this.etag,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || attachmentId != null) {
+      map['attachment_id'] = Variable<String>(attachmentId);
+    }
+    map['page_id'] = Variable<String>(pageId);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
+    if (!nullToAbsent || contentType != null) {
+      map['content_type'] = Variable<String>(contentType);
+    }
+    if (!nullToAbsent || size != null) {
+      map['size'] = Variable<int>(size);
+    }
+    if (!nullToAbsent || remoteUrl != null) {
+      map['remote_url'] = Variable<String>(remoteUrl);
+    }
+    if (!nullToAbsent || etag != null) {
+      map['etag'] = Variable<String>(etag);
+    }
+    return map;
+  }
+
+  OneNoteResourcesCompanion toCompanion(bool nullToAbsent) {
+    return OneNoteResourcesCompanion(
+      id: Value(id),
+      attachmentId: attachmentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attachmentId),
+      pageId: Value(pageId),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
+      contentType: contentType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(contentType),
+      size: size == null && nullToAbsent ? const Value.absent() : Value(size),
+      remoteUrl: remoteUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteUrl),
+      etag: etag == null && nullToAbsent ? const Value.absent() : Value(etag),
+    );
+  }
+
+  factory OneNoteResource.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OneNoteResource(
+      id: serializer.fromJson<String>(json['id']),
+      attachmentId: serializer.fromJson<String?>(json['attachmentId']),
+      pageId: serializer.fromJson<String>(json['pageId']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
+      contentType: serializer.fromJson<String?>(json['contentType']),
+      size: serializer.fromJson<int?>(json['size']),
+      remoteUrl: serializer.fromJson<String?>(json['remoteUrl']),
+      etag: serializer.fromJson<String?>(json['etag']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'attachmentId': serializer.toJson<String?>(attachmentId),
+      'pageId': serializer.toJson<String>(pageId),
+      'remoteId': serializer.toJson<String?>(remoteId),
+      'contentType': serializer.toJson<String?>(contentType),
+      'size': serializer.toJson<int?>(size),
+      'remoteUrl': serializer.toJson<String?>(remoteUrl),
+      'etag': serializer.toJson<String?>(etag),
+    };
+  }
+
+  OneNoteResource copyWith({
+    String? id,
+    Value<String?> attachmentId = const Value.absent(),
+    String? pageId,
+    Value<String?> remoteId = const Value.absent(),
+    Value<String?> contentType = const Value.absent(),
+    Value<int?> size = const Value.absent(),
+    Value<String?> remoteUrl = const Value.absent(),
+    Value<String?> etag = const Value.absent(),
+  }) => OneNoteResource(
+    id: id ?? this.id,
+    attachmentId: attachmentId.present ? attachmentId.value : this.attachmentId,
+    pageId: pageId ?? this.pageId,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
+    contentType: contentType.present ? contentType.value : this.contentType,
+    size: size.present ? size.value : this.size,
+    remoteUrl: remoteUrl.present ? remoteUrl.value : this.remoteUrl,
+    etag: etag.present ? etag.value : this.etag,
+  );
+  OneNoteResource copyWithCompanion(OneNoteResourcesCompanion data) {
+    return OneNoteResource(
+      id: data.id.present ? data.id.value : this.id,
+      attachmentId: data.attachmentId.present
+          ? data.attachmentId.value
+          : this.attachmentId,
+      pageId: data.pageId.present ? data.pageId.value : this.pageId,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      contentType: data.contentType.present
+          ? data.contentType.value
+          : this.contentType,
+      size: data.size.present ? data.size.value : this.size,
+      remoteUrl: data.remoteUrl.present ? data.remoteUrl.value : this.remoteUrl,
+      etag: data.etag.present ? data.etag.value : this.etag,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneNoteResource(')
+          ..write('id: $id, ')
+          ..write('attachmentId: $attachmentId, ')
+          ..write('pageId: $pageId, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('contentType: $contentType, ')
+          ..write('size: $size, ')
+          ..write('remoteUrl: $remoteUrl, ')
+          ..write('etag: $etag')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    attachmentId,
+    pageId,
+    remoteId,
+    contentType,
+    size,
+    remoteUrl,
+    etag,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OneNoteResource &&
+          other.id == this.id &&
+          other.attachmentId == this.attachmentId &&
+          other.pageId == this.pageId &&
+          other.remoteId == this.remoteId &&
+          other.contentType == this.contentType &&
+          other.size == this.size &&
+          other.remoteUrl == this.remoteUrl &&
+          other.etag == this.etag);
+}
+
+class OneNoteResourcesCompanion extends UpdateCompanion<OneNoteResource> {
+  final Value<String> id;
+  final Value<String?> attachmentId;
+  final Value<String> pageId;
+  final Value<String?> remoteId;
+  final Value<String?> contentType;
+  final Value<int?> size;
+  final Value<String?> remoteUrl;
+  final Value<String?> etag;
+  final Value<int> rowid;
+  const OneNoteResourcesCompanion({
+    this.id = const Value.absent(),
+    this.attachmentId = const Value.absent(),
+    this.pageId = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.contentType = const Value.absent(),
+    this.size = const Value.absent(),
+    this.remoteUrl = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OneNoteResourcesCompanion.insert({
+    required String id,
+    this.attachmentId = const Value.absent(),
+    required String pageId,
+    this.remoteId = const Value.absent(),
+    this.contentType = const Value.absent(),
+    this.size = const Value.absent(),
+    this.remoteUrl = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       pageId = Value(pageId);
+  static Insertable<OneNoteResource> custom({
+    Expression<String>? id,
+    Expression<String>? attachmentId,
+    Expression<String>? pageId,
+    Expression<String>? remoteId,
+    Expression<String>? contentType,
+    Expression<int>? size,
+    Expression<String>? remoteUrl,
+    Expression<String>? etag,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (attachmentId != null) 'attachment_id': attachmentId,
+      if (pageId != null) 'page_id': pageId,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (contentType != null) 'content_type': contentType,
+      if (size != null) 'size': size,
+      if (remoteUrl != null) 'remote_url': remoteUrl,
+      if (etag != null) 'etag': etag,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OneNoteResourcesCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? attachmentId,
+    Value<String>? pageId,
+    Value<String?>? remoteId,
+    Value<String?>? contentType,
+    Value<int?>? size,
+    Value<String?>? remoteUrl,
+    Value<String?>? etag,
+    Value<int>? rowid,
+  }) {
+    return OneNoteResourcesCompanion(
+      id: id ?? this.id,
+      attachmentId: attachmentId ?? this.attachmentId,
+      pageId: pageId ?? this.pageId,
+      remoteId: remoteId ?? this.remoteId,
+      contentType: contentType ?? this.contentType,
+      size: size ?? this.size,
+      remoteUrl: remoteUrl ?? this.remoteUrl,
+      etag: etag ?? this.etag,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (attachmentId.present) {
+      map['attachment_id'] = Variable<String>(attachmentId.value);
+    }
+    if (pageId.present) {
+      map['page_id'] = Variable<String>(pageId.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (contentType.present) {
+      map['content_type'] = Variable<String>(contentType.value);
+    }
+    if (size.present) {
+      map['size'] = Variable<int>(size.value);
+    }
+    if (remoteUrl.present) {
+      map['remote_url'] = Variable<String>(remoteUrl.value);
+    }
+    if (etag.present) {
+      map['etag'] = Variable<String>(etag.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneNoteResourcesCompanion(')
+          ..write('id: $id, ')
+          ..write('attachmentId: $attachmentId, ')
+          ..write('pageId: $pageId, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('contentType: $contentType, ')
+          ..write('size: $size, ')
+          ..write('remoteUrl: $remoteUrl, ')
+          ..write('etag: $etag, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OneNoteSyncCursorsTable extends OneNoteSyncCursors
+    with TableInfo<$OneNoteSyncCursorsTable, OneNoteSyncCursor> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OneNoteSyncCursorsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'one_note_sync_cursors';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OneNoteSyncCursor> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  OneNoteSyncCursor map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OneNoteSyncCursor(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      ),
+    );
+  }
+
+  @override
+  $OneNoteSyncCursorsTable createAlias(String alias) {
+    return $OneNoteSyncCursorsTable(attachedDatabase, alias);
+  }
+}
+
+class OneNoteSyncCursor extends DataClass
+    implements Insertable<OneNoteSyncCursor> {
+  final String key;
+  final String? value;
+  const OneNoteSyncCursor({required this.key, this.value});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    if (!nullToAbsent || value != null) {
+      map['value'] = Variable<String>(value);
+    }
+    return map;
+  }
+
+  OneNoteSyncCursorsCompanion toCompanion(bool nullToAbsent) {
+    return OneNoteSyncCursorsCompanion(
+      key: Value(key),
+      value: value == null && nullToAbsent
+          ? const Value.absent()
+          : Value(value),
+    );
+  }
+
+  factory OneNoteSyncCursor.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OneNoteSyncCursor(
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<String?>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<String?>(value),
+    };
+  }
+
+  OneNoteSyncCursor copyWith({
+    String? key,
+    Value<String?> value = const Value.absent(),
+  }) => OneNoteSyncCursor(
+    key: key ?? this.key,
+    value: value.present ? value.value : this.value,
+  );
+  OneNoteSyncCursor copyWithCompanion(OneNoteSyncCursorsCompanion data) {
+    return OneNoteSyncCursor(
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneNoteSyncCursor(')
+          ..write('key: $key, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OneNoteSyncCursor &&
+          other.key == this.key &&
+          other.value == this.value);
+}
+
+class OneNoteSyncCursorsCompanion extends UpdateCompanion<OneNoteSyncCursor> {
+  final Value<String> key;
+  final Value<String?> value;
+  final Value<int> rowid;
+  const OneNoteSyncCursorsCompanion({
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OneNoteSyncCursorsCompanion.insert({
+    required String key,
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : key = Value(key);
+  static Insertable<OneNoteSyncCursor> custom({
+    Expression<String>? key,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OneNoteSyncCursorsCompanion copyWith({
+    Value<String>? key,
+    Value<String?>? value,
+    Value<int>? rowid,
+  }) {
+    return OneNoteSyncCursorsCompanion(
+      key: key ?? this.key,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OneNoteSyncCursorsCompanion(')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ContactsTable extends Contacts with TableInfo<$ContactsTable, Contact> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ContactsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountMeta = const VerificationMeta(
+    'account',
+  );
+  @override
+  late final GeneratedColumn<String> account = GeneratedColumn<String>(
+    'account',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _emailMeta = const VerificationMeta('email');
+  @override
+  late final GeneratedColumn<String> email = GeneratedColumn<String>(
+    'email',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _photoUrlMeta = const VerificationMeta(
+    'photoUrl',
+  );
+  @override
+  late final GeneratedColumn<String> photoUrl = GeneratedColumn<String>(
+    'photo_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _phonesJsonMeta = const VerificationMeta(
+    'phonesJson',
+  );
+  @override
+  late final GeneratedColumn<String> phonesJson = GeneratedColumn<String>(
+    'phones_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _companyMeta = const VerificationMeta(
+    'company',
+  );
+  @override
+  late final GeneratedColumn<String> company = GeneratedColumn<String>(
+    'company',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    account,
+    source,
+    remoteId,
+    email,
+    name,
+    photoUrl,
+    phonesJson,
+    company,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'contacts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Contact> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('account')) {
+      context.handle(
+        _accountMeta,
+        account.isAcceptableOrUnknown(data['account']!, _accountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_remoteIdMeta);
+    }
+    if (data.containsKey('email')) {
+      context.handle(
+        _emailMeta,
+        email.isAcceptableOrUnknown(data['email']!, _emailMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('photo_url')) {
+      context.handle(
+        _photoUrlMeta,
+        photoUrl.isAcceptableOrUnknown(data['photo_url']!, _photoUrlMeta),
+      );
+    }
+    if (data.containsKey('phones_json')) {
+      context.handle(
+        _phonesJsonMeta,
+        phonesJson.isAcceptableOrUnknown(data['phones_json']!, _phonesJsonMeta),
+      );
+    }
+    if (data.containsKey('company')) {
+      context.handle(
+        _companyMeta,
+        company.isAcceptableOrUnknown(data['company']!, _companyMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Contact map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Contact(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      account: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      )!,
+      email: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}email'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
+      photoUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo_url'],
+      ),
+      phonesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}phones_json'],
+      ),
+      company: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}company'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $ContactsTable createAlias(String alias) {
+    return $ContactsTable(attachedDatabase, alias);
+  }
+}
+
+class Contact extends DataClass implements Insertable<Contact> {
+  final String id;
+  final String account;
+  final String source;
+  final String remoteId;
+  final String? email;
+  final String? name;
+  final String? photoUrl;
+  final String? phonesJson;
+  final String? company;
+  final int? updatedAt;
+  final int? deletedAt;
+  const Contact({
+    required this.id,
+    required this.account,
+    required this.source,
+    required this.remoteId,
+    this.email,
+    this.name,
+    this.photoUrl,
+    this.phonesJson,
+    this.company,
+    this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['account'] = Variable<String>(account);
+    map['source'] = Variable<String>(source);
+    map['remote_id'] = Variable<String>(remoteId);
+    if (!nullToAbsent || email != null) {
+      map['email'] = Variable<String>(email);
+    }
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
+    if (!nullToAbsent || photoUrl != null) {
+      map['photo_url'] = Variable<String>(photoUrl);
+    }
+    if (!nullToAbsent || phonesJson != null) {
+      map['phones_json'] = Variable<String>(phonesJson);
+    }
+    if (!nullToAbsent || company != null) {
+      map['company'] = Variable<String>(company);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<int>(updatedAt);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    return map;
+  }
+
+  ContactsCompanion toCompanion(bool nullToAbsent) {
+    return ContactsCompanion(
+      id: Value(id),
+      account: Value(account),
+      source: Value(source),
+      remoteId: Value(remoteId),
+      email: email == null && nullToAbsent
+          ? const Value.absent()
+          : Value(email),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
+      photoUrl: photoUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photoUrl),
+      phonesJson: phonesJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(phonesJson),
+      company: company == null && nullToAbsent
+          ? const Value.absent()
+          : Value(company),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory Contact.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Contact(
+      id: serializer.fromJson<String>(json['id']),
+      account: serializer.fromJson<String>(json['account']),
+      source: serializer.fromJson<String>(json['source']),
+      remoteId: serializer.fromJson<String>(json['remoteId']),
+      email: serializer.fromJson<String?>(json['email']),
+      name: serializer.fromJson<String?>(json['name']),
+      photoUrl: serializer.fromJson<String?>(json['photoUrl']),
+      phonesJson: serializer.fromJson<String?>(json['phonesJson']),
+      company: serializer.fromJson<String?>(json['company']),
+      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'account': serializer.toJson<String>(account),
+      'source': serializer.toJson<String>(source),
+      'remoteId': serializer.toJson<String>(remoteId),
+      'email': serializer.toJson<String?>(email),
+      'name': serializer.toJson<String?>(name),
+      'photoUrl': serializer.toJson<String?>(photoUrl),
+      'phonesJson': serializer.toJson<String?>(phonesJson),
+      'company': serializer.toJson<String?>(company),
+      'updatedAt': serializer.toJson<int?>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+    };
+  }
+
+  Contact copyWith({
+    String? id,
+    String? account,
+    String? source,
+    String? remoteId,
+    Value<String?> email = const Value.absent(),
+    Value<String?> name = const Value.absent(),
+    Value<String?> photoUrl = const Value.absent(),
+    Value<String?> phonesJson = const Value.absent(),
+    Value<String?> company = const Value.absent(),
+    Value<int?> updatedAt = const Value.absent(),
+    Value<int?> deletedAt = const Value.absent(),
+  }) => Contact(
+    id: id ?? this.id,
+    account: account ?? this.account,
+    source: source ?? this.source,
+    remoteId: remoteId ?? this.remoteId,
+    email: email.present ? email.value : this.email,
+    name: name.present ? name.value : this.name,
+    photoUrl: photoUrl.present ? photoUrl.value : this.photoUrl,
+    phonesJson: phonesJson.present ? phonesJson.value : this.phonesJson,
+    company: company.present ? company.value : this.company,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  Contact copyWithCompanion(ContactsCompanion data) {
+    return Contact(
+      id: data.id.present ? data.id.value : this.id,
+      account: data.account.present ? data.account.value : this.account,
+      source: data.source.present ? data.source.value : this.source,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      email: data.email.present ? data.email.value : this.email,
+      name: data.name.present ? data.name.value : this.name,
+      photoUrl: data.photoUrl.present ? data.photoUrl.value : this.photoUrl,
+      phonesJson: data.phonesJson.present
+          ? data.phonesJson.value
+          : this.phonesJson,
+      company: data.company.present ? data.company.value : this.company,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Contact(')
+          ..write('id: $id, ')
+          ..write('account: $account, ')
+          ..write('source: $source, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('email: $email, ')
+          ..write('name: $name, ')
+          ..write('photoUrl: $photoUrl, ')
+          ..write('phonesJson: $phonesJson, ')
+          ..write('company: $company, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    account,
+    source,
+    remoteId,
+    email,
+    name,
+    photoUrl,
+    phonesJson,
+    company,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Contact &&
+          other.id == this.id &&
+          other.account == this.account &&
+          other.source == this.source &&
+          other.remoteId == this.remoteId &&
+          other.email == this.email &&
+          other.name == this.name &&
+          other.photoUrl == this.photoUrl &&
+          other.phonesJson == this.phonesJson &&
+          other.company == this.company &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class ContactsCompanion extends UpdateCompanion<Contact> {
+  final Value<String> id;
+  final Value<String> account;
+  final Value<String> source;
+  final Value<String> remoteId;
+  final Value<String?> email;
+  final Value<String?> name;
+  final Value<String?> photoUrl;
+  final Value<String?> phonesJson;
+  final Value<String?> company;
+  final Value<int?> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<int> rowid;
+  const ContactsCompanion({
+    this.id = const Value.absent(),
+    this.account = const Value.absent(),
+    this.source = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.email = const Value.absent(),
+    this.name = const Value.absent(),
+    this.photoUrl = const Value.absent(),
+    this.phonesJson = const Value.absent(),
+    this.company = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ContactsCompanion.insert({
+    required String id,
+    required String account,
+    required String source,
+    required String remoteId,
+    this.email = const Value.absent(),
+    this.name = const Value.absent(),
+    this.photoUrl = const Value.absent(),
+    this.phonesJson = const Value.absent(),
+    this.company = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       account = Value(account),
+       source = Value(source),
+       remoteId = Value(remoteId);
+  static Insertable<Contact> custom({
+    Expression<String>? id,
+    Expression<String>? account,
+    Expression<String>? source,
+    Expression<String>? remoteId,
+    Expression<String>? email,
+    Expression<String>? name,
+    Expression<String>? photoUrl,
+    Expression<String>? phonesJson,
+    Expression<String>? company,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (account != null) 'account': account,
+      if (source != null) 'source': source,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (email != null) 'email': email,
+      if (name != null) 'name': name,
+      if (photoUrl != null) 'photo_url': photoUrl,
+      if (phonesJson != null) 'phones_json': phonesJson,
+      if (company != null) 'company': company,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ContactsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? account,
+    Value<String>? source,
+    Value<String>? remoteId,
+    Value<String?>? email,
+    Value<String?>? name,
+    Value<String?>? photoUrl,
+    Value<String?>? phonesJson,
+    Value<String?>? company,
+    Value<int?>? updatedAt,
+    Value<int?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return ContactsCompanion(
+      id: id ?? this.id,
+      account: account ?? this.account,
+      source: source ?? this.source,
+      remoteId: remoteId ?? this.remoteId,
+      email: email ?? this.email,
+      name: name ?? this.name,
+      photoUrl: photoUrl ?? this.photoUrl,
+      phonesJson: phonesJson ?? this.phonesJson,
+      company: company ?? this.company,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (account.present) {
+      map['account'] = Variable<String>(account.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (email.present) {
+      map['email'] = Variable<String>(email.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (photoUrl.present) {
+      map['photo_url'] = Variable<String>(photoUrl.value);
+    }
+    if (phonesJson.present) {
+      map['phones_json'] = Variable<String>(phonesJson.value);
+    }
+    if (company.present) {
+      map['company'] = Variable<String>(company.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ContactsCompanion(')
+          ..write('id: $id, ')
+          ..write('account: $account, ')
+          ..write('source: $source, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('email: $email, ')
+          ..write('name: $name, ')
+          ..write('photoUrl: $photoUrl, ')
+          ..write('phonesJson: $phonesJson, ')
+          ..write('company: $company, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CloudBackupsTable extends CloudBackups
+    with TableInfo<$CloudBackupsTable, CloudBackup> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CloudBackupsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _providerMeta = const VerificationMeta(
+    'provider',
+  );
+  @override
+  late final GeneratedColumn<String> provider = GeneratedColumn<String>(
+    'provider',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _modifiedUtcMeta = const VerificationMeta(
+    'modifiedUtc',
+  );
+  @override
+  late final GeneratedColumn<int> modifiedUtc = GeneratedColumn<int>(
+    'modified_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sizeMeta = const VerificationMeta('size');
+  @override
+  late final GeneratedColumn<int> size = GeneratedColumn<int>(
+    'size',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _etagMeta = const VerificationMeta('etag');
+  @override
+  late final GeneratedColumn<String> etag = GeneratedColumn<String>(
+    'etag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastSyncedUtcMeta = const VerificationMeta(
+    'lastSyncedUtc',
+  );
+  @override
+  late final GeneratedColumn<int> lastSyncedUtc = GeneratedColumn<int>(
+    'last_synced_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    provider,
+    remoteId,
+    name,
+    modifiedUtc,
+    size,
+    etag,
+    lastSyncedUtc,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cloud_backups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CloudBackup> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('provider')) {
+      context.handle(
+        _providerMeta,
+        provider.isAcceptableOrUnknown(data['provider']!, _providerMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_providerMeta);
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_remoteIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('modified_utc')) {
+      context.handle(
+        _modifiedUtcMeta,
+        modifiedUtc.isAcceptableOrUnknown(
+          data['modified_utc']!,
+          _modifiedUtcMeta,
+        ),
+      );
+    }
+    if (data.containsKey('size')) {
+      context.handle(
+        _sizeMeta,
+        size.isAcceptableOrUnknown(data['size']!, _sizeMeta),
+      );
+    }
+    if (data.containsKey('etag')) {
+      context.handle(
+        _etagMeta,
+        etag.isAcceptableOrUnknown(data['etag']!, _etagMeta),
+      );
+    }
+    if (data.containsKey('last_synced_utc')) {
+      context.handle(
+        _lastSyncedUtcMeta,
+        lastSyncedUtc.isAcceptableOrUnknown(
+          data['last_synced_utc']!,
+          _lastSyncedUtcMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {provider, remoteId};
+  @override
+  CloudBackup map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CloudBackup(
+      provider: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider'],
+      )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
+      modifiedUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}modified_utc'],
+      ),
+      size: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size'],
+      ),
+      etag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}etag'],
+      ),
+      lastSyncedUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_synced_utc'],
+      ),
+    );
+  }
+
+  @override
+  $CloudBackupsTable createAlias(String alias) {
+    return $CloudBackupsTable(attachedDatabase, alias);
+  }
+}
+
+class CloudBackup extends DataClass implements Insertable<CloudBackup> {
+  final String provider;
+  final String remoteId;
+  final String? name;
+  final int? modifiedUtc;
+  final int? size;
+  final String? etag;
+  final int? lastSyncedUtc;
+  const CloudBackup({
+    required this.provider,
+    required this.remoteId,
+    this.name,
+    this.modifiedUtc,
+    this.size,
+    this.etag,
+    this.lastSyncedUtc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['provider'] = Variable<String>(provider);
+    map['remote_id'] = Variable<String>(remoteId);
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
+    if (!nullToAbsent || modifiedUtc != null) {
+      map['modified_utc'] = Variable<int>(modifiedUtc);
+    }
+    if (!nullToAbsent || size != null) {
+      map['size'] = Variable<int>(size);
+    }
+    if (!nullToAbsent || etag != null) {
+      map['etag'] = Variable<String>(etag);
+    }
+    if (!nullToAbsent || lastSyncedUtc != null) {
+      map['last_synced_utc'] = Variable<int>(lastSyncedUtc);
+    }
+    return map;
+  }
+
+  CloudBackupsCompanion toCompanion(bool nullToAbsent) {
+    return CloudBackupsCompanion(
+      provider: Value(provider),
+      remoteId: Value(remoteId),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
+      modifiedUtc: modifiedUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(modifiedUtc),
+      size: size == null && nullToAbsent ? const Value.absent() : Value(size),
+      etag: etag == null && nullToAbsent ? const Value.absent() : Value(etag),
+      lastSyncedUtc: lastSyncedUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncedUtc),
+    );
+  }
+
+  factory CloudBackup.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CloudBackup(
+      provider: serializer.fromJson<String>(json['provider']),
+      remoteId: serializer.fromJson<String>(json['remoteId']),
+      name: serializer.fromJson<String?>(json['name']),
+      modifiedUtc: serializer.fromJson<int?>(json['modifiedUtc']),
+      size: serializer.fromJson<int?>(json['size']),
+      etag: serializer.fromJson<String?>(json['etag']),
+      lastSyncedUtc: serializer.fromJson<int?>(json['lastSyncedUtc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'provider': serializer.toJson<String>(provider),
+      'remoteId': serializer.toJson<String>(remoteId),
+      'name': serializer.toJson<String?>(name),
+      'modifiedUtc': serializer.toJson<int?>(modifiedUtc),
+      'size': serializer.toJson<int?>(size),
+      'etag': serializer.toJson<String?>(etag),
+      'lastSyncedUtc': serializer.toJson<int?>(lastSyncedUtc),
+    };
+  }
+
+  CloudBackup copyWith({
+    String? provider,
+    String? remoteId,
+    Value<String?> name = const Value.absent(),
+    Value<int?> modifiedUtc = const Value.absent(),
+    Value<int?> size = const Value.absent(),
+    Value<String?> etag = const Value.absent(),
+    Value<int?> lastSyncedUtc = const Value.absent(),
+  }) => CloudBackup(
+    provider: provider ?? this.provider,
+    remoteId: remoteId ?? this.remoteId,
+    name: name.present ? name.value : this.name,
+    modifiedUtc: modifiedUtc.present ? modifiedUtc.value : this.modifiedUtc,
+    size: size.present ? size.value : this.size,
+    etag: etag.present ? etag.value : this.etag,
+    lastSyncedUtc: lastSyncedUtc.present
+        ? lastSyncedUtc.value
+        : this.lastSyncedUtc,
+  );
+  CloudBackup copyWithCompanion(CloudBackupsCompanion data) {
+    return CloudBackup(
+      provider: data.provider.present ? data.provider.value : this.provider,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      name: data.name.present ? data.name.value : this.name,
+      modifiedUtc: data.modifiedUtc.present
+          ? data.modifiedUtc.value
+          : this.modifiedUtc,
+      size: data.size.present ? data.size.value : this.size,
+      etag: data.etag.present ? data.etag.value : this.etag,
+      lastSyncedUtc: data.lastSyncedUtc.present
+          ? data.lastSyncedUtc.value
+          : this.lastSyncedUtc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudBackup(')
+          ..write('provider: $provider, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('name: $name, ')
+          ..write('modifiedUtc: $modifiedUtc, ')
+          ..write('size: $size, ')
+          ..write('etag: $etag, ')
+          ..write('lastSyncedUtc: $lastSyncedUtc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    provider,
+    remoteId,
+    name,
+    modifiedUtc,
+    size,
+    etag,
+    lastSyncedUtc,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CloudBackup &&
+          other.provider == this.provider &&
+          other.remoteId == this.remoteId &&
+          other.name == this.name &&
+          other.modifiedUtc == this.modifiedUtc &&
+          other.size == this.size &&
+          other.etag == this.etag &&
+          other.lastSyncedUtc == this.lastSyncedUtc);
+}
+
+class CloudBackupsCompanion extends UpdateCompanion<CloudBackup> {
+  final Value<String> provider;
+  final Value<String> remoteId;
+  final Value<String?> name;
+  final Value<int?> modifiedUtc;
+  final Value<int?> size;
+  final Value<String?> etag;
+  final Value<int?> lastSyncedUtc;
+  final Value<int> rowid;
+  const CloudBackupsCompanion({
+    this.provider = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.modifiedUtc = const Value.absent(),
+    this.size = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.lastSyncedUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CloudBackupsCompanion.insert({
+    required String provider,
+    required String remoteId,
+    this.name = const Value.absent(),
+    this.modifiedUtc = const Value.absent(),
+    this.size = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.lastSyncedUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : provider = Value(provider),
+       remoteId = Value(remoteId);
+  static Insertable<CloudBackup> custom({
+    Expression<String>? provider,
+    Expression<String>? remoteId,
+    Expression<String>? name,
+    Expression<int>? modifiedUtc,
+    Expression<int>? size,
+    Expression<String>? etag,
+    Expression<int>? lastSyncedUtc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (provider != null) 'provider': provider,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (name != null) 'name': name,
+      if (modifiedUtc != null) 'modified_utc': modifiedUtc,
+      if (size != null) 'size': size,
+      if (etag != null) 'etag': etag,
+      if (lastSyncedUtc != null) 'last_synced_utc': lastSyncedUtc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CloudBackupsCompanion copyWith({
+    Value<String>? provider,
+    Value<String>? remoteId,
+    Value<String?>? name,
+    Value<int?>? modifiedUtc,
+    Value<int?>? size,
+    Value<String?>? etag,
+    Value<int?>? lastSyncedUtc,
+    Value<int>? rowid,
+  }) {
+    return CloudBackupsCompanion(
+      provider: provider ?? this.provider,
+      remoteId: remoteId ?? this.remoteId,
+      name: name ?? this.name,
+      modifiedUtc: modifiedUtc ?? this.modifiedUtc,
+      size: size ?? this.size,
+      etag: etag ?? this.etag,
+      lastSyncedUtc: lastSyncedUtc ?? this.lastSyncedUtc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (provider.present) {
+      map['provider'] = Variable<String>(provider.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (modifiedUtc.present) {
+      map['modified_utc'] = Variable<int>(modifiedUtc.value);
+    }
+    if (size.present) {
+      map['size'] = Variable<int>(size.value);
+    }
+    if (etag.present) {
+      map['etag'] = Variable<String>(etag.value);
+    }
+    if (lastSyncedUtc.present) {
+      map['last_synced_utc'] = Variable<int>(lastSyncedUtc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudBackupsCompanion(')
+          ..write('provider: $provider, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('name: $name, ')
+          ..write('modifiedUtc: $modifiedUtc, ')
+          ..write('size: $size, ')
+          ..write('etag: $etag, ')
+          ..write('lastSyncedUtc: $lastSyncedUtc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CloudAttachmentsTable extends CloudAttachments
+    with TableInfo<$CloudAttachmentsTable, CloudAttachment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CloudAttachmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _attachmentIdMeta = const VerificationMeta(
+    'attachmentId',
+  );
+  @override
+  late final GeneratedColumn<String> attachmentId = GeneratedColumn<String>(
+    'attachment_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES attachments (id)',
+    ),
+  );
+  static const VerificationMeta _providerMeta = const VerificationMeta(
+    'provider',
+  );
+  @override
+  late final GeneratedColumn<String> provider = GeneratedColumn<String>(
+    'provider',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _remoteIdMeta = const VerificationMeta(
+    'remoteId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteId = GeneratedColumn<String>(
+    'remote_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mimeMeta = const VerificationMeta('mime');
+  @override
+  late final GeneratedColumn<String> mime = GeneratedColumn<String>(
+    'mime',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sizeMeta = const VerificationMeta('size');
+  @override
+  late final GeneratedColumn<int> size = GeneratedColumn<int>(
+    'size',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteUrlMeta = const VerificationMeta(
+    'remoteUrl',
+  );
+  @override
+  late final GeneratedColumn<String> remoteUrl = GeneratedColumn<String>(
+    'remote_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _etagMeta = const VerificationMeta('etag');
+  @override
+  late final GeneratedColumn<String> etag = GeneratedColumn<String>(
+    'etag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    attachmentId,
+    provider,
+    remoteId,
+    name,
+    mime,
+    size,
+    remoteUrl,
+    etag,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cloud_attachments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CloudAttachment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('attachment_id')) {
+      context.handle(
+        _attachmentIdMeta,
+        attachmentId.isAcceptableOrUnknown(
+          data['attachment_id']!,
+          _attachmentIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_attachmentIdMeta);
+    }
+    if (data.containsKey('provider')) {
+      context.handle(
+        _providerMeta,
+        provider.isAcceptableOrUnknown(data['provider']!, _providerMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_providerMeta);
+    }
+    if (data.containsKey('remote_id')) {
+      context.handle(
+        _remoteIdMeta,
+        remoteId.isAcceptableOrUnknown(data['remote_id']!, _remoteIdMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('mime')) {
+      context.handle(
+        _mimeMeta,
+        mime.isAcceptableOrUnknown(data['mime']!, _mimeMeta),
+      );
+    }
+    if (data.containsKey('size')) {
+      context.handle(
+        _sizeMeta,
+        size.isAcceptableOrUnknown(data['size']!, _sizeMeta),
+      );
+    }
+    if (data.containsKey('remote_url')) {
+      context.handle(
+        _remoteUrlMeta,
+        remoteUrl.isAcceptableOrUnknown(data['remote_url']!, _remoteUrlMeta),
+      );
+    }
+    if (data.containsKey('etag')) {
+      context.handle(
+        _etagMeta,
+        etag.isAcceptableOrUnknown(data['etag']!, _etagMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {attachmentId, provider};
+  @override
+  CloudAttachment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CloudAttachment(
+      attachmentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attachment_id'],
+      )!,
+      provider: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider'],
+      )!,
+      remoteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_id'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
+      mime: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mime'],
+      ),
+      size: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size'],
+      ),
+      remoteUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_url'],
+      ),
+      etag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}etag'],
+      ),
+    );
+  }
+
+  @override
+  $CloudAttachmentsTable createAlias(String alias) {
+    return $CloudAttachmentsTable(attachedDatabase, alias);
+  }
+}
+
+class CloudAttachment extends DataClass implements Insertable<CloudAttachment> {
+  final String attachmentId;
+  final String provider;
+  final String? remoteId;
+  final String? name;
+  final String? mime;
+  final int? size;
+  final String? remoteUrl;
+  final String? etag;
+  const CloudAttachment({
+    required this.attachmentId,
+    required this.provider,
+    this.remoteId,
+    this.name,
+    this.mime,
+    this.size,
+    this.remoteUrl,
+    this.etag,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['attachment_id'] = Variable<String>(attachmentId);
+    map['provider'] = Variable<String>(provider);
+    if (!nullToAbsent || remoteId != null) {
+      map['remote_id'] = Variable<String>(remoteId);
+    }
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
+    if (!nullToAbsent || mime != null) {
+      map['mime'] = Variable<String>(mime);
+    }
+    if (!nullToAbsent || size != null) {
+      map['size'] = Variable<int>(size);
+    }
+    if (!nullToAbsent || remoteUrl != null) {
+      map['remote_url'] = Variable<String>(remoteUrl);
+    }
+    if (!nullToAbsent || etag != null) {
+      map['etag'] = Variable<String>(etag);
+    }
+    return map;
+  }
+
+  CloudAttachmentsCompanion toCompanion(bool nullToAbsent) {
+    return CloudAttachmentsCompanion(
+      attachmentId: Value(attachmentId),
+      provider: Value(provider),
+      remoteId: remoteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteId),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
+      mime: mime == null && nullToAbsent ? const Value.absent() : Value(mime),
+      size: size == null && nullToAbsent ? const Value.absent() : Value(size),
+      remoteUrl: remoteUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteUrl),
+      etag: etag == null && nullToAbsent ? const Value.absent() : Value(etag),
+    );
+  }
+
+  factory CloudAttachment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CloudAttachment(
+      attachmentId: serializer.fromJson<String>(json['attachmentId']),
+      provider: serializer.fromJson<String>(json['provider']),
+      remoteId: serializer.fromJson<String?>(json['remoteId']),
+      name: serializer.fromJson<String?>(json['name']),
+      mime: serializer.fromJson<String?>(json['mime']),
+      size: serializer.fromJson<int?>(json['size']),
+      remoteUrl: serializer.fromJson<String?>(json['remoteUrl']),
+      etag: serializer.fromJson<String?>(json['etag']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'attachmentId': serializer.toJson<String>(attachmentId),
+      'provider': serializer.toJson<String>(provider),
+      'remoteId': serializer.toJson<String?>(remoteId),
+      'name': serializer.toJson<String?>(name),
+      'mime': serializer.toJson<String?>(mime),
+      'size': serializer.toJson<int?>(size),
+      'remoteUrl': serializer.toJson<String?>(remoteUrl),
+      'etag': serializer.toJson<String?>(etag),
+    };
+  }
+
+  CloudAttachment copyWith({
+    String? attachmentId,
+    String? provider,
+    Value<String?> remoteId = const Value.absent(),
+    Value<String?> name = const Value.absent(),
+    Value<String?> mime = const Value.absent(),
+    Value<int?> size = const Value.absent(),
+    Value<String?> remoteUrl = const Value.absent(),
+    Value<String?> etag = const Value.absent(),
+  }) => CloudAttachment(
+    attachmentId: attachmentId ?? this.attachmentId,
+    provider: provider ?? this.provider,
+    remoteId: remoteId.present ? remoteId.value : this.remoteId,
+    name: name.present ? name.value : this.name,
+    mime: mime.present ? mime.value : this.mime,
+    size: size.present ? size.value : this.size,
+    remoteUrl: remoteUrl.present ? remoteUrl.value : this.remoteUrl,
+    etag: etag.present ? etag.value : this.etag,
+  );
+  CloudAttachment copyWithCompanion(CloudAttachmentsCompanion data) {
+    return CloudAttachment(
+      attachmentId: data.attachmentId.present
+          ? data.attachmentId.value
+          : this.attachmentId,
+      provider: data.provider.present ? data.provider.value : this.provider,
+      remoteId: data.remoteId.present ? data.remoteId.value : this.remoteId,
+      name: data.name.present ? data.name.value : this.name,
+      mime: data.mime.present ? data.mime.value : this.mime,
+      size: data.size.present ? data.size.value : this.size,
+      remoteUrl: data.remoteUrl.present ? data.remoteUrl.value : this.remoteUrl,
+      etag: data.etag.present ? data.etag.value : this.etag,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudAttachment(')
+          ..write('attachmentId: $attachmentId, ')
+          ..write('provider: $provider, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('name: $name, ')
+          ..write('mime: $mime, ')
+          ..write('size: $size, ')
+          ..write('remoteUrl: $remoteUrl, ')
+          ..write('etag: $etag')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    attachmentId,
+    provider,
+    remoteId,
+    name,
+    mime,
+    size,
+    remoteUrl,
+    etag,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CloudAttachment &&
+          other.attachmentId == this.attachmentId &&
+          other.provider == this.provider &&
+          other.remoteId == this.remoteId &&
+          other.name == this.name &&
+          other.mime == this.mime &&
+          other.size == this.size &&
+          other.remoteUrl == this.remoteUrl &&
+          other.etag == this.etag);
+}
+
+class CloudAttachmentsCompanion extends UpdateCompanion<CloudAttachment> {
+  final Value<String> attachmentId;
+  final Value<String> provider;
+  final Value<String?> remoteId;
+  final Value<String?> name;
+  final Value<String?> mime;
+  final Value<int?> size;
+  final Value<String?> remoteUrl;
+  final Value<String?> etag;
+  final Value<int> rowid;
+  const CloudAttachmentsCompanion({
+    this.attachmentId = const Value.absent(),
+    this.provider = const Value.absent(),
+    this.remoteId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.mime = const Value.absent(),
+    this.size = const Value.absent(),
+    this.remoteUrl = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CloudAttachmentsCompanion.insert({
+    required String attachmentId,
+    required String provider,
+    this.remoteId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.mime = const Value.absent(),
+    this.size = const Value.absent(),
+    this.remoteUrl = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : attachmentId = Value(attachmentId),
+       provider = Value(provider);
+  static Insertable<CloudAttachment> custom({
+    Expression<String>? attachmentId,
+    Expression<String>? provider,
+    Expression<String>? remoteId,
+    Expression<String>? name,
+    Expression<String>? mime,
+    Expression<int>? size,
+    Expression<String>? remoteUrl,
+    Expression<String>? etag,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (attachmentId != null) 'attachment_id': attachmentId,
+      if (provider != null) 'provider': provider,
+      if (remoteId != null) 'remote_id': remoteId,
+      if (name != null) 'name': name,
+      if (mime != null) 'mime': mime,
+      if (size != null) 'size': size,
+      if (remoteUrl != null) 'remote_url': remoteUrl,
+      if (etag != null) 'etag': etag,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CloudAttachmentsCompanion copyWith({
+    Value<String>? attachmentId,
+    Value<String>? provider,
+    Value<String?>? remoteId,
+    Value<String?>? name,
+    Value<String?>? mime,
+    Value<int?>? size,
+    Value<String?>? remoteUrl,
+    Value<String?>? etag,
+    Value<int>? rowid,
+  }) {
+    return CloudAttachmentsCompanion(
+      attachmentId: attachmentId ?? this.attachmentId,
+      provider: provider ?? this.provider,
+      remoteId: remoteId ?? this.remoteId,
+      name: name ?? this.name,
+      mime: mime ?? this.mime,
+      size: size ?? this.size,
+      remoteUrl: remoteUrl ?? this.remoteUrl,
+      etag: etag ?? this.etag,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (attachmentId.present) {
+      map['attachment_id'] = Variable<String>(attachmentId.value);
+    }
+    if (provider.present) {
+      map['provider'] = Variable<String>(provider.value);
+    }
+    if (remoteId.present) {
+      map['remote_id'] = Variable<String>(remoteId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (mime.present) {
+      map['mime'] = Variable<String>(mime.value);
+    }
+    if (size.present) {
+      map['size'] = Variable<int>(size.value);
+    }
+    if (remoteUrl.present) {
+      map['remote_url'] = Variable<String>(remoteUrl.value);
+    }
+    if (etag.present) {
+      map['etag'] = Variable<String>(etag.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CloudAttachmentsCompanion(')
+          ..write('attachmentId: $attachmentId, ')
+          ..write('provider: $provider, ')
+          ..write('remoteId: $remoteId, ')
+          ..write('name: $name, ')
+          ..write('mime: $mime, ')
+          ..write('size: $size, ')
+          ..write('remoteUrl: $remoteUrl, ')
+          ..write('etag: $etag, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -16453,11 +24100,19 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $CalendarsTable calendars = $CalendarsTable(this);
   late final $EventsTable events = $EventsTable(this);
   late final $EventAttendeesTable eventAttendees = $EventAttendeesTable(this);
+  late final $EventAttachmentsTable eventAttachments = $EventAttachmentsTable(
+    this,
+  );
   late final $OccurrenceCacheTable occurrenceCache = $OccurrenceCacheTable(
     this,
   );
   late final $TaskListsTable taskLists = $TaskListsTable(this);
   late final $TasksTable tasks = $TasksTable(this);
+  late final $TaskChecklistItemsTable taskChecklistItems =
+      $TaskChecklistItemsTable(this);
+  late final $TaskAttachmentsTable taskAttachments = $TaskAttachmentsTable(
+    this,
+  );
   late final $TagsTable tags = $TagsTable(this);
   late final $TaskTagsTable taskTags = $TaskTagsTable(this);
   late final $SmartListsTable smartLists = $SmartListsTable(this);
@@ -16469,9 +24124,29 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $FocusSessionsTable focusSessions = $FocusSessionsTable(this);
   late final $FoldersTable folders = $FoldersTable(this);
   late final $NotesTable notes = $NotesTable(this);
+  late final $OneNoteNotebooksTable oneNoteNotebooks = $OneNoteNotebooksTable(
+    this,
+  );
+  late final $OneNoteSectionsTable oneNoteSections = $OneNoteSectionsTable(
+    this,
+  );
+  late final $OneNotePagesTable oneNotePages = $OneNotePagesTable(this);
+  late final $OneNotePageTagsTable oneNotePageTags = $OneNotePageTagsTable(
+    this,
+  );
   late final $NoteLinksTable noteLinks = $NoteLinksTable(this);
   late final $NoteTagsTable noteTags = $NoteTagsTable(this);
   late final $AttachmentsTable attachments = $AttachmentsTable(this);
+  late final $OneNoteResourcesTable oneNoteResources = $OneNoteResourcesTable(
+    this,
+  );
+  late final $OneNoteSyncCursorsTable oneNoteSyncCursors =
+      $OneNoteSyncCursorsTable(this);
+  late final $ContactsTable contacts = $ContactsTable(this);
+  late final $CloudBackupsTable cloudBackups = $CloudBackupsTable(this);
+  late final $CloudAttachmentsTable cloudAttachments = $CloudAttachmentsTable(
+    this,
+  );
   late final $AlarmsIndexTable alarmsIndex = $AlarmsIndexTable(this);
   late final $OutboxTable outbox = $OutboxTable(this);
   late final $SyncStateTable syncState = $SyncStateTable(this);
@@ -16489,9 +24164,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     calendars,
     events,
     eventAttendees,
+    eventAttachments,
     occurrenceCache,
     taskLists,
     tasks,
+    taskChecklistItems,
+    taskAttachments,
     tags,
     taskTags,
     smartLists,
@@ -16503,9 +24181,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     focusSessions,
     folders,
     notes,
+    oneNoteNotebooks,
+    oneNoteSections,
+    oneNotePages,
+    oneNotePageTags,
     noteLinks,
     noteTags,
     attachments,
+    oneNoteResources,
+    oneNoteSyncCursors,
+    contacts,
+    cloudBackups,
+    cloudAttachments,
     alarmsIndex,
     outbox,
     syncState,
@@ -16532,6 +24219,10 @@ typedef $$CalendarsTableCreateCompanionBuilder = CalendarsCompanion Function({
   Value<String?> googleAccount,
   Value<String?> microsoftAccount,
   Value<bool> shared,
+  Value<String?> defaultRemindersJson,
+  Value<String?> timeZone,
+  Value<String?> workingHoursJson,
+  Value<String?> calendarGroup,
   Value<int> rowid,
 });
 typedef $$CalendarsTableUpdateCompanionBuilder = CalendarsCompanion Function({
@@ -16550,6 +24241,10 @@ typedef $$CalendarsTableUpdateCompanionBuilder = CalendarsCompanion Function({
   Value<String?> googleAccount,
   Value<String?> microsoftAccount,
   Value<bool> shared,
+  Value<String?> defaultRemindersJson,
+  Value<String?> timeZone,
+  Value<String?> workingHoursJson,
+  Value<String?> calendarGroup,
   Value<int> rowid,
 });
 
@@ -16658,6 +24353,26 @@ class $$CalendarsTableFilterComposer
 
   ColumnFilters<bool> get shared => $composableBuilder(
     column: $table.shared,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get defaultRemindersJson => $composableBuilder(
+    column: $table.defaultRemindersJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get timeZone => $composableBuilder(
+    column: $table.timeZone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get workingHoursJson => $composableBuilder(
+    column: $table.workingHoursJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get calendarGroup => $composableBuilder(
+    column: $table.calendarGroup,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -16770,6 +24485,26 @@ class $$CalendarsTableOrderingComposer
     column: $table.shared,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get defaultRemindersJson => $composableBuilder(
+    column: $table.defaultRemindersJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get timeZone => $composableBuilder(
+    column: $table.timeZone,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get workingHoursJson => $composableBuilder(
+    column: $table.workingHoursJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get calendarGroup => $composableBuilder(
+    column: $table.calendarGroup,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CalendarsTableAnnotationComposer
@@ -16831,6 +24566,24 @@ class $$CalendarsTableAnnotationComposer
 
   GeneratedColumn<bool> get shared =>
       $composableBuilder(column: $table.shared, builder: (column) => column);
+
+  GeneratedColumn<String> get defaultRemindersJson => $composableBuilder(
+    column: $table.defaultRemindersJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get timeZone =>
+      $composableBuilder(column: $table.timeZone, builder: (column) => column);
+
+  GeneratedColumn<String> get workingHoursJson => $composableBuilder(
+    column: $table.workingHoursJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get calendarGroup => $composableBuilder(
+    column: $table.calendarGroup,
+    builder: (column) => column,
+  );
 
   Expression<T> eventsRefs<T extends Object>(
     Expression<T> Function($$EventsTableAnnotationComposer a) f,
@@ -16901,6 +24654,10 @@ class $$CalendarsTableTableManager
                 Value<String?> googleAccount = const Value.absent(),
                 Value<String?> microsoftAccount = const Value.absent(),
                 Value<bool> shared = const Value.absent(),
+                Value<String?> defaultRemindersJson = const Value.absent(),
+                Value<String?> timeZone = const Value.absent(),
+                Value<String?> workingHoursJson = const Value.absent(),
+                Value<String?> calendarGroup = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CalendarsCompanion(
                 id: id,
@@ -16918,6 +24675,10 @@ class $$CalendarsTableTableManager
                 googleAccount: googleAccount,
                 microsoftAccount: microsoftAccount,
                 shared: shared,
+                defaultRemindersJson: defaultRemindersJson,
+                timeZone: timeZone,
+                workingHoursJson: workingHoursJson,
+                calendarGroup: calendarGroup,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -16937,6 +24698,10 @@ class $$CalendarsTableTableManager
                 Value<String?> googleAccount = const Value.absent(),
                 Value<String?> microsoftAccount = const Value.absent(),
                 Value<bool> shared = const Value.absent(),
+                Value<String?> defaultRemindersJson = const Value.absent(),
+                Value<String?> timeZone = const Value.absent(),
+                Value<String?> workingHoursJson = const Value.absent(),
+                Value<String?> calendarGroup = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CalendarsCompanion.insert(
                 id: id,
@@ -16954,6 +24719,10 @@ class $$CalendarsTableTableManager
                 googleAccount: googleAccount,
                 microsoftAccount: microsoftAccount,
                 shared: shared,
+                defaultRemindersJson: defaultRemindersJson,
+                timeZone: timeZone,
+                workingHoursJson: workingHoursJson,
+                calendarGroup: calendarGroup,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -17042,6 +24811,15 @@ typedef $$EventsTableCreateCompanionBuilder = EventsCompanion Function({
   Value<String?> remoteEtag,
   Value<String?> googleAccount,
   Value<String?> microsoftAccount,
+  Value<String?> showAs,
+  Value<String?> eventType,
+  Value<String?> conferenceJson,
+  Value<String?> guestPermissionsJson,
+  Value<String?> extendedPropertiesJson,
+  Value<String?> organizerJson,
+  Value<String?> sourceJson,
+  Value<int?> createdUtc,
+  Value<int?> updatedUtc,
   Value<int> rowid,
 });
 typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
@@ -17077,6 +24855,15 @@ typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
   Value<String?> remoteEtag,
   Value<String?> googleAccount,
   Value<String?> microsoftAccount,
+  Value<String?> showAs,
+  Value<String?> eventType,
+  Value<String?> conferenceJson,
+  Value<String?> guestPermissionsJson,
+  Value<String?> extendedPropertiesJson,
+  Value<String?> organizerJson,
+  Value<String?> sourceJson,
+  Value<int?> createdUtc,
+  Value<int?> updatedUtc,
   Value<int> rowid,
 });
 
@@ -17114,6 +24901,26 @@ final class $$EventsTableReferences
     ).filter((f) => f.eventId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_eventAttendeesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$EventAttachmentsTable, List<EventAttachment>>
+  _eventAttachmentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.eventAttachments,
+    aliasName: 'events__id__event_attachments__event_id',
+  );
+
+  $$EventAttachmentsTableProcessedTableManager get eventAttachmentsRefs {
+    final manager = $$EventAttachmentsTableTableManager(
+      $_db,
+      $_db.eventAttachments,
+    ).filter((f) => f.eventId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _eventAttachmentsRefsTable($_db),
+    );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -17284,6 +25091,51 @@ class $$EventsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get showAs => $composableBuilder(
+    column: $table.showAs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get eventType => $composableBuilder(
+    column: $table.eventType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get conferenceJson => $composableBuilder(
+    column: $table.conferenceJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get guestPermissionsJson => $composableBuilder(
+    column: $table.guestPermissionsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get extendedPropertiesJson => $composableBuilder(
+    column: $table.extendedPropertiesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get organizerJson => $composableBuilder(
+    column: $table.organizerJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceJson => $composableBuilder(
+    column: $table.sourceJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdUtc => $composableBuilder(
+    column: $table.createdUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedUtc => $composableBuilder(
+    column: $table.updatedUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$CalendarsTableFilterComposer get calendarId {
     final $$CalendarsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -17323,6 +25175,31 @@ class $$EventsTableFilterComposer
           }) => $$EventAttendeesTableFilterComposer(
             $db: $db,
             $table: $db.eventAttendees,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> eventAttachmentsRefs(
+    Expression<bool> Function($$EventAttachmentsTableFilterComposer f) f,
+  ) {
+    final $$EventAttachmentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventAttachments,
+      getReferencedColumn: (t) => t.eventId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventAttachmentsTableFilterComposer(
+            $db: $db,
+            $table: $db.eventAttachments,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -17497,6 +25374,51 @@ class $$EventsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get showAs => $composableBuilder(
+    column: $table.showAs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get eventType => $composableBuilder(
+    column: $table.eventType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get conferenceJson => $composableBuilder(
+    column: $table.conferenceJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get guestPermissionsJson => $composableBuilder(
+    column: $table.guestPermissionsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get extendedPropertiesJson => $composableBuilder(
+    column: $table.extendedPropertiesJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get organizerJson => $composableBuilder(
+    column: $table.organizerJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceJson => $composableBuilder(
+    column: $table.sourceJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdUtc => $composableBuilder(
+    column: $table.createdUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedUtc => $composableBuilder(
+    column: $table.updatedUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$CalendarsTableOrderingComposer get calendarId {
     final $$CalendarsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -17643,6 +25565,47 @@ class $$EventsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get showAs =>
+      $composableBuilder(column: $table.showAs, builder: (column) => column);
+
+  GeneratedColumn<String> get eventType =>
+      $composableBuilder(column: $table.eventType, builder: (column) => column);
+
+  GeneratedColumn<String> get conferenceJson => $composableBuilder(
+    column: $table.conferenceJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get guestPermissionsJson => $composableBuilder(
+    column: $table.guestPermissionsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get extendedPropertiesJson => $composableBuilder(
+    column: $table.extendedPropertiesJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get organizerJson => $composableBuilder(
+    column: $table.organizerJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceJson => $composableBuilder(
+    column: $table.sourceJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdUtc => $composableBuilder(
+    column: $table.createdUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedUtc => $composableBuilder(
+    column: $table.updatedUtc,
+    builder: (column) => column,
+  );
+
   $$CalendarsTableAnnotationComposer get calendarId {
     final $$CalendarsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -17690,6 +25653,31 @@ class $$EventsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> eventAttachmentsRefs<T extends Object>(
+    Expression<T> Function($$EventAttachmentsTableAnnotationComposer a) f,
+  ) {
+    final $$EventAttachmentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.eventAttachments,
+      getReferencedColumn: (t) => t.eventId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventAttachmentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.eventAttachments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$EventsTableTableManager
@@ -17705,7 +25693,11 @@ class $$EventsTableTableManager
           $$EventsTableUpdateCompanionBuilder,
           (Event, $$EventsTableReferences),
           Event,
-          PrefetchHooks Function({bool calendarId, bool eventAttendeesRefs})
+          PrefetchHooks Function({
+            bool calendarId,
+            bool eventAttendeesRefs,
+            bool eventAttachmentsRefs,
+          })
         > {
   $$EventsTableTableManager(_$AppDatabase db, $EventsTable table)
     : super(
@@ -17752,6 +25744,15 @@ class $$EventsTableTableManager
                 Value<String?> remoteEtag = const Value.absent(),
                 Value<String?> googleAccount = const Value.absent(),
                 Value<String?> microsoftAccount = const Value.absent(),
+                Value<String?> showAs = const Value.absent(),
+                Value<String?> eventType = const Value.absent(),
+                Value<String?> conferenceJson = const Value.absent(),
+                Value<String?> guestPermissionsJson = const Value.absent(),
+                Value<String?> extendedPropertiesJson = const Value.absent(),
+                Value<String?> organizerJson = const Value.absent(),
+                Value<String?> sourceJson = const Value.absent(),
+                Value<int?> createdUtc = const Value.absent(),
+                Value<int?> updatedUtc = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EventsCompanion(
                 id: id,
@@ -17786,6 +25787,15 @@ class $$EventsTableTableManager
                 remoteEtag: remoteEtag,
                 googleAccount: googleAccount,
                 microsoftAccount: microsoftAccount,
+                showAs: showAs,
+                eventType: eventType,
+                conferenceJson: conferenceJson,
+                guestPermissionsJson: guestPermissionsJson,
+                extendedPropertiesJson: extendedPropertiesJson,
+                organizerJson: organizerJson,
+                sourceJson: sourceJson,
+                createdUtc: createdUtc,
+                updatedUtc: updatedUtc,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17822,6 +25832,15 @@ class $$EventsTableTableManager
                 Value<String?> remoteEtag = const Value.absent(),
                 Value<String?> googleAccount = const Value.absent(),
                 Value<String?> microsoftAccount = const Value.absent(),
+                Value<String?> showAs = const Value.absent(),
+                Value<String?> eventType = const Value.absent(),
+                Value<String?> conferenceJson = const Value.absent(),
+                Value<String?> guestPermissionsJson = const Value.absent(),
+                Value<String?> extendedPropertiesJson = const Value.absent(),
+                Value<String?> organizerJson = const Value.absent(),
+                Value<String?> sourceJson = const Value.absent(),
+                Value<int?> createdUtc = const Value.absent(),
+                Value<int?> updatedUtc = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EventsCompanion.insert(
                 id: id,
@@ -17856,6 +25875,15 @@ class $$EventsTableTableManager
                 remoteEtag: remoteEtag,
                 googleAccount: googleAccount,
                 microsoftAccount: microsoftAccount,
+                showAs: showAs,
+                eventType: eventType,
+                conferenceJson: conferenceJson,
+                guestPermissionsJson: guestPermissionsJson,
+                extendedPropertiesJson: extendedPropertiesJson,
+                organizerJson: organizerJson,
+                sourceJson: sourceJson,
+                createdUtc: createdUtc,
+                updatedUtc: updatedUtc,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -17867,11 +25895,16 @@ class $$EventsTableTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({calendarId = false, eventAttendeesRefs = false}) {
+              ({
+                calendarId = false,
+                eventAttendeesRefs = false,
+                eventAttachmentsRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (eventAttendeesRefs) db.eventAttendees,
+                    if (eventAttachmentsRefs) db.eventAttachments,
                   ],
                   addJoins:
                       <
@@ -17925,6 +25958,26 @@ class $$EventsTableTableManager
                           referencedColumn: 'event_id',
                           typedResults: items,
                         ),
+                      if (eventAttachmentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Event,
+                          $EventsTable,
+                          EventAttachment,
+                          $EventAttachmentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$EventsTableReferences
+                              ._eventAttachmentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$EventsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).eventAttachmentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'event_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -17945,7 +25998,11 @@ typedef $$EventsTableProcessedTableManager =
       $$EventsTableUpdateCompanionBuilder,
       (Event, $$EventsTableReferences),
       Event,
-      PrefetchHooks Function({bool calendarId, bool eventAttendeesRefs})
+      PrefetchHooks Function({
+        bool calendarId,
+        bool eventAttendeesRefs,
+        bool eventAttachmentsRefs,
+      })
     >;
 typedef $$EventAttendeesTableCreateCompanionBuilder =
     EventAttendeesCompanion Function({
@@ -18308,6 +26365,423 @@ typedef $$EventAttendeesTableProcessedTableManager =
       EventAttendee,
       PrefetchHooks Function({bool eventId})
     >;
+typedef $$EventAttachmentsTableCreateCompanionBuilder =
+    EventAttachmentsCompanion Function({
+      required String id,
+      required String eventId,
+      Value<String?> remoteId,
+      Value<String?> name,
+      Value<String?> mime,
+      Value<int?> size,
+      Value<String?> url,
+      Value<String?> provider,
+      Value<String?> etag,
+      required int createdAt,
+      Value<int> rowid,
+    });
+typedef $$EventAttachmentsTableUpdateCompanionBuilder =
+    EventAttachmentsCompanion Function({
+      Value<String> id,
+      Value<String> eventId,
+      Value<String?> remoteId,
+      Value<String?> name,
+      Value<String?> mime,
+      Value<int?> size,
+      Value<String?> url,
+      Value<String?> provider,
+      Value<String?> etag,
+      Value<int> createdAt,
+      Value<int> rowid,
+    });
+
+final class $$EventAttachmentsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $EventAttachmentsTable, EventAttachment> {
+  $$EventAttachmentsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $EventsTable _eventIdTable(_$AppDatabase db) =>
+      db.events.createAlias('event_attachments__event_id__events__id');
+
+  $$EventsTableProcessedTableManager get eventId {
+    final $_column = $_itemColumn<String>('event_id')!;
+
+    final manager = $$EventsTableTableManager(
+      $_db,
+      $_db.events,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_eventIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$EventAttachmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $EventAttachmentsTable> {
+  $$EventAttachmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mime => $composableBuilder(
+    column: $table.mime,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$EventsTableFilterComposer get eventId {
+    final $$EventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.eventId,
+      referencedTable: $db.events,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventsTableFilterComposer(
+            $db: $db,
+            $table: $db.events,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventAttachmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $EventAttachmentsTable> {
+  $$EventAttachmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mime => $composableBuilder(
+    column: $table.mime,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$EventsTableOrderingComposer get eventId {
+    final $$EventsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.eventId,
+      referencedTable: $db.events,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventsTableOrderingComposer(
+            $db: $db,
+            $table: $db.events,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventAttachmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $EventAttachmentsTable> {
+  $$EventAttachmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get mime =>
+      $composableBuilder(column: $table.mime, builder: (column) => column);
+
+  GeneratedColumn<int> get size =>
+      $composableBuilder(column: $table.size, builder: (column) => column);
+
+  GeneratedColumn<String> get url =>
+      $composableBuilder(column: $table.url, builder: (column) => column);
+
+  GeneratedColumn<String> get provider =>
+      $composableBuilder(column: $table.provider, builder: (column) => column);
+
+  GeneratedColumn<String> get etag =>
+      $composableBuilder(column: $table.etag, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$EventsTableAnnotationComposer get eventId {
+    final $$EventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.eventId,
+      referencedTable: $db.events,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.events,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$EventAttachmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $EventAttachmentsTable,
+          EventAttachment,
+          $$EventAttachmentsTableFilterComposer,
+          $$EventAttachmentsTableOrderingComposer,
+          $$EventAttachmentsTableAnnotationComposer,
+          $$EventAttachmentsTableCreateCompanionBuilder,
+          $$EventAttachmentsTableUpdateCompanionBuilder,
+          (EventAttachment, $$EventAttachmentsTableReferences),
+          EventAttachment,
+          PrefetchHooks Function({bool eventId})
+        > {
+  $$EventAttachmentsTableTableManager(
+    _$AppDatabase db,
+    $EventAttachmentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EventAttachmentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EventAttachmentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EventAttachmentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> eventId = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<String?> mime = const Value.absent(),
+                Value<int?> size = const Value.absent(),
+                Value<String?> url = const Value.absent(),
+                Value<String?> provider = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EventAttachmentsCompanion(
+                id: id,
+                eventId: eventId,
+                remoteId: remoteId,
+                name: name,
+                mime: mime,
+                size: size,
+                url: url,
+                provider: provider,
+                etag: etag,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String eventId,
+                Value<String?> remoteId = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<String?> mime = const Value.absent(),
+                Value<int?> size = const Value.absent(),
+                Value<String?> url = const Value.absent(),
+                Value<String?> provider = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                required int createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => EventAttachmentsCompanion.insert(
+                id: id,
+                eventId: eventId,
+                remoteId: remoteId,
+                name: name,
+                mime: mime,
+                size: size,
+                url: url,
+                provider: provider,
+                etag: etag,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EventAttachmentsTable, EventAttachment>(table),
+                  $$EventAttachmentsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({eventId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (eventId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.eventId,
+                        referencedTable: $$EventAttachmentsTableReferences
+                            ._eventIdTable(db),
+                        referencedColumn: $$EventAttachmentsTableReferences
+                            ._eventIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$EventAttachmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $EventAttachmentsTable,
+      EventAttachment,
+      $$EventAttachmentsTableFilterComposer,
+      $$EventAttachmentsTableOrderingComposer,
+      $$EventAttachmentsTableAnnotationComposer,
+      $$EventAttachmentsTableCreateCompanionBuilder,
+      $$EventAttachmentsTableUpdateCompanionBuilder,
+      (EventAttachment, $$EventAttachmentsTableReferences),
+      EventAttachment,
+      PrefetchHooks Function({bool eventId})
+    >;
 typedef $$OccurrenceCacheTableCreateCompanionBuilder =
     OccurrenceCacheCompanion Function({
       required String id,
@@ -18643,6 +27117,7 @@ typedef $$TaskListsTableCreateCompanionBuilder = TaskListsCompanion Function({
   Value<String?> remoteEtag,
   Value<String?> googleAccount,
   Value<String?> microsoftAccount,
+  Value<bool?> isHidden,
   Value<int> rowid,
 });
 typedef $$TaskListsTableUpdateCompanionBuilder = TaskListsCompanion Function({
@@ -18658,6 +27133,7 @@ typedef $$TaskListsTableUpdateCompanionBuilder = TaskListsCompanion Function({
   Value<String?> remoteEtag,
   Value<String?> googleAccount,
   Value<String?> microsoftAccount,
+  Value<bool?> isHidden,
   Value<int> rowid,
 });
 
@@ -18751,6 +27227,11 @@ class $$TaskListsTableFilterComposer
 
   ColumnFilters<String> get microsoftAccount => $composableBuilder(
     column: $table.microsoftAccount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isHidden => $composableBuilder(
+    column: $table.isHidden,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -18848,6 +27329,11 @@ class $$TaskListsTableOrderingComposer
     column: $table.microsoftAccount,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get isHidden => $composableBuilder(
+    column: $table.isHidden,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TaskListsTableAnnotationComposer
@@ -18900,6 +27386,9 @@ class $$TaskListsTableAnnotationComposer
     column: $table.microsoftAccount,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get isHidden =>
+      $composableBuilder(column: $table.isHidden, builder: (column) => column);
 
   Expression<T> tasksRefs<T extends Object>(
     Expression<T> Function($$TasksTableAnnotationComposer a) f,
@@ -18967,6 +27456,7 @@ class $$TaskListsTableTableManager
                 Value<String?> remoteEtag = const Value.absent(),
                 Value<String?> googleAccount = const Value.absent(),
                 Value<String?> microsoftAccount = const Value.absent(),
+                Value<bool?> isHidden = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TaskListsCompanion(
                 id: id,
@@ -18981,6 +27471,7 @@ class $$TaskListsTableTableManager
                 remoteEtag: remoteEtag,
                 googleAccount: googleAccount,
                 microsoftAccount: microsoftAccount,
+                isHidden: isHidden,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -18997,6 +27488,7 @@ class $$TaskListsTableTableManager
                 Value<String?> remoteEtag = const Value.absent(),
                 Value<String?> googleAccount = const Value.absent(),
                 Value<String?> microsoftAccount = const Value.absent(),
+                Value<bool?> isHidden = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TaskListsCompanion.insert(
                 id: id,
@@ -19011,6 +27503,7 @@ class $$TaskListsTableTableManager
                 remoteEtag: remoteEtag,
                 googleAccount: googleAccount,
                 microsoftAccount: microsoftAccount,
+                isHidden: isHidden,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -19097,6 +27590,10 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<String?> remoteEtag,
   Value<String?> googleAccount,
   Value<String?> microsoftAccount,
+  Value<String?> startDate,
+  Value<String?> orderPosition,
+  Value<String?> bodyContentType,
+  Value<String?> remoteRecurrenceJson,
   Value<int> rowid,
 });
 typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
@@ -19130,6 +27627,10 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<String?> remoteEtag,
   Value<String?> googleAccount,
   Value<String?> microsoftAccount,
+  Value<String?> startDate,
+  Value<String?> orderPosition,
+  Value<String?> bodyContentType,
+  Value<String?> remoteRecurrenceJson,
   Value<int> rowid,
 });
 
@@ -19151,6 +27652,47 @@ final class $$TasksTableReferences
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$TaskChecklistItemsTable, List<TaskChecklistItem>>
+  _taskChecklistItemsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.taskChecklistItems,
+        aliasName: 'tasks__id__task_checklist_items__task_id',
+      );
+
+  $$TaskChecklistItemsTableProcessedTableManager get taskChecklistItemsRefs {
+    final manager = $$TaskChecklistItemsTableTableManager(
+      $_db,
+      $_db.taskChecklistItems,
+    ).filter((f) => f.taskId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _taskChecklistItemsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$TaskAttachmentsTable, List<TaskAttachment>>
+  _taskAttachmentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.taskAttachments,
+    aliasName: 'tasks__id__task_attachments__task_id',
+  );
+
+  $$TaskAttachmentsTableProcessedTableManager get taskAttachmentsRefs {
+    final manager = $$TaskAttachmentsTableTableManager(
+      $_db,
+      $_db.taskAttachments,
+    ).filter((f) => f.taskId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _taskAttachmentsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
     );
   }
 
@@ -19327,6 +27869,26 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get orderPosition => $composableBuilder(
+    column: $table.orderPosition,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bodyContentType => $composableBuilder(
+    column: $table.bodyContentType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteRecurrenceJson => $composableBuilder(
+    column: $table.remoteRecurrenceJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$TaskListsTableFilterComposer get listId {
     final $$TaskListsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -19348,6 +27910,56 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
           ),
     );
     return composer;
+  }
+
+  Expression<bool> taskChecklistItemsRefs(
+    Expression<bool> Function($$TaskChecklistItemsTableFilterComposer f) f,
+  ) {
+    final $$TaskChecklistItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.taskChecklistItems,
+      getReferencedColumn: (t) => t.taskId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TaskChecklistItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.taskChecklistItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> taskAttachmentsRefs(
+    Expression<bool> Function($$TaskAttachmentsTableFilterComposer f) f,
+  ) {
+    final $$TaskAttachmentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.taskAttachments,
+      getReferencedColumn: (t) => t.taskId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TaskAttachmentsTableFilterComposer(
+            $db: $db,
+            $table: $db.taskAttachments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 
   Expression<bool> taskTagsRefs(
@@ -19530,6 +28142,26 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get orderPosition => $composableBuilder(
+    column: $table.orderPosition,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bodyContentType => $composableBuilder(
+    column: $table.bodyContentType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteRecurrenceJson => $composableBuilder(
+    column: $table.remoteRecurrenceJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$TaskListsTableOrderingComposer get listId {
     final $$TaskListsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -19672,6 +28304,24 @@ class $$TasksTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  GeneratedColumn<String> get orderPosition => $composableBuilder(
+    column: $table.orderPosition,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bodyContentType => $composableBuilder(
+    column: $table.bodyContentType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get remoteRecurrenceJson => $composableBuilder(
+    column: $table.remoteRecurrenceJson,
+    builder: (column) => column,
+  );
+
   $$TaskListsTableAnnotationComposer get listId {
     final $$TaskListsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -19693,6 +28343,57 @@ class $$TasksTableAnnotationComposer
           ),
     );
     return composer;
+  }
+
+  Expression<T> taskChecklistItemsRefs<T extends Object>(
+    Expression<T> Function($$TaskChecklistItemsTableAnnotationComposer a) f,
+  ) {
+    final $$TaskChecklistItemsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.taskChecklistItems,
+          getReferencedColumn: (t) => t.taskId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$TaskChecklistItemsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.taskChecklistItems,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  Expression<T> taskAttachmentsRefs<T extends Object>(
+    Expression<T> Function($$TaskAttachmentsTableAnnotationComposer a) f,
+  ) {
+    final $$TaskAttachmentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.taskAttachments,
+      getReferencedColumn: (t) => t.taskId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TaskAttachmentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.taskAttachments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 
   Expression<T> taskTagsRefs<T extends Object>(
@@ -19734,7 +28435,12 @@ class $$TasksTableTableManager
           $$TasksTableUpdateCompanionBuilder,
           (Task, $$TasksTableReferences),
           Task,
-          PrefetchHooks Function({bool listId, bool taskTagsRefs})
+          PrefetchHooks Function({
+            bool listId,
+            bool taskChecklistItemsRefs,
+            bool taskAttachmentsRefs,
+            bool taskTagsRefs,
+          })
         > {
   $$TasksTableTableManager(_$AppDatabase db, $TasksTable table)
     : super(
@@ -19779,6 +28485,10 @@ class $$TasksTableTableManager
                 Value<String?> remoteEtag = const Value.absent(),
                 Value<String?> googleAccount = const Value.absent(),
                 Value<String?> microsoftAccount = const Value.absent(),
+                Value<String?> startDate = const Value.absent(),
+                Value<String?> orderPosition = const Value.absent(),
+                Value<String?> bodyContentType = const Value.absent(),
+                Value<String?> remoteRecurrenceJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TasksCompanion(
                 id: id,
@@ -19811,6 +28521,10 @@ class $$TasksTableTableManager
                 remoteEtag: remoteEtag,
                 googleAccount: googleAccount,
                 microsoftAccount: microsoftAccount,
+                startDate: startDate,
+                orderPosition: orderPosition,
+                bodyContentType: bodyContentType,
+                remoteRecurrenceJson: remoteRecurrenceJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -19845,6 +28559,10 @@ class $$TasksTableTableManager
                 Value<String?> remoteEtag = const Value.absent(),
                 Value<String?> googleAccount = const Value.absent(),
                 Value<String?> microsoftAccount = const Value.absent(),
+                Value<String?> startDate = const Value.absent(),
+                Value<String?> orderPosition = const Value.absent(),
+                Value<String?> bodyContentType = const Value.absent(),
+                Value<String?> remoteRecurrenceJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TasksCompanion.insert(
                 id: id,
@@ -19877,6 +28595,10 @@ class $$TasksTableTableManager
                 remoteEtag: remoteEtag,
                 googleAccount: googleAccount,
                 microsoftAccount: microsoftAccount,
+                startDate: startDate,
+                orderPosition: orderPosition,
+                bodyContentType: bodyContentType,
+                remoteRecurrenceJson: remoteRecurrenceJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -19887,63 +28609,116 @@ class $$TasksTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({listId = false, taskTagsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (taskTagsRefs) db.taskTags],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (listId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.listId,
-                        referencedTable: $$TasksTableReferences._listIdTable(
-                          db,
-                        ),
-                        referencedColumn: $$TasksTableReferences
-                            ._listIdTable(db)
-                            .id,
-                      ) as T;
-                    }
+          prefetchHooksCallback:
+              ({
+                listId = false,
+                taskChecklistItemsRefs = false,
+                taskAttachmentsRefs = false,
+                taskTagsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (taskChecklistItemsRefs) db.taskChecklistItems,
+                    if (taskAttachmentsRefs) db.taskAttachments,
+                    if (taskTagsRefs) db.taskTags,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (listId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.listId,
+                            referencedTable: $$TasksTableReferences
+                                ._listIdTable(db),
+                            referencedColumn: $$TasksTableReferences
+                                ._listIdTable(db)
+                                .id,
+                          ) as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (taskChecklistItemsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Task,
+                          $TasksTable,
+                          TaskChecklistItem,
+                          $TaskChecklistItemsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TasksTableReferences
+                              ._taskChecklistItemsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TasksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).taskChecklistItemsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
+                          typedResults: items,
+                        ),
+                      if (taskAttachmentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Task,
+                          $TasksTable,
+                          TaskAttachment,
+                          $TaskAttachmentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TasksTableReferences
+                              ._taskAttachmentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TasksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).taskAttachmentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
+                          typedResults: items,
+                        ),
+                      if (taskTagsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Task,
+                          $TasksTable,
+                          TaskTag,
+                          $TaskTagsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TasksTableReferences
+                              ._taskTagsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TasksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).taskTagsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'task_id',
+                          typedResults: items,
+                        ),
+                    ];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (taskTagsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Task,
-                      $TasksTable,
-                      TaskTag,
-                      $TaskTagsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$TasksTableReferences
-                          ._taskTagsRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$TasksTableReferences(db, table, p0).taskTagsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'task_id',
-                      typedResults: items,
-                    ),
-                ];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -19960,7 +28735,783 @@ typedef $$TasksTableProcessedTableManager =
       $$TasksTableUpdateCompanionBuilder,
       (Task, $$TasksTableReferences),
       Task,
-      PrefetchHooks Function({bool listId, bool taskTagsRefs})
+      PrefetchHooks Function({
+        bool listId,
+        bool taskChecklistItemsRefs,
+        bool taskAttachmentsRefs,
+        bool taskTagsRefs,
+      })
+    >;
+typedef $$TaskChecklistItemsTableCreateCompanionBuilder =
+    TaskChecklistItemsCompanion Function({
+      required String id,
+      required String taskId,
+      Value<String?> remoteId,
+      Value<String> displayName,
+      Value<bool> isChecked,
+      Value<int> sortOrder,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$TaskChecklistItemsTableUpdateCompanionBuilder =
+    TaskChecklistItemsCompanion Function({
+      Value<String> id,
+      Value<String> taskId,
+      Value<String?> remoteId,
+      Value<String> displayName,
+      Value<bool> isChecked,
+      Value<int> sortOrder,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$TaskChecklistItemsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $TaskChecklistItemsTable,
+          TaskChecklistItem
+        > {
+  $$TaskChecklistItemsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $TasksTable _taskIdTable(_$AppDatabase db) =>
+      db.tasks.createAlias('task_checklist_items__task_id__tasks__id');
+
+  $$TasksTableProcessedTableManager get taskId {
+    final $_column = $_itemColumn<String>('task_id')!;
+
+    final manager = $$TasksTableTableManager(
+      $_db,
+      $_db.tasks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_taskIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$TaskChecklistItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $TaskChecklistItemsTable> {
+  $$TaskChecklistItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isChecked => $composableBuilder(
+    column: $table.isChecked,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$TasksTableFilterComposer get taskId {
+    final $$TasksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.tasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TasksTableFilterComposer(
+            $db: $db,
+            $table: $db.tasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TaskChecklistItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TaskChecklistItemsTable> {
+  $$TaskChecklistItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isChecked => $composableBuilder(
+    column: $table.isChecked,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$TasksTableOrderingComposer get taskId {
+    final $$TasksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.tasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TasksTableOrderingComposer(
+            $db: $db,
+            $table: $db.tasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TaskChecklistItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TaskChecklistItemsTable> {
+  $$TaskChecklistItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isChecked =>
+      $composableBuilder(column: $table.isChecked, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$TasksTableAnnotationComposer get taskId {
+    final $$TasksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.tasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TasksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.tasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TaskChecklistItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TaskChecklistItemsTable,
+          TaskChecklistItem,
+          $$TaskChecklistItemsTableFilterComposer,
+          $$TaskChecklistItemsTableOrderingComposer,
+          $$TaskChecklistItemsTableAnnotationComposer,
+          $$TaskChecklistItemsTableCreateCompanionBuilder,
+          $$TaskChecklistItemsTableUpdateCompanionBuilder,
+          (TaskChecklistItem, $$TaskChecklistItemsTableReferences),
+          TaskChecklistItem,
+          PrefetchHooks Function({bool taskId})
+        > {
+  $$TaskChecklistItemsTableTableManager(
+    _$AppDatabase db,
+    $TaskChecklistItemsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TaskChecklistItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TaskChecklistItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TaskChecklistItemsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+                Value<String> displayName = const Value.absent(),
+                Value<bool> isChecked = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TaskChecklistItemsCompanion(
+                id: id,
+                taskId: taskId,
+                remoteId: remoteId,
+                displayName: displayName,
+                isChecked: isChecked,
+                sortOrder: sortOrder,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String taskId,
+                Value<String?> remoteId = const Value.absent(),
+                Value<String> displayName = const Value.absent(),
+                Value<bool> isChecked = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => TaskChecklistItemsCompanion.insert(
+                id: id,
+                taskId: taskId,
+                remoteId: remoteId,
+                displayName: displayName,
+                isChecked: isChecked,
+                sortOrder: sortOrder,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TaskChecklistItemsTable, TaskChecklistItem>(
+                    table,
+                  ),
+                  $$TaskChecklistItemsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({taskId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (taskId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.taskId,
+                        referencedTable: $$TaskChecklistItemsTableReferences
+                            ._taskIdTable(db),
+                        referencedColumn: $$TaskChecklistItemsTableReferences
+                            ._taskIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TaskChecklistItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TaskChecklistItemsTable,
+      TaskChecklistItem,
+      $$TaskChecklistItemsTableFilterComposer,
+      $$TaskChecklistItemsTableOrderingComposer,
+      $$TaskChecklistItemsTableAnnotationComposer,
+      $$TaskChecklistItemsTableCreateCompanionBuilder,
+      $$TaskChecklistItemsTableUpdateCompanionBuilder,
+      (TaskChecklistItem, $$TaskChecklistItemsTableReferences),
+      TaskChecklistItem,
+      PrefetchHooks Function({bool taskId})
+    >;
+typedef $$TaskAttachmentsTableCreateCompanionBuilder =
+    TaskAttachmentsCompanion Function({
+      required String id,
+      required String taskId,
+      Value<String?> remoteId,
+      Value<String?> name,
+      Value<String?> contentType,
+      Value<int?> size,
+      Value<String?> url,
+      Value<String?> provider,
+      Value<String?> etag,
+      Value<int> rowid,
+    });
+typedef $$TaskAttachmentsTableUpdateCompanionBuilder =
+    TaskAttachmentsCompanion Function({
+      Value<String> id,
+      Value<String> taskId,
+      Value<String?> remoteId,
+      Value<String?> name,
+      Value<String?> contentType,
+      Value<int?> size,
+      Value<String?> url,
+      Value<String?> provider,
+      Value<String?> etag,
+      Value<int> rowid,
+    });
+
+final class $$TaskAttachmentsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $TaskAttachmentsTable, TaskAttachment> {
+  $$TaskAttachmentsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $TasksTable _taskIdTable(_$AppDatabase db) =>
+      db.tasks.createAlias('task_attachments__task_id__tasks__id');
+
+  $$TasksTableProcessedTableManager get taskId {
+    final $_column = $_itemColumn<String>('task_id')!;
+
+    final manager = $$TasksTableTableManager(
+      $_db,
+      $_db.tasks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_taskIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$TaskAttachmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $TaskAttachmentsTable> {
+  $$TaskAttachmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get contentType => $composableBuilder(
+    column: $table.contentType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$TasksTableFilterComposer get taskId {
+    final $$TasksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.tasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TasksTableFilterComposer(
+            $db: $db,
+            $table: $db.tasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TaskAttachmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $TaskAttachmentsTable> {
+  $$TaskAttachmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get contentType => $composableBuilder(
+    column: $table.contentType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$TasksTableOrderingComposer get taskId {
+    final $$TasksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.tasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TasksTableOrderingComposer(
+            $db: $db,
+            $table: $db.tasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TaskAttachmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TaskAttachmentsTable> {
+  $$TaskAttachmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get contentType => $composableBuilder(
+    column: $table.contentType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get size =>
+      $composableBuilder(column: $table.size, builder: (column) => column);
+
+  GeneratedColumn<String> get url =>
+      $composableBuilder(column: $table.url, builder: (column) => column);
+
+  GeneratedColumn<String> get provider =>
+      $composableBuilder(column: $table.provider, builder: (column) => column);
+
+  GeneratedColumn<String> get etag =>
+      $composableBuilder(column: $table.etag, builder: (column) => column);
+
+  $$TasksTableAnnotationComposer get taskId {
+    final $$TasksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.taskId,
+      referencedTable: $db.tasks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TasksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.tasks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TaskAttachmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TaskAttachmentsTable,
+          TaskAttachment,
+          $$TaskAttachmentsTableFilterComposer,
+          $$TaskAttachmentsTableOrderingComposer,
+          $$TaskAttachmentsTableAnnotationComposer,
+          $$TaskAttachmentsTableCreateCompanionBuilder,
+          $$TaskAttachmentsTableUpdateCompanionBuilder,
+          (TaskAttachment, $$TaskAttachmentsTableReferences),
+          TaskAttachment,
+          PrefetchHooks Function({bool taskId})
+        > {
+  $$TaskAttachmentsTableTableManager(
+    _$AppDatabase db,
+    $TaskAttachmentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TaskAttachmentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TaskAttachmentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TaskAttachmentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<String?> contentType = const Value.absent(),
+                Value<int?> size = const Value.absent(),
+                Value<String?> url = const Value.absent(),
+                Value<String?> provider = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TaskAttachmentsCompanion(
+                id: id,
+                taskId: taskId,
+                remoteId: remoteId,
+                name: name,
+                contentType: contentType,
+                size: size,
+                url: url,
+                provider: provider,
+                etag: etag,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String taskId,
+                Value<String?> remoteId = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<String?> contentType = const Value.absent(),
+                Value<int?> size = const Value.absent(),
+                Value<String?> url = const Value.absent(),
+                Value<String?> provider = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TaskAttachmentsCompanion.insert(
+                id: id,
+                taskId: taskId,
+                remoteId: remoteId,
+                name: name,
+                contentType: contentType,
+                size: size,
+                url: url,
+                provider: provider,
+                etag: etag,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TaskAttachmentsTable, TaskAttachment>(table),
+                  $$TaskAttachmentsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({taskId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (taskId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.taskId,
+                        referencedTable: $$TaskAttachmentsTableReferences
+                            ._taskIdTable(db),
+                        referencedColumn: $$TaskAttachmentsTableReferences
+                            ._taskIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TaskAttachmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TaskAttachmentsTable,
+      TaskAttachment,
+      $$TaskAttachmentsTableFilterComposer,
+      $$TaskAttachmentsTableOrderingComposer,
+      $$TaskAttachmentsTableAnnotationComposer,
+      $$TaskAttachmentsTableCreateCompanionBuilder,
+      $$TaskAttachmentsTableUpdateCompanionBuilder,
+      (TaskAttachment, $$TaskAttachmentsTableReferences),
+      TaskAttachment,
+      PrefetchHooks Function({bool taskId})
     >;
 typedef $$TagsTableCreateCompanionBuilder = TagsCompanion Function({
   required String id,
@@ -19968,6 +29519,8 @@ typedef $$TagsTableCreateCompanionBuilder = TagsCompanion Function({
   Value<String?> color,
   required int createdAt,
   required int updatedAt,
+  Value<String?> source,
+  Value<String?> remoteId,
   Value<int> rowid,
 });
 typedef $$TagsTableUpdateCompanionBuilder = TagsCompanion Function({
@@ -19976,6 +29529,8 @@ typedef $$TagsTableUpdateCompanionBuilder = TagsCompanion Function({
   Value<String?> color,
   Value<int> createdAt,
   Value<int> updatedAt,
+  Value<String?> source,
+  Value<String?> remoteId,
   Value<int> rowid,
 });
 
@@ -20070,6 +29625,16 @@ class $$TagsTableFilterComposer extends Composer<_$AppDatabase, $TagsTable> {
 
   ColumnFilters<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -20181,6 +29746,16 @@ class $$TagsTableOrderingComposer extends Composer<_$AppDatabase, $TagsTable> {
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TagsTableAnnotationComposer
@@ -20206,6 +29781,12 @@ class $$TagsTableAnnotationComposer
 
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
 
   Expression<T> taskTagsRefs<T extends Object>(
     Expression<T> Function($$TaskTagsTableAnnotationComposer a) f,
@@ -20320,6 +29901,8 @@ class $$TagsTableTableManager
                 Value<String?> color = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
+                Value<String?> source = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TagsCompanion(
                 id: id,
@@ -20327,6 +29910,8 @@ class $$TagsTableTableManager
                 color: color,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                source: source,
+                remoteId: remoteId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -20336,6 +29921,8 @@ class $$TagsTableTableManager
                 Value<String?> color = const Value.absent(),
                 required int createdAt,
                 required int updatedAt,
+                Value<String?> source = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TagsCompanion.insert(
                 id: id,
@@ -20343,6 +29930,8 @@ class $$TagsTableTableManager
                 color: color,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                source: source,
+                remoteId: remoteId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -24014,6 +33603,24 @@ final class $$NotesTableReferences
     );
   }
 
+  static MultiTypedResultKey<$OneNotePagesTable, List<OneNotePage>>
+  _oneNotePagesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.oneNotePages,
+    aliasName: 'notes__id__one_note_pages__note_id',
+  );
+
+  $$OneNotePagesTableProcessedTableManager get oneNotePagesRefs {
+    final manager = $$OneNotePagesTableTableManager(
+      $_db,
+      $_db.oneNotePages,
+    ).filter((f) => f.noteId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_oneNotePagesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$NoteLinksTable, List<NoteLink>>
   _outgoingLinksTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.noteLinks,
@@ -24169,6 +33776,31 @@ class $$NotesTableFilterComposer extends Composer<_$AppDatabase, $NotesTable> {
           ),
     );
     return composer;
+  }
+
+  Expression<bool> oneNotePagesRefs(
+    Expression<bool> Function($$OneNotePagesTableFilterComposer f) f,
+  ) {
+    final $$OneNotePagesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oneNotePages,
+      getReferencedColumn: (t) => t.noteId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNotePagesTableFilterComposer(
+            $db: $db,
+            $table: $db.oneNotePages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 
   Expression<bool> outgoingLinks(
@@ -24434,6 +34066,31 @@ class $$NotesTableAnnotationComposer
     return composer;
   }
 
+  Expression<T> oneNotePagesRefs<T extends Object>(
+    Expression<T> Function($$OneNotePagesTableAnnotationComposer a) f,
+  ) {
+    final $$OneNotePagesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oneNotePages,
+      getReferencedColumn: (t) => t.noteId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNotePagesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oneNotePages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> outgoingLinks<T extends Object>(
     Expression<T> Function($$NoteLinksTableAnnotationComposer a) f,
   ) {
@@ -24525,6 +34182,7 @@ class $$NotesTableTableManager
           Note,
           PrefetchHooks Function({
             bool folderId,
+            bool oneNotePagesRefs,
             bool outgoingLinks,
             bool incomingLinks,
             bool noteTagsRefs,
@@ -24624,6 +34282,7 @@ class $$NotesTableTableManager
           prefetchHooksCallback:
               ({
                 folderId = false,
+                oneNotePagesRefs = false,
                 outgoingLinks = false,
                 incomingLinks = false,
                 noteTagsRefs = false,
@@ -24631,6 +34290,7 @@ class $$NotesTableTableManager
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
+                    if (oneNotePagesRefs) db.oneNotePages,
                     if (outgoingLinks) db.noteLinks,
                     if (incomingLinks) db.noteLinks,
                     if (noteTagsRefs) db.noteTags,
@@ -24667,6 +34327,26 @@ class $$NotesTableTableManager
                       },
                   getPrefetchedDataCallback: (items) async {
                     return [
+                      if (oneNotePagesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Note,
+                          $NotesTable,
+                          OneNotePage,
+                          $OneNotePagesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$NotesTableReferences
+                              ._oneNotePagesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$NotesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).oneNotePagesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'note_id',
+                          typedResults: items,
+                        ),
                       if (outgoingLinks)
                         await $_getPrefetchedDataByColumns<
                           Note,
@@ -24749,10 +34429,1910 @@ typedef $$NotesTableProcessedTableManager =
       Note,
       PrefetchHooks Function({
         bool folderId,
+        bool oneNotePagesRefs,
         bool outgoingLinks,
         bool incomingLinks,
         bool noteTagsRefs,
       })
+    >;
+typedef $$OneNoteNotebooksTableCreateCompanionBuilder =
+    OneNoteNotebooksCompanion Function({
+      required String id,
+      required String account,
+      required String remoteId,
+      Value<String> displayName,
+      Value<bool> isSelected,
+      Value<bool> isDefault,
+      Value<int?> createdUtc,
+      Value<int?> modifiedUtc,
+      Value<String?> etag,
+      Value<int?> lastSyncedUtc,
+      Value<int> rowid,
+    });
+typedef $$OneNoteNotebooksTableUpdateCompanionBuilder =
+    OneNoteNotebooksCompanion Function({
+      Value<String> id,
+      Value<String> account,
+      Value<String> remoteId,
+      Value<String> displayName,
+      Value<bool> isSelected,
+      Value<bool> isDefault,
+      Value<int?> createdUtc,
+      Value<int?> modifiedUtc,
+      Value<String?> etag,
+      Value<int?> lastSyncedUtc,
+      Value<int> rowid,
+    });
+
+final class $$OneNoteNotebooksTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $OneNoteNotebooksTable, OneNoteNotebook> {
+  $$OneNoteNotebooksTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$OneNoteSectionsTable, List<OneNoteSection>>
+  _oneNoteSectionsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.oneNoteSections,
+    aliasName: 'one_note_notebooks__id__one_note_sections__notebook_id',
+  );
+
+  $$OneNoteSectionsTableProcessedTableManager get oneNoteSectionsRefs {
+    final manager = $$OneNoteSectionsTableTableManager(
+      $_db,
+      $_db.oneNoteSections,
+    ).filter((f) => f.notebookId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _oneNoteSectionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$OneNoteNotebooksTableFilterComposer
+    extends Composer<_$AppDatabase, $OneNoteNotebooksTable> {
+  $$OneNoteNotebooksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get account => $composableBuilder(
+    column: $table.account,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isSelected => $composableBuilder(
+    column: $table.isSelected,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdUtc => $composableBuilder(
+    column: $table.createdUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get modifiedUtc => $composableBuilder(
+    column: $table.modifiedUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastSyncedUtc => $composableBuilder(
+    column: $table.lastSyncedUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> oneNoteSectionsRefs(
+    Expression<bool> Function($$OneNoteSectionsTableFilterComposer f) f,
+  ) {
+    final $$OneNoteSectionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oneNoteSections,
+      getReferencedColumn: (t) => t.notebookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNoteSectionsTableFilterComposer(
+            $db: $db,
+            $table: $db.oneNoteSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$OneNoteNotebooksTableOrderingComposer
+    extends Composer<_$AppDatabase, $OneNoteNotebooksTable> {
+  $$OneNoteNotebooksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get account => $composableBuilder(
+    column: $table.account,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isSelected => $composableBuilder(
+    column: $table.isSelected,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDefault => $composableBuilder(
+    column: $table.isDefault,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdUtc => $composableBuilder(
+    column: $table.createdUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get modifiedUtc => $composableBuilder(
+    column: $table.modifiedUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastSyncedUtc => $composableBuilder(
+    column: $table.lastSyncedUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OneNoteNotebooksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OneNoteNotebooksTable> {
+  $$OneNoteNotebooksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get account =>
+      $composableBuilder(column: $table.account, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isSelected => $composableBuilder(
+    column: $table.isSelected,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isDefault =>
+      $composableBuilder(column: $table.isDefault, builder: (column) => column);
+
+  GeneratedColumn<int> get createdUtc => $composableBuilder(
+    column: $table.createdUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get modifiedUtc => $composableBuilder(
+    column: $table.modifiedUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get etag =>
+      $composableBuilder(column: $table.etag, builder: (column) => column);
+
+  GeneratedColumn<int> get lastSyncedUtc => $composableBuilder(
+    column: $table.lastSyncedUtc,
+    builder: (column) => column,
+  );
+
+  Expression<T> oneNoteSectionsRefs<T extends Object>(
+    Expression<T> Function($$OneNoteSectionsTableAnnotationComposer a) f,
+  ) {
+    final $$OneNoteSectionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oneNoteSections,
+      getReferencedColumn: (t) => t.notebookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNoteSectionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oneNoteSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$OneNoteNotebooksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OneNoteNotebooksTable,
+          OneNoteNotebook,
+          $$OneNoteNotebooksTableFilterComposer,
+          $$OneNoteNotebooksTableOrderingComposer,
+          $$OneNoteNotebooksTableAnnotationComposer,
+          $$OneNoteNotebooksTableCreateCompanionBuilder,
+          $$OneNoteNotebooksTableUpdateCompanionBuilder,
+          (OneNoteNotebook, $$OneNoteNotebooksTableReferences),
+          OneNoteNotebook,
+          PrefetchHooks Function({bool oneNoteSectionsRefs})
+        > {
+  $$OneNoteNotebooksTableTableManager(
+    _$AppDatabase db,
+    $OneNoteNotebooksTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OneNoteNotebooksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OneNoteNotebooksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OneNoteNotebooksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> account = const Value.absent(),
+                Value<String> remoteId = const Value.absent(),
+                Value<String> displayName = const Value.absent(),
+                Value<bool> isSelected = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                Value<int?> createdUtc = const Value.absent(),
+                Value<int?> modifiedUtc = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int?> lastSyncedUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OneNoteNotebooksCompanion(
+                id: id,
+                account: account,
+                remoteId: remoteId,
+                displayName: displayName,
+                isSelected: isSelected,
+                isDefault: isDefault,
+                createdUtc: createdUtc,
+                modifiedUtc: modifiedUtc,
+                etag: etag,
+                lastSyncedUtc: lastSyncedUtc,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String account,
+                required String remoteId,
+                Value<String> displayName = const Value.absent(),
+                Value<bool> isSelected = const Value.absent(),
+                Value<bool> isDefault = const Value.absent(),
+                Value<int?> createdUtc = const Value.absent(),
+                Value<int?> modifiedUtc = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int?> lastSyncedUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OneNoteNotebooksCompanion.insert(
+                id: id,
+                account: account,
+                remoteId: remoteId,
+                displayName: displayName,
+                isSelected: isSelected,
+                isDefault: isDefault,
+                createdUtc: createdUtc,
+                modifiedUtc: modifiedUtc,
+                etag: etag,
+                lastSyncedUtc: lastSyncedUtc,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OneNoteNotebooksTable, OneNoteNotebook>(table),
+                  $$OneNoteNotebooksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({oneNoteSectionsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (oneNoteSectionsRefs) db.oneNoteSections,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (oneNoteSectionsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      OneNoteNotebook,
+                      $OneNoteNotebooksTable,
+                      OneNoteSection,
+                      $OneNoteSectionsTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$OneNoteNotebooksTableReferences
+                          ._oneNoteSectionsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$OneNoteNotebooksTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).oneNoteSectionsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'notebook_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$OneNoteNotebooksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OneNoteNotebooksTable,
+      OneNoteNotebook,
+      $$OneNoteNotebooksTableFilterComposer,
+      $$OneNoteNotebooksTableOrderingComposer,
+      $$OneNoteNotebooksTableAnnotationComposer,
+      $$OneNoteNotebooksTableCreateCompanionBuilder,
+      $$OneNoteNotebooksTableUpdateCompanionBuilder,
+      (OneNoteNotebook, $$OneNoteNotebooksTableReferences),
+      OneNoteNotebook,
+      PrefetchHooks Function({bool oneNoteSectionsRefs})
+    >;
+typedef $$OneNoteSectionsTableCreateCompanionBuilder =
+    OneNoteSectionsCompanion Function({
+      required String id,
+      required String account,
+      required String notebookId,
+      Value<String?> parentGroupId,
+      required String remoteId,
+      Value<String> displayName,
+      Value<bool> isSectionGroup,
+      Value<String?> localFolderId,
+      Value<String?> etag,
+      Value<int?> lastSyncedUtc,
+      Value<int> rowid,
+    });
+typedef $$OneNoteSectionsTableUpdateCompanionBuilder =
+    OneNoteSectionsCompanion Function({
+      Value<String> id,
+      Value<String> account,
+      Value<String> notebookId,
+      Value<String?> parentGroupId,
+      Value<String> remoteId,
+      Value<String> displayName,
+      Value<bool> isSectionGroup,
+      Value<String?> localFolderId,
+      Value<String?> etag,
+      Value<int?> lastSyncedUtc,
+      Value<int> rowid,
+    });
+
+final class $$OneNoteSectionsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $OneNoteSectionsTable, OneNoteSection> {
+  $$OneNoteSectionsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $OneNoteNotebooksTable _notebookIdTable(_$AppDatabase db) => db
+      .oneNoteNotebooks
+      .createAlias('one_note_sections__notebook_id__one_note_notebooks__id');
+
+  $$OneNoteNotebooksTableProcessedTableManager get notebookId {
+    final $_column = $_itemColumn<String>('notebook_id')!;
+
+    final manager = $$OneNoteNotebooksTableTableManager(
+      $_db,
+      $_db.oneNoteNotebooks,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_notebookIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$OneNoteSectionsTableFilterComposer
+    extends Composer<_$AppDatabase, $OneNoteSectionsTable> {
+  $$OneNoteSectionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get account => $composableBuilder(
+    column: $table.account,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parentGroupId => $composableBuilder(
+    column: $table.parentGroupId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isSectionGroup => $composableBuilder(
+    column: $table.isSectionGroup,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localFolderId => $composableBuilder(
+    column: $table.localFolderId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastSyncedUtc => $composableBuilder(
+    column: $table.lastSyncedUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$OneNoteNotebooksTableFilterComposer get notebookId {
+    final $$OneNoteNotebooksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.notebookId,
+      referencedTable: $db.oneNoteNotebooks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNoteNotebooksTableFilterComposer(
+            $db: $db,
+            $table: $db.oneNoteNotebooks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneNoteSectionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $OneNoteSectionsTable> {
+  $$OneNoteSectionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get account => $composableBuilder(
+    column: $table.account,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get parentGroupId => $composableBuilder(
+    column: $table.parentGroupId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isSectionGroup => $composableBuilder(
+    column: $table.isSectionGroup,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localFolderId => $composableBuilder(
+    column: $table.localFolderId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastSyncedUtc => $composableBuilder(
+    column: $table.lastSyncedUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$OneNoteNotebooksTableOrderingComposer get notebookId {
+    final $$OneNoteNotebooksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.notebookId,
+      referencedTable: $db.oneNoteNotebooks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNoteNotebooksTableOrderingComposer(
+            $db: $db,
+            $table: $db.oneNoteNotebooks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneNoteSectionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OneNoteSectionsTable> {
+  $$OneNoteSectionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get account =>
+      $composableBuilder(column: $table.account, builder: (column) => column);
+
+  GeneratedColumn<String> get parentGroupId => $composableBuilder(
+    column: $table.parentGroupId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isSectionGroup => $composableBuilder(
+    column: $table.isSectionGroup,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get localFolderId => $composableBuilder(
+    column: $table.localFolderId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get etag =>
+      $composableBuilder(column: $table.etag, builder: (column) => column);
+
+  GeneratedColumn<int> get lastSyncedUtc => $composableBuilder(
+    column: $table.lastSyncedUtc,
+    builder: (column) => column,
+  );
+
+  $$OneNoteNotebooksTableAnnotationComposer get notebookId {
+    final $$OneNoteNotebooksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.notebookId,
+      referencedTable: $db.oneNoteNotebooks,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNoteNotebooksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oneNoteNotebooks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneNoteSectionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OneNoteSectionsTable,
+          OneNoteSection,
+          $$OneNoteSectionsTableFilterComposer,
+          $$OneNoteSectionsTableOrderingComposer,
+          $$OneNoteSectionsTableAnnotationComposer,
+          $$OneNoteSectionsTableCreateCompanionBuilder,
+          $$OneNoteSectionsTableUpdateCompanionBuilder,
+          (OneNoteSection, $$OneNoteSectionsTableReferences),
+          OneNoteSection,
+          PrefetchHooks Function({bool notebookId})
+        > {
+  $$OneNoteSectionsTableTableManager(
+    _$AppDatabase db,
+    $OneNoteSectionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OneNoteSectionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OneNoteSectionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OneNoteSectionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> account = const Value.absent(),
+                Value<String> notebookId = const Value.absent(),
+                Value<String?> parentGroupId = const Value.absent(),
+                Value<String> remoteId = const Value.absent(),
+                Value<String> displayName = const Value.absent(),
+                Value<bool> isSectionGroup = const Value.absent(),
+                Value<String?> localFolderId = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int?> lastSyncedUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OneNoteSectionsCompanion(
+                id: id,
+                account: account,
+                notebookId: notebookId,
+                parentGroupId: parentGroupId,
+                remoteId: remoteId,
+                displayName: displayName,
+                isSectionGroup: isSectionGroup,
+                localFolderId: localFolderId,
+                etag: etag,
+                lastSyncedUtc: lastSyncedUtc,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String account,
+                required String notebookId,
+                Value<String?> parentGroupId = const Value.absent(),
+                required String remoteId,
+                Value<String> displayName = const Value.absent(),
+                Value<bool> isSectionGroup = const Value.absent(),
+                Value<String?> localFolderId = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int?> lastSyncedUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OneNoteSectionsCompanion.insert(
+                id: id,
+                account: account,
+                notebookId: notebookId,
+                parentGroupId: parentGroupId,
+                remoteId: remoteId,
+                displayName: displayName,
+                isSectionGroup: isSectionGroup,
+                localFolderId: localFolderId,
+                etag: etag,
+                lastSyncedUtc: lastSyncedUtc,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OneNoteSectionsTable, OneNoteSection>(table),
+                  $$OneNoteSectionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({notebookId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (notebookId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.notebookId,
+                        referencedTable: $$OneNoteSectionsTableReferences
+                            ._notebookIdTable(db),
+                        referencedColumn: $$OneNoteSectionsTableReferences
+                            ._notebookIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$OneNoteSectionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OneNoteSectionsTable,
+      OneNoteSection,
+      $$OneNoteSectionsTableFilterComposer,
+      $$OneNoteSectionsTableOrderingComposer,
+      $$OneNoteSectionsTableAnnotationComposer,
+      $$OneNoteSectionsTableCreateCompanionBuilder,
+      $$OneNoteSectionsTableUpdateCompanionBuilder,
+      (OneNoteSection, $$OneNoteSectionsTableReferences),
+      OneNoteSection,
+      PrefetchHooks Function({bool notebookId})
+    >;
+typedef $$OneNotePagesTableCreateCompanionBuilder =
+    OneNotePagesCompanion Function({
+      required String id,
+      Value<String?> noteId,
+      required String account,
+      required String notebookId,
+      required String sectionId,
+      required String remoteId,
+      Value<int> level,
+      Value<int> sortOrder,
+      Value<int?> remoteCreatedUtc,
+      Value<int?> remoteModifiedUtc,
+      Value<String?> etag,
+      Value<String?> baseTitle,
+      Value<String?> baseBody,
+      Value<String?> remoteHtml,
+      Value<int?> lastSyncedUtc,
+      Value<int> rowid,
+    });
+typedef $$OneNotePagesTableUpdateCompanionBuilder =
+    OneNotePagesCompanion Function({
+      Value<String> id,
+      Value<String?> noteId,
+      Value<String> account,
+      Value<String> notebookId,
+      Value<String> sectionId,
+      Value<String> remoteId,
+      Value<int> level,
+      Value<int> sortOrder,
+      Value<int?> remoteCreatedUtc,
+      Value<int?> remoteModifiedUtc,
+      Value<String?> etag,
+      Value<String?> baseTitle,
+      Value<String?> baseBody,
+      Value<String?> remoteHtml,
+      Value<int?> lastSyncedUtc,
+      Value<int> rowid,
+    });
+
+final class $$OneNotePagesTableReferences
+    extends BaseReferences<_$AppDatabase, $OneNotePagesTable, OneNotePage> {
+  $$OneNotePagesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $NotesTable _noteIdTable(_$AppDatabase db) =>
+      db.notes.createAlias('one_note_pages__note_id__notes__id');
+
+  $$NotesTableProcessedTableManager? get noteId {
+    final $_column = $_itemColumn<String>('note_id');
+    if ($_column == null) return null;
+    final manager = $$NotesTableTableManager(
+      $_db,
+      $_db.notes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_noteIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$OneNotePageTagsTable, List<OneNotePageTag>>
+  _oneNotePageTagsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.oneNotePageTags,
+    aliasName: 'one_note_pages__id__one_note_page_tags__page_id',
+  );
+
+  $$OneNotePageTagsTableProcessedTableManager get oneNotePageTagsRefs {
+    final manager = $$OneNotePageTagsTableTableManager(
+      $_db,
+      $_db.oneNotePageTags,
+    ).filter((f) => f.pageId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _oneNotePageTagsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$OneNoteResourcesTable, List<OneNoteResource>>
+  _oneNoteResourcesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.oneNoteResources,
+    aliasName: 'one_note_pages__id__one_note_resources__page_id',
+  );
+
+  $$OneNoteResourcesTableProcessedTableManager get oneNoteResourcesRefs {
+    final manager = $$OneNoteResourcesTableTableManager(
+      $_db,
+      $_db.oneNoteResources,
+    ).filter((f) => f.pageId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _oneNoteResourcesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$OneNotePagesTableFilterComposer
+    extends Composer<_$AppDatabase, $OneNotePagesTable> {
+  $$OneNotePagesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get account => $composableBuilder(
+    column: $table.account,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notebookId => $composableBuilder(
+    column: $table.notebookId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sectionId => $composableBuilder(
+    column: $table.sectionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get remoteCreatedUtc => $composableBuilder(
+    column: $table.remoteCreatedUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get remoteModifiedUtc => $composableBuilder(
+    column: $table.remoteModifiedUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get baseTitle => $composableBuilder(
+    column: $table.baseTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get baseBody => $composableBuilder(
+    column: $table.baseBody,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteHtml => $composableBuilder(
+    column: $table.remoteHtml,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastSyncedUtc => $composableBuilder(
+    column: $table.lastSyncedUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$NotesTableFilterComposer get noteId {
+    final $$NotesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.noteId,
+      referencedTable: $db.notes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NotesTableFilterComposer(
+            $db: $db,
+            $table: $db.notes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<bool> oneNotePageTagsRefs(
+    Expression<bool> Function($$OneNotePageTagsTableFilterComposer f) f,
+  ) {
+    final $$OneNotePageTagsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oneNotePageTags,
+      getReferencedColumn: (t) => t.pageId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNotePageTagsTableFilterComposer(
+            $db: $db,
+            $table: $db.oneNotePageTags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> oneNoteResourcesRefs(
+    Expression<bool> Function($$OneNoteResourcesTableFilterComposer f) f,
+  ) {
+    final $$OneNoteResourcesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oneNoteResources,
+      getReferencedColumn: (t) => t.pageId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNoteResourcesTableFilterComposer(
+            $db: $db,
+            $table: $db.oneNoteResources,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$OneNotePagesTableOrderingComposer
+    extends Composer<_$AppDatabase, $OneNotePagesTable> {
+  $$OneNotePagesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get account => $composableBuilder(
+    column: $table.account,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notebookId => $composableBuilder(
+    column: $table.notebookId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sectionId => $composableBuilder(
+    column: $table.sectionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get remoteCreatedUtc => $composableBuilder(
+    column: $table.remoteCreatedUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get remoteModifiedUtc => $composableBuilder(
+    column: $table.remoteModifiedUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get baseTitle => $composableBuilder(
+    column: $table.baseTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get baseBody => $composableBuilder(
+    column: $table.baseBody,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteHtml => $composableBuilder(
+    column: $table.remoteHtml,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastSyncedUtc => $composableBuilder(
+    column: $table.lastSyncedUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$NotesTableOrderingComposer get noteId {
+    final $$NotesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.noteId,
+      referencedTable: $db.notes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NotesTableOrderingComposer(
+            $db: $db,
+            $table: $db.notes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneNotePagesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OneNotePagesTable> {
+  $$OneNotePagesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get account =>
+      $composableBuilder(column: $table.account, builder: (column) => column);
+
+  GeneratedColumn<String> get notebookId => $composableBuilder(
+    column: $table.notebookId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sectionId =>
+      $composableBuilder(column: $table.sectionId, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<int> get level =>
+      $composableBuilder(column: $table.level, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<int> get remoteCreatedUtc => $composableBuilder(
+    column: $table.remoteCreatedUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get remoteModifiedUtc => $composableBuilder(
+    column: $table.remoteModifiedUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get etag =>
+      $composableBuilder(column: $table.etag, builder: (column) => column);
+
+  GeneratedColumn<String> get baseTitle =>
+      $composableBuilder(column: $table.baseTitle, builder: (column) => column);
+
+  GeneratedColumn<String> get baseBody =>
+      $composableBuilder(column: $table.baseBody, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteHtml => $composableBuilder(
+    column: $table.remoteHtml,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastSyncedUtc => $composableBuilder(
+    column: $table.lastSyncedUtc,
+    builder: (column) => column,
+  );
+
+  $$NotesTableAnnotationComposer get noteId {
+    final $$NotesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.noteId,
+      referencedTable: $db.notes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$NotesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.notes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  Expression<T> oneNotePageTagsRefs<T extends Object>(
+    Expression<T> Function($$OneNotePageTagsTableAnnotationComposer a) f,
+  ) {
+    final $$OneNotePageTagsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oneNotePageTags,
+      getReferencedColumn: (t) => t.pageId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNotePageTagsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oneNotePageTags,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> oneNoteResourcesRefs<T extends Object>(
+    Expression<T> Function($$OneNoteResourcesTableAnnotationComposer a) f,
+  ) {
+    final $$OneNoteResourcesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oneNoteResources,
+      getReferencedColumn: (t) => t.pageId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNoteResourcesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oneNoteResources,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$OneNotePagesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OneNotePagesTable,
+          OneNotePage,
+          $$OneNotePagesTableFilterComposer,
+          $$OneNotePagesTableOrderingComposer,
+          $$OneNotePagesTableAnnotationComposer,
+          $$OneNotePagesTableCreateCompanionBuilder,
+          $$OneNotePagesTableUpdateCompanionBuilder,
+          (OneNotePage, $$OneNotePagesTableReferences),
+          OneNotePage,
+          PrefetchHooks Function({
+            bool noteId,
+            bool oneNotePageTagsRefs,
+            bool oneNoteResourcesRefs,
+          })
+        > {
+  $$OneNotePagesTableTableManager(_$AppDatabase db, $OneNotePagesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OneNotePagesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OneNotePagesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OneNotePagesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> noteId = const Value.absent(),
+                Value<String> account = const Value.absent(),
+                Value<String> notebookId = const Value.absent(),
+                Value<String> sectionId = const Value.absent(),
+                Value<String> remoteId = const Value.absent(),
+                Value<int> level = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<int?> remoteCreatedUtc = const Value.absent(),
+                Value<int?> remoteModifiedUtc = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<String?> baseTitle = const Value.absent(),
+                Value<String?> baseBody = const Value.absent(),
+                Value<String?> remoteHtml = const Value.absent(),
+                Value<int?> lastSyncedUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OneNotePagesCompanion(
+                id: id,
+                noteId: noteId,
+                account: account,
+                notebookId: notebookId,
+                sectionId: sectionId,
+                remoteId: remoteId,
+                level: level,
+                sortOrder: sortOrder,
+                remoteCreatedUtc: remoteCreatedUtc,
+                remoteModifiedUtc: remoteModifiedUtc,
+                etag: etag,
+                baseTitle: baseTitle,
+                baseBody: baseBody,
+                remoteHtml: remoteHtml,
+                lastSyncedUtc: lastSyncedUtc,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String?> noteId = const Value.absent(),
+                required String account,
+                required String notebookId,
+                required String sectionId,
+                required String remoteId,
+                Value<int> level = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<int?> remoteCreatedUtc = const Value.absent(),
+                Value<int?> remoteModifiedUtc = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<String?> baseTitle = const Value.absent(),
+                Value<String?> baseBody = const Value.absent(),
+                Value<String?> remoteHtml = const Value.absent(),
+                Value<int?> lastSyncedUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OneNotePagesCompanion.insert(
+                id: id,
+                noteId: noteId,
+                account: account,
+                notebookId: notebookId,
+                sectionId: sectionId,
+                remoteId: remoteId,
+                level: level,
+                sortOrder: sortOrder,
+                remoteCreatedUtc: remoteCreatedUtc,
+                remoteModifiedUtc: remoteModifiedUtc,
+                etag: etag,
+                baseTitle: baseTitle,
+                baseBody: baseBody,
+                remoteHtml: remoteHtml,
+                lastSyncedUtc: lastSyncedUtc,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OneNotePagesTable, OneNotePage>(table),
+                  $$OneNotePagesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback:
+              ({
+                noteId = false,
+                oneNotePageTagsRefs = false,
+                oneNoteResourcesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (oneNotePageTagsRefs) db.oneNotePageTags,
+                    if (oneNoteResourcesRefs) db.oneNoteResources,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (noteId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.noteId,
+                            referencedTable: $$OneNotePagesTableReferences
+                                ._noteIdTable(db),
+                            referencedColumn: $$OneNotePagesTableReferences
+                                ._noteIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (oneNotePageTagsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          OneNotePage,
+                          $OneNotePagesTable,
+                          OneNotePageTag,
+                          $OneNotePageTagsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$OneNotePagesTableReferences
+                              ._oneNotePageTagsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$OneNotePagesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).oneNotePageTagsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'page_id',
+                          typedResults: items,
+                        ),
+                      if (oneNoteResourcesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          OneNotePage,
+                          $OneNotePagesTable,
+                          OneNoteResource,
+                          $OneNoteResourcesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$OneNotePagesTableReferences
+                              ._oneNoteResourcesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$OneNotePagesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).oneNoteResourcesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'page_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$OneNotePagesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OneNotePagesTable,
+      OneNotePage,
+      $$OneNotePagesTableFilterComposer,
+      $$OneNotePagesTableOrderingComposer,
+      $$OneNotePagesTableAnnotationComposer,
+      $$OneNotePagesTableCreateCompanionBuilder,
+      $$OneNotePagesTableUpdateCompanionBuilder,
+      (OneNotePage, $$OneNotePagesTableReferences),
+      OneNotePage,
+      PrefetchHooks Function({
+        bool noteId,
+        bool oneNotePageTagsRefs,
+        bool oneNoteResourcesRefs,
+      })
+    >;
+typedef $$OneNotePageTagsTableCreateCompanionBuilder =
+    OneNotePageTagsCompanion Function({
+      required String id,
+      required String pageId,
+      required String tag,
+      Value<String?> status,
+      Value<String?> label,
+      Value<String?> rawJson,
+      Value<int> rowid,
+    });
+typedef $$OneNotePageTagsTableUpdateCompanionBuilder =
+    OneNotePageTagsCompanion Function({
+      Value<String> id,
+      Value<String> pageId,
+      Value<String> tag,
+      Value<String?> status,
+      Value<String?> label,
+      Value<String?> rawJson,
+      Value<int> rowid,
+    });
+
+final class $$OneNotePageTagsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $OneNotePageTagsTable, OneNotePageTag> {
+  $$OneNotePageTagsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $OneNotePagesTable _pageIdTable(_$AppDatabase db) => db.oneNotePages
+      .createAlias('one_note_page_tags__page_id__one_note_pages__id');
+
+  $$OneNotePagesTableProcessedTableManager get pageId {
+    final $_column = $_itemColumn<String>('page_id')!;
+
+    final manager = $$OneNotePagesTableTableManager(
+      $_db,
+      $_db.oneNotePages,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_pageIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$OneNotePageTagsTableFilterComposer
+    extends Composer<_$AppDatabase, $OneNotePageTagsTable> {
+  $$OneNotePageTagsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tag => $composableBuilder(
+    column: $table.tag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rawJson => $composableBuilder(
+    column: $table.rawJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$OneNotePagesTableFilterComposer get pageId {
+    final $$OneNotePagesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.pageId,
+      referencedTable: $db.oneNotePages,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNotePagesTableFilterComposer(
+            $db: $db,
+            $table: $db.oneNotePages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneNotePageTagsTableOrderingComposer
+    extends Composer<_$AppDatabase, $OneNotePageTagsTable> {
+  $$OneNotePageTagsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tag => $composableBuilder(
+    column: $table.tag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rawJson => $composableBuilder(
+    column: $table.rawJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$OneNotePagesTableOrderingComposer get pageId {
+    final $$OneNotePagesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.pageId,
+      referencedTable: $db.oneNotePages,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNotePagesTableOrderingComposer(
+            $db: $db,
+            $table: $db.oneNotePages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneNotePageTagsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OneNotePageTagsTable> {
+  $$OneNotePageTagsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get tag =>
+      $composableBuilder(column: $table.tag, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get rawJson =>
+      $composableBuilder(column: $table.rawJson, builder: (column) => column);
+
+  $$OneNotePagesTableAnnotationComposer get pageId {
+    final $$OneNotePagesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.pageId,
+      referencedTable: $db.oneNotePages,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNotePagesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oneNotePages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneNotePageTagsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OneNotePageTagsTable,
+          OneNotePageTag,
+          $$OneNotePageTagsTableFilterComposer,
+          $$OneNotePageTagsTableOrderingComposer,
+          $$OneNotePageTagsTableAnnotationComposer,
+          $$OneNotePageTagsTableCreateCompanionBuilder,
+          $$OneNotePageTagsTableUpdateCompanionBuilder,
+          (OneNotePageTag, $$OneNotePageTagsTableReferences),
+          OneNotePageTag,
+          PrefetchHooks Function({bool pageId})
+        > {
+  $$OneNotePageTagsTableTableManager(
+    _$AppDatabase db,
+    $OneNotePageTagsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OneNotePageTagsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OneNotePageTagsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OneNotePageTagsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> pageId = const Value.absent(),
+                Value<String> tag = const Value.absent(),
+                Value<String?> status = const Value.absent(),
+                Value<String?> label = const Value.absent(),
+                Value<String?> rawJson = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OneNotePageTagsCompanion(
+                id: id,
+                pageId: pageId,
+                tag: tag,
+                status: status,
+                label: label,
+                rawJson: rawJson,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String pageId,
+                required String tag,
+                Value<String?> status = const Value.absent(),
+                Value<String?> label = const Value.absent(),
+                Value<String?> rawJson = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OneNotePageTagsCompanion.insert(
+                id: id,
+                pageId: pageId,
+                tag: tag,
+                status: status,
+                label: label,
+                rawJson: rawJson,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OneNotePageTagsTable, OneNotePageTag>(table),
+                  $$OneNotePageTagsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({pageId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (pageId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.pageId,
+                        referencedTable: $$OneNotePageTagsTableReferences
+                            ._pageIdTable(db),
+                        referencedColumn: $$OneNotePageTagsTableReferences
+                            ._pageIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$OneNotePageTagsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OneNotePageTagsTable,
+      OneNotePageTag,
+      $$OneNotePageTagsTableFilterComposer,
+      $$OneNotePageTagsTableOrderingComposer,
+      $$OneNotePageTagsTableAnnotationComposer,
+      $$OneNotePageTagsTableCreateCompanionBuilder,
+      $$OneNotePageTagsTableUpdateCompanionBuilder,
+      (OneNotePageTag, $$OneNotePageTagsTableReferences),
+      OneNotePageTag,
+      PrefetchHooks Function({bool pageId})
     >;
 typedef $$NoteLinksTableCreateCompanionBuilder = NoteLinksCompanion Function({
   required String fromNoteId,
@@ -25456,6 +37036,51 @@ typedef $$AttachmentsTableUpdateCompanionBuilder =
       Value<int> rowid,
     });
 
+final class $$AttachmentsTableReferences
+    extends BaseReferences<_$AppDatabase, $AttachmentsTable, Attachment> {
+  $$AttachmentsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$OneNoteResourcesTable, List<OneNoteResource>>
+  _oneNoteResourcesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.oneNoteResources,
+    aliasName: 'attachments__id__one_note_resources__attachment_id',
+  );
+
+  $$OneNoteResourcesTableProcessedTableManager get oneNoteResourcesRefs {
+    final manager = $$OneNoteResourcesTableTableManager(
+      $_db,
+      $_db.oneNoteResources,
+    ).filter((f) => f.attachmentId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _oneNoteResourcesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$CloudAttachmentsTable, List<CloudAttachment>>
+  _cloudAttachmentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.cloudAttachments,
+    aliasName: 'attachments__id__cloud_attachments__attachment_id',
+  );
+
+  $$CloudAttachmentsTableProcessedTableManager get cloudAttachmentsRefs {
+    final manager = $$CloudAttachmentsTableTableManager(
+      $_db,
+      $_db.cloudAttachments,
+    ).filter((f) => f.attachmentId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _cloudAttachmentsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
 class $$AttachmentsTableFilterComposer
     extends Composer<_$AppDatabase, $AttachmentsTable> {
   $$AttachmentsTableFilterComposer({
@@ -25504,6 +37129,56 @@ class $$AttachmentsTableFilterComposer
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> oneNoteResourcesRefs(
+    Expression<bool> Function($$OneNoteResourcesTableFilterComposer f) f,
+  ) {
+    final $$OneNoteResourcesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oneNoteResources,
+      getReferencedColumn: (t) => t.attachmentId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNoteResourcesTableFilterComposer(
+            $db: $db,
+            $table: $db.oneNoteResources,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> cloudAttachmentsRefs(
+    Expression<bool> Function($$CloudAttachmentsTableFilterComposer f) f,
+  ) {
+    final $$CloudAttachmentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.cloudAttachments,
+      getReferencedColumn: (t) => t.attachmentId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CloudAttachmentsTableFilterComposer(
+            $db: $db,
+            $table: $db.cloudAttachments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$AttachmentsTableOrderingComposer
@@ -25588,6 +37263,56 @@ class $$AttachmentsTableAnnotationComposer
 
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> oneNoteResourcesRefs<T extends Object>(
+    Expression<T> Function($$OneNoteResourcesTableAnnotationComposer a) f,
+  ) {
+    final $$OneNoteResourcesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.oneNoteResources,
+      getReferencedColumn: (t) => t.attachmentId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNoteResourcesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oneNoteResources,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> cloudAttachmentsRefs<T extends Object>(
+    Expression<T> Function($$CloudAttachmentsTableAnnotationComposer a) f,
+  ) {
+    final $$CloudAttachmentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.cloudAttachments,
+      getReferencedColumn: (t) => t.attachmentId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CloudAttachmentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.cloudAttachments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$AttachmentsTableTableManager
@@ -25601,12 +37326,12 @@ class $$AttachmentsTableTableManager
           $$AttachmentsTableAnnotationComposer,
           $$AttachmentsTableCreateCompanionBuilder,
           $$AttachmentsTableUpdateCompanionBuilder,
-          (
-            Attachment,
-            BaseReferences<_$AppDatabase, $AttachmentsTable, Attachment>,
-          ),
+          (Attachment, $$AttachmentsTableReferences),
           Attachment,
-          PrefetchHooks Function()
+          PrefetchHooks Function({
+            bool oneNoteResourcesRefs,
+            bool cloudAttachmentsRefs,
+          })
         > {
   $$AttachmentsTableTableManager(_$AppDatabase db, $AttachmentsTable table)
     : super(
@@ -25667,15 +37392,65 @@ class $$AttachmentsTableTableManager
               .map(
                 (e) => (
                   e.readTable<$AttachmentsTable, Attachment>(table),
-                  BaseReferences<_$AppDatabase, $AttachmentsTable, Attachment>(
-                    db,
-                    table,
-                    e,
-                  ),
+                  $$AttachmentsTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback:
+              ({oneNoteResourcesRefs = false, cloudAttachmentsRefs = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (oneNoteResourcesRefs) db.oneNoteResources,
+                    if (cloudAttachmentsRefs) db.cloudAttachments,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (oneNoteResourcesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Attachment,
+                          $AttachmentsTable,
+                          OneNoteResource,
+                          $OneNoteResourcesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AttachmentsTableReferences
+                              ._oneNoteResourcesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AttachmentsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).oneNoteResourcesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'attachment_id',
+                          typedResults: items,
+                        ),
+                      if (cloudAttachmentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Attachment,
+                          $AttachmentsTable,
+                          CloudAttachment,
+                          $CloudAttachmentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$AttachmentsTableReferences
+                              ._cloudAttachmentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$AttachmentsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).cloudAttachmentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'attachment_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
         ),
       );
 }
@@ -25690,12 +37465,1593 @@ typedef $$AttachmentsTableProcessedTableManager =
       $$AttachmentsTableAnnotationComposer,
       $$AttachmentsTableCreateCompanionBuilder,
       $$AttachmentsTableUpdateCompanionBuilder,
-      (
-        Attachment,
-        BaseReferences<_$AppDatabase, $AttachmentsTable, Attachment>,
-      ),
+      (Attachment, $$AttachmentsTableReferences),
       Attachment,
+      PrefetchHooks Function({
+        bool oneNoteResourcesRefs,
+        bool cloudAttachmentsRefs,
+      })
+    >;
+typedef $$OneNoteResourcesTableCreateCompanionBuilder =
+    OneNoteResourcesCompanion Function({
+      required String id,
+      Value<String?> attachmentId,
+      required String pageId,
+      Value<String?> remoteId,
+      Value<String?> contentType,
+      Value<int?> size,
+      Value<String?> remoteUrl,
+      Value<String?> etag,
+      Value<int> rowid,
+    });
+typedef $$OneNoteResourcesTableUpdateCompanionBuilder =
+    OneNoteResourcesCompanion Function({
+      Value<String> id,
+      Value<String?> attachmentId,
+      Value<String> pageId,
+      Value<String?> remoteId,
+      Value<String?> contentType,
+      Value<int?> size,
+      Value<String?> remoteUrl,
+      Value<String?> etag,
+      Value<int> rowid,
+    });
+
+final class $$OneNoteResourcesTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $OneNoteResourcesTable, OneNoteResource> {
+  $$OneNoteResourcesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AttachmentsTable _attachmentIdTable(_$AppDatabase db) => db
+      .attachments
+      .createAlias('one_note_resources__attachment_id__attachments__id');
+
+  $$AttachmentsTableProcessedTableManager? get attachmentId {
+    final $_column = $_itemColumn<String>('attachment_id');
+    if ($_column == null) return null;
+    final manager = $$AttachmentsTableTableManager(
+      $_db,
+      $_db.attachments,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_attachmentIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $OneNotePagesTable _pageIdTable(_$AppDatabase db) => db.oneNotePages
+      .createAlias('one_note_resources__page_id__one_note_pages__id');
+
+  $$OneNotePagesTableProcessedTableManager get pageId {
+    final $_column = $_itemColumn<String>('page_id')!;
+
+    final manager = $$OneNotePagesTableTableManager(
+      $_db,
+      $_db.oneNotePages,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_pageIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$OneNoteResourcesTableFilterComposer
+    extends Composer<_$AppDatabase, $OneNoteResourcesTable> {
+  $$OneNoteResourcesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get contentType => $composableBuilder(
+    column: $table.contentType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteUrl => $composableBuilder(
+    column: $table.remoteUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AttachmentsTableFilterComposer get attachmentId {
+    final $$AttachmentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.attachmentId,
+      referencedTable: $db.attachments,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentsTableFilterComposer(
+            $db: $db,
+            $table: $db.attachments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$OneNotePagesTableFilterComposer get pageId {
+    final $$OneNotePagesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.pageId,
+      referencedTable: $db.oneNotePages,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNotePagesTableFilterComposer(
+            $db: $db,
+            $table: $db.oneNotePages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneNoteResourcesTableOrderingComposer
+    extends Composer<_$AppDatabase, $OneNoteResourcesTable> {
+  $$OneNoteResourcesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get contentType => $composableBuilder(
+    column: $table.contentType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteUrl => $composableBuilder(
+    column: $table.remoteUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AttachmentsTableOrderingComposer get attachmentId {
+    final $$AttachmentsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.attachmentId,
+      referencedTable: $db.attachments,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentsTableOrderingComposer(
+            $db: $db,
+            $table: $db.attachments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$OneNotePagesTableOrderingComposer get pageId {
+    final $$OneNotePagesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.pageId,
+      referencedTable: $db.oneNotePages,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNotePagesTableOrderingComposer(
+            $db: $db,
+            $table: $db.oneNotePages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneNoteResourcesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OneNoteResourcesTable> {
+  $$OneNoteResourcesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<String> get contentType => $composableBuilder(
+    column: $table.contentType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get size =>
+      $composableBuilder(column: $table.size, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteUrl =>
+      $composableBuilder(column: $table.remoteUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get etag =>
+      $composableBuilder(column: $table.etag, builder: (column) => column);
+
+  $$AttachmentsTableAnnotationComposer get attachmentId {
+    final $$AttachmentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.attachmentId,
+      referencedTable: $db.attachments,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.attachments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$OneNotePagesTableAnnotationComposer get pageId {
+    final $$OneNotePagesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.pageId,
+      referencedTable: $db.oneNotePages,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OneNotePagesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.oneNotePages,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OneNoteResourcesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OneNoteResourcesTable,
+          OneNoteResource,
+          $$OneNoteResourcesTableFilterComposer,
+          $$OneNoteResourcesTableOrderingComposer,
+          $$OneNoteResourcesTableAnnotationComposer,
+          $$OneNoteResourcesTableCreateCompanionBuilder,
+          $$OneNoteResourcesTableUpdateCompanionBuilder,
+          (OneNoteResource, $$OneNoteResourcesTableReferences),
+          OneNoteResource,
+          PrefetchHooks Function({bool attachmentId, bool pageId})
+        > {
+  $$OneNoteResourcesTableTableManager(
+    _$AppDatabase db,
+    $OneNoteResourcesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OneNoteResourcesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OneNoteResourcesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OneNoteResourcesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> attachmentId = const Value.absent(),
+                Value<String> pageId = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+                Value<String?> contentType = const Value.absent(),
+                Value<int?> size = const Value.absent(),
+                Value<String?> remoteUrl = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OneNoteResourcesCompanion(
+                id: id,
+                attachmentId: attachmentId,
+                pageId: pageId,
+                remoteId: remoteId,
+                contentType: contentType,
+                size: size,
+                remoteUrl: remoteUrl,
+                etag: etag,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String?> attachmentId = const Value.absent(),
+                required String pageId,
+                Value<String?> remoteId = const Value.absent(),
+                Value<String?> contentType = const Value.absent(),
+                Value<int?> size = const Value.absent(),
+                Value<String?> remoteUrl = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OneNoteResourcesCompanion.insert(
+                id: id,
+                attachmentId: attachmentId,
+                pageId: pageId,
+                remoteId: remoteId,
+                contentType: contentType,
+                size: size,
+                remoteUrl: remoteUrl,
+                etag: etag,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OneNoteResourcesTable, OneNoteResource>(table),
+                  $$OneNoteResourcesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({attachmentId = false, pageId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (attachmentId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.attachmentId,
+                        referencedTable: $$OneNoteResourcesTableReferences
+                            ._attachmentIdTable(db),
+                        referencedColumn: $$OneNoteResourcesTableReferences
+                            ._attachmentIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (pageId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.pageId,
+                        referencedTable: $$OneNoteResourcesTableReferences
+                            ._pageIdTable(db),
+                        referencedColumn: $$OneNoteResourcesTableReferences
+                            ._pageIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$OneNoteResourcesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OneNoteResourcesTable,
+      OneNoteResource,
+      $$OneNoteResourcesTableFilterComposer,
+      $$OneNoteResourcesTableOrderingComposer,
+      $$OneNoteResourcesTableAnnotationComposer,
+      $$OneNoteResourcesTableCreateCompanionBuilder,
+      $$OneNoteResourcesTableUpdateCompanionBuilder,
+      (OneNoteResource, $$OneNoteResourcesTableReferences),
+      OneNoteResource,
+      PrefetchHooks Function({bool attachmentId, bool pageId})
+    >;
+typedef $$OneNoteSyncCursorsTableCreateCompanionBuilder =
+    OneNoteSyncCursorsCompanion Function({
+      required String key,
+      Value<String?> value,
+      Value<int> rowid,
+    });
+typedef $$OneNoteSyncCursorsTableUpdateCompanionBuilder =
+    OneNoteSyncCursorsCompanion Function({
+      Value<String> key,
+      Value<String?> value,
+      Value<int> rowid,
+    });
+
+class $$OneNoteSyncCursorsTableFilterComposer
+    extends Composer<_$AppDatabase, $OneNoteSyncCursorsTable> {
+  $$OneNoteSyncCursorsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$OneNoteSyncCursorsTableOrderingComposer
+    extends Composer<_$AppDatabase, $OneNoteSyncCursorsTable> {
+  $$OneNoteSyncCursorsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OneNoteSyncCursorsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OneNoteSyncCursorsTable> {
+  $$OneNoteSyncCursorsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$OneNoteSyncCursorsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OneNoteSyncCursorsTable,
+          OneNoteSyncCursor,
+          $$OneNoteSyncCursorsTableFilterComposer,
+          $$OneNoteSyncCursorsTableOrderingComposer,
+          $$OneNoteSyncCursorsTableAnnotationComposer,
+          $$OneNoteSyncCursorsTableCreateCompanionBuilder,
+          $$OneNoteSyncCursorsTableUpdateCompanionBuilder,
+          (
+            OneNoteSyncCursor,
+            BaseReferences<
+              _$AppDatabase,
+              $OneNoteSyncCursorsTable,
+              OneNoteSyncCursor
+            >,
+          ),
+          OneNoteSyncCursor,
+          PrefetchHooks Function()
+        > {
+  $$OneNoteSyncCursorsTableTableManager(
+    _$AppDatabase db,
+    $OneNoteSyncCursorsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OneNoteSyncCursorsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OneNoteSyncCursorsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OneNoteSyncCursorsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> key = const Value.absent(),
+                Value<String?> value = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OneNoteSyncCursorsCompanion(
+                key: key,
+                value: value,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String key,
+                Value<String?> value = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OneNoteSyncCursorsCompanion.insert(
+                key: key,
+                value: value,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OneNoteSyncCursorsTable, OneNoteSyncCursor>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $OneNoteSyncCursorsTable,
+                    OneNoteSyncCursor
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OneNoteSyncCursorsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OneNoteSyncCursorsTable,
+      OneNoteSyncCursor,
+      $$OneNoteSyncCursorsTableFilterComposer,
+      $$OneNoteSyncCursorsTableOrderingComposer,
+      $$OneNoteSyncCursorsTableAnnotationComposer,
+      $$OneNoteSyncCursorsTableCreateCompanionBuilder,
+      $$OneNoteSyncCursorsTableUpdateCompanionBuilder,
+      (
+        OneNoteSyncCursor,
+        BaseReferences<
+          _$AppDatabase,
+          $OneNoteSyncCursorsTable,
+          OneNoteSyncCursor
+        >,
+      ),
+      OneNoteSyncCursor,
       PrefetchHooks Function()
+    >;
+typedef $$ContactsTableCreateCompanionBuilder = ContactsCompanion Function({
+  required String id,
+  required String account,
+  required String source,
+  required String remoteId,
+  Value<String?> email,
+  Value<String?> name,
+  Value<String?> photoUrl,
+  Value<String?> phonesJson,
+  Value<String?> company,
+  Value<int?> updatedAt,
+  Value<int?> deletedAt,
+  Value<int> rowid,
+});
+typedef $$ContactsTableUpdateCompanionBuilder = ContactsCompanion Function({
+  Value<String> id,
+  Value<String> account,
+  Value<String> source,
+  Value<String> remoteId,
+  Value<String?> email,
+  Value<String?> name,
+  Value<String?> photoUrl,
+  Value<String?> phonesJson,
+  Value<String?> company,
+  Value<int?> updatedAt,
+  Value<int?> deletedAt,
+  Value<int> rowid,
+});
+
+class $$ContactsTableFilterComposer
+    extends Composer<_$AppDatabase, $ContactsTable> {
+  $$ContactsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get account => $composableBuilder(
+    column: $table.account,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get email => $composableBuilder(
+    column: $table.email,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get photoUrl => $composableBuilder(
+    column: $table.photoUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get phonesJson => $composableBuilder(
+    column: $table.phonesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get company => $composableBuilder(
+    column: $table.company,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ContactsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ContactsTable> {
+  $$ContactsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get account => $composableBuilder(
+    column: $table.account,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get email => $composableBuilder(
+    column: $table.email,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get photoUrl => $composableBuilder(
+    column: $table.photoUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get phonesJson => $composableBuilder(
+    column: $table.phonesJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get company => $composableBuilder(
+    column: $table.company,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ContactsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ContactsTable> {
+  $$ContactsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get account =>
+      $composableBuilder(column: $table.account, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<String> get email =>
+      $composableBuilder(column: $table.email, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get photoUrl =>
+      $composableBuilder(column: $table.photoUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get phonesJson => $composableBuilder(
+    column: $table.phonesJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get company =>
+      $composableBuilder(column: $table.company, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$ContactsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ContactsTable,
+          Contact,
+          $$ContactsTableFilterComposer,
+          $$ContactsTableOrderingComposer,
+          $$ContactsTableAnnotationComposer,
+          $$ContactsTableCreateCompanionBuilder,
+          $$ContactsTableUpdateCompanionBuilder,
+          (Contact, BaseReferences<_$AppDatabase, $ContactsTable, Contact>),
+          Contact,
+          PrefetchHooks Function()
+        > {
+  $$ContactsTableTableManager(_$AppDatabase db, $ContactsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ContactsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ContactsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ContactsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> account = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String> remoteId = const Value.absent(),
+                Value<String?> email = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<String?> photoUrl = const Value.absent(),
+                Value<String?> phonesJson = const Value.absent(),
+                Value<String?> company = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ContactsCompanion(
+                id: id,
+                account: account,
+                source: source,
+                remoteId: remoteId,
+                email: email,
+                name: name,
+                photoUrl: photoUrl,
+                phonesJson: phonesJson,
+                company: company,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String account,
+                required String source,
+                required String remoteId,
+                Value<String?> email = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<String?> photoUrl = const Value.absent(),
+                Value<String?> phonesJson = const Value.absent(),
+                Value<String?> company = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ContactsCompanion.insert(
+                id: id,
+                account: account,
+                source: source,
+                remoteId: remoteId,
+                email: email,
+                name: name,
+                photoUrl: photoUrl,
+                phonesJson: phonesJson,
+                company: company,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ContactsTable, Contact>(table),
+                  BaseReferences<_$AppDatabase, $ContactsTable, Contact>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ContactsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ContactsTable,
+      Contact,
+      $$ContactsTableFilterComposer,
+      $$ContactsTableOrderingComposer,
+      $$ContactsTableAnnotationComposer,
+      $$ContactsTableCreateCompanionBuilder,
+      $$ContactsTableUpdateCompanionBuilder,
+      (Contact, BaseReferences<_$AppDatabase, $ContactsTable, Contact>),
+      Contact,
+      PrefetchHooks Function()
+    >;
+typedef $$CloudBackupsTableCreateCompanionBuilder =
+    CloudBackupsCompanion Function({
+      required String provider,
+      required String remoteId,
+      Value<String?> name,
+      Value<int?> modifiedUtc,
+      Value<int?> size,
+      Value<String?> etag,
+      Value<int?> lastSyncedUtc,
+      Value<int> rowid,
+    });
+typedef $$CloudBackupsTableUpdateCompanionBuilder =
+    CloudBackupsCompanion Function({
+      Value<String> provider,
+      Value<String> remoteId,
+      Value<String?> name,
+      Value<int?> modifiedUtc,
+      Value<int?> size,
+      Value<String?> etag,
+      Value<int?> lastSyncedUtc,
+      Value<int> rowid,
+    });
+
+class $$CloudBackupsTableFilterComposer
+    extends Composer<_$AppDatabase, $CloudBackupsTable> {
+  $$CloudBackupsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get modifiedUtc => $composableBuilder(
+    column: $table.modifiedUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastSyncedUtc => $composableBuilder(
+    column: $table.lastSyncedUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CloudBackupsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CloudBackupsTable> {
+  $$CloudBackupsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get modifiedUtc => $composableBuilder(
+    column: $table.modifiedUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastSyncedUtc => $composableBuilder(
+    column: $table.lastSyncedUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CloudBackupsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CloudBackupsTable> {
+  $$CloudBackupsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get provider =>
+      $composableBuilder(column: $table.provider, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get modifiedUtc => $composableBuilder(
+    column: $table.modifiedUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get size =>
+      $composableBuilder(column: $table.size, builder: (column) => column);
+
+  GeneratedColumn<String> get etag =>
+      $composableBuilder(column: $table.etag, builder: (column) => column);
+
+  GeneratedColumn<int> get lastSyncedUtc => $composableBuilder(
+    column: $table.lastSyncedUtc,
+    builder: (column) => column,
+  );
+}
+
+class $$CloudBackupsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CloudBackupsTable,
+          CloudBackup,
+          $$CloudBackupsTableFilterComposer,
+          $$CloudBackupsTableOrderingComposer,
+          $$CloudBackupsTableAnnotationComposer,
+          $$CloudBackupsTableCreateCompanionBuilder,
+          $$CloudBackupsTableUpdateCompanionBuilder,
+          (
+            CloudBackup,
+            BaseReferences<_$AppDatabase, $CloudBackupsTable, CloudBackup>,
+          ),
+          CloudBackup,
+          PrefetchHooks Function()
+        > {
+  $$CloudBackupsTableTableManager(_$AppDatabase db, $CloudBackupsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CloudBackupsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CloudBackupsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CloudBackupsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> provider = const Value.absent(),
+                Value<String> remoteId = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<int?> modifiedUtc = const Value.absent(),
+                Value<int?> size = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int?> lastSyncedUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CloudBackupsCompanion(
+                provider: provider,
+                remoteId: remoteId,
+                name: name,
+                modifiedUtc: modifiedUtc,
+                size: size,
+                etag: etag,
+                lastSyncedUtc: lastSyncedUtc,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String provider,
+                required String remoteId,
+                Value<String?> name = const Value.absent(),
+                Value<int?> modifiedUtc = const Value.absent(),
+                Value<int?> size = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int?> lastSyncedUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CloudBackupsCompanion.insert(
+                provider: provider,
+                remoteId: remoteId,
+                name: name,
+                modifiedUtc: modifiedUtc,
+                size: size,
+                etag: etag,
+                lastSyncedUtc: lastSyncedUtc,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CloudBackupsTable, CloudBackup>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CloudBackupsTable,
+                    CloudBackup
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CloudBackupsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CloudBackupsTable,
+      CloudBackup,
+      $$CloudBackupsTableFilterComposer,
+      $$CloudBackupsTableOrderingComposer,
+      $$CloudBackupsTableAnnotationComposer,
+      $$CloudBackupsTableCreateCompanionBuilder,
+      $$CloudBackupsTableUpdateCompanionBuilder,
+      (
+        CloudBackup,
+        BaseReferences<_$AppDatabase, $CloudBackupsTable, CloudBackup>,
+      ),
+      CloudBackup,
+      PrefetchHooks Function()
+    >;
+typedef $$CloudAttachmentsTableCreateCompanionBuilder =
+    CloudAttachmentsCompanion Function({
+      required String attachmentId,
+      required String provider,
+      Value<String?> remoteId,
+      Value<String?> name,
+      Value<String?> mime,
+      Value<int?> size,
+      Value<String?> remoteUrl,
+      Value<String?> etag,
+      Value<int> rowid,
+    });
+typedef $$CloudAttachmentsTableUpdateCompanionBuilder =
+    CloudAttachmentsCompanion Function({
+      Value<String> attachmentId,
+      Value<String> provider,
+      Value<String?> remoteId,
+      Value<String?> name,
+      Value<String?> mime,
+      Value<int?> size,
+      Value<String?> remoteUrl,
+      Value<String?> etag,
+      Value<int> rowid,
+    });
+
+final class $$CloudAttachmentsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $CloudAttachmentsTable, CloudAttachment> {
+  $$CloudAttachmentsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $AttachmentsTable _attachmentIdTable(_$AppDatabase db) => db
+      .attachments
+      .createAlias('cloud_attachments__attachment_id__attachments__id');
+
+  $$AttachmentsTableProcessedTableManager get attachmentId {
+    final $_column = $_itemColumn<String>('attachment_id')!;
+
+    final manager = $$AttachmentsTableTableManager(
+      $_db,
+      $_db.attachments,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_attachmentIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$CloudAttachmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $CloudAttachmentsTable> {
+  $$CloudAttachmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mime => $composableBuilder(
+    column: $table.mime,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteUrl => $composableBuilder(
+    column: $table.remoteUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$AttachmentsTableFilterComposer get attachmentId {
+    final $$AttachmentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.attachmentId,
+      referencedTable: $db.attachments,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentsTableFilterComposer(
+            $db: $db,
+            $table: $db.attachments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CloudAttachmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CloudAttachmentsTable> {
+  $$CloudAttachmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteId => $composableBuilder(
+    column: $table.remoteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mime => $composableBuilder(
+    column: $table.mime,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get size => $composableBuilder(
+    column: $table.size,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteUrl => $composableBuilder(
+    column: $table.remoteUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$AttachmentsTableOrderingComposer get attachmentId {
+    final $$AttachmentsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.attachmentId,
+      referencedTable: $db.attachments,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentsTableOrderingComposer(
+            $db: $db,
+            $table: $db.attachments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CloudAttachmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CloudAttachmentsTable> {
+  $$CloudAttachmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get provider =>
+      $composableBuilder(column: $table.provider, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteId =>
+      $composableBuilder(column: $table.remoteId, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get mime =>
+      $composableBuilder(column: $table.mime, builder: (column) => column);
+
+  GeneratedColumn<int> get size =>
+      $composableBuilder(column: $table.size, builder: (column) => column);
+
+  GeneratedColumn<String> get remoteUrl =>
+      $composableBuilder(column: $table.remoteUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get etag =>
+      $composableBuilder(column: $table.etag, builder: (column) => column);
+
+  $$AttachmentsTableAnnotationComposer get attachmentId {
+    final $$AttachmentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.attachmentId,
+      referencedTable: $db.attachments,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AttachmentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.attachments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CloudAttachmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CloudAttachmentsTable,
+          CloudAttachment,
+          $$CloudAttachmentsTableFilterComposer,
+          $$CloudAttachmentsTableOrderingComposer,
+          $$CloudAttachmentsTableAnnotationComposer,
+          $$CloudAttachmentsTableCreateCompanionBuilder,
+          $$CloudAttachmentsTableUpdateCompanionBuilder,
+          (CloudAttachment, $$CloudAttachmentsTableReferences),
+          CloudAttachment,
+          PrefetchHooks Function({bool attachmentId})
+        > {
+  $$CloudAttachmentsTableTableManager(
+    _$AppDatabase db,
+    $CloudAttachmentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CloudAttachmentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CloudAttachmentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CloudAttachmentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> attachmentId = const Value.absent(),
+                Value<String> provider = const Value.absent(),
+                Value<String?> remoteId = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<String?> mime = const Value.absent(),
+                Value<int?> size = const Value.absent(),
+                Value<String?> remoteUrl = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CloudAttachmentsCompanion(
+                attachmentId: attachmentId,
+                provider: provider,
+                remoteId: remoteId,
+                name: name,
+                mime: mime,
+                size: size,
+                remoteUrl: remoteUrl,
+                etag: etag,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String attachmentId,
+                required String provider,
+                Value<String?> remoteId = const Value.absent(),
+                Value<String?> name = const Value.absent(),
+                Value<String?> mime = const Value.absent(),
+                Value<int?> size = const Value.absent(),
+                Value<String?> remoteUrl = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CloudAttachmentsCompanion.insert(
+                attachmentId: attachmentId,
+                provider: provider,
+                remoteId: remoteId,
+                name: name,
+                mime: mime,
+                size: size,
+                remoteUrl: remoteUrl,
+                etag: etag,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CloudAttachmentsTable, CloudAttachment>(table),
+                  $$CloudAttachmentsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({attachmentId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (attachmentId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.attachmentId,
+                        referencedTable: $$CloudAttachmentsTableReferences
+                            ._attachmentIdTable(db),
+                        referencedColumn: $$CloudAttachmentsTableReferences
+                            ._attachmentIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CloudAttachmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CloudAttachmentsTable,
+      CloudAttachment,
+      $$CloudAttachmentsTableFilterComposer,
+      $$CloudAttachmentsTableOrderingComposer,
+      $$CloudAttachmentsTableAnnotationComposer,
+      $$CloudAttachmentsTableCreateCompanionBuilder,
+      $$CloudAttachmentsTableUpdateCompanionBuilder,
+      (CloudAttachment, $$CloudAttachmentsTableReferences),
+      CloudAttachment,
+      PrefetchHooks Function({bool attachmentId})
     >;
 typedef $$AlarmsIndexTableCreateCompanionBuilder =
     AlarmsIndexCompanion Function({
@@ -27381,12 +40737,18 @@ class $AppDatabaseManager {
       $$EventsTableTableManager(_db, _db.events);
   $$EventAttendeesTableTableManager get eventAttendees =>
       $$EventAttendeesTableTableManager(_db, _db.eventAttendees);
+  $$EventAttachmentsTableTableManager get eventAttachments =>
+      $$EventAttachmentsTableTableManager(_db, _db.eventAttachments);
   $$OccurrenceCacheTableTableManager get occurrenceCache =>
       $$OccurrenceCacheTableTableManager(_db, _db.occurrenceCache);
   $$TaskListsTableTableManager get taskLists =>
       $$TaskListsTableTableManager(_db, _db.taskLists);
   $$TasksTableTableManager get tasks =>
       $$TasksTableTableManager(_db, _db.tasks);
+  $$TaskChecklistItemsTableTableManager get taskChecklistItems =>
+      $$TaskChecklistItemsTableTableManager(_db, _db.taskChecklistItems);
+  $$TaskAttachmentsTableTableManager get taskAttachments =>
+      $$TaskAttachmentsTableTableManager(_db, _db.taskAttachments);
   $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);
   $$TaskTagsTableTableManager get taskTags =>
       $$TaskTagsTableTableManager(_db, _db.taskTags);
@@ -27408,12 +40770,30 @@ class $AppDatabaseManager {
       $$FoldersTableTableManager(_db, _db.folders);
   $$NotesTableTableManager get notes =>
       $$NotesTableTableManager(_db, _db.notes);
+  $$OneNoteNotebooksTableTableManager get oneNoteNotebooks =>
+      $$OneNoteNotebooksTableTableManager(_db, _db.oneNoteNotebooks);
+  $$OneNoteSectionsTableTableManager get oneNoteSections =>
+      $$OneNoteSectionsTableTableManager(_db, _db.oneNoteSections);
+  $$OneNotePagesTableTableManager get oneNotePages =>
+      $$OneNotePagesTableTableManager(_db, _db.oneNotePages);
+  $$OneNotePageTagsTableTableManager get oneNotePageTags =>
+      $$OneNotePageTagsTableTableManager(_db, _db.oneNotePageTags);
   $$NoteLinksTableTableManager get noteLinks =>
       $$NoteLinksTableTableManager(_db, _db.noteLinks);
   $$NoteTagsTableTableManager get noteTags =>
       $$NoteTagsTableTableManager(_db, _db.noteTags);
   $$AttachmentsTableTableManager get attachments =>
       $$AttachmentsTableTableManager(_db, _db.attachments);
+  $$OneNoteResourcesTableTableManager get oneNoteResources =>
+      $$OneNoteResourcesTableTableManager(_db, _db.oneNoteResources);
+  $$OneNoteSyncCursorsTableTableManager get oneNoteSyncCursors =>
+      $$OneNoteSyncCursorsTableTableManager(_db, _db.oneNoteSyncCursors);
+  $$ContactsTableTableManager get contacts =>
+      $$ContactsTableTableManager(_db, _db.contacts);
+  $$CloudBackupsTableTableManager get cloudBackups =>
+      $$CloudBackupsTableTableManager(_db, _db.cloudBackups);
+  $$CloudAttachmentsTableTableManager get cloudAttachments =>
+      $$CloudAttachmentsTableTableManager(_db, _db.cloudAttachments);
   $$AlarmsIndexTableTableManager get alarmsIndex =>
       $$AlarmsIndexTableTableManager(_db, _db.alarmsIndex);
   $$OutboxTableTableManager get outbox =>
