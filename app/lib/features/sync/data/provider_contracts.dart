@@ -102,10 +102,7 @@ class ReconciliationDiff<T> {
 }
 
 abstract class Reconciliation<T> {
-  ReconciliationDiff<T> diff({
-    required List<T> local,
-    required List<T> remote,
-  });
+  ReconciliationDiff<T> diff({required List<T> local, required List<T> remote});
 }
 
 /// Three-way merge result.

@@ -1,4 +1,3 @@
-
 import '../../../../data/drift/app_database.dart';
 import '../microsoft_graph_client.dart';
 
@@ -14,10 +13,14 @@ class OneNoteResourcesModule {
   static const int maxResourceBytes = 10 * 1024 * 1024;
 
   Future<void> pullPageResources(String pageId) async {
-    throw UnimplementedError('OneNoteResourcesModule.pullPageResources: not implemented');
+    throw UnimplementedError(
+      'OneNoteResourcesModule.pullPageResources: not implemented',
+    );
   }
 
   Future<void> pushPageResources(String pageId) async {
-    throw UnimplementedError('OneNoteResourcesModule.pushPageResources: not implemented');
+    throw UnimplementedError(
+      'OneNoteResourcesModule.pushPageResources: not implemented',
+    );
   }
 }

@@ -1,4 +1,3 @@
-
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
@@ -15,8 +14,10 @@ import 'package:ephemeron/features/sync/data/onenote/reconcile.dart';
 import 'package:ephemeron/features/sync/data/onenote/merge.dart';
 import 'package:ephemeron/features/sync/data/onenote/delta.dart';
 import 'package:ephemeron/features/sync/data/provider_contracts.dart';
+
 import '../support/fake_graph_server.dart';
 import '../support/fake_google_server.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 
 AppDatabase _db() => AppDatabase.forTesting(NativeDatabase.memory());
@@ -26,18 +27,30 @@ void main() {
     final db = _db();
     addTearDown(db.close);
     final client = FakeGraphServer();
-    expect(() => OneNoteNotebooksModule(db, client, 'a').discover(),
-        throwsA(isA<UnimplementedError>()));
-    expect(() => OneNoteSectionsModule(db, client, 'a').discover('nb'),
-        throwsA(isA<UnimplementedError>()));
-    expect(() => OneNotePagesModule(db, client, 'a').pull('sec'),
-        throwsA(isA<UnimplementedError>()));
-    expect(() => OneNoteResourcesModule(db, client, 'a').pullPageResources('p'),
-        throwsA(isA<UnimplementedError>()));
-    expect(() => OneNoteNativeTagsModule(db, client, 'a').parse('<p/>'),
-        throwsA(isA<UnimplementedError>()));
-    expect(() => OneNoteReconcileModule(db, client, 'a').reconcile(),
-        throwsA(isA<UnimplementedError>()));
+    expect(
+      () => OneNoteNotebooksModule(db, client, 'a').discover(),
+      throwsA(isA<UnimplementedError>()),
+    );
+    expect(
+      () => OneNoteSectionsModule(db, client, 'a').discover('nb'),
+      throwsA(isA<UnimplementedError>()),
+    );
+    expect(
+      () => OneNotePagesModule(db, client, 'a').pull('sec'),
+      throwsA(isA<UnimplementedError>()),
+    );
+    expect(
+      () => OneNoteResourcesModule(db, client, 'a').pullPageResources('p'),
+      throwsA(isA<UnimplementedError>()),
+    );
+    expect(
+      () => OneNoteNativeTagsModule(db, client, 'a').parse('<p/>'),
+      throwsA(isA<UnimplementedError>()),
+    );
+    expect(
+      () => OneNoteReconcileModule(db, client, 'a').reconcile(),
+      throwsA(isA<UnimplementedError>()),
+    );
     expect(
       () => OneNoteMergeModule(db, client, 'a').merge(
         baseTitle: 'b',
@@ -49,8 +62,10 @@ void main() {
       ),
       throwsA(isA<UnimplementedError>()),
     );
-    expect(() => OneNoteDeltaModule(db, client, 'a').pullSince(null),
-        throwsA(isA<UnimplementedError>()));
+    expect(
+      () => OneNoteDeltaModule(db, client, 'a').pullSince(null),
+      throwsA(isA<UnimplementedError>()),
+    );
   });
 
   test('provider contracts are instantiable abstractions', () {
@@ -72,9 +87,11 @@ void main() {
   });
 
   test('fake google server serves fixtures', () async {
-    final fake = FakeGoogleServer(calendars: [
-      {'id': 'c1', 'summary': 'Cal'},
-    ]);
+    final fake = FakeGoogleServer(
+      calendars: [
+        {'id': 'c1', 'summary': 'Cal'},
+      ],
+    );
     final cals = await fake.calendarList();
     expect(cals, hasLength(1));
     expect(cals.first['id'], 'c1');
@@ -84,8 +101,12 @@ void main() {
     final fake = FakeGraphServer()..failFirstPatch = true;
     // Insert a note to trigger patch with etag-old? Use direct call instead.
     // Script a 412 on PATCH path.
-    fake.scriptStatus('PATCH', '/me/onenote/pages/page-existing/content', 412,
-        times: 1);
+    fake.scriptStatus(
+      'PATCH',
+      '/me/onenote/pages/page-existing/content',
+      412,
+      times: 1,
+    );
     expect(
       () => fake.requestText(
         'PATCH',
@@ -100,21 +121,29 @@ void main() {
   test('engine delegation preserves pull/push counts', () async {
     final db = _db();
     addTearDown(db.close);
-    await db.into(db.folders).insert(FoldersCompanion.insert(
-          id: 'f1',
-          name: 'Work',
-          createdAt: 1,
-          updatedAt: 1,
-        ));
-    await db.into(db.notes).insert(NotesCompanion.insert(
-          id: 'n1',
-          folderId: const Value('f1'),
-          title: const Value('Hello'),
-          body: const Value('Body text'),
-          createdAt: 1,
-          updatedAt: 1,
-          dirty: const Value(true),
-        ));
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'f1',
+            name: 'Work',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n1',
+            folderId: const Value('f1'),
+            title: const Value('Hello'),
+            body: const Value('Body text'),
+            createdAt: 1,
+            updatedAt: 1,
+            dirty: const Value(true),
+          ),
+        );
     final fake = FakeGraphServer();
     final res = await OneNoteSyncEngine.syncAccount(
       db,
@@ -123,8 +152,9 @@ void main() {
       enabled: true,
     );
     expect(res.pagesPushed, greaterThanOrEqualTo(1));
-    final note = await (db.select(db.notes)..where((t) => t.id.equals('n1')))
-        .getSingle();
+    final note = await (db.select(
+      db.notes,
+    )..where((t) => t.id.equals('n1'))).getSingle();
     expect(note.remoteId, 'page-created');
     expect(note.dirty, false);
 
@@ -147,17 +177,21 @@ void main() {
   test('engine delegation 412 handling', () async {
     final db = _db();
     addTearDown(db.close);
-    await db.into(db.notes).insert(NotesCompanion.insert(
-          id: 'n2',
-          title: const Value('Hello'),
-          body: const Value('Body'),
-          createdAt: 1,
-          updatedAt: 1,
-          dirty: const Value(true),
-          remoteId: const Value('page-existing'),
-          remoteEtag: const Value('etag-old'),
-          microsoftAccount: const Value('acct@example.com'),
-        ));
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n2',
+            title: const Value('Hello'),
+            body: const Value('Body'),
+            createdAt: 1,
+            updatedAt: 1,
+            dirty: const Value(true),
+            remoteId: const Value('page-existing'),
+            remoteEtag: const Value('etag-old'),
+            microsoftAccount: const Value('acct@example.com'),
+          ),
+        );
     final fake = FakeGraphServer()..failFirstPatch = true;
     final res = await OneNoteSyncEngine.syncAccount(
       db,
@@ -166,8 +200,7 @@ void main() {
       enabled: true,
     );
     expect(res.pagesPushed, greaterThanOrEqualTo(1));
-    final patchCalls =
-        fake.calls.where((c) => c.startsWith('PATCH')).length;
+    final patchCalls = fake.calls.where((c) => c.startsWith('PATCH')).length;
     expect(patchCalls, greaterThanOrEqualTo(2));
   });
 
@@ -175,8 +208,11 @@ void main() {
     final db = _db();
     addTearDown(db.close);
     final fake = FakeGraphServer();
-    final res = await OneNoteEngine(db: db, client: fake, account: 'acct@example.com')
-        .run();
+    final res = await OneNoteEngine(
+      db: db,
+      client: fake,
+      account: 'acct@example.com',
+    ).run();
     expect(res.pagesPulled, greaterThanOrEqualTo(1));
   });
 

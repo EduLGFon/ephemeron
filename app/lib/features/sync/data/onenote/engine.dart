@@ -4,7 +4,6 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
-
 import '../../../../core/ids/ids.dart';
 import '../../../../core/time/time.dart';
 import '../../../../data/drift/app_database.dart';
@@ -30,7 +29,10 @@ class OneNoteEngine {
 
   Future<OneNoteSyncResult> run() async {
     // 1. Notebook.
-    final notebooksResp = await client.requestJson('GET', '/me/onenote/notebooks');
+    final notebooksResp = await client.requestJson(
+      'GET',
+      '/me/onenote/notebooks',
+    );
     final notebooks = _list(notebooksResp);
     Map<String, dynamic>? notebook;
     for (final n in notebooks) {
@@ -224,8 +226,9 @@ class OneNoteEngine {
               existing.onenoteNotebookId != notebookId ||
               existing.onenoteSectionId != sid;
           if (changed) {
-            await (db.update(db.notes)..where((t) => t.id.equals(existing.id)))
-                .write(
+            await (db.update(
+              db.notes,
+            )..where((t) => t.id.equals(existing.id))).write(
               NotesCompanion(
                 title: Value(title),
                 body: Value(markdown),
@@ -297,7 +300,9 @@ class OneNoteEngine {
             deleteFailures++;
           }
           if (deleted) {
-            await (db.update(db.notes)..where((t) => t.id.equals(note.id))).write(
+            await (db.update(
+              db.notes,
+            )..where((t) => t.id.equals(note.id))).write(
               const NotesCompanion(
                 remoteId: Value(null),
                 remoteEtag: Value(null),

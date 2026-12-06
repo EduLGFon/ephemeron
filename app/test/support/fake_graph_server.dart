@@ -26,7 +26,8 @@ class _ScriptedFailure {
 }
 
 /// Reusable fake Graph server.
-class FakeGraphServer implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
+class FakeGraphServer
+    implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
   FakeGraphServer({
     this.withOneNoteFixtures = true,
     Map<String, Object? Function(FakeGraphRequest)>? routes,
@@ -67,11 +68,14 @@ class FakeGraphServer implements MicrosoftGraphClient, MicrosoftGraphRequestClie
   // --- Routing ---
   final Map<String, Object? Function(FakeGraphRequest)> _routes =
       <String, Object? Function(FakeGraphRequest)>{};
-  final Map<String, _ScriptedFailure> _scripted =
-      <String, _ScriptedFailure>{};
+  final Map<String, _ScriptedFailure> _scripted = <String, _ScriptedFailure>{};
 
   /// Register a handler for `METHOD path`.
-  void on(String method, String path, Object? Function(FakeGraphRequest) handler) {
+  void on(
+    String method,
+    String path,
+    Object? Function(FakeGraphRequest) handler,
+  ) {
     _routes['$method $path'] = handler;
   }
 
@@ -227,15 +231,15 @@ class FakeGraphServer implements MicrosoftGraphClient, MicrosoftGraphRequestClie
   Future<MsIdentity> getMe() async => me;
 
   @override
-  Future<List<MsCalendar>> listCalendars() async => List<MsCalendar>.of(calendars);
+  Future<List<MsCalendar>> listCalendars() async =>
+      List<MsCalendar>.of(calendars);
 
   @override
   Future<List<MsEvent>> calendarView(
     DateTime startUtc,
     DateTime endUtc, {
     String? calendarId,
-  }) async =>
-      const <MsEvent>[];
+  }) async => const <MsEvent>[];
 
   @override
   Future<List<MsTodoList>> listTodoLists() async =>

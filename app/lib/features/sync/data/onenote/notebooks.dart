@@ -1,4 +1,3 @@
-
 import '../../../../data/drift/app_database.dart';
 import '../microsoft_graph_client.dart';
 import 'models.dart';
@@ -16,7 +15,9 @@ class OneNoteNotebooksModule {
   final String account;
 
   Future<List<OneNoteNotebookModel>> discover() async {
-    throw UnimplementedError('OneNoteNotebooksModule.discover: not implemented');
+    throw UnimplementedError(
+      'OneNoteNotebooksModule.discover: not implemented',
+    );
   }
 
   Future<void> select(String notebookId, {bool selected = true}) async {

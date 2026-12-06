@@ -66,7 +66,12 @@ class FakeGoogleServer implements GoogleApiClient {
   // --- Generic scripted failures ---
   final Map<String, _GoogleScripted> _scripted = <String, _GoogleScripted>{};
 
-  void scriptStatus(String operation, int status, {int times = 1, int? retryAfter}) {
+  void scriptStatus(
+    String operation,
+    int status, {
+    int times = 1,
+    int? retryAfter,
+  }) {
     _scripted[operation] = _GoogleScripted(
       status: status,
       remaining: times,
@@ -78,7 +83,11 @@ class FakeGoogleServer implements GoogleApiClient {
     final s = _scripted[operation];
     if (s != null && s.remaining > 0) {
       s.remaining--;
-      throw GoogleApiException(s.status, 'scripted', retryAfterSec: s.retryAfter);
+      throw GoogleApiException(
+        s.status,
+        'scripted',
+        retryAfterSec: s.retryAfter,
+      );
     }
   }
 
@@ -119,7 +128,10 @@ class FakeGoogleServer implements GoogleApiClient {
     _maybeThrow('eventsList');
     pulledCalendars.add(calendarId);
     lastSyncTokenSeen = syncToken;
-    return CalendarPage(items: List<Map<String, dynamic>>.of(events), nextSyncToken: 'tok123');
+    return CalendarPage(
+      items: List<Map<String, dynamic>>.of(events),
+      nextSyncToken: 'tok123',
+    );
   }
 
   @override
@@ -185,7 +197,10 @@ class FakeGoogleServer implements GoogleApiClient {
   }
 
   @override
-  Future<Map<String, dynamic>> taskListPatch(String listId, String title) async {
+  Future<Map<String, dynamic>> taskListPatch(
+    String listId,
+    String title,
+  ) async {
     taskListPatches++;
     patchedTaskLists.add(listId);
     lastTaskListTitle = title;

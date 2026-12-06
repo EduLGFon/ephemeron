@@ -1,4 +1,3 @@
-
 import '../../../../data/drift/app_database.dart';
 import '../microsoft_graph_client.dart';
 
@@ -13,6 +12,8 @@ class OneNoteReconcileModule {
   /// Detects remote page/section/notebook deletions and soft-deletes local
   /// notes unless dirty. Cursor semantics: full listing keyed by account.
   Future<int> reconcile() async {
-    throw UnimplementedError('OneNoteReconcileModule.reconcile: not implemented');
+    throw UnimplementedError(
+      'OneNoteReconcileModule.reconcile: not implemented',
+    );
   }
 }
