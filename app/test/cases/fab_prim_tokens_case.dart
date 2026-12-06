@@ -40,6 +40,10 @@ void main() {
     'committing tomorrow then space moves it to a chip and strips text',
     (tester) async {
       await tester.pumpWidget(_app(tester));
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-input')),
+        findsOneWidget,
+      );
       await tester.enterText(find.byType(TextField), 'tomorrow ');
       await tester.pump();
       expect(find.byType(TokenChip), findsOneWidget);

@@ -141,6 +141,7 @@ class _TokenizedTitleFieldState extends ConsumerState<TokenizedTitleField> {
         SizedBox(
           width: 120,
           child: TextField(
+            key: const ValueKey<String>('quick-create-input'),
             controller: _controller,
             focusNode: _focusNode,
             autofocus: widget.autofocus,
