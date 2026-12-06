@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:ephemeron/app/shell/adaptive_shell.dart';
 import 'package:ephemeron/app/shell/ephemeron_brand_mark.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:ephemeron/core/design/components/app_headers.dart';
 import 'package:ephemeron/core/design/components/black_hole_mark.dart';
 import 'package:ephemeron/core/design/components/ephemeron_mark.dart';
@@ -235,6 +236,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: MediaQuery(
             data: const MediaQueryData(size: Size(1000, 900)),
             child: AdaptiveShell(
