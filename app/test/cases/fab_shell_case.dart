@@ -389,6 +389,44 @@ void main() {
     });
   });
 
+  testWidgets('barrier exposes close semantics', (tester) async {
+    await tester.pumpWidget(_host(tester));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+    await tester.pumpAndSettle();
+
+    final node = tester.getSemantics(
+      find.byKey(const ValueKey<String>('quick-create-barrier')),
+    );
+    expect(node.label, 'Close');
+    expect(node.flagsCollection.isButton, isTrue);
+  });
+
+  testWidgets('drag handle exposes maximize semantics and 44dp target', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(tester));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+    await tester.pumpAndSettle();
+
+    final handle = find.byKey(
+      const ValueKey<String>('quick-create-drag-handle'),
+    );
+    expect(handle, findsOneWidget);
+
+    final node = tester.getSemantics(handle);
+    expect(node.label, 'Maximize');
+    expect(node.flagsCollection.isButton, isTrue);
+
+    final size = tester.getSize(handle);
+    expect(size.height, greaterThanOrEqualTo(44.0));
+
+    await tester.tap(handle);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Collapse'), findsOneWidget);
+  });
+
   group('quickAddSummary', () {
     test('event summary includes date, time and duration', () async {
       final l10n = await _l10n();

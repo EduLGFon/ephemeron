@@ -182,9 +182,7 @@ class _PillShellState extends ConsumerState<PillShell> {
                           if (!maximized)
                             Semantics(
                               button: true,
-                              label: maximized
-                                  ? l10n.fabCollapse
-                                  : l10n.fabMaximize,
+                              label: l10n.fabMaximize,
                               child: GestureDetector(
                                 key: const ValueKey<String>(
                                   'quick-create-drag-handle',
