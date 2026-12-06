@@ -26,6 +26,7 @@
 - [ ] Owner/macOS+Xcode: iOS home-screen widgets (WidgetKit extension, App Group, signing, SwiftUI; docs/IOS_WIDGETS.md) and Critical Alerts entitlement + App Store Connect request.
 
 ### Blocked / follow-up
+- [ ] Stale orchestration branches not merged into master: `orch/microsoft-sync-closeout/t3-20261204-115906` (its unique commit is already cherry-equivalent to `a509fb66`) and `orch/microsoft-sync-full/u8-20261204-100158` (superseded Dec-4 docs that contradict the default-on OneNote policy). Owner: delete after review. Reason: merging would duplicate history or reintroduce outdated docs.
 - [ ] Note search: add a regression test that a soft-deleted note with a matching hashtag is excluded from tag-relation search.
 - [ ] Note updateNote: align or document the unchanged-body `updatedAt` behavior versus the tag no-churn acceptance wording.
 - [ ] Linux token sharing for background sync: blocked on an owner-approved secret-sharing design; no insecure fallback.
