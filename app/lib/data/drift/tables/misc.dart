@@ -120,3 +120,53 @@ class SyncLocks extends Table {
   @override
   Set<Column> get primaryKey => {name};
 }
+
+/// Read-only contact import (Google People, Microsoft Contacts). Local rows
+/// are never written back to a provider; `source` is the provider name and
+/// `account` the owning account email.
+class Contacts extends Table {
+  TextColumn get id => text()();
+  TextColumn get account => text()();
+  TextColumn get source => text()(); // google/microsoft
+  TextColumn get remoteId => text()();
+  TextColumn get email => text().nullable()();
+  TextColumn get name => text().nullable()();
+  TextColumn get photoUrl => text().nullable()();
+  TextColumn get phonesJson => text().nullable()();
+  TextColumn get company => text().nullable()();
+  IntColumn get updatedAt => integer().nullable()();
+  IntColumn get deletedAt => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Latest backup file known in Google Drive appDataFolder / OneDrive app
+/// folder. `lastSyncedUtc` is local bookkeeping, not a remote timestamp.
+class CloudBackups extends Table {
+  TextColumn get provider => text()(); // google/microsoft
+  TextColumn get remoteId => text()();
+  TextColumn get name => text().nullable()();
+  IntColumn get modifiedUtc => integer().nullable()();
+  IntColumn get size => integer().nullable()();
+  TextColumn get etag => text().nullable()();
+  IntColumn get lastSyncedUtc => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {provider, remoteId};
+}
+
+/// Remote copy of a local note attachment uploaded to Drive/OneDrive.
+class CloudAttachments extends Table {
+  TextColumn get attachmentId => text().references(Attachments, #id)();
+  TextColumn get provider => text()(); // google/microsoft
+  TextColumn get remoteId => text().nullable()();
+  TextColumn get name => text().nullable()();
+  TextColumn get mime => text().nullable()();
+  IntColumn get size => integer().nullable()();
+  TextColumn get remoteUrl => text().nullable()();
+  TextColumn get etag => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {attachmentId, provider};
+}

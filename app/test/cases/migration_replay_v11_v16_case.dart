@@ -56,7 +56,7 @@ void main() {
 
         final db = AppDatabase.forTesting(NativeDatabase(File(path)));
         try {
-          expect(db.schemaVersion, 19);
+          expect(db.schemaVersion, 20);
           await _verifyV18(db, from);
         } finally {
           await db.close();
@@ -591,6 +591,15 @@ CREATE TABLE notes (
   dirty INTEGER NOT NULL DEFAULT 0,
   remote_id TEXT,
   remote_etag TEXT
+);
+''',
+  '''
+CREATE TABLE tags (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  color TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
 );
 ''',
   '''

@@ -20,6 +20,12 @@ class Calendars extends Table {
   // added shared primary calendar). The /me pull and remote deletion
   // reconciliation must ignore rows with shared=true.
   BoolColumn get shared => boolean().withDefault(const Constant(false))();
+  // Cloud parity (v20): Google defaultReminders/workingHours and calendar
+  // group metadata are stored verbatim as JSON so unknown fields survive.
+  TextColumn get defaultRemindersJson => text().nullable()();
+  TextColumn get timeZone => text().nullable()();
+  TextColumn get workingHoursJson => text().nullable()();
+  TextColumn get calendarGroup => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -58,6 +64,17 @@ class Events extends Table {
   TextColumn get remoteEtag => text().nullable()();
   TextColumn get googleAccount => text().nullable()();
   TextColumn get microsoftAccount => text().nullable()();
+  // Cloud parity (v20). Provider-specific payloads are kept as raw JSON so
+  // fields the app does not model yet round-trip without loss.
+  TextColumn get showAs => text().nullable()(); // Microsoft showAs
+  TextColumn get eventType => text().nullable()(); // Google eventType
+  TextColumn get conferenceJson => text().nullable()();
+  TextColumn get guestPermissionsJson => text().nullable()();
+  TextColumn get extendedPropertiesJson => text().nullable()();
+  TextColumn get organizerJson => text().nullable()();
+  TextColumn get sourceJson => text().nullable()();
+  IntColumn get createdUtc => integer().nullable()(); // remote created time
+  IntColumn get updatedUtc => integer().nullable()(); // remote modified time
 
   @override
   Set<Column> get primaryKey => {id};
@@ -71,6 +88,25 @@ class EventAttendees extends Table {
   TextColumn get rsvp => text().nullable()();
   BoolColumn get isOrganizer => boolean().withDefault(const Constant(false))();
   BoolColumn get isSelf => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Remote event attachments (Google Drive file links, Microsoft file
+/// attachments). `url` holds the provider URL or content reference; the bytes
+/// are never copied into this table.
+class EventAttachments extends Table {
+  TextColumn get id => text()();
+  TextColumn get eventId => text().references(Events, #id)();
+  TextColumn get remoteId => text().nullable()();
+  TextColumn get name => text().nullable()();
+  TextColumn get mime => text().nullable()();
+  IntColumn get size => integer().nullable()();
+  TextColumn get url => text().nullable()();
+  TextColumn get provider => text().nullable()(); // google/microsoft
+  TextColumn get etag => text().nullable()();
+  IntColumn get createdAt => integer()();
 
   @override
   Set<Column> get primaryKey => {id};
