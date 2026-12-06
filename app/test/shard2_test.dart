@@ -268,6 +268,7 @@ const _allCases = <String>{
   'sync_calendar_integrity_case.dart',
   'sync_diagnostics_case.dart',
   'sync_engine_case.dart',
+  'sync_engine_core_case.dart',
   'sync_engine_errors_case.dart',
   'sync_engine_ownership_case.dart',
   'sync_engine_task_lists_case.dart',
