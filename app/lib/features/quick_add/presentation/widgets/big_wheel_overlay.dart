@@ -166,7 +166,9 @@ class _BigWheelOverlayState extends State<_BigWheelOverlay> {
     super.initState();
     _first = widget.selectedIndex;
     _stepMinutes = _sanitizeStep(widget.stepMinutes.toDouble());
-    _minutes = _minuteEntries(_stepMinutes);
+    _minutes = widget.dualTime
+        ? _minuteEntries(_stepMinutes)
+        : const <WheelEntry>[];
     _second = _minutes.isEmpty
         ? 0
         : ((widget.secondSelectedIndex) / _stepMinutes).round().clamp(
@@ -373,7 +375,8 @@ class _BigWheelOverlayState extends State<_BigWheelOverlay> {
                           ),
                         ),
                       ],
-                      if (widget.timePresets != null &&
+                      if (widget.dualTime &&
+                          widget.timePresets != null &&
                           widget.timePresets!.isNotEmpty) ...<Widget>[
                         const SizedBox(height: DsSpace.x16),
                         SingleChildScrollView(

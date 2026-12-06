@@ -387,4 +387,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(kBigWheelOverlayKey), findsNothing);
   });
+
+  testWidgets('non dual-time overlay renders one wheel with unique labels', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(500, 900));
+    var first = 1;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: FilledButton(
+                onPressed: () {
+                  showBigWheelOverlay<void>(
+                    context,
+                    title: 'Start',
+                    entries: _hours,
+                    selectedIndex: first,
+                    onSelected: (index) => first = index,
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(kBigWheelOverlayKey), findsOneWidget);
+    expect(
+      find.byType(ListWheelScrollView),
+      findsOneWidget,
+      reason: 'only a dual-time overlay gets a second wheel',
+    );
+    expect(find.text('1m'), findsNothing);
+    expect(find.text('5m'), findsNothing);
+
+    final labels = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((text) => text.data)
+        .whereType<String>()
+        .where((label) => label.startsWith('H'))
+        .toList();
+    expect(labels, isNotEmpty);
+    expect(
+      labels.toSet().length,
+      labels.length,
+      reason: 'a looping single wheel must not duplicate entry labels',
+    );
+
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(find.byKey(kBigWheelOverlayKey), findsNothing);
+  });
 }
