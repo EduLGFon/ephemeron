@@ -31,6 +31,20 @@ class _PillShellState extends ConsumerState<PillShell>
   final GlobalKey _layoutKey = GlobalKey();
   late final AnimationController _sheetController;
 
+  /// Renders the open sheet on the Overlay instead of in the pill's own
+  /// slot. A Scaffold only gives its floatingActionButton slot the FAB box,
+  /// so the sheet must escape it to get real screen constraints.
+  final OverlayPortalController _sheetPortal = OverlayPortalController();
+
+  /// Touch-down position of the drag-handle swipe and the net travel since,
+  /// so a small slow swipe can maximize just like a fast fling.
+  Offset? _handleDown;
+  double _handleTravel = 0;
+
+  /// Net upward travel (logical px) after which the sheet starts expanding
+  /// while the finger is still down.
+  static const double _maximizeDragPx = 30;
+
   @override
   void initState() {
     super.initState();
@@ -48,6 +62,9 @@ class _PillShellState extends ConsumerState<PillShell>
 
   void _openPill() {
     if (_open) return;
+    // The portal is unmounted while the pill is closed, so showing it here
+    // only records the request; the overlay child attaches on the rebuild.
+    if (!_sheetPortal.isShowing) _sheetPortal.show();
     setState(() => _open = true);
     ref.read(quickAddControllerProvider.notifier).open();
     if (AppMotion.reduced(context)) {
@@ -168,260 +185,306 @@ class _PillShellState extends ConsumerState<PillShell>
     );
     final now = ref.read(quickAddClockProvider)();
     final summary = quickAddSummary(state.draft, l10n, now);
-    final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        if (maximized) {
-          notifier.setMaximized(false);
-        } else {
-          _close();
-        }
-      },
-      child: Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: FadeTransition(
-              opacity: curve,
-              child: Semantics(
-                button: true,
-                label: l10n.fabClose,
-                child: GestureDetector(
-                  key: const ValueKey<String>('quick-create-barrier'),
-                  onTap: _close,
-                  child: Container(color: Colors.black54),
+    // The open sheet renders on the Overlay, where it always receives real
+    // screen constraints: a Scaffold only gives its floatingActionButton slot
+    // the FAB box, which squeezed the card and pushed its header half
+    // off-screen. The linked child stays in that slot so [PopScope] keeps
+    // registering with the route that hosts the pill.
+    return OverlayPortal(
+      controller: _sheetPortal,
+      overlayChildBuilder: (sheetContext) {
+        final viewInsets = MediaQuery.viewInsetsOf(sheetContext).bottom;
+        return Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: FadeTransition(
+                opacity: curve,
+                child: Semantics(
+                  button: true,
+                  label: l10n.fabClose,
+                  child: GestureDetector(
+                    key: const ValueKey<String>('quick-create-barrier'),
+                    onTap: _close,
+                    child: Container(color: Colors.black54),
+                  ),
                 ),
               ),
             ),
-          ),
-          Positioned.fill(
-            child: SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  DsSpace.x8,
-                  DsSpace.x8,
-                  DsSpace.x8,
-                  DsSpace.x8 + viewInsets,
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final width = math.min(560.0, constraints.maxWidth);
-                    final height = maximized
-                        ? constraints.maxHeight
-                        : math.min(
-                            constraints.maxHeight,
-                            math.max(320.0, constraints.maxHeight * 0.72),
-                          );
-                    return Align(
-                      alignment: maximized
-                          ? Alignment.center
-                          : Alignment.bottomCenter,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0, 0.06),
-                          end: Offset.zero,
-                        ).animate(curve),
-                        child: FadeTransition(
-                          opacity: curve,
-                          child: AnimatedContainer(
-                            duration: AppMotion.reduced(context)
-                                ? Duration.zero
-                                : DsMotion.normal,
-                            curve: DsMotion.standard,
-                            width: width,
-                            height: height,
-                            child: Material(
-                              key: const ValueKey<String>('quick-create-card'),
-                              color: scheme.surface,
-                              elevation: 8,
-                              shadowColor: scheme.shadow,
-                              borderRadius: BorderRadius.circular(DsRadius.r24),
-                              clipBehavior: Clip.antiAlias,
-                              child: Column(
-                                children: <Widget>[
-                                  if (!maximized)
-                                    Semantics(
-                                      button: true,
-                                      label: l10n.fabMaximize,
-                                      child: GestureDetector(
-                                        key: const ValueKey<String>(
-                                          'quick-create-drag-handle',
-                                        ),
-                                        onTap: () =>
-                                            notifier.setMaximized(true),
-                                        onVerticalDragEnd: (details) {
-                                          if ((details.primaryVelocity ?? 0) <
-                                              -200) {
-                                            notifier.setMaximized(true);
-                                          }
-                                        },
-                                        child: SizedBox(
-                                          height: 44,
-                                          child: Center(
-                                            child: Container(
-                                              width: 32,
-                                              height: 4,
-                                              decoration: BoxDecoration(
-                                                color: scheme.onSurfaceVariant
-                                                    .withValues(alpha: 0.4),
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      DsRadius.pill,
-                                                    ),
+            Positioned.fill(
+              child: SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    DsSpace.x8,
+                    DsSpace.x8,
+                    DsSpace.x8,
+                    DsSpace.x8 + viewInsets,
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = math.min(560.0, constraints.maxWidth);
+                      final height = maximized
+                          ? constraints.maxHeight
+                          : math.min(
+                              constraints.maxHeight,
+                              math.max(320.0, constraints.maxHeight * 0.72),
+                            );
+                      return Align(
+                        alignment: maximized
+                            ? Alignment.center
+                            : Alignment.bottomCenter,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.06),
+                            end: Offset.zero,
+                          ).animate(curve),
+                          child: FadeTransition(
+                            opacity: curve,
+                            child: AnimatedContainer(
+                              duration: AppMotion.reduced(context)
+                                  ? Duration.zero
+                                  : DsMotion.normal,
+                              curve: DsMotion.standard,
+                              width: width,
+                              height: height,
+                              child: Material(
+                                key: const ValueKey<String>(
+                                  'quick-create-card',
+                                ),
+                                color: scheme.surface,
+                                elevation: 8,
+                                shadowColor: scheme.shadow,
+                                borderRadius: BorderRadius.circular(
+                                  DsRadius.r24,
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Column(
+                                  children: <Widget>[
+                                    if (!maximized)
+                                      Semantics(
+                                        button: true,
+                                        label: l10n.fabMaximize,
+                                        child: GestureDetector(
+                                          key: const ValueKey<String>(
+                                            'quick-create-drag-handle',
+                                          ),
+                                          onTap: () =>
+                                              notifier.setMaximized(true),
+                                          onVerticalDragDown: (details) {
+                                            _handleDown = details.localPosition;
+                                            _handleTravel = 0;
+                                          },
+                                          onVerticalDragUpdate: (details) {
+                                            final down = _handleDown;
+                                            if (down == null) return;
+                                            _handleTravel =
+                                                details.localPosition.dy -
+                                                down.dy;
+                                            // Expand as soon as the swipe passes
+                                            // the threshold, while the finger is
+                                            // still down.
+                                            if (_handleTravel <=
+                                                -_maximizeDragPx) {
+                                              notifier.setMaximized(true);
+                                            }
+                                          },
+                                          onVerticalDragEnd: (details) {
+                                            // Any committed upward swipe
+                                            // maximizes, not only a fast fling:
+                                            // the recognizer has already consumed
+                                            // its touch slop, so a small swipe
+                                            // reports real travel here.
+                                            final flungUp =
+                                                (details.primaryVelocity ?? 0) <
+                                                -200;
+                                            if (_handleTravel < 0 || flungUp) {
+                                              notifier.setMaximized(true);
+                                            }
+                                          },
+                                          child: SizedBox(
+                                            height: 44,
+                                            child: Center(
+                                              child: Container(
+                                                width: 32,
+                                                height: 4,
+                                                decoration: BoxDecoration(
+                                                  color: scheme.onSurfaceVariant
+                                                      .withValues(alpha: 0.4),
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        DsRadius.pill,
+                                                      ),
+                                                ),
                                               ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                    )
-                                  else
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: DsSpace.x8,
-                                        vertical: DsSpace.x4,
-                                      ),
-                                      child: Row(
-                                        children: <Widget>[
-                                          IconButton(
-                                            icon: const Icon(
-                                              Icons.close_fullscreen,
+                                      )
+                                    else
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: DsSpace.x8,
+                                          vertical: DsSpace.x4,
+                                        ),
+                                        child: Row(
+                                          children: <Widget>[
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.close_fullscreen,
+                                              ),
+                                              tooltip: l10n.fabCollapse,
+                                              onPressed: () =>
+                                                  notifier.setMaximized(false),
                                             ),
-                                            tooltip: l10n.fabCollapse,
-                                            onPressed: () =>
-                                                notifier.setMaximized(false),
-                                          ),
-                                          Expanded(
-                                            child:
-                                                TypeSegmentedControl<
-                                                  QuickAddKind
-                                                >(
-                                                  segments: segments,
-                                                  selected: state.kind,
-                                                  onChanged: notifier.setKind,
-                                                ),
-                                          ),
-                                        ],
+                                            Expanded(
+                                              child:
+                                                  TypeSegmentedControl<
+                                                    QuickAddKind
+                                                  >(
+                                                    segments: segments,
+                                                    selected: state.kind,
+                                                    onChanged: notifier.setKind,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    if (!maximized)
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: DsSpace.x8,
+                                        ),
+                                        child:
+                                            TypeSegmentedControl<QuickAddKind>(
+                                              segments: segments,
+                                              selected: state.kind,
+                                              onChanged: notifier.setKind,
+                                            ),
+                                      ),
+                                    Expanded(
+                                      child: SingleChildScrollView(
+                                        padding: const EdgeInsets.all(
+                                          DsSpace.x16,
+                                        ),
+                                        child: _layoutFor(
+                                          state.kind,
+                                          maximized,
+                                        ),
                                       ),
                                     ),
-                                  if (!maximized)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: DsSpace.x8,
-                                      ),
-                                      child: TypeSegmentedControl<QuickAddKind>(
-                                        segments: segments,
-                                        selected: state.kind,
-                                        onChanged: notifier.setKind,
-                                      ),
-                                    ),
-                                  Expanded(
-                                    child: SingleChildScrollView(
-                                      padding: const EdgeInsets.all(
-                                        DsSpace.x16,
-                                      ),
-                                      child: _layoutFor(state.kind, maximized),
-                                    ),
-                                  ),
-                                  if (!maximized)
-                                    Padding(
-                                      padding: const EdgeInsets.all(DsSpace.x8),
-                                      child: Row(
-                                        children: <Widget>[
-                                          IconButton(
-                                            icon: const Icon(
-                                              Icons.open_in_full,
+                                    if (!maximized)
+                                      Padding(
+                                        padding: const EdgeInsets.all(
+                                          DsSpace.x8,
+                                        ),
+                                        child: Row(
+                                          children: <Widget>[
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.open_in_full,
+                                              ),
+                                              tooltip: l10n.fabMaximize,
+                                              onPressed: () =>
+                                                  notifier.setMaximized(true),
                                             ),
-                                            tooltip: l10n.fabMaximize,
-                                            onPressed: () =>
-                                                notifier.setMaximized(true),
-                                          ),
-                                          Expanded(
-                                            child: Text(
-                                              summary,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              textAlign: TextAlign.center,
+                                            Expanded(
+                                              child: Text(
+                                                summary,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                textAlign: TextAlign.center,
+                                              ),
                                             ),
-                                          ),
-                                          Semantics(
-                                            button: true,
-                                            label: _createLabel(
-                                              l10n,
-                                              state.kind,
-                                            ),
-                                            child: Tooltip(
-                                              message: _createLabel(
+                                            Semantics(
+                                              button: true,
+                                              label: _createLabel(
                                                 l10n,
                                                 state.kind,
                                               ),
-                                              child: FilledButton(
-                                                onPressed:
-                                                    (state.busy ||
-                                                        !notifier.canSubmit)
-                                                    ? null
-                                                    : _submit,
-                                                child: state.busy
-                                                    ? const SizedBox(
-                                                        width: 16,
-                                                        height: 16,
-                                                        child:
-                                                            CircularProgressIndicator(
-                                                              strokeWidth: 2,
-                                                            ),
-                                                      )
-                                                    : const Icon(Icons.check),
+                                              child: Tooltip(
+                                                message: _createLabel(
+                                                  l10n,
+                                                  state.kind,
+                                                ),
+                                                child: FilledButton(
+                                                  onPressed:
+                                                      (state.busy ||
+                                                          !notifier.canSubmit)
+                                                      ? null
+                                                      : _submit,
+                                                  child: state.busy
+                                                      ? const SizedBox(
+                                                          width: 16,
+                                                          height: 16,
+                                                          child:
+                                                              CircularProgressIndicator(
+                                                                strokeWidth: 2,
+                                                              ),
+                                                        )
+                                                      : const Icon(Icons.check),
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                    )
-                                  else
-                                    Padding(
-                                      padding: const EdgeInsets.all(
-                                        DsSpace.x12,
-                                      ),
-                                      child: SizedBox(
-                                        width: double.infinity,
-                                        child: FilledButton(
-                                          onPressed:
-                                              (state.busy ||
-                                                  !notifier.canSubmit)
-                                              ? null
-                                              : _submit,
-                                          child: state.busy
-                                              ? const SizedBox(
-                                                  width: 16,
-                                                  height: 16,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                      ),
-                                                )
-                                              : Text(
-                                                  _createLabel(
-                                                    l10n,
-                                                    state.kind,
+                                          ],
+                                        ),
+                                      )
+                                    else
+                                      Padding(
+                                        padding: const EdgeInsets.all(
+                                          DsSpace.x12,
+                                        ),
+                                        child: SizedBox(
+                                          width: double.infinity,
+                                          child: FilledButton(
+                                            onPressed:
+                                                (state.busy ||
+                                                    !notifier.canSubmit)
+                                                ? null
+                                                : _submit,
+                                            child: state.busy
+                                                ? const SizedBox(
+                                                    width: 16,
+                                                    height: 16,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                        ),
+                                                  )
+                                                : Text(
+                                                    _createLabel(
+                                                      l10n,
+                                                      state.kind,
+                                                    ),
                                                   ),
-                                                ),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        );
+      },
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
+          if (maximized) {
+            notifier.setMaximized(false);
+          } else {
+            _close();
+          }
+        },
+        child: const SizedBox.shrink(),
       ),
     );
   }

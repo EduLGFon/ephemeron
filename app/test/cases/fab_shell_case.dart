@@ -11,6 +11,7 @@ import 'package:ephemeron/features/quick_add/presentation/compact/compact_note.d
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_task.dart';
 import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
 import 'package:ephemeron/features/quick_add/presentation/summary.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/type_segmented_control.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,15 +75,22 @@ List<Override> _overrides() {
   ];
 }
 
+/// Hosts [QuickAddPill] either in the Scaffold body (loose, full-size
+/// constraints) or in the floatingActionButton slot, which only hands out the
+/// FAB box - the hosting that used to squeeze the open sheet.
 Widget _host(
   WidgetTester tester, {
   List<Override>? overrides,
   Size size = const Size(420, 900),
+  bool inFabSlot = false,
 }) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  final Widget pill = inFabSlot
+      ? const QuickAddPill()
+      : const Align(alignment: Alignment.bottomCenter, child: QuickAddPill());
   return ProviderScope(
     overrides: overrides ?? _overrides(),
     child: MaterialApp(
@@ -93,11 +101,43 @@ Widget _host(
       supportedLocales: AppLocalizations.supportedLocales,
       home: MediaQuery(
         data: MediaQueryData(size: size),
-        child: const Scaffold(
-          body: Align(alignment: Alignment.bottomCenter, child: QuickAddPill()),
+        child: Scaffold(
+          body: inFabSlot ? const SizedBox.expand() : pill,
+          floatingActionButton: inFabSlot ? pill : null,
+          floatingActionButtonLocation:
+              FloatingActionButtonLocation.centerFloat,
         ),
       ),
     ),
+  );
+}
+
+/// The maximized card, its collapse button and the type segmented control must
+/// all sit inside the viewport, and the card must really use the screen.
+void _expectMaximizedInViewport(WidgetTester tester, Size size) {
+  void expectInside(Finder finder, String what) {
+    final rect = tester.getRect(finder);
+    expect(
+      rect.left >= 0 &&
+          rect.top >= 0 &&
+          rect.right <= size.width &&
+          rect.bottom <= size.height,
+      isTrue,
+      reason: '$what escapes the viewport: $rect vs $size',
+    );
+  }
+
+  final card = find.byKey(const ValueKey<String>('quick-create-card'));
+  expectInside(card, 'card');
+  expect(
+    tester.getRect(card).height,
+    greaterThan(size.height * 0.8),
+    reason: 'card must use the real screen height, not the FAB box',
+  );
+  expectInside(find.byTooltip('Collapse'), 'collapse button');
+  expectInside(
+    find.byType(TypeSegmentedControl<QuickAddKind>),
+    'type segmented control',
   );
 }
 
@@ -450,7 +490,51 @@ void main() {
     expect(card.left, greaterThanOrEqualTo(0));
     expect(card.right, lessThanOrEqualTo(420));
     expect(find.byIcon(Icons.close_fullscreen), findsOneWidget);
+    _expectMaximizedInViewport(tester, const Size(420, 900));
   });
+
+  testWidgets('maximized sheet fills a compact screen hosted in the FAB slot', (
+    tester,
+  ) async {
+    const size = Size(420, 900);
+    await tester.pumpWidget(_host(tester, size: size, inFabSlot: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Maximize'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    _expectMaximizedInViewport(tester, size);
+
+    // The barrier covers the whole screen, so the top edge closes the sheet.
+    await tester.tapAt(Offset(size.width / 2, 2));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-card')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-pill')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'maximized sheet stays inside a wide screen hosted in the FAB slot',
+    (tester) async {
+      const size = Size(1000, 800);
+      await tester.pumpWidget(_host(tester, size: size, inFabSlot: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Maximize'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      _expectMaximizedInViewport(tester, size);
+    },
+  );
 
   testWidgets('swiping the handle up maximizes', (tester) async {
     await tester.pumpWidget(_host(tester));
@@ -464,6 +548,42 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.close_fullscreen), findsOneWidget);
+  });
+
+  testWidgets('a small slow upward drag on the handle maximizes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(tester));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+    await tester.pumpAndSettle();
+
+    await tester.drag(
+      find.byKey(const ValueKey<String>('quick-create-drag-handle')),
+      const Offset(0, -30),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.close_fullscreen), findsOneWidget);
+    expect(find.byTooltip('Collapse'), findsOneWidget);
+  });
+
+  testWidgets('dragging the handle down keeps the sheet compact', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(tester));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+    await tester.pumpAndSettle();
+
+    await tester.drag(
+      find.byKey(const ValueKey<String>('quick-create-drag-handle')),
+      const Offset(0, 40),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Collapse'), findsNothing);
+    expect(find.byTooltip('Maximize'), findsOneWidget);
   });
 
   group('quickAddSummary', () {
