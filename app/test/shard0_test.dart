@@ -49,31 +49,24 @@ import 'cases/event_editor_time_case.dart' as event_editor_time;
 import 'cases/event_rsvp_case.dart' as event_rsvp;
 import 'cases/event_scope_case.dart' as event_scope;
 import 'cases/event_source_case.dart' as event_source;
-import 'cases/fab_wheel_picker_case.dart' as fab_wheel_picker;
+import 'cases/fab_countdown_case.dart' as fab_countdown;
+import 'cases/fab_event_case.dart' as fab_event;
+import 'cases/fab_habit_case.dart' as fab_habit;
+import 'cases/fab_l10n_case.dart' as fab_l10n;
+import 'cases/fab_note_case.dart' as fab_note;
+import 'cases/fab_parser_case.dart' as fab_parser;
+import 'cases/fab_prim_inputs_case.dart' as fab_prim_inputs;
+import 'cases/fab_prim_pickers_case.dart' as fab_prim_pickers;
+import 'cases/fab_prim_tokens_case.dart' as fab_prim_tokens;
+import 'cases/fab_prim_wheels_case.dart' as fab_prim_wheels;
+import 'cases/fab_shell_case.dart' as fab_shell;
+import 'cases/fab_state_case.dart' as fab_state;
+import 'cases/fab_task_case.dart' as fab_task;
 import 'cases/focus_breaks_metrics_case.dart' as focus_breaks_metrics;
 import 'cases/focus_goal_case.dart' as focus_goal;
 import 'cases/focus_overtime_case.dart' as focus_overtime;
 import 'cases/focus_screen_case.dart' as focus_screen;
 import 'cases/focus_stopwatch_case.dart' as focus_stopwatch;
-import 'cases/google_restore_case.dart' as google_restore;
-import 'cases/google_sync_resilience_case.dart' as google_sync_resilience;
-import 'cases/habit_calendar_repository_case.dart' as habit_calendar_repository;
-import 'cases/habit_delete_case.dart' as habit_delete;
-import 'cases/habit_focus_case.dart' as habit_focus;
-import 'cases/habit_percent_case.dart' as habit_percent;
-import 'cases/habit_schedule_case.dart' as habit_schedule;
-import 'cases/habit_stats_case.dart' as habit_stats;
-import 'cases/habit_stats_screen_case.dart' as habit_stats_screen;
-import 'cases/habit_streak_case.dart' as habit_streak;
-import 'cases/habits_screen_case.dart' as habits_screen;
-import 'cases/habits_timer_case.dart' as habits_timer;
-import 'cases/headless_widget_push_case.dart' as headless_widget_push;
-import 'cases/home_widget_binder_case.dart' as home_widget_binder;
-import 'cases/home_widget_callback_case.dart' as home_widget_callback;
-import 'cases/home_widget_case.dart' as home_widget;
-import 'cases/l10n_case.dart' as l10n;
-import 'cases/linux_boot_case.dart' as linux_boot;
-import 'cases/loading_case.dart' as loading;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -116,7 +109,19 @@ const _allCases = <String>{
   'event_rsvp_case.dart',
   'event_scope_case.dart',
   'event_source_case.dart',
-  'fab_wheel_picker_case.dart',
+  'fab_countdown_case.dart',
+  'fab_event_case.dart',
+  'fab_habit_case.dart',
+  'fab_l10n_case.dart',
+  'fab_note_case.dart',
+  'fab_parser_case.dart',
+  'fab_prim_inputs_case.dart',
+  'fab_prim_pickers_case.dart',
+  'fab_prim_tokens_case.dart',
+  'fab_prim_wheels_case.dart',
+  'fab_shell_case.dart',
+  'fab_state_case.dart',
+  'fab_task_case.dart',
   'focus_breaks_metrics_case.dart',
   'focus_goal_case.dart',
   'focus_overtime_case.dart',
@@ -374,31 +379,24 @@ void main() {
   group('event_rsvp', event_rsvp.main);
   group('event_scope', event_scope.main);
   group('event_source', event_source.main);
-  group('fab_wheel_picker', fab_wheel_picker.main);
+  group('fab_countdown', fab_countdown.main);
+  group('fab_event', fab_event.main);
+  group('fab_habit', fab_habit.main);
+  group('fab_l10n', fab_l10n.main);
+  group('fab_note', fab_note.main);
+  group('fab_parser', fab_parser.main);
+  group('fab_prim_inputs', fab_prim_inputs.main);
+  group('fab_prim_pickers', fab_prim_pickers.main);
+  group('fab_prim_tokens', fab_prim_tokens.main);
+  group('fab_prim_wheels', fab_prim_wheels.main);
+  group('fab_shell', fab_shell.main);
+  group('fab_state', fab_state.main);
+  group('fab_task', fab_task.main);
   group('focus_breaks_metrics', focus_breaks_metrics.main);
   group('focus_goal', focus_goal.main);
   group('focus_overtime', focus_overtime.main);
   group('focus_screen', focus_screen.main);
   group('focus_stopwatch', focus_stopwatch.main);
-  group('google_restore', google_restore.main);
-  group('google_sync_resilience', google_sync_resilience.main);
-  group('habit_calendar_repository', habit_calendar_repository.main);
-  group('habit_delete', habit_delete.main);
-  group('habit_focus', habit_focus.main);
-  group('habit_percent', habit_percent.main);
-  group('habit_schedule', habit_schedule.main);
-  group('habit_stats', habit_stats.main);
-  group('habit_stats_screen', habit_stats_screen.main);
-  group('habit_streak', habit_streak.main);
-  group('habits_screen', habits_screen.main);
-  group('habits_timer', habits_timer.main);
-  group('headless_widget_push', headless_widget_push.main);
-  group('home_widget_binder', home_widget_binder.main);
-  group('home_widget_callback', home_widget_callback.main);
-  group('home_widget', home_widget.main);
-  group('l10n', l10n.main);
-  group('linux_boot', linux_boot.main);
-  group('loading', loading.main);
 }
 
 Set<String> _caseFilesOnDisk() {

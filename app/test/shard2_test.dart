@@ -7,6 +7,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_command_overlay_case.dart' as stream_command_overlay;
+import 'cases/stream_command_palette_case.dart' as stream_command_palette;
+import 'cases/stream_command_parser_case.dart' as stream_command_parser;
+import 'cases/stream_countdown_edge_case.dart' as stream_countdown_edge;
+import 'cases/stream_countdown_landmark_case.dart' as stream_countdown_landmark;
+import 'cases/stream_countdown_layer_case.dart' as stream_countdown_layer;
 import 'cases/stream_countdown_math_case.dart' as stream_countdown_math;
 import 'cases/stream_culler_case.dart' as stream_culler;
 import 'cases/stream_day_cache_case.dart' as stream_day_cache;
@@ -49,10 +55,6 @@ import 'cases/stream_school_host_case.dart' as stream_school_host;
 import 'cases/stream_school_preferences_case.dart' as stream_school_preferences;
 import 'cases/stream_screen_case.dart' as stream_screen;
 import 'cases/stream_settings_sheet_case.dart' as stream_settings_sheet;
-import 'cases/stream_slipped_data_case.dart' as stream_slipped_data;
-import 'cases/stream_slipped_keyboard_case.dart' as stream_slipped_keyboard;
-import 'cases/stream_slipped_school_case.dart' as stream_slipped_school;
-import 'cases/stream_slipped_sheet_case.dart' as stream_slipped_sheet;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -95,7 +97,19 @@ const _allCases = <String>{
   'event_rsvp_case.dart',
   'event_scope_case.dart',
   'event_source_case.dart',
-  'fab_wheel_picker_case.dart',
+  'fab_countdown_case.dart',
+  'fab_event_case.dart',
+  'fab_habit_case.dart',
+  'fab_l10n_case.dart',
+  'fab_note_case.dart',
+  'fab_parser_case.dart',
+  'fab_prim_inputs_case.dart',
+  'fab_prim_pickers_case.dart',
+  'fab_prim_tokens_case.dart',
+  'fab_prim_wheels_case.dart',
+  'fab_shell_case.dart',
+  'fab_state_case.dart',
+  'fab_task_case.dart',
   'focus_breaks_metrics_case.dart',
   'focus_goal_case.dart',
   'focus_overtime_case.dart',
@@ -313,6 +327,12 @@ void main() {
     );
   });
 
+  group('stream_command_overlay', stream_command_overlay.main);
+  group('stream_command_palette', stream_command_palette.main);
+  group('stream_command_parser', stream_command_parser.main);
+  group('stream_countdown_edge', stream_countdown_edge.main);
+  group('stream_countdown_landmark', stream_countdown_landmark.main);
+  group('stream_countdown_layer', stream_countdown_layer.main);
   group('stream_countdown_math', stream_countdown_math.main);
   group('stream_culler', stream_culler.main);
   group('stream_day_cache', stream_day_cache.main);
@@ -354,10 +374,6 @@ void main() {
   group('stream_school_preferences', stream_school_preferences.main);
   group('stream_screen', stream_screen.main);
   group('stream_settings_sheet', stream_settings_sheet.main);
-  group('stream_slipped_data', stream_slipped_data.main);
-  group('stream_slipped_keyboard', stream_slipped_keyboard.main);
-  group('stream_slipped_school', stream_slipped_school.main);
-  group('stream_slipped_sheet', stream_slipped_sheet.main);
 }
 
 Set<String> _caseFilesOnDisk() {

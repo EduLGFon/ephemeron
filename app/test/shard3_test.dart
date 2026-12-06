@@ -7,6 +7,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_slipped_data_case.dart' as stream_slipped_data;
+import 'cases/stream_slipped_keyboard_case.dart' as stream_slipped_keyboard;
+import 'cases/stream_slipped_school_case.dart' as stream_slipped_school;
+import 'cases/stream_slipped_sheet_case.dart' as stream_slipped_sheet;
 import 'cases/stream_slipped_trail_case.dart' as stream_slipped_trail;
 import 'cases/stream_slipped_trail_host_case.dart' as stream_slipped_trail_host;
 import 'cases/stream_slipped_triage_case.dart' as stream_slipped_triage;
@@ -125,7 +129,19 @@ const _allCases = <String>{
   'event_rsvp_case.dart',
   'event_scope_case.dart',
   'event_source_case.dart',
-  'fab_wheel_picker_case.dart',
+  'fab_countdown_case.dart',
+  'fab_event_case.dart',
+  'fab_habit_case.dart',
+  'fab_l10n_case.dart',
+  'fab_note_case.dart',
+  'fab_parser_case.dart',
+  'fab_prim_inputs_case.dart',
+  'fab_prim_pickers_case.dart',
+  'fab_prim_tokens_case.dart',
+  'fab_prim_wheels_case.dart',
+  'fab_shell_case.dart',
+  'fab_state_case.dart',
+  'fab_task_case.dart',
   'focus_breaks_metrics_case.dart',
   'focus_goal_case.dart',
   'focus_overtime_case.dart',
@@ -343,6 +359,10 @@ void main() {
     );
   });
 
+  group('stream_slipped_data', stream_slipped_data.main);
+  group('stream_slipped_keyboard', stream_slipped_keyboard.main);
+  group('stream_slipped_school', stream_slipped_school.main);
+  group('stream_slipped_sheet', stream_slipped_sheet.main);
   group('stream_slipped_trail', stream_slipped_trail.main);
   group('stream_slipped_trail_host', stream_slipped_trail_host.main);
   group('stream_slipped_triage', stream_slipped_triage.main);

@@ -7,6 +7,25 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/google_restore_case.dart' as google_restore;
+import 'cases/google_sync_resilience_case.dart' as google_sync_resilience;
+import 'cases/habit_calendar_repository_case.dart' as habit_calendar_repository;
+import 'cases/habit_delete_case.dart' as habit_delete;
+import 'cases/habit_focus_case.dart' as habit_focus;
+import 'cases/habit_percent_case.dart' as habit_percent;
+import 'cases/habit_schedule_case.dart' as habit_schedule;
+import 'cases/habit_stats_case.dart' as habit_stats;
+import 'cases/habit_stats_screen_case.dart' as habit_stats_screen;
+import 'cases/habit_streak_case.dart' as habit_streak;
+import 'cases/habits_screen_case.dart' as habits_screen;
+import 'cases/habits_timer_case.dart' as habits_timer;
+import 'cases/headless_widget_push_case.dart' as headless_widget_push;
+import 'cases/home_widget_binder_case.dart' as home_widget_binder;
+import 'cases/home_widget_callback_case.dart' as home_widget_callback;
+import 'cases/home_widget_case.dart' as home_widget;
+import 'cases/l10n_case.dart' as l10n;
+import 'cases/linux_boot_case.dart' as linux_boot;
+import 'cases/loading_case.dart' as loading;
 import 'cases/log_hygiene_case.dart' as log_hygiene;
 import 'cases/markdown_editing_controller_case.dart'
     as markdown_editing_controller;
@@ -68,12 +87,6 @@ import 'cases/stream_capture_parser_case.dart' as stream_capture_parser;
 import 'cases/stream_capture_plan_case.dart' as stream_capture_plan;
 import 'cases/stream_chrome_widgets_case.dart' as stream_chrome_widgets;
 import 'cases/stream_command_actions_case.dart' as stream_command_actions;
-import 'cases/stream_command_overlay_case.dart' as stream_command_overlay;
-import 'cases/stream_command_palette_case.dart' as stream_command_palette;
-import 'cases/stream_command_parser_case.dart' as stream_command_parser;
-import 'cases/stream_countdown_edge_case.dart' as stream_countdown_edge;
-import 'cases/stream_countdown_landmark_case.dart' as stream_countdown_landmark;
-import 'cases/stream_countdown_layer_case.dart' as stream_countdown_layer;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -116,7 +129,19 @@ const _allCases = <String>{
   'event_rsvp_case.dart',
   'event_scope_case.dart',
   'event_source_case.dart',
-  'fab_wheel_picker_case.dart',
+  'fab_countdown_case.dart',
+  'fab_event_case.dart',
+  'fab_habit_case.dart',
+  'fab_l10n_case.dart',
+  'fab_note_case.dart',
+  'fab_parser_case.dart',
+  'fab_prim_inputs_case.dart',
+  'fab_prim_pickers_case.dart',
+  'fab_prim_tokens_case.dart',
+  'fab_prim_wheels_case.dart',
+  'fab_shell_case.dart',
+  'fab_state_case.dart',
+  'fab_task_case.dart',
   'focus_breaks_metrics_case.dart',
   'focus_goal_case.dart',
   'focus_overtime_case.dart',
@@ -334,6 +359,25 @@ void main() {
     );
   });
 
+  group('google_restore', google_restore.main);
+  group('google_sync_resilience', google_sync_resilience.main);
+  group('habit_calendar_repository', habit_calendar_repository.main);
+  group('habit_delete', habit_delete.main);
+  group('habit_focus', habit_focus.main);
+  group('habit_percent', habit_percent.main);
+  group('habit_schedule', habit_schedule.main);
+  group('habit_stats', habit_stats.main);
+  group('habit_stats_screen', habit_stats_screen.main);
+  group('habit_streak', habit_streak.main);
+  group('habits_screen', habits_screen.main);
+  group('habits_timer', habits_timer.main);
+  group('headless_widget_push', headless_widget_push.main);
+  group('home_widget_binder', home_widget_binder.main);
+  group('home_widget_callback', home_widget_callback.main);
+  group('home_widget', home_widget.main);
+  group('l10n', l10n.main);
+  group('linux_boot', linux_boot.main);
+  group('loading', loading.main);
   group('log_hygiene', log_hygiene.main);
   group('markdown_editing_controller', markdown_editing_controller.main);
   group('matrix', matrix.main);
@@ -392,12 +436,6 @@ void main() {
   group('stream_capture_plan', stream_capture_plan.main);
   group('stream_chrome_widgets', stream_chrome_widgets.main);
   group('stream_command_actions', stream_command_actions.main);
-  group('stream_command_overlay', stream_command_overlay.main);
-  group('stream_command_palette', stream_command_palette.main);
-  group('stream_command_parser', stream_command_parser.main);
-  group('stream_countdown_edge', stream_countdown_edge.main);
-  group('stream_countdown_landmark', stream_countdown_landmark.main);
-  group('stream_countdown_layer', stream_countdown_layer.main);
 }
 
 Set<String> _caseFilesOnDisk() {
