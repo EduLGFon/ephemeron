@@ -77,7 +77,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   void _alignMinuteClock() {
-    final now = DateTime.now();
+    // Tick from the same wall clock the screen renders with: an injected
+    // fixed `now` must stay fixed while fake time advances in tests.
+    final now = _now;
     final nextMinute = DateTime(
       now.year,
       now.month,
@@ -86,10 +88,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       now.minute,
     ).add(const Duration(minutes: 1));
     _minuteTimer = Timer(nextMinute.difference(now), () {
-      _minuteTick.value = DateTime.now();
+      _minuteTick.value = _now;
       // One periodic timer drives the rest of the screen's relative labels.
       _minuteTimer = Timer.periodic(const Duration(minutes: 1), (_) {
-        _minuteTick.value = DateTime.now();
+        _minuteTick.value = _now;
       });
     });
   }
