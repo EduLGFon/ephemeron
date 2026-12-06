@@ -179,11 +179,11 @@ AppDatabase _db() => AppDatabase.forTesting(NativeDatabase.memory());
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('settings default off', () async {
+  test('settings default on', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final repo = SettingsRepository(prefs);
-    expect(repo.onenoteSyncEnabled, false);
+    expect(repo.onenoteSyncEnabled, true);
   });
 
   test('markdown/html round trip', () {

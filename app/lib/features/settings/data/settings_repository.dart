@@ -85,9 +85,9 @@ class SettingsRepository {
   bool get streamEnabled => _prefs.getBool(_kStreamEnabled) ?? false;
   Future<void> setStreamEnabled(bool v) => _prefs.setBool(_kStreamEnabled, v);
 
-  /// Opt-in OneNote note sync. Defaults to false. Never sends notes unless
-  /// enabled and a Microsoft account is signed in.
-  bool get onenoteSyncEnabled => _prefs.getBool(_kOnenoteSyncEnabled) ?? false;
+  /// OneNote note sync. Enabled by default per owner decision; sync still
+  /// requires a signed-in Microsoft account with Notes.ReadWrite consent.
+  bool get onenoteSyncEnabled => _prefs.getBool(_kOnenoteSyncEnabled) ?? true;
   Future<void> setOnenoteSyncEnabled(bool v) =>
       _prefs.setBool(_kOnenoteSyncEnabled, v);
 
