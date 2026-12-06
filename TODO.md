@@ -26,9 +26,6 @@
 - [ ] Owner/macOS+Xcode: iOS home-screen widgets (WidgetKit extension, App Group, signing, SwiftUI; docs/IOS_WIDGETS.md) and Critical Alerts entitlement + App Store Connect request.
 
 ### Blocked / follow-up
-- [ ] Quick add: big-wheel `secondSelectedIndex` converts minutes to index twice for `step != 1` (latent; only step 1 is used).
-- [ ] Quick add: localize the big-wheel step-chip unit suffix instead of hard-coded `m`.
-- [ ] Quick add: replace the remaining raw `Colors.black54` barrier literal in `big_wheel_overlay.dart`.
 - [ ] Linux token sharing for background sync: blocked on an owner-approved secret-sharing design; no insecure fallback.
 - [ ] Google Calendar incremental sync 410 on primary calendar: needs real-account/API reproduction.
 - [ ] Backend deploy hardening (reverse-proxy client_max_body_size ~1MB, strip/overwrite X-Forwarded-For, run API as non-root with least-privilege deno flags): deploy owner.
