@@ -259,6 +259,41 @@ void main() {
       );
     });
 
+    test('sanitizeBodyHtml rejects obfuscated dangerous css', () {
+      expect(
+        sanitizeBodyHtml(
+          '<span style="background-image: url (https://evil.example/x)">x</span>',
+        ),
+        '<span>x</span>',
+      );
+      expect(
+        sanitizeBodyHtml(
+          '<span style="background-image: url\t(https://evil.example/x)">x</span>',
+        ),
+        '<span>x</span>',
+      );
+      expect(
+        sanitizeBodyHtml(
+          '<span style="background-image: URL(https://evil.example/x)">x</span>',
+        ),
+        '<span>x</span>',
+      );
+      expect(
+        sanitizeBodyHtml('<span style="width: expression (alert(1))">x</span>'),
+        '<span>x</span>',
+      );
+      expect(
+        sanitizeBodyHtml(
+          '<span style="behavior: url (https://evil.example/x)">x</span>',
+        ),
+        '<span>x</span>',
+      );
+      expect(
+        sanitizeBodyHtml('<span style="color: red">x</span>'),
+        '<span style="color: red">x</span>',
+      );
+    });
+
     test('bodyWasEdited compares across html and plain text', () {
       expect(bodyWasEdited(null, ''), isFalse);
       expect(bodyWasEdited('<p>Hello</p>', 'Hello'), isFalse);

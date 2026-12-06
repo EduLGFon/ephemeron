@@ -227,11 +227,15 @@ bool _safeSrc(String v) {
 
 bool _dangerousCss(String v) {
   final t = v.toLowerCase();
-  return t.contains('expression(') ||
-      t.contains('javascript:') ||
-      t.contains('url(') ||
-      t.contains('behavior') ||
-      t.contains('binding(');
+  // Function tokens may be obfuscated with whitespace or casing, so match
+  // them with optional whitespace between the name and the opening paren.
+  if (RegExp(
+    r'(?:url|expression|binding)\s*\(',
+    caseSensitive: false,
+  ).hasMatch(v)) {
+    return true;
+  }
+  return t.contains('javascript:') || t.contains('behavior');
 }
 
 String _normCss(String v) {
