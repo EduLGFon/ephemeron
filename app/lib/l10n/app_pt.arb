@@ -349,5 +349,14 @@
   "fabCustom": "Personalizado",
   "fabLocal": "Local",
   "fabInvalidEmail": "Insira um email válido",
-  "fabApply": "Aplicar"
+  "fabApply": "Aplicar",
+  "fabStepMinutes": "{count}min",
+  "@fabStepMinutes": {
+    "description": "Minute step chip label in the big wheel overlay",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

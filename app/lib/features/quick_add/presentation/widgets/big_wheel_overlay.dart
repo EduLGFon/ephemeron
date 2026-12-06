@@ -3,6 +3,7 @@
 // The overlay writes every selection through the supplied callbacks while it
 // stays open. Tapping the barrier or pressing back only closes the overlay; it
 // never creates, dismisses or navigates the quick-add draft.
+import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/design/tokens.dart';
@@ -42,7 +43,10 @@ class BigWheelTimePreset {
 /// Opens the long-press detail wheel above the quick-add pill.
 ///
 /// [entries] is the first wheel; when [dualTime] is true, a generated minute
-/// wheel (stepping by [stepMinutes]) follows it. The returned future resolves
+/// wheel (stepping by [stepMinutes]) follows it. [secondSelectedIndex] is a
+/// minute value (0-59); it is converted to the minute-wheel source index
+/// exactly once in [_BigWheelOverlayState.initState]. [onSecondSelected]
+/// reports minutes. The returned future resolves
 /// when the overlay closes, matching [showGeneralDialog]; callers normally rely
 /// on the live callbacks instead of the result. [timePresets] jumps both wheels
 /// for named times such as `Now`.
@@ -62,18 +66,14 @@ Future<T?> showBigWheelOverlay<T>(
   if (entries.isEmpty) return Future<T?>.value(null);
   final firstIndex = selectedIndex.clamp(0, entries.length - 1);
   final step = _sanitizeStep(stepMinutes);
-  final minutes = dualTime ? _minuteEntries(step) : const <WheelEntry>[];
-  final secondIndex = minutes.isEmpty
-      ? 0
-      : ((secondSelectedIndex ?? 0) / step).round().clamp(
-          0,
-          minutes.length - 1,
-        );
+  // Pass the raw minute value through; _BigWheelOverlayState.initState
+  // converts it to the minute-wheel source index exactly once.
+  final secondMinute = (secondSelectedIndex ?? 0).clamp(0, 59);
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.black54,
+    barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.54),
     transitionDuration: AppMotion.duration(context, DsMotion.normal),
     pageBuilder: (dialogContext, animation, secondaryAnimation) =>
         _BigWheelOverlay(
@@ -83,7 +83,7 @@ Future<T?> showBigWheelOverlay<T>(
           selectedIndex: firstIndex,
           onSelected: onSelected,
           presets: presets,
-          secondSelectedIndex: secondIndex,
+          secondSelectedIndex: secondMinute,
           onSecondSelected: onSecondSelected,
           stepMinutes: step,
           dualTime: dualTime,
@@ -169,6 +169,8 @@ class _BigWheelOverlayState extends State<_BigWheelOverlay> {
     _minutes = widget.dualTime
         ? _minuteEntries(_stepMinutes)
         : const <WheelEntry>[];
+    // The public secondSelectedIndex is a minute value; convert it to the
+    // minute-wheel source index here, exactly once.
     _second = _minutes.isEmpty
         ? 0
         : ((widget.secondSelectedIndex) / _stepMinutes).round().clamp(
@@ -424,6 +426,7 @@ class _BigWheelStepChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -431,7 +434,7 @@ class _BigWheelStepChips extends StatelessWidget {
           for (var index = 0; index < steps.length; index++) ...<Widget>[
             if (index > 0) const SizedBox(width: DsSpace.x8),
             FilterChip(
-              label: Text('${steps[index]}m'),
+              label: Text(l10n.fabStepMinutes(steps[index])),
               selected: steps[index] == selectedStep,
               onSelected: (_) => onSelected(steps[index]),
             ),

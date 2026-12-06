@@ -3,6 +3,7 @@ import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_over
 import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/time_columns.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/wheel_items.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
@@ -319,6 +320,11 @@ void main() {
     var second = 0;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: Builder(
             builder: (context) => Center(
@@ -386,6 +392,81 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(kBigWheelOverlayKey), findsNothing);
+  });
+
+  testWidgets('non-zero initial minute opens on the correct row for any step', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(500, 900));
+    // (initialMinute, stepMinutes, expectedMinute)
+    const cases = <List<int>>[
+      <int>[7, 5, 5],
+      <int>[20, 15, 15],
+      <int>[20, 30, 30],
+      <int>[7, 15, 0],
+    ];
+    for (final entry in cases) {
+      final minute = entry[0];
+      final step = entry[1];
+      final expected = entry[2];
+      var reported = -1;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: FilledButton(
+                  onPressed: () {
+                    showBigWheelOverlay<void>(
+                      context,
+                      title: 'Start',
+                      entries: _hours,
+                      selectedIndex: 0,
+                      onSelected: (_) {},
+                      dualTime: true,
+                      secondSelectedIndex: minute,
+                      onSecondSelected: (value) => reported = value,
+                      stepMinutes: step.toDouble(),
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(kBigWheelOverlayKey), findsOneWidget);
+      final wheel = tester.widget<BandWheel>(
+        find.byKey(const ValueKey<String>('big-wheel-second')),
+      );
+      expect(
+        wheel.selectedIndex * step,
+        expected,
+        reason: 'minute $minute at step $step opens on $expected',
+      );
+      expect(
+        wheel.entries[wheel.selectedIndex].label,
+        expected.toString().padLeft(2, '0'),
+      );
+      expect(
+        reported,
+        -1,
+        reason: 'opening the overlay must not report a selection',
+      );
+
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
+      expect(find.byKey(kBigWheelOverlayKey), findsNothing);
+    }
   });
 
   testWidgets('non dual-time overlay renders one wheel with unique labels', (
