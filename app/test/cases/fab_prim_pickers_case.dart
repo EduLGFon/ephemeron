@@ -211,6 +211,12 @@ void main() {
     // Removing a chip drops it from values.
     final chip = find.byKey(const ValueKey<String>('token-chip-a@example.com'));
     expect(chip, findsOneWidget);
+    final chipWidget = tester.widget<Chip>(chip);
+    final tokenContext = tester.element(find.byType(TokenChipsInput));
+    expect(
+      chipWidget.deleteButtonTooltipMessage,
+      MaterialLocalizations.of(tokenContext).deleteButtonTooltip,
+    );
     await tester.tap(
       find.descendant(of: chip, matching: find.byIcon(Icons.cancel)),
     );

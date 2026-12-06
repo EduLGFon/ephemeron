@@ -141,6 +141,8 @@ class _TokenChipsInputState extends State<TokenChipsInput> {
                   key: ValueKey<String>('token-chip-$value'),
                   label: Text(value),
                   onDeleted: () => _remove(value),
+                  deleteButtonTooltipMessage: MaterialLocalizations.of(context)
+                      .deleteButtonTooltip,
                 ),
             ],
           ),
