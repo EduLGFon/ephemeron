@@ -42,6 +42,20 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
     _Every2DaysHabitPreset(),
   ];
 
+  /// Frequency labels only change with the locale, so keep them across draft
+  /// ticks instead of rebuilding the wheel list on every keystroke.
+  List<_FrequencyChoice>? _choicesCache;
+  AppLocalizations? _choicesL10n;
+
+  List<_FrequencyChoice> _choicesFor(AppLocalizations l10n) {
+    final cached = _choicesCache;
+    if (cached != null && identical(_choicesL10n, l10n)) return cached;
+    final choices = _frequencyChoices(l10n);
+    _choicesCache = choices;
+    _choicesL10n = l10n;
+    return choices;
+  }
+
   void _update(HabitDraft Function(HabitDraft) update, {FabField? userField}) {
     ref.read(quickAddControllerProvider.notifier).updateDraft((current) {
       if (current is! HabitDraft) return current;
@@ -115,7 +129,7 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
   ) async {
     switch (column) {
       case 0:
-        final choices = _frequencyChoices(l10n);
+        final choices = _choicesFor(l10n);
         final picked = await showOptionsInput<String>(
           context,
           title: l10n.fabRepeat,
@@ -172,9 +186,10 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(quickAddControllerProvider);
+    final draft = ref.watch(
+      quickAddControllerProvider.select((state) => state.draft),
+    );
     final sections = ref.watch(habitSectionsProvider).value ?? <HabitSection>[];
-    final draft = state.draft;
     if (draft is! HabitDraft) return const SizedBox.shrink();
 
     final l10n = AppLocalizations.of(context);
@@ -187,7 +202,7 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
         ? l10n.fabSection
         : '${l10n.fabSection}: ${section.name}';
 
-    final choices = _frequencyChoices(l10n);
+    final choices = _choicesFor(l10n);
     final frequencyIndex = choices.indexWhere(
       (choice) => choice.key == _frequencyKey(draft),
     );

@@ -109,26 +109,31 @@ class _TokenizedTitleFieldState extends ConsumerState<TokenizedTitleField> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(quickAddControllerProvider);
+    // Only the text, committed tokens and hand-set fields matter here; a
+    // wheel or draft change must not rebuild the input.
+    final (plainTitle, tokens, userSet) = ref.watch(
+      quickAddControllerProvider.select(
+        (state) => (state.plainTitle, state.tokens, state.userSet),
+      ),
+    );
     // Keep controller text in sync with external state changes while not
     // actively editing.
     if (!_controller.value.composing.isValid &&
-        _controller.text != state.plainTitle) {
+        _controller.text != plainTitle) {
       _controller.value = TextEditingValue(
-        text: state.plainTitle,
-        selection: TextSelection.collapsed(offset: state.plainTitle.length),
+        text: plainTitle,
+        selection: TextSelection.collapsed(offset: plainTitle.length),
       );
     }
 
     final notifier = ref.read(quickAddControllerProvider.notifier);
-    final userSet = state.userSet;
 
     final chips = <Widget>[
-      for (int i = 0; i < state.tokens.length; i++)
+      for (int i = 0; i < tokens.length; i++)
         TokenChip(
           key: ValueKey<String>('token-chip-$i'),
-          label: state.tokens[i].label,
-          accent: !userSet.contains(_fieldFor(state.tokens[i])),
+          label: tokens[i].label,
+          accent: !userSet.contains(_fieldFor(tokens[i])),
           onDeleted: () => notifier.removeToken(i),
         ),
     ];

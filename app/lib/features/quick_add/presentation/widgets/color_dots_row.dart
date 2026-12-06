@@ -97,7 +97,7 @@ class _ColorDot extends StatelessWidget {
               shape: BoxShape.circle,
               border: selected
                   ? Border.all(color: scheme.primary, width: 2)
-                  : Border.all(color: Colors.transparent, width: 2),
+                  : null,
             ),
             child: Container(
               width: DsSpace.x24,

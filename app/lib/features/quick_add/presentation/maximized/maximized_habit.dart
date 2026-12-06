@@ -44,10 +44,22 @@ String habitGoalLabel(AppLocalizations l10n, String goalType) =>
       _ => l10n.streamMarkActionComplete,
     };
 
-List<WheelEntry> habitGoalEntries(AppLocalizations l10n) => <WheelEntry>[
-  for (final type in kHabitGoalTypes)
-    WheelEntry(label: habitGoalLabel(l10n, type), value: type),
-];
+// Single-entry caches keyed by the localization instance. Locale changes
+// replace the list; unchanged locales reuse it across parent rebuilds.
+AppLocalizations? _goalEntriesL10n;
+List<WheelEntry>? _goalEntriesCache;
+
+List<WheelEntry> habitGoalEntries(AppLocalizations l10n) {
+  final cached = _goalEntriesCache;
+  if (cached != null && identical(_goalEntriesL10n, l10n)) return cached;
+  final entries = <WheelEntry>[
+    for (final type in kHabitGoalTypes)
+      WheelEntry(label: habitGoalLabel(l10n, type), value: type),
+  ];
+  _goalEntriesCache = entries;
+  _goalEntriesL10n = l10n;
+  return entries;
+}
 
 int habitGoalIndex(String? goalType) {
   final index = kHabitGoalTypes.indexOf(goalType ?? 'check');
@@ -81,11 +93,21 @@ int? habitReminderMinute(int index) => index <= 0
     ? null
     : _kFirstReminderMinute + (index - 1) * _kReminderStepMinutes;
 
-List<WheelEntry> habitAmountEntries(AppLocalizations l10n) => <WheelEntry>[
-  WheelEntry(label: l10n.fabNone),
-  for (var amount = 1; amount <= 30; amount++)
-    WheelEntry(label: '$amount', value: amount),
-];
+AppLocalizations? _amountEntriesL10n;
+List<WheelEntry>? _amountEntriesCache;
+
+List<WheelEntry> habitAmountEntries(AppLocalizations l10n) {
+  final cached = _amountEntriesCache;
+  if (cached != null && identical(_amountEntriesL10n, l10n)) return cached;
+  final entries = <WheelEntry>[
+    WheelEntry(label: l10n.fabNone),
+    for (var amount = 1; amount <= 30; amount++)
+      WheelEntry(label: '$amount', value: amount),
+  ];
+  _amountEntriesCache = entries;
+  _amountEntriesL10n = l10n;
+  return entries;
+}
 
 int habitAmountIndex(double? amount) =>
     amount == null ? 0 : amount.round().clamp(1, 30);
@@ -248,17 +270,17 @@ class HabitMaximizedFields extends StatelessWidget {
       );
     }
 
-    final incrementEntries = <WheelEntry>[
-      WheelEntry(label: l10n.fabNone),
-      for (final step in <double>[1, 5, 10])
-        WheelEntry(label: '$step', value: step),
-    ];
     fields.add(
       SettingTile(
         key: kHabitMaxIncrement,
         label: l10n.fabIncrement,
         value: draft.increment?.toString() ?? l10n.fabNone,
         onTap: () {
+          final incrementEntries = <WheelEntry>[
+            WheelEntry(label: l10n.fabNone),
+            for (final step in <double>[1, 5, 10])
+              WheelEntry(label: '$step', value: step),
+          ];
           var selected = incrementEntries.indexWhere(
             (entry) => entry.value == draft.increment,
           );
@@ -388,7 +410,6 @@ class HabitMaximizedFields extends StatelessWidget {
       ),
     );
 
-    final alarmEntries = _alarmEntries(l10n);
     final alarm = draft.alarmPreset;
     fields.add(
       SettingTile(
@@ -396,6 +417,7 @@ class HabitMaximizedFields extends StatelessWidget {
         label: l10n.fabAlarmStyle,
         value: _alarmLabel(l10n, alarm),
         onTap: () {
+          final alarmEntries = _alarmEntries(l10n);
           var selected = alarmEntries.indexWhere(
             (entry) => entry.value == alarm,
           );

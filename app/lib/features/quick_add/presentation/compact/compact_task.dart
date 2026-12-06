@@ -31,6 +31,21 @@ class TaskQuickAddLayout extends ConsumerStatefulWidget {
 class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
   late final TextEditingController _notesController;
 
+  /// Due and priority labels depend only on the locale and (for dates) today,
+  /// so a draft tick can reuse the same wheel entries instead of rebuilding
+  /// hundreds of rows every frame.
+  List<WheelEntry>? _dueEntriesCache;
+  DateTime? _dueEntriesDay;
+  AppLocalizations? _dueEntriesL10n;
+  List<WheelEntry>? _priorityEntriesCache;
+  AppLocalizations? _priorityEntriesL10n;
+
+  static final List<WheelEntry> _durationEntries =
+      List<WheelEntry>.unmodifiable(<WheelEntry>[
+        for (final m in const <int>[15, 30, 45, 60, 90, 120, 180, 240])
+          WheelEntry(label: _durationLabel(m), value: m),
+      ]);
+
   @override
   void initState() {
     super.initState();
@@ -47,8 +62,10 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final state = ref.watch(quickAddControllerProvider);
-    final draft = state.draft as TaskDraft;
+    final draft = ref.watch(
+      quickAddControllerProvider.select((state) => state.draft),
+    );
+    if (draft is! TaskDraft) return const SizedBox.shrink();
     final notifier = ref.read(quickAddControllerProvider.notifier);
 
     if (_notesController.text != draft.notes) {
@@ -76,17 +93,9 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
         ),
         const SizedBox(height: DsSpace.x12),
         SharedBandWheelRow(
-          columns: widget.maximized
-              ? _maximizedColumns(context, ref, draft, today)
-              : _compactColumns(context, ref, draft, today),
-          onTapColumn: (index) => _openOverlayForColumn(
-            context,
-            ref,
-            draft,
-            today,
-            index,
-            widget.maximized,
-          ),
+          columns: _columns(context, ref, draft, today),
+          onTapColumn: (index) =>
+              _openOverlayForColumn(context, ref, draft, today, index),
         ),
         const SizedBox(height: DsSpace.x12),
         PresetRow<_TaskPreset>(
@@ -108,7 +117,9 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     );
   }
 
-  List<WheelColumnSpec> _compactColumns(
+  /// Compact and maximized share the same wheel order: due, time, priority,
+  /// length. Plan stays a maximized SettingTile so it can hold a time range.
+  List<WheelColumnSpec> _columns(
     BuildContext context,
     WidgetRef ref,
     TaskDraft draft,
@@ -119,21 +130,6 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
       _dueColumn(context, l10n, ref, draft, today),
       ..._timeColumns(l10n, ref, draft),
       _priorityColumn(l10n, ref, draft),
-      _lengthColumn(l10n, ref, draft),
-    ];
-  }
-
-  List<WheelColumnSpec> _maximizedColumns(
-    BuildContext context,
-    WidgetRef ref,
-    TaskDraft draft,
-    DateTime today,
-  ) {
-    final l10n = AppLocalizations.of(context);
-    return <WheelColumnSpec>[
-      _dueColumn(context, l10n, ref, draft, today),
-      ..._timeColumns(l10n, ref, draft),
-      _planColumn(context, l10n, ref, draft, today),
       _lengthColumn(l10n, ref, draft),
     ];
   }
@@ -186,19 +182,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     WidgetRef ref,
     TaskDraft draft,
   ) {
-    final entries = <WheelEntry>[
-      WheelEntry(label: l10n.streamPeekPriorityNone, value: 0),
-      for (final flag in const <PriorityFlag>[
-        PriorityFlag.p1,
-        PriorityFlag.p2,
-        PriorityFlag.p3,
-        PriorityFlag.p4,
-      ])
-        WheelEntry(
-          label: priorityFlagLabel(flag) ?? priorityFlagStyle(flag).label,
-          value: priorityFlagValue(flag),
-        ),
-    ];
+    final entries = _priorityEntries(l10n);
     final selected = entries.indexWhere((e) => e.value == draft.priority);
     return WheelColumnSpec(
       label: l10n.fabPriority,
@@ -222,7 +206,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     WidgetRef ref,
     TaskDraft draft,
   ) {
-    final entries = _durationEntries();
+    final entries = _durationEntries;
     final selected = entries.indexWhere((e) => e.value == draft.durationMin);
     return WheelColumnSpec(
       label: l10n.fabLength,
@@ -242,29 +226,27 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     );
   }
 
-  WheelColumnSpec _planColumn(
-    BuildContext context,
-    AppLocalizations l10n,
-    WidgetRef ref,
-    TaskDraft draft,
-    DateTime today,
-  ) {
-    final entries = _dueEntries(context, l10n, today);
-    final selected = _dueIndex(entries, draft.plannedDate, today);
-    return WheelColumnSpec(
-      label: l10n.fabPlan,
-      entries: entries,
-      selectedIndex: selected,
-      loop: true,
-      onSelected: (i) {
-        final value = entries[i].value;
-        ref
-            .read(quickAddControllerProvider.notifier)
-            .updateDraft(
-              (d) => (d as TaskDraft).copyWith(plannedDate: value as DateTime?),
-            );
-      },
-    );
+  List<WheelEntry> _priorityEntries(AppLocalizations l10n) {
+    final cached = _priorityEntriesCache;
+    if (cached != null && identical(_priorityEntriesL10n, l10n)) {
+      return cached;
+    }
+    final entries = <WheelEntry>[
+      WheelEntry(label: l10n.streamPeekPriorityNone, value: 0),
+      for (final flag in const <PriorityFlag>[
+        PriorityFlag.p1,
+        PriorityFlag.p2,
+        PriorityFlag.p3,
+        PriorityFlag.p4,
+      ])
+        WheelEntry(
+          label: priorityFlagLabel(flag) ?? priorityFlagStyle(flag).label,
+          value: priorityFlagValue(flag),
+        ),
+    ];
+    _priorityEntriesCache = entries;
+    _priorityEntriesL10n = l10n;
+    return entries;
   }
 
   List<WheelEntry> _dueEntries(
@@ -272,6 +254,12 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     AppLocalizations l10n,
     DateTime today,
   ) {
+    final cached = _dueEntriesCache;
+    if (cached != null &&
+        identical(_dueEntriesL10n, l10n) &&
+        _dueEntriesDay == today) {
+      return cached;
+    }
     final out = <WheelEntry>[
       WheelEntry(label: l10n.fabNoDate, value: null),
       WheelEntry(label: l10n.fabToday, value: today),
@@ -284,6 +272,9 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
       final d = today.add(Duration(days: i));
       out.add(WheelEntry(label: _shortDateLabel(context, d), value: d));
     }
+    _dueEntriesCache = out;
+    _dueEntriesDay = today;
+    _dueEntriesL10n = l10n;
     return out;
   }
 
@@ -291,13 +282,6 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     final wd = DeviceDateFormat.weekday(context, d);
     final month = DeviceDateFormat.shortMonthName(context, d.month);
     return '$wd $month ${d.day}';
-  }
-
-  static List<WheelEntry> _durationEntries() {
-    const minutes = <int>[15, 30, 45, 60, 90, 120, 180, 240];
-    return <WheelEntry>[
-      for (final m in minutes) WheelEntry(label: _durationLabel(m), value: m),
-    ];
   }
 
   static String _durationLabel(int minutes) {
@@ -331,32 +315,17 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     TaskDraft draft,
     DateTime today,
     int index,
-    bool maximized,
   ) async {
-    if (maximized) {
-      switch (index) {
-        case 0:
-          return _dueAlternative(context, ref, draft, today, plan: false);
-        case 1:
-        case 2:
-          return _timeAlternative(context, ref, draft);
-        case 3:
-          return _dueAlternative(context, ref, draft, today, plan: true);
-        case 4:
-          return _lengthAlternative(context, ref, draft);
-      }
-    } else {
-      switch (index) {
-        case 0:
-          return _dueAlternative(context, ref, draft, today, plan: false);
-        case 1:
-        case 2:
-          return _timeAlternative(context, ref, draft);
-        case 3:
-          return _priorityAlternative(context, ref, draft);
-        case 4:
-          return _lengthAlternative(context, ref, draft);
-      }
+    switch (index) {
+      case 0:
+        return _dueAlternative(context, ref, draft, today);
+      case 1:
+      case 2:
+        return _timeAlternative(context, ref, draft);
+      case 3:
+        return _priorityAlternative(context, ref, draft);
+      case 4:
+        return _lengthAlternative(context, ref, draft);
     }
   }
 
@@ -364,20 +333,19 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     BuildContext context,
     WidgetRef ref,
     TaskDraft draft,
-    DateTime today, {
-    required bool plan,
-  }) async {
-    final initial = plan
-        ? (draft.plannedDate ?? today)
-        : (draft.dueDate ?? today);
-    final picked = await showDateInput(context, initial: initial);
+    DateTime today,
+  ) async {
+    final picked = await showDateInput(
+      context,
+      initial: draft.dueDate ?? today,
+    );
     if (!mounted || picked == null) return;
-    ref.read(quickAddControllerProvider.notifier).updateDraft((d) {
-      final td = d as TaskDraft;
-      return plan
-          ? td.copyWith(plannedDate: picked)
-          : td.copyWith(dueDate: picked);
-    }, userField: plan ? null : FabField.date);
+    ref
+        .read(quickAddControllerProvider.notifier)
+        .updateDraft(
+          (d) => (d as TaskDraft).copyWith(dueDate: picked),
+          userField: FabField.date,
+        );
   }
 
   Future<void> _timeAlternative(

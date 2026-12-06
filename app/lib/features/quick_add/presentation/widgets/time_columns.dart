@@ -6,6 +6,21 @@ import 'wheel_items.dart';
 /// stay adjacent and the freed space fits another column.
 const int _timeWheelFlex = 2;
 
+/// Fixed hour/minute labels. Building these once keeps a parent state tick
+/// from reallocating the same 24 + 60 entries on every rebuild.
+final List<WheelEntry> _hourEntries = List<WheelEntry>.unmodifiable(
+  List<WheelEntry>.generate(
+    24,
+    (h) => WheelEntry(label: h.toString().padLeft(2, '0'), value: h),
+  ),
+);
+final List<WheelEntry> _minuteEntries = List<WheelEntry>.unmodifiable(
+  List<WheelEntry>.generate(
+    60,
+    (m) => WheelEntry(label: m.toString().padLeft(2, '0'), value: m),
+  ),
+);
+
 /// Two wheel columns for an exact hour and minute selection.
 ///
 /// The hour and minute columns are independent, loop infinitely and report a
@@ -23,10 +38,7 @@ List<WheelColumnSpec> timeWheelColumns({
   return <WheelColumnSpec>[
     WheelColumnSpec(
       label: label,
-      entries: <WheelEntry>[
-        for (var h = 0; h < 24; h++)
-          WheelEntry(label: h.toString().padLeft(2, '0'), value: h),
-      ],
+      entries: _hourEntries,
       selectedIndex: hour,
       loop: true,
       flex: _timeWheelFlex,
@@ -34,10 +46,7 @@ List<WheelColumnSpec> timeWheelColumns({
     ),
     WheelColumnSpec(
       label: '',
-      entries: <WheelEntry>[
-        for (var m = 0; m < 60; m++)
-          WheelEntry(label: m.toString().padLeft(2, '0'), value: m),
-      ],
+      entries: _minuteEntries,
       selectedIndex: minute,
       loop: true,
       flex: _timeWheelFlex,

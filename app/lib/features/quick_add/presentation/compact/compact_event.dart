@@ -188,6 +188,24 @@ class EventQuickAddLayout extends ConsumerStatefulWidget {
 }
 
 class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
+  /// Wheel labels are stable across draft ticks. Cache the three expensive
+  /// lists by locale (and day/rrule where they matter) so typing a title does
+  /// not rebuild hundreds of rows on every frame.
+  List<WheelEntry>? _dateEntriesCache;
+  DateTime? _dateEntriesDay;
+  AppLocalizations? _dateEntriesL10n;
+  List<WheelEntry>? _lengthEntriesCache;
+  AppLocalizations? _lengthEntriesL10n;
+  List<WheelEntry>? _repeatEntriesCache;
+  String? _repeatEntriesRrule;
+  AppLocalizations? _repeatEntriesL10n;
+
+  static final List<WheelEntry> _daysEntries = List<WheelEntry>.unmodifiable(
+    <WheelEntry>[
+      for (var i = 1; i <= 14; i++) WheelEntry(label: '$i', value: i),
+    ],
+  );
+
   late final TextEditingController _descriptionController;
   late final TextEditingController _locationController;
   late final FocusNode _descriptionFocus;
@@ -232,10 +250,100 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
     }
   }
 
+  List<WheelEntry> _dateEntries(
+    BuildContext context,
+    AppLocalizations l10n,
+    DateTime today,
+  ) {
+    final cached = _dateEntriesCache;
+    if (cached != null &&
+        identical(_dateEntriesL10n, l10n) &&
+        _dateEntriesDay == today) {
+      return cached;
+    }
+    final entries = <WheelEntry>[
+      WheelEntry(label: l10n.fabToday, value: today),
+      WheelEntry(
+        label: l10n.fabTomorrow,
+        value: today.add(const Duration(days: 1)),
+      ),
+    ];
+    for (var i = 2; i <= 14; i++) {
+      final d = today.add(Duration(days: i));
+      entries.add(
+        WheelEntry(
+          label:
+              '${DeviceDateFormat.weekday(context, d)} ${DeviceDateFormat.shortDate(context, d)}',
+          value: d,
+        ),
+      );
+    }
+    for (var w = 3; w <= 52; w++) {
+      final d = today.add(Duration(days: w * 7));
+      if (d.isAfter(today.add(const Duration(days: 365)))) break;
+      entries.add(
+        WheelEntry(
+          label:
+              '${DeviceDateFormat.weekday(context, d)} ${DeviceDateFormat.shortDate(context, d)}',
+          value: d,
+        ),
+      );
+    }
+    _dateEntriesCache = entries;
+    _dateEntriesDay = today;
+    _dateEntriesL10n = l10n;
+    return entries;
+  }
+
+  List<WheelEntry> _lengthEntries(AppLocalizations l10n) {
+    final cached = _lengthEntriesCache;
+    if (cached != null && identical(_lengthEntriesL10n, l10n)) return cached;
+    final entries = <WheelEntry>[
+      WheelEntry(label: '15m', value: 15),
+      WheelEntry(label: '30m', value: 30),
+      WheelEntry(label: '45m', value: 45),
+      WheelEntry(label: '1h', value: 60),
+      WheelEntry(label: '1.5h', value: 90),
+      WheelEntry(label: '2h', value: 120),
+      WheelEntry(label: '3h', value: 180),
+      WheelEntry(label: '4h', value: 240),
+      WheelEntry(label: '8h', value: 480),
+      WheelEntry(label: l10n.fabAllDay, value: -1),
+    ];
+    _lengthEntriesCache = entries;
+    _lengthEntriesL10n = l10n;
+    return entries;
+  }
+
+  List<WheelEntry> _repeatEntries(AppLocalizations l10n, String? rrule) {
+    final cached = _repeatEntriesCache;
+    if (cached != null &&
+        identical(_repeatEntriesL10n, l10n) &&
+        _repeatEntriesRrule == rrule) {
+      return cached;
+    }
+    final entries = <WheelEntry>[
+      WheelEntry(label: l10n.fabNone, value: null),
+      WheelEntry(label: l10n.fabDailyPreset, value: 'FREQ=DAILY'),
+      WheelEntry(label: l10n.fabWeekdaysPreset, value: 'FREQ=WEEKDAYS'),
+      WheelEntry(label: l10n.fabWeekly, value: 'FREQ=WEEKLY'),
+      WheelEntry(label: l10n.fabMonthly, value: 'FREQ=MONTHLY'),
+      WheelEntry(label: l10n.fabYearly, value: 'FREQ=YEARLY'),
+    ];
+    if (rrule != null && !entries.any((e) => e.value == rrule)) {
+      entries.add(WheelEntry(label: l10n.fabCustom, value: rrule));
+    }
+    _repeatEntriesCache = entries;
+    _repeatEntriesRrule = rrule;
+    _repeatEntriesL10n = l10n;
+    return entries;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(quickAddControllerProvider);
-    final draft = state.draft;
+    final draft = ref.watch(
+      quickAddControllerProvider.select((state) => state.draft),
+    );
     if (draft is! EventDraft) {
       return const SizedBox.shrink();
     }
@@ -288,53 +396,14 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
 
     // Date entries
     final today = _dateOnly(now);
-    final dateEntries = <WheelEntry>[
-      WheelEntry(label: l10n.fabToday, value: today),
-      WheelEntry(
-        label: l10n.fabTomorrow,
-        value: today.add(const Duration(days: 1)),
-      ),
-    ];
-    for (var i = 2; i <= 14; i++) {
-      final d = today.add(Duration(days: i));
-      dateEntries.add(
-        WheelEntry(
-          label:
-              '${DeviceDateFormat.weekday(context, d)} ${DeviceDateFormat.shortDate(context, d)}',
-          value: d,
-        ),
-      );
-    }
-    for (var w = 3; w <= 52; w++) {
-      final d = today.add(Duration(days: w * 7));
-      if (d.isAfter(today.add(const Duration(days: 365)))) break;
-      dateEntries.add(
-        WheelEntry(
-          label:
-              '${DeviceDateFormat.weekday(context, d)} ${DeviceDateFormat.shortDate(context, d)}',
-          value: d,
-        ),
-      );
-    }
-
+    final dateEntries = _dateEntries(context, l10n, today);
     int dateSelectedIndex = dateEntries.indexWhere(
       (e) => _dateOnly(e.value as DateTime) == _dateOnly(draft.date),
     );
     if (dateSelectedIndex < 0) dateSelectedIndex = 0;
 
     // Length entries (unit symbols are not localized words).
-    final lengthEntries = <WheelEntry>[
-      WheelEntry(label: '15m', value: 15),
-      WheelEntry(label: '30m', value: 30),
-      WheelEntry(label: '45m', value: 45),
-      WheelEntry(label: '1h', value: 60),
-      WheelEntry(label: '1.5h', value: 90),
-      WheelEntry(label: '2h', value: 120),
-      WheelEntry(label: '3h', value: 180),
-      WheelEntry(label: '4h', value: 240),
-      WheelEntry(label: '8h', value: 480),
-      WheelEntry(label: l10n.fabAllDay, value: -1),
-    ];
+    final lengthEntries = _lengthEntries(l10n);
     int lengthSelectedIndex = lengthEntries.indexWhere(
       (e) => e.value == draft.durationMin,
     );
@@ -342,27 +411,14 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
     if (lengthSelectedIndex < 0) lengthSelectedIndex = 0;
 
     // Repeat entries
-    final repeatEntries2 = <WheelEntry>[
-      WheelEntry(label: l10n.fabNone, value: null),
-      WheelEntry(label: l10n.fabDailyPreset, value: 'FREQ=DAILY'),
-      WheelEntry(label: l10n.fabWeekdaysPreset, value: 'FREQ=WEEKDAYS'),
-      WheelEntry(label: l10n.fabWeekly, value: 'FREQ=WEEKLY'),
-      WheelEntry(label: l10n.fabMonthly, value: 'FREQ=MONTHLY'),
-      WheelEntry(label: l10n.fabYearly, value: 'FREQ=YEARLY'),
-    ];
-    if (draft.rrule != null &&
-        !repeatEntries2.any((e) => e.value == draft.rrule)) {
-      repeatEntries2.add(WheelEntry(label: l10n.fabCustom, value: draft.rrule));
-    }
+    final repeatEntries2 = _repeatEntries(l10n, draft.rrule);
     int repeatSelectedIndex = repeatEntries2.indexWhere(
       (e) => e.value == draft.rrule,
     );
     if (repeatSelectedIndex < 0) repeatSelectedIndex = 0;
 
     // Days entries for all-day
-    final daysEntries = <WheelEntry>[
-      for (var i = 1; i <= 14; i++) WheelEntry(label: '$i', value: i),
-    ];
+    final daysEntries = _daysEntries;
     int daysSelectedIndex = daysEntries.indexWhere(
       (e) => e.value == draft.allDayDays,
     );

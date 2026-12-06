@@ -63,9 +63,10 @@ class _PillShellState extends ConsumerState<PillShell>
 
   @override
   void dispose() {
-    // The element is unmounting, so ref is already unsafe here and Riverpod
-    // rejects provider writes during dispose. Defer the reset through the
-    // captured controller once the build phase is over.
+    // [ref] is unsafe here and Riverpod rejects provider writes during
+    // dispose/finalize, so a synchronous reset would throw. Defer the reset
+    // through the controller captured in initState; the mounted guard skips
+    // the write when the provider (and its container) is already gone.
     final pillOpen = _pillOpen;
     if (pillOpen.mounted) {
       unawaited(
@@ -236,7 +237,9 @@ class _PillShellState extends ConsumerState<PillShell>
                   child: GestureDetector(
                     key: const ValueKey<String>('quick-create-barrier'),
                     onTap: _close,
-                    child: Container(color: Colors.black54),
+                    child: Container(
+                      color: scheme.scrim.withValues(alpha: 0.54),
+                    ),
                   ),
                 ),
               ),
@@ -259,8 +262,12 @@ class _PillShellState extends ConsumerState<PillShell>
                               constraints.maxHeight,
                               math.max(320.0, constraints.maxHeight * 0.72),
                             );
+                      // Wide windows have room to centre the compact sheet;
+                      // narrow ones keep the familiar bottom-sheet alignment.
+                      final wide =
+                          constraints.maxWidth >= DsBreakpoints.compact;
                       return Align(
-                        alignment: maximized
+                        alignment: maximized || wide
                             ? Alignment.center
                             : Alignment.bottomCenter,
                         child: SlideTransition(

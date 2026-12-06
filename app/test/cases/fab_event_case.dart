@@ -4,6 +4,7 @@ import 'package:ephemeron/features/calendar/application/calendar_providers.dart'
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_event.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/token_chips_input.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/tokenized_title_field.dart';
 import 'package:material_ui/material_ui.dart';
@@ -221,30 +222,34 @@ void main() {
 
   testWidgets('timezone picker updates draft', (tester) async {
     final container = await pumpLayout(tester, maximized: true);
+    Finder overlayText(String text) => find.descendant(
+      of: find.byKey(kBigWheelOverlayKey),
+      matching: find.text(text),
+    );
     await tester.tap(find.text('Local').first);
     await tester.pump();
     await tester.scrollUntilVisible(
-      find.text('São Paulo'),
+      overlayText('São Paulo'),
       200,
       scrollable: find.byType(Scrollable).last,
     );
     await tester.pump();
-    await tester.tap(find.text('São Paulo').first);
+    await tester.tap(overlayText('São Paulo'));
     await tester.pump();
     final draft =
         container.read(quickAddControllerProvider).draft as EventDraft;
     expect(draft.timezone, 'America/Sao_Paulo');
     expect(find.text('São Paulo'), findsWidgets);
 
-    await tester.tap(find.text('São Paulo').first);
+    await tester.tap(overlayText('São Paulo'));
     await tester.pump();
     await tester.scrollUntilVisible(
-      find.text('Local'),
+      overlayText('Local'),
       200,
       scrollable: find.byType(Scrollable).last,
     );
     await tester.pump();
-    await tester.tap(find.text('Local').first);
+    await tester.tap(overlayText('Local'));
     await tester.pump();
     final draft2 =
         container.read(quickAddControllerProvider).draft as EventDraft;

@@ -87,7 +87,7 @@ class _FlagButton extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: selected ? scheme.primaryContainer : Colors.transparent,
+            color: selected ? scheme.primaryContainer : null,
             border: Border.all(
               color: selected ? scheme.primary : scheme.outlineVariant,
               width: selected ? 2 : 1,

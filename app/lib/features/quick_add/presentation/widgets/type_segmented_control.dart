@@ -91,7 +91,7 @@ class _Segment<T> extends StatelessWidget {
       selected: selected,
       label: segment.label,
       child: Material(
-        color: selected ? scheme.primary : Colors.transparent,
+        color: selected ? scheme.primary : scheme.surface.withValues(alpha: 0),
         child: InkWell(
           onTap: () => onChanged(segment.value),
           child: Container(
