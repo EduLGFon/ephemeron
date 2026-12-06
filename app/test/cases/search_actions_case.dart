@@ -1,5 +1,6 @@
 import 'package:ephemeron/app/shell/adaptive_shell.dart';
 import 'package:ephemeron/core/db/db_provider.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:ephemeron/core/design/components/app_headers.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +32,8 @@ void main() {
       ProviderScope(
         overrides: [appDatabaseProvider.overrideWithValue(db)],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: AdaptiveShell(
             currentIndex: 0,
             content: const SizedBox(),
@@ -61,6 +64,8 @@ void main() {
       ProviderScope(
         overrides: [appDatabaseProvider.overrideWithValue(db)],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: AdaptiveShell(
             currentIndex: 0,
             content: const SizedBox(),
