@@ -147,10 +147,14 @@ class _PillShellState extends ConsumerState<PillShell> {
       child: Stack(
         children: <Widget>[
           Positioned.fill(
-            child: GestureDetector(
-              key: const ValueKey<String>('quick-create-barrier'),
-              onTap: _close,
-              child: Container(color: Colors.black54),
+            child: Semantics(
+              button: true,
+              label: l10n.fabClose,
+              child: GestureDetector(
+                key: const ValueKey<String>('quick-create-barrier'),
+                onTap: _close,
+                child: Container(color: Colors.black54),
+              ),
             ),
           ),
           SafeArea(
@@ -164,7 +168,9 @@ class _PillShellState extends ConsumerState<PillShell> {
                     duration: DsMotion.slow,
                     margin: const EdgeInsets.all(8),
                     constraints: BoxConstraints(
-                      maxHeight: maximized ? screenHeight : screenHeight * 0.72,
+                      maxHeight: maximized
+                          ? screenHeight - viewInsets
+                          : (screenHeight - viewInsets) * 0.72,
                     ),
                     child: Material(
                       key: const ValueKey<String>('quick-create-card'),
@@ -174,24 +180,32 @@ class _PillShellState extends ConsumerState<PillShell> {
                       child: Column(
                         children: <Widget>[
                           if (!maximized)
-                            GestureDetector(
-                              key: const ValueKey<String>(
-                                'quick-create-drag-handle',
-                              ),
-                              onTap: () => notifier.setMaximized(true),
-                              child: Center(
-                                child: Container(
-                                  width: 32,
-                                  height: 4,
-                                  margin: const EdgeInsets.symmetric(
-                                    vertical: DsSpace.x8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: scheme.onSurfaceVariant.withValues(
-                                      alpha: 0.4,
+                            Semantics(
+                              button: true,
+                              label: maximized
+                                  ? l10n.fabCollapse
+                                  : l10n.fabMaximize,
+                              child: GestureDetector(
+                                key: const ValueKey<String>(
+                                  'quick-create-drag-handle',
+                                ),
+                                onTap: () => notifier.setMaximized(true),
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 20,
                                     ),
-                                    borderRadius: BorderRadius.circular(
-                                      DsRadius.pill,
+                                    child: Container(
+                                      width: 32,
+                                      height: 4,
+                                      decoration: BoxDecoration(
+                                        color: scheme.onSurfaceVariant
+                                            .withValues(alpha: 0.4),
+                                        borderRadius: BorderRadius.circular(
+                                          DsRadius.pill,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -256,20 +270,28 @@ class _PillShellState extends ConsumerState<PillShell> {
                                       textAlign: TextAlign.center,
                                     ),
                                   ),
-                                  FilledButton(
-                                    onPressed:
-                                        (state.busy || !notifier.canSubmit)
-                                        ? null
-                                        : _submit,
-                                    child: state.busy
-                                        ? const SizedBox(
-                                            width: 16,
-                                            height: 16,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : const Icon(Icons.check),
+                                  Semantics(
+                                    button: true,
+                                    label: _createLabel(l10n, state.kind),
+                                    child: Tooltip(
+                                      message: _createLabel(l10n, state.kind),
+                                      child: FilledButton(
+                                        onPressed:
+                                            (state.busy || !notifier.canSubmit)
+                                            ? null
+                                            : _submit,
+                                        child: state.busy
+                                            ? const SizedBox(
+                                                width: 16,
+                                                height: 16,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                    ),
+                                              )
+                                            : const Icon(Icons.check),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),

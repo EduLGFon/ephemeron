@@ -304,6 +304,7 @@ void main() {
       // Compact footer has a FilledButton with a check icon.
       final createFinder = find.widgetWithIcon(FilledButton, Icons.check);
       expect(createFinder, findsOneWidget);
+      expect(find.byTooltip('Create Task'), findsOneWidget);
       var button = tester.widget<FilledButton>(createFinder);
       expect(button.onPressed, isNull);
 
