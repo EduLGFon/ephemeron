@@ -98,6 +98,7 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
       entries: entries,
       selectedIndex: selected,
       onSelected: (index) {
+        if (!mounted) return;
         final sectionId = entries[index].value as String?;
         _update(
           (d) => d.copyWith(sectionId: sectionId),
@@ -123,6 +124,7 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
           },
           selected: _frequencyKey(draft),
         );
+        if (!mounted) return;
         if (picked != null) _setFrequency(picked);
       case 1:
         final entries = habitGoalEntries(l10n);
@@ -135,6 +137,7 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
           },
           selected: draft.goalType ?? 'check',
         );
+        if (!mounted) return;
         if (picked != null) {
           _update((d) => d.copyWith(goalType: picked));
         }
@@ -146,6 +149,7 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
           min: 1,
           max: 9999,
         );
+        if (!mounted) return;
         if (value != null) {
           _update((d) => d.copyWith(goalAmount: value.toDouble()));
         }
@@ -156,6 +160,7 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
           minuteOfDay: draft.reminderMinute ?? 8 * 60,
           title: l10n.fabRemind,
         );
+        if (!mounted) return;
         if (value != null) {
           _update(
             (d) => d.copyWith(reminderMinute: value == -1 ? null : value),

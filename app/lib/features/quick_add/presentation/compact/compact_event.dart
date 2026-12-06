@@ -277,7 +277,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
           l10n: l10n,
         ),
       );
-      if (picked == null) return;
+      if (!mounted || picked == null) return;
       controller.updateDraft(
         (d) => (d as EventDraft).copyWith(
           calendarId: picked.isEmpty ? null : picked,
@@ -482,6 +482,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
       if (draft.isAllDay) {
         if (index == 0) {
           final picked = await showDateInput(context, initial: draft.date);
+          if (!mounted) return;
           if (picked != null) {
             controller.updateDraft(
               (d) => (d as EventDraft).copyWith(date: _dateOnly(picked)),
@@ -496,6 +497,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
             min: 1,
             max: 60,
           );
+          if (!mounted) return;
           if (days != null) {
             controller.updateDraft(
               (d) => (d as EventDraft).copyWith(allDayDays: days),
@@ -509,6 +511,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
             title: l10n.fabRepeat,
             options: repeatOptions,
           );
+          if (!mounted) return;
           if (rrule != null) {
             controller.updateDraft(
               (d) => (d as EventDraft).copyWith(
@@ -522,6 +525,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
       }
       if (index == 0) {
         final picked = await showDateInput(context, initial: draft.date);
+        if (!mounted) return;
         if (picked != null) {
           controller.updateDraft(
             (d) => (d as EventDraft).copyWith(date: _dateOnly(picked)),
@@ -534,6 +538,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
           minuteOfDay: draft.startMinute,
           title: l10n.fabStart,
         );
+        if (!mounted) return;
         if (minute != null && minute >= 0) {
           controller.updateDraft(
             (d) => (d as EventDraft).copyWith(startMinute: minute),
@@ -548,6 +553,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
           min: 5,
           max: 24 * 60,
         );
+        if (!mounted) return;
         if (minutes != null) {
           controller.updateDraft(
             (d) => (d as EventDraft).copyWith(
@@ -564,6 +570,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
           title: l10n.fabRepeat,
           options: repeatOptions,
         );
+        if (!mounted) return;
         if (rrule != null) {
           controller.updateDraft(
             (d) =>

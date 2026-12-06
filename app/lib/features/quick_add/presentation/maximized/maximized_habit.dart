@@ -128,7 +128,7 @@ class HabitMaximizedFields extends StatelessWidget {
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
-    if (picked == null) return;
+    if (!context.mounted || picked == null) return;
     update(
       (d) => d.copyWith(
         startDate: DateTime(picked.year, picked.month, picked.day),
@@ -166,7 +166,7 @@ class HabitMaximizedFields extends StatelessWidget {
         ],
       ),
     );
-    if (next == null) return;
+    if (!context.mounted || next == null) return;
     update((d) => d.copyWith(unit: next.isEmpty ? null : next));
   }
 

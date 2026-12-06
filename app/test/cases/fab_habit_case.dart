@@ -461,6 +461,18 @@ void main() {
     expect(_habit(container).intervalDays, 2);
   });
 
+  testWidgets('every N days option applies after dialog dismissal', (
+    tester,
+  ) async {
+    final (container, l10n) = await _pump(tester);
+    await tester.longPress(find.byKey(sharedWheelColumnKey(0)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.fabEveryNDays).last);
+    await tester.pumpAndSettle();
+    expect(_habit(container).frequency, 'interval');
+    expect(_habit(container).intervalDays, 2);
+  });
+
   testWidgets('frequency changes clear fields of other modes', (tester) async {
     final (container, l10n) = await _pump(
       tester,

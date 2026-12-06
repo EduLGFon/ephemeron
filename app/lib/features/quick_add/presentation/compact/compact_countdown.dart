@@ -193,6 +193,7 @@ class _CountdownQuickAddLayoutState
     final l10n = AppLocalizations.of(context);
     if (columnIndex <= 2) {
       final picked = await showDateInput(context, initial: draft.targetDate);
+      if (!mounted) return;
       if (picked != null) {
         _updateDraft(
           _draft().copyWith(targetDate: dateOnly(picked)),
@@ -208,9 +209,8 @@ class _CountdownQuickAddLayoutState
       min: 0,
       max: 365,
     );
-    if (value != null) {
-      _updateDraft(_draft().copyWith(alertOffsetDays: value));
-    }
+    if (!mounted || value == null) return;
+    _updateDraft(_draft().copyWith(alertOffsetDays: value));
   }
 
   void _applyPreset(FabPreset<CountdownDraft> preset) {

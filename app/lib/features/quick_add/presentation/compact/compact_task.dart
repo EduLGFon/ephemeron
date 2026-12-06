@@ -371,7 +371,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
         ? (draft.plannedDate ?? today)
         : (draft.dueDate ?? today);
     final picked = await showDateInput(context, initial: initial);
-    if (picked == null) return;
+    if (!mounted || picked == null) return;
     ref.read(quickAddControllerProvider.notifier).updateDraft((d) {
       final td = d as TaskDraft;
       return plan
@@ -391,7 +391,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
       minuteOfDay: draft.dueTimeMinute ?? 9 * 60,
       title: l10n.fabTime,
     );
-    if (value == null) return;
+    if (!mounted || value == null) return;
     ref
         .read(quickAddControllerProvider.notifier)
         .updateDraft(
@@ -413,7 +413,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
       value: draft.priority,
       title: l10n.fabPriority,
     );
-    if (value == null) return;
+    if (!mounted || value == null) return;
     ref
         .read(quickAddControllerProvider.notifier)
         .updateDraft(
@@ -435,7 +435,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
       min: 5,
       max: 24 * 60,
     );
-    if (value == null) return;
+    if (!mounted || value == null) return;
     ref
         .read(quickAddControllerProvider.notifier)
         .updateDraft(

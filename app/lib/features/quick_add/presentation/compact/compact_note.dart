@@ -88,6 +88,7 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
       entries: entries,
       selectedIndex: selectedIndex,
       onSelected: (index) {
+        if (!mounted) return;
         final value = entries[index].value as String?;
         ref
             .read(quickAddControllerProvider.notifier)
@@ -108,7 +109,7 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
       if (folder.id == folderId) return folder.name;
     }
     // Fallback when the folder list is not loaded or id is stale.
-    return folderId;
+    return l10n.fabFolder;
   }
 
   @override
