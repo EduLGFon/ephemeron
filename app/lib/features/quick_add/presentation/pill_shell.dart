@@ -257,7 +257,10 @@ class _PillShellState extends ConsumerState<PillShell> {
                                     ),
                                   ),
                                   FilledButton(
-                                    onPressed: state.busy ? null : _submit,
+                                    onPressed:
+                                        (state.busy || !notifier.canSubmit)
+                                        ? null
+                                        : _submit,
                                     child: state.busy
                                         ? const SizedBox(
                                             width: 16,
@@ -277,7 +280,9 @@ class _PillShellState extends ConsumerState<PillShell> {
                               child: SizedBox(
                                 width: double.infinity,
                                 child: FilledButton(
-                                  onPressed: state.busy ? null : _submit,
+                                  onPressed: (state.busy || !notifier.canSubmit)
+                                      ? null
+                                      : _submit,
                                   child: state.busy
                                       ? const SizedBox(
                                           width: 16,

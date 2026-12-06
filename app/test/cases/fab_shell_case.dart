@@ -1,0 +1,449 @@
+import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
+import 'package:ephemeron/features/habits/application/habits_providers.dart';
+import 'package:ephemeron/features/notes/application/notes_providers.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/presentation/compact/compact_countdown.dart';
+import 'package:ephemeron/features/quick_add/presentation/compact/compact_event.dart';
+import 'package:ephemeron/features/quick_add/presentation/compact/compact_habit.dart';
+import 'package:ephemeron/features/quick_add/presentation/compact/compact_note.dart';
+import 'package:ephemeron/features/quick_add/presentation/compact/compact_task.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
+import 'package:ephemeron/features/quick_add/presentation/summary.dart';
+import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+
+final _fixedNow = DateTime(2026, 3, 4, 9, 20);
+
+Calendar _calendar(String id, String name) => Calendar(
+  id: id,
+  name: name,
+  enabled: true,
+  readOnly: false,
+  source: 'local',
+  createdAt: 0,
+  updatedAt: 0,
+  dirty: false,
+  shared: false,
+);
+
+TaskList _list(String id, String name) => TaskList(
+  id: id,
+  name: name,
+  sortOrder: 0,
+  createdAt: 0,
+  updatedAt: 0,
+  dirty: false,
+);
+
+HabitSection _section(String id, String name) =>
+    HabitSection(id: id, name: name, sortOrder: 0, createdAt: 0, updatedAt: 0);
+
+Folder _folder(String id, String name) => Folder(
+  id: id,
+  parentId: null,
+  name: name,
+  sortOrder: 0,
+  createdAt: 0,
+  updatedAt: 0,
+);
+
+List<Override> _overrides() {
+  return <Override>[
+    quickAddClockProvider.overrideWithValue(() => _fixedNow),
+    quickAddLocaleProvider.overrideWithValue('en'),
+    calendarsProvider.overrideWith(
+      (ref) => Stream.value(<Calendar>[_calendar('cal1', 'Personal')]),
+    ),
+    taskListsProvider.overrideWith(
+      (ref) => Stream.value(<TaskList>[_list('l1', 'Work')]),
+    ),
+    habitSectionsProvider.overrideWith(
+      (ref) => Stream.value(<HabitSection>[_section('s1', 'Morning')]),
+    ),
+    foldersProvider(null)
+        .overrideWith((ref) => Stream.value(<Folder>[_folder('f1', 'Ideas')])),
+    openTasksProvider(null).overrideWith((ref) => const Stream.empty()),
+    habitsProvider(false).overrideWith((ref) => const Stream.empty()),
+  ];
+}
+
+Widget _host(
+  WidgetTester tester, {
+  List<Override>? overrides,
+  Size size = const Size(420, 900),
+}) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  return ProviderScope(
+    overrides: overrides ?? _overrides(),
+    child: MaterialApp(
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: MediaQuery(
+        data: MediaQueryData(size: size),
+        child: const Scaffold(
+          body: Align(alignment: Alignment.bottomCenter, child: QuickAddPill()),
+        ),
+      ),
+    ),
+  );
+}
+
+Future<AppLocalizations> _l10n() async {
+  await initializeDateFormatting('en');
+  return AppLocalizations.delegate.load(const Locale('en'));
+}
+
+void main() {
+  group('PillShell', () {
+    testWidgets('opens by tapping quick-create-pill key', (tester) async {
+      await tester.pumpWidget(_host(tester));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-pill')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsNothing,
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('opens by incrementing quickCreatePillRequestProvider', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_host(tester));
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(QuickAddPill)),
+      );
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsNothing,
+      );
+
+      container.read(quickCreatePillRequestProvider.notifier).state++;
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('switching type renders the correct layout widget', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_host(tester));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+
+      // Default is task.
+      expect(find.byType(TaskQuickAddLayout), findsOneWidget);
+
+      final event = find.text('Event').first;
+      await tester.ensureVisible(event);
+      await tester.tap(event);
+      await tester.pumpAndSettle();
+      expect(find.byType(EventQuickAddLayout), findsOneWidget);
+
+      final habit = find.text('Habit').first;
+      await tester.ensureVisible(habit);
+      await tester.tap(habit);
+      await tester.pumpAndSettle();
+      expect(find.byType(HabitQuickAddLayout), findsOneWidget);
+
+      final note = find.text('Note').first;
+      await tester.ensureVisible(note);
+      await tester.tap(note);
+      await tester.pumpAndSettle();
+      expect(find.byType(NoteQuickAddLayout), findsOneWidget);
+
+      final countdown = find.text('Countdown').first;
+      await tester.ensureVisible(countdown);
+      await tester.tap(countdown);
+      await tester.pumpAndSettle();
+      expect(find.byType(CountdownQuickAddLayout), findsOneWidget);
+
+      final task = find.text('Task').first;
+      await tester.ensureVisible(task);
+      await tester.tap(task);
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskQuickAddLayout), findsOneWidget);
+    });
+
+    testWidgets('maximize and collapse preserve typed title and notes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_host(tester));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+
+      // Type title.
+      final titleField = find.byType(TextField).first;
+      await tester.enterText(titleField, 'My task');
+      await tester.pump();
+
+      // Type notes (task layout has a notes field with hint "Add notes").
+      final notesField = find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.hintText == 'Add notes',
+      );
+      expect(notesField, findsOneWidget);
+      await tester.enterText(notesField, 'Some details');
+      await tester.pump();
+
+      // Maximize.
+      await tester.tap(find.byTooltip('Maximize'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('My task'), findsOneWidget);
+      expect(find.text('Some details'), findsOneWidget);
+
+      // Collapse.
+      await tester.tap(find.byTooltip('Collapse'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('My task'), findsOneWidget);
+      expect(find.text('Some details'), findsOneWidget);
+    });
+
+    testWidgets('back collapses then closes', (tester) async {
+      await tester.pumpWidget(_host(tester));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+
+      // Maximize first.
+      await tester.tap(find.byTooltip('Maximize'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Collapse'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsOneWidget,
+      );
+
+      // Back collapses.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Maximize'), findsOneWidget);
+
+      // Back closes.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-pill')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('close keeps draft: title preserved after reopen', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_host(tester));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).first, 'Keep me');
+      await tester.pump();
+
+      // Close by tapping barrier above the bottom-aligned card.
+      await tester.tapAt(const Offset(10, 100));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsNothing,
+      );
+
+      // Reopen.
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+      expect(find.text('Keep me'), findsOneWidget);
+    });
+
+    testWidgets('create disabled without title and enabled with title', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_host(tester));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+
+      // Compact footer has a FilledButton with a check icon.
+      final createFinder = find.widgetWithIcon(FilledButton, Icons.check);
+      expect(createFinder, findsOneWidget);
+      var button = tester.widget<FilledButton>(createFinder);
+      expect(button.onPressed, isNull);
+
+      // Type title to enable.
+      await tester.enterText(find.byType(TextField).first, 'Do it');
+      await tester.pump();
+
+      button = tester.widget<FilledButton>(createFinder);
+      expect(button.onPressed, isNotNull);
+    });
+
+    testWidgets('renders at 320dp without overflow', (tester) async {
+      await tester.pumpWidget(_host(tester, size: const Size(320, 700)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsOneWidget,
+      );
+
+      // Switch through types to ensure no overflow.
+      for (final label in <String>[
+        'Event',
+        'Habit',
+        'Note',
+        'Countdown',
+        'Task',
+      ]) {
+        final finder = find.text(label).first;
+        await tester.ensureVisible(finder);
+        await tester.tap(finder, warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+    });
+    testWidgets(
+      'maximized footer shows create label and disables without title',
+      (tester) async {
+        await tester.pumpWidget(_host(tester));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey<String>('quick-create-pill')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('Maximize'));
+        await tester.pumpAndSettle();
+
+        final create = find.widgetWithText(FilledButton, 'Create Task');
+        expect(create, findsOneWidget);
+        final button = tester.widget<FilledButton>(create);
+        expect(button.onPressed, isNull);
+
+        await tester.enterText(find.byType(TextField).first, 'A title');
+        await tester.pump();
+        final enabled = tester.widget<FilledButton>(create);
+        expect(enabled.onPressed, isNotNull);
+      },
+    );
+
+    testWidgets('switching type preserves typed title', (tester) async {
+      await tester.pumpWidget(_host(tester));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).first, 'Carry over');
+      await tester.pump();
+
+      await tester.tap(find.text('Event').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(EventQuickAddLayout), findsOneWidget);
+      expect(find.text('Carry over'), findsOneWidget);
+
+      await tester.tap(find.text('Note').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(NoteQuickAddLayout), findsOneWidget);
+      expect(find.text('Carry over'), findsOneWidget);
+    });
+  });
+
+  group('quickAddSummary', () {
+    test('event summary includes date, time and duration', () async {
+      final l10n = await _l10n();
+      final draft = EventDraft.defaults(_fixedNow);
+      final summary = quickAddSummary(draft, l10n, _fixedNow);
+      expect(summary, contains(l10n.fabToday));
+      expect(summary, contains('10:00'));
+      expect(summary, contains('1h'));
+      expect(summary, contains(' · '));
+    });
+
+    test('task summary includes priority and due date', () async {
+      final l10n = await _l10n();
+      final draft = TaskDraft.defaults(_fixedNow)
+          .copyWith(priority: 4, dueDate: DateTime(2026, 3, 4));
+      final summary = quickAddSummary(draft, l10n, _fixedNow);
+      expect(summary, contains('Max'));
+      expect(summary, contains(l10n.fabToday));
+      expect(summary, contains(' · '));
+    });
+
+    test('habit summary includes frequency and goal', () async {
+      final l10n = await _l10n();
+      final draft = HabitDraft.defaults(_fixedNow);
+      final summary = quickAddSummary(draft, l10n, _fixedNow);
+      expect(summary, contains(l10n.fabDailyPreset));
+      // default goalType is check => Complete label
+      expect(summary, contains(l10n.streamMarkActionComplete));
+    });
+
+    test('note summary reflects pinned state', () async {
+      final l10n = await _l10n();
+      final pinned = NoteDraft.defaults(_fixedNow).copyWith(pinned: true);
+      final unpinned = NoteDraft.defaults(_fixedNow);
+      expect(quickAddSummary(pinned, l10n, _fixedNow), l10n.fabPinned);
+      expect(quickAddSummary(unpinned, l10n, _fixedNow), l10n.fabNone);
+    });
+
+    test('countdown summary includes date and alert days', () async {
+      final l10n = await _l10n();
+      final draft = CountdownDraft.defaults(_fixedNow);
+      final summary = quickAddSummary(draft, l10n, _fixedNow);
+      expect(summary, contains(l10n.fabToday));
+      expect(summary, contains(l10n.fabAlert));
+      expect(summary, contains('3d'));
+    });
+
+    test('event summary shows all-day with days', () async {
+      final l10n = await _l10n();
+      final draft = (EventDraft.defaults(_fixedNow))
+          .copyWith(isAllDay: true, allDayDays: 2, date: DateTime(2026, 3, 5));
+      final summary = quickAddSummary(draft, l10n, _fixedNow);
+      expect(summary, contains(l10n.fabTomorrow));
+      expect(summary, contains(l10n.fabAllDay));
+      expect(summary, contains('2'));
+      expect(summary, contains(l10n.fabDays));
+    });
+  });
+}
