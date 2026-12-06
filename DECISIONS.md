@@ -180,3 +180,9 @@ Date: 2026-12-05
 Decision: Android uses a dark Android 12 splash with a custom ember vector mark and a dark legacy launch background. Flutter renders an animated ember accretion gate for at least 450ms and at most 2.6s, then fades in 240ms; the web boot uses the same dark CSS mark. Cold-start alarm routes skip the gate and reduced motion shows a static mark.
 Reason: replace the default white icon splash with a branded, fast transition without adding artificial startup delay beyond engine and settings load.
 Consequences: no bitmap assets; one painter and two controllers run only during boot; status and navigation bars stay dark until the app takes over.
+
+## D57 - OneNote note sync enabled by default
+Date: 2026-12-06
+Decision: OneNote notes sync is enabled by default after the owner granted the Azure app the Microsoft `Notes.ReadWrite` permission and asked for it to be on. It still requires a signed-in Microsoft account and consent; users who explicitly turned it off keep it off. Note tags are local-only and derived from `#hashtags` in the note body.
+Reason: make note portability work without a hidden opt-in while keeping provider consent and account gating explicit.
+Consequences: the default privacy posture changes from opt-in to opt-out for note content sent to Microsoft Graph; the live docs (README, PRIVACY, SYNC_SOURCES) describe the new default, and D45's opt-in wording is superseded for OneNote sync.

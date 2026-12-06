@@ -13,7 +13,7 @@ Source-of-truth matrix for Ephemeron sync, based on current code.
 | Shared primary calendars | No | Yes (manual import) | Yes (manual import) | Imported/shared calendars are read according to provider/source rules |
 | Task lists / tasks | No | Yes (Tasks, two-way) | Yes (To Do, two-way) | Local cache/edits; provider sync per account |
 | Task notes | N/A | Yes, string field (`notes`) | Yes, string/body field (`body`) | Task note is a task field, not a Note entity |
-| Notes (Note entities/folders/links) | No | No | Opt-in (OneNote, two-way) | Yes when OneNote sync is disabled |
+| Notes (Note entities/folders/links) | No | No | Default on (OneNote, two-way) | Yes when OneNote sync is off |
 | Countdowns | No | No | No | Yes |
 
 ## Backend
@@ -33,7 +33,7 @@ Source-of-truth matrix for Ephemeron sync, based on current code.
 
 ## Microsoft
 
-- Scope: Calendar + To Do, two-way. OneNote notes sync is opt-in.
+- Scope: Calendar + To Do, two-way. OneNote notes sync is enabled by default and can be turned off.
 - Microsoft Graph client and models: [`app/lib/features/sync/data/microsoft_graph_client.dart`](../app/lib/features/sync/data/microsoft_graph_client.dart), [`app/lib/domain/microsoft/microsoft_graph_models.dart`](../app/lib/domain/microsoft/microsoft_graph_models.dart).
 - Microsoft sync engine orchestrates calendars/events and To Do lists/tasks: [`app/lib/features/sync/data/microsoft_sync_engine.dart`](../app/lib/features/sync/data/microsoft_sync_engine.dart), [`calendars_events.dart`](../app/lib/features/sync/data/microsoft_sync_engine/calendars_events.dart), [`tasks_reconcile.dart`](../app/lib/features/sync/data/microsoft_sync_engine/tasks_reconcile.dart), [`deletions_reconcile.dart`](../app/lib/features/sync/data/microsoft_sync_engine/deletions_reconcile.dart).
 - Shared primary calendars are not auto-discovered as normal writable calendars; they are imported manually: [`app/lib/features/sync/data/microsoft_shared_calendar_import.dart`](../app/lib/features/sync/data/microsoft_shared_calendar_import.dart).
@@ -43,12 +43,13 @@ Source-of-truth matrix for Ephemeron sync, based on current code.
 ## Notes
 
 - Notes, folders, and note links are local Drift entities: [`app/lib/data/drift/tables/notes.dart`](../app/lib/data/drift/tables/notes.dart).
-- OneNote sync is opt-in and disabled by default. When enabled for a signed-in Microsoft account, Ephemeron syncs note titles/bodies and folder/section mapping through Microsoft Graph: [`app/lib/features/sync/data/microsoft_notes_sync.dart`](../app/lib/features/sync/data/microsoft_notes_sync.dart).
+- OneNote sync is enabled by default (requires a signed-in Microsoft account with `Notes.ReadWrite`) and can be turned off from Notes. When active, Ephemeron syncs note titles/bodies and folder/section mapping through Microsoft Graph: [`app/lib/features/sync/data/microsoft_notes_sync.dart`](../app/lib/features/sync/data/microsoft_notes_sync.dart).
 - OneNote mapping is intentionally limited: local folders map to OneNote sections, nested local folders are flattened into section names, and Markdown is converted to/from OneNote HTML with fidelity limits (rich OneNote formatting may not round-trip exactly).
-- When OneNote sync is disabled, notes remain local-only.
+- When OneNote sync is off, notes remain local-only.
+- Note tags are local-only: `#tag` in a note body populates `NoteTags` for local search and is not sent to OneNote.
 
 ## Can notes or habits sync via Google/Microsoft?
 
 - **Habits:** No practical consumer habit API in Google or Microsoft. Keep habits on the Ephemeron backend.
-- **Notes:** Google Keep has no supported general consumer sync API for this use. Ephemeron supports optional OneNote notes sync through Microsoft Graph when the user explicitly enables it; it requires the `Notes.ReadWrite` scope and has Markdown/HTML fidelity limits.
-- **Recommendation:** Keep habits on the backend. Use OneNote sync only as an explicit opt-in for note portability, not as a replacement for the local note model.
+- **Notes:** Google Keep has no supported general consumer sync API for this use. Ephemeron enables OneNote notes sync by default through Microsoft Graph (turn it off from Notes); it requires the `Notes.ReadWrite` scope and has Markdown/HTML fidelity limits.
+- **Recommendation:** Keep habits on the backend. OneNote sync can be turned off; use it as an optional portability layer, not as a replacement for the local note model.

@@ -12,7 +12,7 @@ Google sync (optional): calendar events and tasks sync directly between the app 
 
 Microsoft sync (optional): calendar events and To Do lists/tasks can sync two-way directly between the app and Microsoft Graph when you connect a Microsoft account. Shared primary calendars are imported manually.
 
-OneNote notes sync (optional, opt-in, disabled by default): when explicitly enabled, Ephemeron sends note titles, note bodies, and folder/section names to Microsoft Graph to sync notes with OneNote. This requires the Microsoft `Notes.ReadWrite` scope. OneNote sync is off unless you enable it.
+OneNote notes sync (enabled by default; requires a signed-in Microsoft account with the `Notes.ReadWrite` scope): Ephemeron sends note titles, note bodies, and folder/section names to Microsoft Graph to sync notes with OneNote. You can turn it off from Notes.
 
 What server stores (email account only): email + password hash + habits, habit logs, focus sessions. Nothing else. Used only for sync.
 
@@ -40,7 +40,7 @@ Sincronizacao Google (opcional): eventos e tarefas sincronizam diretamente entre
 
 Sincronizacao Microsoft (opcional): eventos de calendario e listas/tarefas do To Do podem sincronizar nos dois sentidos diretamente entre o app e Microsoft Graph quando voce conecta uma conta Microsoft. Calendarios primarios compartilhados sao importados manualmente.
 
-Sincronizacao de notas OneNote (opcional, opt-in, desativada por padrao): quando ativada explicitamente, o Ephemeron envia titulos de notas, corpos de notas e nomes de pastas/secoes ao Microsoft Graph para sincronizar notas com OneNote. Isso exige o escopo Microsoft `Notes.ReadWrite`. A sincronizacao OneNote fica desligada ate voce ativar.
+Sincronizacao de notas OneNote (ativada por padrao; exige uma conta Microsoft conectada com o escopo `Notes.ReadWrite`): o Ephemeron envia titulos de notas, corpos de notas e nomes de pastas/secoes ao Microsoft Graph para sincronizar notas com OneNote. Voce pode desativar em Notas.
 
 O que o servidor guarda (so com conta de e-mail): e-mail, hash da senha, habitos, registros de habitos, sessoes de foco. Nada mais.
 
