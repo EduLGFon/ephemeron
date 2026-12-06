@@ -117,6 +117,20 @@ extension on SyncEngine {
     if (atts.isNotEmpty) {
       body['attendees'] = atts.map((a) => {'email': a.email}).toList();
     }
+    final attachments = await (_db.select(
+      _db.eventAttachments,
+    )..where((a) => a.eventId.equals(e.id))).get();
+    if (attachments.isNotEmpty) {
+      body['attachments'] = attachments
+          .map(
+            (a) => <String, dynamic>{
+              if (a.url != null) 'fileUrl': a.url,
+              if (a.mime != null) 'mimeType': a.mime,
+              if (a.name != null) 'title': a.name,
+            },
+          )
+          .toList();
+    }
     return body;
   }
 
