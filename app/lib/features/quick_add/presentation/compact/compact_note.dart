@@ -170,22 +170,21 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         titleRow,
         const SizedBox(height: DsSpace.x12),
-        Expanded(
-          child: TextField(
-            key: const ValueKey<String>('note-body-field'),
-            controller: _bodyController,
-            focusNode: _bodyFocusNode,
-            expands: true,
-            maxLines: null,
-            minLines: null,
-            textAlignVertical: TextAlignVertical.top,
-            keyboardType: TextInputType.multiline,
-            onChanged: _onBodyChanged,
-            decoration: InputDecoration(hintText: l10n.fabBodyHint),
-          ),
+        TextField(
+          key: const ValueKey<String>('note-body-field'),
+          controller: _bodyController,
+          focusNode: _bodyFocusNode,
+          minLines: 12,
+          maxLines: null,
+          expands: false,
+          textAlignVertical: TextAlignVertical.top,
+          keyboardType: TextInputType.multiline,
+          onChanged: _onBodyChanged,
+          decoration: InputDecoration(hintText: l10n.fabBodyHint),
         ),
         const SizedBox(height: DsSpace.x12),
         SettingTile(
