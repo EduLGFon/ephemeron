@@ -118,6 +118,7 @@ const _allCases = <String>{
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
   'cloud_schema_case.dart',
+  'content_converters_case.dart',
   'countdown_link_case.dart',
   'countdowns_screen_case.dart',
   'day_plan_case.dart',
