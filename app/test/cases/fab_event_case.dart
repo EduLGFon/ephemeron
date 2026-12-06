@@ -234,14 +234,14 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     await tester.pump();
-    await tester.tap(overlayText('São Paulo'));
+    await tester.tapAt(tester.getCenter(overlayText('São Paulo')));
     await tester.pump();
     final draft =
         container.read(quickAddControllerProvider).draft as EventDraft;
     expect(draft.timezone, 'America/Sao_Paulo');
     expect(find.text('São Paulo'), findsWidgets);
 
-    await tester.tap(overlayText('São Paulo'));
+    await tester.tapAt(tester.getCenter(overlayText('São Paulo')));
     await tester.pump();
     await tester.scrollUntilVisible(
       overlayText('Local'),
@@ -249,7 +249,7 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     await tester.pump();
-    await tester.tap(overlayText('Local'));
+    await tester.tapAt(tester.getCenter(overlayText('Local')));
     await tester.pump();
     final draft2 =
         container.read(quickAddControllerProvider).draft as EventDraft;
