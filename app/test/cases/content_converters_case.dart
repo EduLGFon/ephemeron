@@ -245,13 +245,13 @@ void main() {
     test('sanitizeBodyHtml drops dangerous css but keeps safe style', () {
       expect(
         sanitizeBodyHtml('<span style="color: red">x</span>'),
-        '<span style="color: red">x</span>',
+        '<span style="color: red;">x</span>',
       );
       expect(
         sanitizeBodyHtml(
           '<span style="color: red; background-image: url(evil)">x</span>',
         ),
-        '<span>x</span>',
+        '<span style="color: red;">x</span>',
       );
       expect(
         sanitizeBodyHtml('<div><unknown-tag>y</unknown-tag></div>'),
@@ -290,9 +290,83 @@ void main() {
       );
       expect(
         sanitizeBodyHtml('<span style="color: red">x</span>'),
-        '<span style="color: red">x</span>',
+        '<span style="color: red;">x</span>',
       );
     });
+
+    test(
+      'sanitizeBodyHtml structurally rejects css escapes and obfuscation',
+      () {
+        expect(
+          sanitizeBodyHtml(
+            '<span style="color: \\75rl(https://evil.example/x)">x</span>',
+          ),
+          '<span>x</span>',
+        );
+        expect(
+          sanitizeBodyHtml(
+            '<span style="color: u\\72l(https://evil.example/x)">x</span>',
+          ),
+          '<span>x</span>',
+        );
+        expect(
+          sanitizeBodyHtml(
+            '<span style="color: url/**/(https://evil.example/x)">x</span>',
+          ),
+          '<span>x</span>',
+        );
+        expect(
+          sanitizeBodyHtml(
+            '<span style="color: url\\28 https://evil.example/x)">x</span>',
+          ),
+          '<span>x</span>',
+        );
+        expect(
+          sanitizeBodyHtml(
+            '<span style="color: exp/**/ression(alert(1))">x</span>',
+          ),
+          '<span>x</span>',
+        );
+        expect(
+          sanitizeBodyHtml(
+            '<span style="color: \\65 xpression(alert(1))">x</span>',
+          ),
+          '<span>x</span>',
+        );
+        expect(
+          sanitizeBodyHtml(
+            '<span style="-moz-binding: url(https://evil.example/x)">x</span>',
+          ),
+          '<span>x</span>',
+        );
+        expect(
+          sanitizeBodyHtml(
+            '<span style="background:url(data:text/html,x)">x</span>',
+          ),
+          '<span>x</span>',
+        );
+        expect(
+          sanitizeBodyHtml('<span style="color: red">x</span>'),
+          '<span style="color: red;">x</span>',
+        );
+        expect(
+          sanitizeBodyHtml('<span style="font-size: 14pt">x</span>'),
+          '<span style="font-size: 14pt;">x</span>',
+        );
+        expect(
+          sanitizeBodyHtml(
+            '''<span style='font-family: "Segoe UI"'>x</span>''',
+          ),
+          '<span style="font-family: &quot;Segoe UI&quot;;">x</span>',
+        );
+        expect(
+          sanitizeBodyHtml(
+            '<span style="color: red; background-image: url(x)">x</span>',
+          ),
+          '<span style="color: red;">x</span>',
+        );
+      },
+    );
 
     test('bodyWasEdited compares across html and plain text', () {
       expect(bodyWasEdited(null, ''), isFalse);

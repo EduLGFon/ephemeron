@@ -165,8 +165,9 @@ String _safeAttrs(String tag, String raw) {
     if (name.startsWith('on')) continue;
     if (name == 'style') {
       final v = m.group(2) ?? m.group(3) ?? m.group(4) ?? '';
-      if (_dangerousCss(v)) continue;
-      out.write(' style="${_escapeAttr(_normCss(v))}"');
+      final sanitized = _sanitizeStyle(v);
+      if (sanitized == null || sanitized.isEmpty) continue;
+      out.write(' style="${_escapeAttr(sanitized)}"');
       continue;
     }
     switch (tag) {
@@ -225,33 +226,72 @@ bool _safeSrc(String v) {
   return _safeLink(v) || t.startsWith('data:image/');
 }
 
-bool _dangerousCss(String v) {
-  final t = v.toLowerCase();
-  // Function tokens may be obfuscated with whitespace or casing, so match
-  // them with optional whitespace between the name and the opening paren.
-  if (RegExp(
-    r'(?:url|expression|binding)\s*\(',
-    caseSensitive: false,
-  ).hasMatch(v)) {
-    return true;
+const _safeStyleProperties = <String>{
+  'color',
+  'background-color',
+  'font-size',
+  'font-family',
+  'font-style',
+  'font-weight',
+  'font-variant',
+  'text-decoration',
+  'text-align',
+  'line-height',
+  'letter-spacing',
+  'white-space',
+  'vertical-align',
+};
+
+/// Sanitizes a CSS style attribute value.
+///
+/// Only allowlisted properties survive. Each declaration value is normalized
+/// for danger detection (CSS escapes decoded, comments stripped, whitespace
+/// collapsed, lowercased); a declaration or the whole attribute is dropped
+/// when it contains dangerous tokens or any leftover backslash. Accepted
+/// declarations are emitted as `prop: value;` in declaration order.
+String? _sanitizeStyle(String raw) {
+  final accepted = <String>[];
+  for (final decl in raw.split(';')) {
+    final colon = decl.indexOf(':');
+    if (colon < 0) continue;
+    final prop = decl.substring(0, colon).trim().toLowerCase();
+    final value = decl.substring(colon + 1).trim();
+    if (prop.isEmpty || value.isEmpty) continue;
+    if (!_safeStyleProperties.contains(prop)) continue;
+    final normalized = _normalizeCssValueForCheck(value);
+    if (normalized.contains('\\')) return null;
+    const dangerousTokens = <String>[
+      'url(',
+      'expression(',
+      'binding(',
+      'behavior',
+      'javascript:',
+      '@import',
+      'vbscript:',
+    ];
+    for (final token in dangerousTokens) {
+      if (normalized.contains(token)) return null;
+    }
+    accepted.add('$prop: $value;');
   }
-  return t.contains('javascript:') || t.contains('behavior');
+  if (accepted.isEmpty) return '';
+  return accepted.join(' ');
 }
 
-String _normCss(String v) {
-  final decls =
-      v
-          .split(';')
-          .map((d) => d.trim())
-          .where((d) => d.isNotEmpty && d.contains(':'))
-          .map((d) {
-            final i = d.indexOf(':');
-            return '${d.substring(0, i).trim().toLowerCase()}: '
-                '${d.substring(i + 1).trim()}';
-          })
-          .toList()
-        ..sort();
-  return decls.join('; ');
+String _normalizeCssValueForCheck(String value) {
+  var s = _decodeCssEscapes(value);
+  s = s.replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '');
+  s = s.replaceAll(RegExp(r'\s+'), '');
+  return s.toLowerCase();
+}
+
+String _decodeCssEscapes(String value) {
+  var s = value.replaceAllMapped(RegExp(r'\\([0-9a-fA-F]{1,6})\s?'), (m) {
+    final codePoint = int.parse(m.group(1)!, radix: 16);
+    return String.fromCharCode(codePoint);
+  });
+  s = s.replaceAllMapped(RegExp(r'\\(.)', dotAll: true), (m) => m.group(1)!);
+  return s;
 }
 
 String _escapeHtml(String text) {
