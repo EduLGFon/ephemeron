@@ -231,6 +231,7 @@ class _CountdownQuickAddLayoutState
   Future<void> _showAlertTime(BuildContext context) async {
     final draft = _draft();
     final l10n = AppLocalizations.of(context);
+    final now = _now();
     final hour = draft.alertTimeMinute ~/ 60;
     final minute = draft.alertTimeMinute % 60;
     await showBigWheelOverlay<int>(
@@ -254,6 +255,13 @@ class _CountdownQuickAddLayoutState
         _updateDraft(current.copyWith(alertTimeMinute: h * 60 + mi));
       },
       stepMinutes: 1,
+      timePresets: <BigWheelTimePreset>[
+        BigWheelTimePreset(
+          label: l10n.fabNow,
+          hour: now.hour,
+          minute: now.minute,
+        ),
+      ],
     );
   }
 

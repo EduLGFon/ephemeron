@@ -15,16 +15,37 @@ const Key kBigWheelOverlayKey = ValueKey<String>('big-wheel-overlay');
 /// Key of the single selection band shared by the overlay wheels.
 const Key kBigWheelBandKey = ValueKey<String>('big-wheel-band');
 
+/// Minute steps offered by the dual-time overlay chips.
+const List<int> kBigWheelTimeSteps = <int>[1, 5, 15, 30];
+
+const int _kMaxStepMinutes = 60;
+const int _kDefaultStepMinutes = 5;
+
 const int _kVisibleRows = 5;
 const double _kItemExtent = DsSpace.x48;
 const double _kHeight = _kItemExtent * _kVisibleRows;
+
+/// A named time preset for the dual-time overlay: jumps both wheels to an hour
+/// and a minute, then reports through the existing selection callbacks.
+class BigWheelTimePreset {
+  const BigWheelTimePreset({
+    required this.label,
+    required this.hour,
+    required this.minute,
+  });
+
+  final String label;
+  final int hour;
+  final int minute;
+}
 
 /// Opens the long-press detail wheel above the quick-add pill.
 ///
 /// [entries] is the first wheel; when [dualTime] is true, a generated minute
 /// wheel (stepping by [stepMinutes]) follows it. The returned future resolves
 /// when the overlay closes, matching [showGeneralDialog]; callers normally rely
-/// on the live callbacks instead of the result.
+/// on the live callbacks instead of the result. [timePresets] jumps both wheels
+/// for named times such as `Now`.
 Future<T?> showBigWheelOverlay<T>(
   BuildContext context, {
   required String title,
@@ -36,13 +57,18 @@ Future<T?> showBigWheelOverlay<T>(
   int? secondSelectedIndex,
   ValueChanged<int>? onSecondSelected,
   double stepMinutes = 5,
+  List<BigWheelTimePreset>? timePresets,
 }) {
   if (entries.isEmpty) return Future<T?>.value(null);
   final firstIndex = selectedIndex.clamp(0, entries.length - 1);
-  final minutes = dualTime ? _minuteEntries(stepMinutes) : const <WheelEntry>[];
+  final step = _sanitizeStep(stepMinutes);
+  final minutes = dualTime ? _minuteEntries(step) : const <WheelEntry>[];
   final secondIndex = minutes.isEmpty
       ? 0
-      : (secondSelectedIndex ?? 0).clamp(0, minutes.length - 1);
+      : ((secondSelectedIndex ?? 0) / step).round().clamp(
+          0,
+          minutes.length - 1,
+        );
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
@@ -57,9 +83,11 @@ Future<T?> showBigWheelOverlay<T>(
           selectedIndex: firstIndex,
           onSelected: onSelected,
           presets: presets,
-          seconds: minutes,
           secondSelectedIndex: secondIndex,
           onSecondSelected: onSecondSelected,
+          stepMinutes: step,
+          dualTime: dualTime,
+          timePresets: timePresets,
         ),
     transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
       final curved = CurvedAnimation(
@@ -77,10 +105,19 @@ Future<T?> showBigWheelOverlay<T>(
   );
 }
 
-List<WheelEntry> _minuteEntries(double stepMinutes) {
-  final step = stepMinutes.isFinite && stepMinutes > 0
-      ? stepMinutes.round().clamp(1, 60)
-      : 5;
+int _sanitizeStep(double stepMinutes) {
+  var step = stepMinutes.round();
+  if (step < 1) {
+    step = 1;
+  }
+  if (step > _kMaxStepMinutes) {
+    step = _kMaxStepMinutes;
+  }
+  return step;
+}
+
+List<WheelEntry> _minuteEntries(int stepMinutes) {
+  final step = stepMinutes < 1 ? _kDefaultStepMinutes : stepMinutes;
   final total = 60 ~/ step + (60 % step == 0 ? 0 : 1);
   return List<WheelEntry>.generate(total, (index) {
     final minute = index * step;
@@ -97,18 +134,22 @@ class _BigWheelOverlay extends StatefulWidget {
     required this.onSelected,
     required this.secondSelectedIndex,
     this.presets,
-    this.seconds = const <WheelEntry>[],
     this.onSecondSelected,
+    this.dualTime = false,
+    this.stepMinutes = 5,
+    this.timePresets,
   });
 
   final String title;
   final List<WheelEntry> entries;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
-  final List<WheelEntry> seconds;
+  final List<Widget>? presets;
+  final bool dualTime;
   final int secondSelectedIndex;
   final ValueChanged<int>? onSecondSelected;
-  final List<Widget>? presets;
+  final int stepMinutes;
+  final List<BigWheelTimePreset>? timePresets;
 
   @override
   State<_BigWheelOverlay> createState() => _BigWheelOverlayState();
@@ -117,12 +158,21 @@ class _BigWheelOverlay extends StatefulWidget {
 class _BigWheelOverlayState extends State<_BigWheelOverlay> {
   late int _first;
   late int _second;
+  late int _stepMinutes;
+  late List<WheelEntry> _minutes;
 
   @override
   void initState() {
     super.initState();
     _first = widget.selectedIndex;
-    _second = widget.secondSelectedIndex;
+    _stepMinutes = _sanitizeStep(widget.stepMinutes.toDouble());
+    _minutes = _minuteEntries(_stepMinutes);
+    _second = _minutes.isEmpty
+        ? 0
+        : ((widget.secondSelectedIndex) / _stepMinutes).round().clamp(
+            0,
+            _minutes.length - 1,
+          );
   }
 
   void _selectFirst(int index) {
@@ -131,17 +181,57 @@ class _BigWheelOverlayState extends State<_BigWheelOverlay> {
     widget.onSelected(index);
   }
 
-  void _selectSecond(int index) {
-    if (index == _second) return;
-    setState(() => _second = index);
-    widget.onSecondSelected?.call(index);
+  void _selectSecond(int sourceIndex) {
+    if (sourceIndex == _second) return;
+    setState(() => _second = sourceIndex);
+    widget.onSecondSelected?.call(sourceIndex * _stepMinutes);
+  }
+
+  void _changeStep(int step) {
+    final next = _sanitizeStep(step.toDouble());
+    if (next == _stepMinutes) return;
+    final currentMinute = _second * _stepMinutes;
+    var snapped = (currentMinute / next).round() * next;
+    if (snapped < 0) {
+      snapped = 0;
+    }
+    if (snapped > _kMaxStepMinutes - next) {
+      snapped = _kMaxStepMinutes - next;
+    }
+    final sourceIndex = snapped ~/ next;
+    setState(() {
+      _stepMinutes = next;
+      _minutes = _minuteEntries(next);
+      _second = sourceIndex;
+    });
+    widget.onSecondSelected?.call(snapped);
+  }
+
+  void _applyTimePreset(BigWheelTimePreset preset) {
+    final hour = widget.entries.isEmpty
+        ? 0
+        : preset.hour.clamp(0, widget.entries.length - 1);
+    var minute = (preset.minute / _stepMinutes).round() * _stepMinutes;
+    if (minute < 0) {
+      minute = 0;
+    }
+    if (minute > _kMaxStepMinutes - _stepMinutes) {
+      minute = _kMaxStepMinutes - _stepMinutes;
+    }
+    final sourceIndex = minute ~/ _stepMinutes;
+    setState(() {
+      _first = hour;
+      _second = sourceIndex;
+    });
+    widget.onSelected(hour);
+    widget.onSecondSelected?.call(minute);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final hasSecond = widget.seconds.isNotEmpty;
+    final hasSecond = _minutes.isNotEmpty;
     return Semantics(
       scopesRoute: true,
       explicitChildNodes: true,
@@ -238,7 +328,7 @@ class _BigWheelOverlayState extends State<_BigWheelOverlay> {
                                         key: const ValueKey<String>(
                                           'big-wheel-second',
                                         ),
-                                        entries: widget.seconds,
+                                        entries: _minutes,
                                         selectedIndex: _second,
                                         onSelected: _selectSecond,
                                         itemExtent: _kItemExtent,
@@ -255,6 +345,14 @@ class _BigWheelOverlayState extends State<_BigWheelOverlay> {
                           ),
                         ),
                       ),
+                      if (widget.dualTime) ...<Widget>[
+                        const SizedBox(height: DsSpace.x16),
+                        _BigWheelStepChips(
+                          steps: kBigWheelTimeSteps,
+                          selectedStep: _stepMinutes,
+                          onSelected: _changeStep,
+                        ),
+                      ],
                       if (widget.presets != null &&
                           widget.presets!.isNotEmpty) ...<Widget>[
                         const SizedBox(height: DsSpace.x16),
@@ -275,9 +373,106 @@ class _BigWheelOverlayState extends State<_BigWheelOverlay> {
                           ),
                         ),
                       ],
+                      if (widget.timePresets != null &&
+                          widget.timePresets!.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: DsSpace.x16),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: <Widget>[
+                              for (
+                                var index = 0;
+                                index < widget.timePresets!.length;
+                                index++
+                              ) ...<Widget>[
+                                if (index > 0)
+                                  const SizedBox(width: DsSpace.x8),
+                                _BigWheelTimePresetChip(
+                                  preset: widget.timePresets![index],
+                                  onSelected: _applyTimePreset,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BigWheelStepChips extends StatelessWidget {
+  const _BigWheelStepChips({
+    required this.steps,
+    required this.selectedStep,
+    required this.onSelected,
+  });
+
+  final List<int> steps;
+  final int selectedStep;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: <Widget>[
+          for (var index = 0; index < steps.length; index++) ...<Widget>[
+            if (index > 0) const SizedBox(width: DsSpace.x8),
+            FilterChip(
+              label: Text('${steps[index]}m'),
+              selected: steps[index] == selectedStep,
+              onSelected: (_) => onSelected(steps[index]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BigWheelTimePresetChip extends StatelessWidget {
+  const _BigWheelTimePresetChip({
+    required this.preset,
+    required this.onSelected,
+  });
+
+  final BigWheelTimePreset preset;
+  final ValueChanged<BigWheelTimePreset> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      label: preset.label,
+      child: Material(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(DsRadius.pill),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => onSelected(preset),
+          borderRadius: BorderRadius.circular(DsRadius.pill),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: DsSpace.x12,
+              vertical: DsSpace.x8,
+            ),
+            child: Text(
+              preset.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.labelLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
             ),
           ),

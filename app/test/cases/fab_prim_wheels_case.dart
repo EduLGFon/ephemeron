@@ -355,13 +355,26 @@ void main() {
     expect(wheels, findsNWidgets(2));
     expect(tester.getSize(wheels.first).height, DsSpace.x48 * 5);
 
+    // Dual-time overlay offers minute step chips that rebuild the minute wheel.
+    expect(find.text('1m'), findsOneWidget);
+    expect(find.text('5m'), findsOneWidget);
+    expect(find.text('15m'), findsOneWidget);
+    expect(find.text('30m'), findsOneWidget);
+
     await tester.tap(find.text('H14'));
     await tester.pumpAndSettle();
     expect(first, 4);
 
     await tester.tap(find.text('05'));
     await tester.pumpAndSettle();
-    expect(second, 1);
+    expect(second, 5);
+
+    // Switching the step regenerates the minute wheel on the new grid.
+    await tester.tap(find.text('15m'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(kBigWheelOverlayKey), findsOneWidget);
+    expect(second, 0, reason: 'step change rounds the selected minute');
+    expect(find.text('05'), findsNothing);
 
     await tester.tapAt(const Offset(8, 8));
     await tester.pumpAndSettle();

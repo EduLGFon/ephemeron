@@ -156,6 +156,29 @@ void main() {
     expect(draft.alertTimeMinute, 10 * 60);
   });
 
+  testWidgets('now preset jumps the alert time overlay to current time', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(tester, maximized: true));
+    await _openCountdown(tester);
+    await tester.ensureVisible(find.text('Alert time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alert time'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('big-wheel-overlay')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Now'));
+    await tester.pumpAndSettle();
+    final draft =
+        _container(tester).read(quickAddControllerProvider).draft
+            as CountdownDraft;
+    expect(draft.alertTimeMinute, _fixedNow.hour * 60 + _fixedNow.minute);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('alarm preset picker changes draft', (tester) async {
     await tester.pumpWidget(_app(tester, maximized: true));
     await _openCountdown(tester);
