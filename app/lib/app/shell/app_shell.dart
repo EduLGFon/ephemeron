@@ -50,7 +50,7 @@ import '../../features/countdowns/application/countdowns_providers.dart';
 import '../../features/notes/application/notes_providers.dart';
 import '../../features/focus/application/focus_providers.dart';
 import 'more_sheet.dart';
-import 'quick_create_pill.dart';
+import '../../features/quick_add/presentation/quick_add_pill.dart';
 
 part 'app_shell/navigation.dart';
 part 'app_shell/session_restore.dart';
