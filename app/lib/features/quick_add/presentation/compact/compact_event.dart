@@ -1,6 +1,5 @@
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/core/time/device_date_format.dart';
-import 'package:ephemeron/core/time/picker_memory.dart' show formatHhmm;
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/calendar/presentation/google_calendar_colors.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
@@ -16,6 +15,8 @@ import 'package:ephemeron/features/quick_add/presentation/widgets/token_chips_in
 import 'package:ephemeron/features/quick_add/presentation/widgets/toggle_tile.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/tokenized_title_field.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/wheel_items.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/time_columns.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/wheel_alternatives.dart';
 import 'package:ephemeron/data/drift/app_database.dart' show Calendar;
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -268,26 +269,20 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
               .name);
 
     Future<void> openCalendarPicker() async {
-      final entries = <WheelEntry>[
-        WheelEntry(label: l10n.fabCalendar, value: null),
-        for (final c in calendars) WheelEntry(label: c.name, value: c.id),
-      ];
-      final currentIndex = draft.calendarId == null
-          ? 0
-          : calendars.indexWhere((c) => c.id == draft.calendarId) + 1;
-      final safeIndex = currentIndex.clamp(0, entries.length - 1);
-      await showBigWheelOverlay<String?>(
-        context,
-        title: l10n.fabCalendar,
-        entries: entries,
-        selectedIndex: safeIndex,
-        onSelected: (i) {
-          final value = i < entries.length ? entries[i].value as String? : null;
-          controller.updateDraft(
-            (d) => (d as EventDraft).copyWith(calendarId: value),
-            userField: FabField.container,
-          );
-        },
+      final picked = await showDialog<String>(
+        context: context,
+        builder: (context) => _AccountCalendarDialog(
+          calendars: calendars,
+          selectedId: draft.calendarId,
+          l10n: l10n,
+        ),
+      );
+      if (picked == null) return;
+      controller.updateDraft(
+        (d) => (d as EventDraft).copyWith(
+          calendarId: picked.isEmpty ? null : picked,
+        ),
+        userField: FabField.container,
       );
     }
 
@@ -326,22 +321,6 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
       (e) => _dateOnly(e.value as DateTime) == _dateOnly(draft.date),
     );
     if (dateSelectedIndex < 0) dateSelectedIndex = 0;
-
-    // Start entries 5-min
-    final startEntries = <WheelEntry>[
-      for (var m = 0; m < 24 * 60; m += 5)
-        WheelEntry(label: formatHhmm(m ~/ 60, m % 60), value: m),
-    ];
-    int startSelectedIndex = startEntries.indexWhere(
-      (e) => e.value == draft.startMinute,
-    );
-    if (startSelectedIndex < 0) {
-      // nearest
-      startSelectedIndex = (draft.startMinute / 5).round().clamp(
-        0,
-        startEntries.length - 1,
-      );
-    }
 
     // Length entries (unit symbols are not localized words).
     final lengthEntries = <WheelEntry>[
@@ -395,6 +374,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
               label: l10n.fabDate,
               entries: dateEntries,
               selectedIndex: dateSelectedIndex,
+              loop: true,
               onSelected: (i) {
                 final v = dateEntries[i].value as DateTime;
                 controller.updateDraft(
@@ -407,6 +387,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
               label: l10n.fabDays,
               entries: daysEntries,
               selectedIndex: daysSelectedIndex,
+              loop: true,
               onSelected: (i) {
                 final v = daysEntries[i].value as int;
                 controller.updateDraft(
@@ -419,6 +400,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
               label: l10n.fabRepeat,
               entries: repeatEntries2,
               selectedIndex: repeatSelectedIndex,
+              loop: true,
               onSelected: (i) {
                 final v = repeatEntries2[i].value as String?;
                 controller.updateDraft(
@@ -433,6 +415,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
               label: l10n.fabDate,
               entries: dateEntries,
               selectedIndex: dateSelectedIndex,
+              loop: true,
               onSelected: (i) {
                 final v = dateEntries[i].value as DateTime;
                 controller.updateDraft(
@@ -441,23 +424,19 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
                 );
               },
             ),
-            WheelColumnSpec(
+            ...timeWheelColumns(
               label: l10n.fabStart,
-              entries: startEntries,
-              selectedIndex: startSelectedIndex,
-              onSelected: (i) {
-                final v = startEntries[i].value as int;
-                controller.updateDraft(
-                  (d) => (d as EventDraft).copyWith(startMinute: v),
-                  userField: FabField.time,
-                );
-              },
-              loop: true,
+              minuteOfDay: draft.startMinute,
+              onChanged: (v) => controller.updateDraft(
+                (d) => (d as EventDraft).copyWith(startMinute: v),
+                userField: FabField.time,
+              ),
             ),
             WheelColumnSpec(
               label: l10n.fabLength,
               entries: lengthEntries,
               selectedIndex: lengthSelectedIndex,
+              loop: true,
               onSelected: (i) {
                 final v = lengthEntries[i].value as int;
                 if (v == -1) {
@@ -480,6 +459,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
               label: l10n.fabRepeat,
               entries: repeatEntries2,
               selectedIndex: repeatSelectedIndex,
+              loop: true,
               onSelected: (i) {
                 final v = repeatEntries2[i].value as String?;
                 controller.updateDraft(
@@ -491,14 +471,107 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
           ];
 
     Future<void> longPressColumn(int index) async {
-      final col = columns[index];
-      await showBigWheelOverlay<dynamic>(
-        context,
-        title: col.label,
-        entries: col.entries,
-        selectedIndex: col.selectedIndex,
-        onSelected: col.onSelected,
-      );
+      final repeatOptions = <String, String>{
+        l10n.fabNone: '',
+        l10n.fabDailyPreset: 'FREQ=DAILY',
+        l10n.fabWeekdaysPreset: 'FREQ=WEEKDAYS',
+        l10n.fabWeekly: 'FREQ=WEEKLY',
+        l10n.fabMonthly: 'FREQ=MONTHLY',
+        l10n.fabYearly: 'FREQ=YEARLY',
+      };
+      if (draft.isAllDay) {
+        if (index == 0) {
+          final picked = await showDateInput(context, initial: draft.date);
+          if (picked != null) {
+            controller.updateDraft(
+              (d) => (d as EventDraft).copyWith(date: _dateOnly(picked)),
+              userField: FabField.date,
+            );
+          }
+        } else if (index == 1) {
+          final days = await showNumberInput(
+            context,
+            value: draft.allDayDays,
+            title: l10n.fabDays,
+            min: 1,
+            max: 60,
+          );
+          if (days != null) {
+            controller.updateDraft(
+              (d) => (d as EventDraft).copyWith(allDayDays: days),
+              userField: FabField.duration,
+            );
+          }
+        } else {
+          final rrule = await showRepeatInput(
+            context,
+            rrule: draft.rrule,
+            title: l10n.fabRepeat,
+            options: repeatOptions,
+          );
+          if (rrule != null) {
+            controller.updateDraft(
+              (d) => (d as EventDraft).copyWith(
+                rrule: rrule.isEmpty ? null : rrule,
+              ),
+              userField: FabField.repeat,
+            );
+          }
+        }
+        return;
+      }
+      if (index == 0) {
+        final picked = await showDateInput(context, initial: draft.date);
+        if (picked != null) {
+          controller.updateDraft(
+            (d) => (d as EventDraft).copyWith(date: _dateOnly(picked)),
+            userField: FabField.date,
+          );
+        }
+      } else if (index == 1 || index == 2) {
+        final minute = await showTimeInput(
+          context,
+          minuteOfDay: draft.startMinute,
+          title: l10n.fabStart,
+        );
+        if (minute != null && minute >= 0) {
+          controller.updateDraft(
+            (d) => (d as EventDraft).copyWith(startMinute: minute),
+            userField: FabField.time,
+          );
+        }
+      } else if (index == 3) {
+        final minutes = await showNumberInput(
+          context,
+          value: draft.durationMin,
+          title: l10n.fabLength,
+          min: 5,
+          max: 24 * 60,
+        );
+        if (minutes != null) {
+          controller.updateDraft(
+            (d) => (d as EventDraft).copyWith(
+              durationMin: minutes,
+              isAllDay: false,
+            ),
+            userField: FabField.duration,
+          );
+        }
+      } else {
+        final rrule = await showRepeatInput(
+          context,
+          rrule: draft.rrule,
+          title: l10n.fabRepeat,
+          options: repeatOptions,
+        );
+        if (rrule != null) {
+          controller.updateDraft(
+            (d) =>
+                (d as EventDraft).copyWith(rrule: rrule.isEmpty ? null : rrule),
+            userField: FabField.repeat,
+          );
+        }
+      }
     }
 
     final colorSpecs = <ColorDotSpec>[
@@ -721,6 +794,115 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
           children: children,
         ),
       ),
+    );
+  }
+}
+
+class _AccountCalendarDialog extends StatefulWidget {
+  const _AccountCalendarDialog({
+    required this.calendars,
+    required this.selectedId,
+    required this.l10n,
+  });
+
+  final List<Calendar> calendars;
+  final String? selectedId;
+  final AppLocalizations l10n;
+
+  @override
+  State<_AccountCalendarDialog> createState() => _AccountCalendarDialogState();
+}
+
+class _AccountCalendarDialogState extends State<_AccountCalendarDialog> {
+  late final List<String> _accounts;
+  late final Map<String, List<Calendar>> _byAccount;
+  int _accountIndex = 0;
+  int _calendarIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _byAccount = <String, List<Calendar>>{};
+    for (final calendar in widget.calendars) {
+      final key =
+          calendar.googleAccount ??
+          calendar.microsoftAccount ??
+          calendar.source;
+      _byAccount.putIfAbsent(key, () => <Calendar>[]).add(calendar);
+    }
+    _accounts = _byAccount.keys.toList(growable: false);
+    if (widget.selectedId != null) {
+      for (var i = 0; i < _accounts.length; i++) {
+        final index = _byAccount[_accounts[i]]!.indexWhere(
+          (c) => c.id == widget.selectedId,
+        );
+        if (index >= 0) {
+          _accountIndex = i;
+          _calendarIndex = index;
+          break;
+        }
+      }
+    }
+  }
+
+  String _accountLabel(String key) {
+    if (key.isEmpty || key == 'device') return widget.l10n.fabLocal;
+    return key;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final calendars = _accounts.isEmpty
+        ? const <Calendar>[]
+        : _byAccount[_accounts[_accountIndex]]!;
+    final safeCalendarIndex = calendars.isEmpty
+        ? 0
+        : _calendarIndex.clamp(0, calendars.length - 1);
+    return AlertDialog(
+      title: Text(widget.l10n.fabCalendar),
+      content: SizedBox(
+        width: 380,
+        height: 210,
+        child: _accounts.isEmpty
+            ? Center(child: Text(widget.l10n.fabCalendar))
+            : SharedBandWheelRow(
+                height: 170,
+                columns: <WheelColumnSpec>[
+                  WheelColumnSpec(
+                    label: widget.l10n.fabAccount,
+                    entries: <WheelEntry>[
+                      for (final key in _accounts)
+                        WheelEntry(label: _accountLabel(key), value: key),
+                    ],
+                    selectedIndex: _accountIndex,
+                    onSelected: (i) => setState(() {
+                      _accountIndex = i;
+                      _calendarIndex = 0;
+                    }),
+                  ),
+                  WheelColumnSpec(
+                    label: widget.l10n.fabCalendar,
+                    entries: <WheelEntry>[
+                      for (final c in calendars)
+                        WheelEntry(label: c.name, value: c.id),
+                    ],
+                    selectedIndex: safeCalendarIndex,
+                    onSelected: (i) => setState(() => _calendarIndex = i),
+                  ),
+                ],
+              ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context)
+              .pop(calendars.isEmpty ? '' : calendars[safeCalendarIndex].id),
+          child: Text(MaterialLocalizations.of(context).okButtonLabel),
+        ),
+      ],
     );
   }
 }

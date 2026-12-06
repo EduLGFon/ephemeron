@@ -146,52 +146,39 @@ void main() {
     expect(find.text('PRIORITY'), findsOneWidget);
     expect(find.text('LENGTH'), findsOneWidget);
 
-    // Change priority via overlay long press on column 2 (compact: Due,Time,Priority,Length)
-    // Long press the Priority column area by finding label then long pressing below it.
-    final priorityLabel = find.text('PRIORITY');
-    await tester.longPress(priorityLabel);
+    // Priority: long press opens the flags dialog.
+    await tester.longPress(find.text('PRIORITY'));
     await tester.pumpAndSettle();
-    // overlay opens
-    expect(
-      find.byKey(const ValueKey<String>('big-wheel-overlay')),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('High').last);
+    await tester.tap(find.byKey(const ValueKey<int>(3)));
+    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
 
     var draft = captured.read(quickAddControllerProvider).draft as TaskDraft;
     expect(draft.priority, 3);
 
-    // Close overlay by tapping barrier
-    await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
-
-    // Length overlay
+    // Length: long press opens a numeric input.
     await tester.longPress(find.text('LENGTH'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('1h').last);
+    await tester.enterText(find.byType(TextField).last, '60');
+    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     draft = captured.read(quickAddControllerProvider).draft as TaskDraft;
     expect(draft.durationMin, 60);
 
-    await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
-
-    // Time overlay
+    // Time: long press opens a HH:mm text input.
     await tester.longPress(find.text('TIME'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('00:00').last);
+    await tester.enterText(find.byType(TextField).last, '00:00');
+    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     draft = captured.read(quickAddControllerProvider).draft as TaskDraft;
     expect(draft.dueTimeMinute, 0);
 
-    await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
-
-    // Due overlay
+    // Due: long press opens a monthly calendar.
     await tester.longPress(find.text('DUE'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tomorrow').last);
+    await tester.tap(find.text('5').last);
+    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     draft = captured.read(quickAddControllerProvider).draft as TaskDraft;
     expect(draft.dueDate, DateTime(2026, 3, 5));

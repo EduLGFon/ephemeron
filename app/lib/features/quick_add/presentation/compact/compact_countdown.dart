@@ -13,6 +13,7 @@ import 'package:ephemeron/features/quick_add/presentation/widgets/setting_tile.d
 import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/toggle_tile.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/tokenized_title_field.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/wheel_alternatives.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/wheel_items.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
@@ -189,66 +190,27 @@ class _CountdownQuickAddLayoutState
 
   Future<void> _showBigWheel(BuildContext context, int columnIndex) async {
     final draft = _draft();
-    final now = _now();
-    final baseYear = now.year - 5;
     final l10n = AppLocalizations.of(context);
-    List<WheelEntry> entries;
-    int selectedIndex;
-    switch (columnIndex) {
-      case 0:
-        entries = List<WheelEntry>.generate(
-          31,
-          (i) => WheelEntry(label: '${i + 1}'),
+    if (columnIndex <= 2) {
+      final picked = await showDateInput(context, initial: draft.targetDate);
+      if (picked != null) {
+        _updateDraft(
+          _draft().copyWith(targetDate: dateOnly(picked)),
+          userField: FabField.date,
         );
-        selectedIndex = (draft.targetDate.day - 1).clamp(0, 30);
-        break;
-      case 1:
-        entries = List<WheelEntry>.generate(
-          12,
-          (i) => WheelEntry(
-            label: DeviceDateFormat.shortMonthName(context, i + 1),
-          ),
-        );
-        selectedIndex = (draft.targetDate.month - 1).clamp(0, 11);
-        break;
-      case 2:
-        entries = List<WheelEntry>.generate(
-          56,
-          (i) => WheelEntry(label: '${baseYear + i}'),
-        );
-        selectedIndex = (draft.targetDate.year - baseYear).clamp(0, 55);
-        break;
-      default:
-        entries = _alertOptions
-            .map((d) => WheelEntry(label: '${d}d'))
-            .toList(growable: false);
-        selectedIndex = _alertOptions
-            .indexOf(draft.alertOffsetDays)
-            .clamp(0, _alertOptions.length - 1);
-        break;
+      }
+      return;
     }
-    String title;
-    switch (columnIndex) {
-      case 0:
-        title = l10n.fabDay;
-        break;
-      case 1:
-        title = l10n.fabMonth;
-        break;
-      case 2:
-        title = l10n.fabYear;
-        break;
-      default:
-        title = l10n.fabAlert;
-        break;
-    }
-    await showBigWheelOverlay<int>(
+    final value = await showNumberInput(
       context,
-      title: title,
-      entries: entries,
-      selectedIndex: selectedIndex,
-      onSelected: (i) => _onWheelSelected(columnIndex, i),
+      value: draft.alertOffsetDays,
+      title: l10n.fabAlert,
+      min: 0,
+      max: 365,
     );
+    if (value != null) {
+      _updateDraft(_draft().copyWith(alertOffsetDays: value));
+    }
   }
 
   void _applyPreset(FabPreset<CountdownDraft> preset) {
@@ -285,13 +247,13 @@ class _CountdownQuickAddLayoutState
         _updateDraft(current.copyWith(alertTimeMinute: i * 60 + m));
       },
       dualTime: true,
-      secondSelectedIndex: (minute ~/ 5).clamp(0, 11),
+      secondSelectedIndex: minute.clamp(0, 59),
       onSecondSelected: (mi) {
         final current = _draft();
         final h = current.alertTimeMinute ~/ 60;
-        _updateDraft(current.copyWith(alertTimeMinute: h * 60 + mi * 5));
+        _updateDraft(current.copyWith(alertTimeMinute: h * 60 + mi));
       },
-      stepMinutes: 5,
+      stepMinutes: 1,
     );
   }
 
@@ -498,24 +460,28 @@ class _CountdownQuickAddLayoutState
           columns: <WheelColumnSpec>[
             WheelColumnSpec(
               label: l10n.fabDay.toUpperCase(),
+              loop: true,
               entries: dayEntries,
               selectedIndex: dayIndex,
               onSelected: (i) => _onWheelSelected(0, i),
             ),
             WheelColumnSpec(
               label: l10n.fabMonth.toUpperCase(),
+              loop: true,
               entries: monthEntries,
               selectedIndex: monthIndex,
               onSelected: (i) => _onWheelSelected(1, i),
             ),
             WheelColumnSpec(
               label: l10n.fabYear.toUpperCase(),
+              loop: true,
               entries: yearEntries,
               selectedIndex: yearIndex,
               onSelected: (i) => _onWheelSelected(2, i),
             ),
             WheelColumnSpec(
               label: l10n.fabAlert.toUpperCase(),
+              loop: true,
               entries: alertEntries,
               selectedIndex: alertIndex,
               onSelected: (i) => _onWheelSelected(3, i),

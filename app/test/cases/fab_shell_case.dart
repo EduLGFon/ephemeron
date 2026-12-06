@@ -427,6 +427,45 @@ void main() {
     expect(find.byTooltip('Collapse'), findsOneWidget);
   });
 
+  testWidgets('closed trigger is a short pill at the bottom', (tester) async {
+    await tester.pumpWidget(_host(tester));
+    await tester.pumpAndSettle();
+    final trigger = find.byKey(const ValueKey<String>('quick-create-pill'));
+    expect(tester.getSize(trigger).height, 48);
+    expect(tester.getCenter(trigger).dy, greaterThan(760));
+  });
+
+  testWidgets('maximized card stays inside the viewport', (tester) async {
+    await tester.pumpWidget(_host(tester));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.open_in_full));
+    await tester.pumpAndSettle();
+    final card = tester.getRect(
+      find.byKey(const ValueKey<String>('quick-create-card')),
+    );
+    expect(card.top, greaterThanOrEqualTo(0));
+    expect(card.bottom, lessThanOrEqualTo(900));
+    expect(card.left, greaterThanOrEqualTo(0));
+    expect(card.right, lessThanOrEqualTo(420));
+    expect(find.byIcon(Icons.close_fullscreen), findsOneWidget);
+  });
+
+  testWidgets('swiping the handle up maximizes', (tester) async {
+    await tester.pumpWidget(_host(tester));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+    await tester.pumpAndSettle();
+    await tester.fling(
+      find.byKey(const ValueKey<String>('quick-create-drag-handle')),
+      const Offset(0, -120),
+      1200,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.close_fullscreen), findsOneWidget);
+  });
+
   group('quickAddSummary', () {
     test('event summary includes date, time and duration', () async {
       final l10n = await _l10n();

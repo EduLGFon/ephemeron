@@ -3,6 +3,7 @@
 // re-measures inside branch screens. On large screens as many destination
 // buttons as fit are shown; the rest move to the More overflow.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/layout.dart';
@@ -14,6 +15,41 @@ import 'destinations.dart';
 import 'ephemeron_brand_mark.dart';
 import 'modal_visibility.dart';
 import '../../features/quick_add/presentation/quick_add_pill.dart';
+
+/// Whether the floating quick-create pill should be visible. Scrolling down
+/// hides it, scrolling up (or returning to the top) reveals it again.
+final fabVisibleProvider = StateProvider<bool>((ref) => true);
+
+class _FabScrollAware extends ConsumerWidget {
+  const _FabScrollAware({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.depth != 0) return false;
+        if (notification is ScrollUpdateNotification) {
+          final delta = notification.scrollDelta ?? 0;
+          if (delta > 12) {
+            ref.read(fabVisibleProvider.notifier).state = false;
+          } else if (delta < -12) {
+            ref.read(fabVisibleProvider.notifier).state = true;
+          }
+        } else if (notification is ScrollStartNotification &&
+            notification.metrics.pixels <= 0) {
+          ref.read(fabVisibleProvider.notifier).state = true;
+        } else if (notification is ScrollEndNotification &&
+            notification.metrics.pixels <= 0) {
+          ref.read(fabVisibleProvider.notifier).state = true;
+        }
+        return false;
+      },
+      child: child,
+    );
+  }
+}
 
 /// Adaptive navigation bar for switching between screens. [name] names the
 /// bar for assistive technology; every destination keeps its own label.
@@ -122,7 +158,7 @@ class AdaptiveShell extends StatelessWidget {
         ? NavigationDestinationLabelBehavior.alwaysHide
         : NavigationDestinationLabelBehavior.alwaysShow;
     return Scaffold(
-      body: content,
+      body: _FabScrollAware(child: content),
       floatingActionButton: _PillFab(show: routeCurrent),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       // NavigationBar wraps its content in a bottom SafeArea, so the selection
@@ -236,7 +272,7 @@ class AdaptiveShell extends StatelessWidget {
             ),
           ),
           const VerticalDivider(width: 1),
-          Expanded(child: content),
+          Expanded(child: _FabScrollAware(child: content)),
         ],
       ),
       floatingActionButton: _PillFab(show: routeCurrent),
@@ -262,7 +298,7 @@ class AdaptiveShell extends StatelessWidget {
             ),
           ),
           const VerticalDivider(width: 1),
-          Expanded(child: content),
+          Expanded(child: _FabScrollAware(child: content)),
         ],
       ),
       floatingActionButton: _PillFab(show: routeCurrent),
@@ -534,6 +570,9 @@ class _PillFab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!show) return const SizedBox.shrink();
     if (ref.watch(modalVisibilityProvider)) {
+      return const SizedBox.shrink();
+    }
+    if (!ref.watch(fabVisibleProvider)) {
       return const SizedBox.shrink();
     }
     return const QuickAddPill();

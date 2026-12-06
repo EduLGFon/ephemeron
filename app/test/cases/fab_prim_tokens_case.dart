@@ -49,10 +49,10 @@ void main() {
       expect(find.byType(TokenChip), findsOneWidget);
       expect(find.text('Tomorrow'), findsOneWidget);
       final field = tester.widget<TextField>(find.byType(TextField));
-      expect(field.controller!.text, '');
+      expect(field.controller!.text, ' ');
       final state = _container(tester).read(quickAddControllerProvider);
       expect(state.tokens.length, 1);
-      expect(state.plainTitle, '');
+      expect(state.plainTitle, ' ');
     },
   );
 
@@ -62,10 +62,10 @@ void main() {
     await tester.pump();
     expect(find.byType(TokenChip), findsNothing);
     final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.controller!.text, 'dentist');
+    expect(field.controller!.text, 'dentist ');
     final state = _container(tester).read(quickAddControllerProvider);
     expect(state.tokens, isEmpty);
-    expect(state.plainTitle, 'dentist');
+    expect(state.plainTitle, 'dentist ');
   });
 
   testWidgets('chip delete removes token', (tester) async {
@@ -85,7 +85,9 @@ void main() {
     await tester.enterText(find.byType(TextField), 'tomorrow ');
     await tester.pump();
     final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.controller!.text, '');
+    expect(field.controller!.text, ' ');
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
     await tester.pump();
     expect(field.controller!.text, 'tomorrow');

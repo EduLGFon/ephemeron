@@ -154,6 +154,12 @@ class QuickAddController extends Notifier<QuickAddState> {
     if (leftovers.isNotEmpty) {
       plain = [plain, ...leftovers].where((s) => s.isNotEmpty).join(' ');
     }
+    // Keep the whitespace that triggered a commit so typing a space after a
+    // plain word inserts it instead of being swallowed by the token parser.
+    final hadTrailingSpace =
+        text.isNotEmpty && (text.endsWith(' ') || text.endsWith('\t'));
+    plain = plain.trimRight();
+    if (hadTrailingSpace) plain = '$plain ';
     state = state.copyWith(
       draft: draft.copyWithTitle(plain),
       plainTitle: plain,

@@ -14,6 +14,8 @@ import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_over
 import 'package:ephemeron/features/quick_add/presentation/widgets/preset_row.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/tokenized_title_field.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/time_columns.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/wheel_alternatives.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/wheel_items.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -105,53 +107,61 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
     );
   }
 
-  void _openColumnOverlay(int column, HabitDraft draft, AppLocalizations l10n) {
+  Future<void> _openColumnOverlay(
+    int column,
+    HabitDraft draft,
+    AppLocalizations l10n,
+  ) async {
     switch (column) {
       case 0:
         final choices = _frequencyChoices(l10n);
-        final entries = <WheelEntry>[
-          for (final choice in choices)
-            WheelEntry(label: choice.label, value: choice.key),
-        ];
-        var selected = entries.indexWhere(
-          (entry) => entry.value == _frequencyKey(draft),
-        );
-        if (selected < 0) selected = 0;
-        _openOverlay(
+        final picked = await showOptionsInput<String>(
+          context,
           title: l10n.fabRepeat,
-          entries: entries,
-          selectedIndex: selected,
-          onSelected: (index) => _setFrequency(choices[index].key),
+          options: <String, String>{
+            for (final choice in choices) choice.label: choice.key,
+          },
+          selected: _frequencyKey(draft),
         );
+        if (picked != null) _setFrequency(picked);
       case 1:
         final entries = habitGoalEntries(l10n);
-        _openOverlay(
+        final picked = await showOptionsInput<String>(
+          context,
           title: l10n.fabGoal,
-          entries: entries,
-          selectedIndex: habitGoalIndex(draft.goalType),
-          onSelected: (index) =>
-              _update((d) => d.copyWith(goalType: kHabitGoalTypes[index])),
+          options: <String, String>{
+            for (var i = 0; i < kHabitGoalTypes.length; i++)
+              entries[i].label: kHabitGoalTypes[i],
+          },
+          selected: draft.goalType ?? 'check',
         );
+        if (picked != null) {
+          _update((d) => d.copyWith(goalType: picked));
+        }
       case 2:
-        final entries = habitAmountEntries(l10n);
-        _openOverlay(
+        final value = await showNumberInput(
+          context,
+          value: (draft.goalAmount ?? 1).round(),
           title: l10n.fabAmount,
-          entries: entries,
-          selectedIndex: habitAmountIndex(draft.goalAmount),
-          onSelected: (index) =>
-              _update((d) => d.copyWith(goalAmount: habitAmountValue(index))),
+          min: 1,
+          max: 9999,
         );
+        if (value != null) {
+          _update((d) => d.copyWith(goalAmount: value.toDouble()));
+        }
       case 3:
-        final entries = habitReminderEntries(l10n);
-        _openOverlay(
+      case 4:
+        final value = await showTimeInput(
+          context,
+          minuteOfDay: draft.reminderMinute ?? 8 * 60,
           title: l10n.fabRemind,
-          entries: entries,
-          selectedIndex: habitReminderIndex(draft.reminderMinute),
-          onSelected: (index) => _update(
-            (d) => d.copyWith(reminderMinute: habitReminderMinute(index)),
-            userField: FabField.time,
-          ),
         );
+        if (value != null) {
+          _update(
+            (d) => d.copyWith(reminderMinute: value == -1 ? null : value),
+            userField: FabField.time,
+          );
+        }
     }
   }
 
@@ -183,12 +193,14 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
           for (final choice in choices) WheelEntry(label: choice.label),
         ],
         selectedIndex: frequencyIndex < 0 ? 0 : frequencyIndex,
+        loop: true,
         onSelected: (index) => _setFrequency(choices[index].key),
       ),
       WheelColumnSpec(
         label: l10n.fabGoal,
         entries: habitGoalEntries(l10n),
         selectedIndex: habitGoalIndex(draft.goalType),
+        loop: true,
         onSelected: (index) =>
             _update((d) => d.copyWith(goalType: kHabitGoalTypes[index])),
       ),
@@ -196,15 +208,15 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
         label: l10n.fabAmount,
         entries: habitAmountEntries(l10n),
         selectedIndex: habitAmountIndex(draft.goalAmount),
+        loop: true,
         onSelected: (index) =>
             _update((d) => d.copyWith(goalAmount: habitAmountValue(index))),
       ),
-      WheelColumnSpec(
+      ...timeWheelColumns(
         label: l10n.fabRemind,
-        entries: habitReminderEntries(l10n),
-        selectedIndex: habitReminderIndex(draft.reminderMinute),
-        onSelected: (index) => _update(
-          (d) => d.copyWith(reminderMinute: habitReminderMinute(index)),
+        minuteOfDay: draft.reminderMinute ?? 8 * 60,
+        onChanged: (value) => _update(
+          (d) => d.copyWith(reminderMinute: value),
           userField: FabField.time,
         ),
       ),

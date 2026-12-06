@@ -127,13 +127,6 @@ Future<void> _tapOverlayEntry(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _arrowDown(WidgetTester tester, int steps) async {
-  for (var step = 0; step < steps; step++) {
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pumpAndSettle();
-  }
-}
-
 void main() {
   testWidgets('title and section chip pick a habit section', (tester) async {
     final (container, l10n) = await _pump(tester);
@@ -213,40 +206,21 @@ void main() {
 
     await tester.longPress(find.byKey(sharedWheelColumnKey(1)));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(kBigWheelOverlayKey),
-        matching: find.text(l10n.fabTime),
-      ),
-    );
+    await tester.tap(find.text(l10n.fabTime).last);
     await tester.pumpAndSettle();
     expect(_habit(container).goalType, 'time');
-    await _closeOverlay(tester);
 
     await tester.longPress(find.byKey(sharedWheelColumnKey(2)));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(kBigWheelOverlayKey),
-        matching: find.text('2'),
-      ),
-    );
+    await tester.enterText(find.byType(TextField).last, '7');
+    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    for (var step = 0; step < 5; step++) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pumpAndSettle();
-    }
     expect(_habit(container).goalAmount, 7);
-    await _closeOverlay(tester);
 
     await tester.longPress(find.byKey(sharedWheelColumnKey(3)));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byKey(kBigWheelOverlayKey),
-        matching: find.text('05:05'),
-      ),
-    );
+    await tester.enterText(find.byType(TextField).last, '05:05');
+    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(_habit(container).reminderMinute, 305);
   });
@@ -371,13 +345,22 @@ void main() {
           .getSemantics(find.byKey(sharedWheelColumnKey(3)))
           .getSemanticsData()
           .value,
-      '05:00',
+      '05',
+    );
+    expect(
+      tester
+          .getSemantics(find.byKey(sharedWheelColumnKey(4)))
+          .getSemanticsData()
+          .value,
+      '00',
     );
     semantics.dispose();
 
     await tester.longPress(find.byKey(sharedWheelColumnKey(3)));
     await tester.pumpAndSettle();
-    await _tapOverlayEntry(tester, l10n.fabNone);
+    await tester.enterText(find.byType(TextField).last, '');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
     expect(_habit(container).reminderMinute, isNull);
   });
 
@@ -472,8 +455,8 @@ void main() {
     );
     await tester.longPress(find.byKey(sharedWheelColumnKey(0)));
     await tester.pumpAndSettle();
-    await _tapOverlayEntry(tester, l10n.fabDailyPreset);
-    await _arrowDown(tester, 5);
+    await tester.tap(find.text(l10n.fabEvery2Days).last);
+    await tester.pumpAndSettle();
     expect(_habit(container).frequency, 'interval');
     expect(_habit(container).intervalDays, 2);
   });

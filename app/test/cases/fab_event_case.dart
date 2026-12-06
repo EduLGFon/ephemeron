@@ -15,13 +15,14 @@ import 'package:intl/date_symbol_data_local.dart';
 void main() {
   final fixed = DateTime(2026, 3, 4, 9, 20);
 
-  Widget wrap({bool maximized = false}) {
+  Widget wrap({
+    bool maximized = false,
+    List<Calendar> calendars = const <Calendar>[],
+  }) {
     return ProviderScope(
       overrides: [
         quickAddClockProvider.overrideWithValue(() => fixed),
-        calendarsProvider.overrideWith(
-          (ref) => Stream.value(const <Calendar>[]),
-        ),
+        calendarsProvider.overrideWith((ref) => Stream.value(calendars)),
       ],
       child: MaterialApp(
         localizationsDelegates: const [AppLocalizations.delegate],
@@ -304,5 +305,54 @@ void main() {
         container.read(quickAddControllerProvider).draft as EventDraft;
     expect(restored.date, DateTime(2026, 3, 4));
     expect(expectedDate, isNot(equals(DateTime(2026, 3, 4))));
+  });
+
+  testWidgets('calendar picker splits account and calendar', (tester) async {
+    await initializeDateFormatting();
+    final work = Calendar(
+      id: 'cal-work',
+      name: 'Work',
+      enabled: true,
+      readOnly: false,
+      source: 'google',
+      googleAccount: 'ana@work.com',
+      createdAt: 0,
+      updatedAt: 0,
+      dirty: false,
+      shared: false,
+    );
+    final personal = Calendar(
+      id: 'cal-personal',
+      name: 'Personal',
+      enabled: true,
+      readOnly: false,
+      source: 'google',
+      googleAccount: 'ana@home.com',
+      createdAt: 0,
+      updatedAt: 0,
+      dirty: false,
+      shared: false,
+    );
+    await tester.pumpWidget(wrap(calendars: <Calendar>[work, personal]));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(EventQuickAddLayout)),
+    );
+    container
+        .read(quickAddControllerProvider.notifier)
+        .setKind(QuickAddKind.event);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('ACCOUNT'), findsOneWidget);
+    expect(find.text('CALENDAR'), findsOneWidget);
+    await tester.tap(find.text('ana@home.com'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Personal').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    final draft =
+        container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.calendarId, 'cal-personal');
   });
 }

@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:ephemeron/core/design/tokens.dart';
+import 'package:ephemeron/core/ui/app_motion.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
 
 import '../application/quick_add_controller.dart';
 import '../application/quick_add_draft.dart';
@@ -11,9 +15,8 @@ import 'compact/compact_habit.dart';
 import 'compact/compact_note.dart';
 import 'compact/compact_task.dart';
 import 'quick_add_pill.dart';
+import 'summary.dart';
 import 'widgets/type_segmented_control.dart';
-
-import 'package:ephemeron/l10n/src/app_localizations.dart';
 
 class PillShell extends ConsumerStatefulWidget {
   const PillShell({super.key});
@@ -22,18 +25,49 @@ class PillShell extends ConsumerStatefulWidget {
   ConsumerState<PillShell> createState() => _PillShellState();
 }
 
-class _PillShellState extends ConsumerState<PillShell> {
+class _PillShellState extends ConsumerState<PillShell>
+    with SingleTickerProviderStateMixin {
   bool _open = false;
   final GlobalKey _layoutKey = GlobalKey();
+  late final AnimationController _sheetController;
+
+  @override
+  void initState() {
+    super.initState();
+    _sheetController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    );
+  }
+
+  @override
+  void dispose() {
+    _sheetController.dispose();
+    super.dispose();
+  }
 
   void _openPill() {
+    if (_open) return;
     setState(() => _open = true);
     ref.read(quickAddControllerProvider.notifier).open();
+    if (AppMotion.reduced(context)) {
+      _sheetController.value = 1;
+    } else {
+      _sheetController.forward(from: 0);
+    }
   }
 
   void _close() {
-    setState(() => _open = false);
     ref.read(quickAddControllerProvider.notifier).close();
+    if (AppMotion.reduced(context)) {
+      setState(() => _open = false);
+      _sheetController.value = 0;
+      return;
+    }
+    _sheetController.reverse().whenComplete(() {
+      if (!mounted) return;
+      setState(() => _open = false);
+    });
   }
 
   Future<void> _submit() async {
@@ -51,7 +85,7 @@ class _PillShellState extends ConsumerState<PillShell> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     } else {
-      setState(() => _open = false);
+      _close();
     }
   }
 
@@ -93,9 +127,7 @@ class _PillShellState extends ConsumerState<PillShell> {
   @override
   Widget build(BuildContext context) {
     ref.listen<int>(quickCreatePillRequestProvider, (previous, next) {
-      if (next != previous) {
-        _openPill();
-      }
+      if (next != previous) _openPill();
     });
 
     final state = ref.watch(quickAddControllerProvider);
@@ -103,24 +135,22 @@ class _PillShellState extends ConsumerState<PillShell> {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final maximized = state.maximized;
-    final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
-    final screenHeight = MediaQuery.sizeOf(context).height;
 
     if (!_open) {
-      return Center(
-        child: SizedBox(
-          height: 56,
-          child: FilledButton.icon(
-            key: const ValueKey<String>('quick-create-pill'),
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.surfaceContainerHigh,
-              foregroundColor: scheme.onSurface,
-              shape: const StadiumBorder(),
-            ),
-            onPressed: _openPill,
-            icon: const Icon(Icons.add),
-            label: Text(_kindLabel(l10n, state.kind)),
+      return SizedBox(
+        height: 48,
+        child: FilledButton.icon(
+          key: const ValueKey<String>('quick-create-pill'),
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.surfaceContainerHigh,
+            foregroundColor: scheme.onSurface,
+            side: BorderSide(color: scheme.primary, width: 1.5),
+            shape: const StadiumBorder(),
+            padding: const EdgeInsets.symmetric(horizontal: DsSpace.x16),
           ),
+          onPressed: _openPill,
+          icon: const Icon(Icons.add),
+          label: Text(_kindLabel(l10n, state.kind)),
         ),
       );
     }
@@ -132,12 +162,18 @@ class _PillShellState extends ConsumerState<PillShell> {
       TypeSegment(value: QuickAddKind.note, label: l10n.fabTypeNote),
       TypeSegment(value: QuickAddKind.countdown, label: l10n.fabTypeCountdown),
     ];
+    final curve = CurvedAnimation(
+      parent: _sheetController,
+      curve: DsMotion.standard,
+    );
+    final now = ref.read(quickAddClockProvider)();
+    final summary = quickAddSummary(state.draft, l10n, now);
+    final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
 
     return PopScope(
-      canPop: !_open,
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (!_open) return;
         if (maximized) {
           notifier.setMaximized(false);
         } else {
@@ -147,178 +183,240 @@ class _PillShellState extends ConsumerState<PillShell> {
       child: Stack(
         children: <Widget>[
           Positioned.fill(
-            child: Semantics(
-              button: true,
-              label: l10n.fabClose,
-              child: GestureDetector(
-                key: const ValueKey<String>('quick-create-barrier'),
-                onTap: _close,
-                child: Container(color: Colors.black54),
+            child: FadeTransition(
+              opacity: curve,
+              child: Semantics(
+                button: true,
+                label: l10n.fabClose,
+                child: GestureDetector(
+                  key: const ValueKey<String>('quick-create-barrier'),
+                  onTap: _close,
+                  child: Container(color: Colors.black54),
+                ),
               ),
             ),
           ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: viewInsets),
-                  child: AnimatedContainer(
-                    duration: DsMotion.slow,
-                    margin: const EdgeInsets.all(8),
-                    constraints: BoxConstraints(
-                      maxHeight: maximized
-                          ? screenHeight - viewInsets
-                          : (screenHeight - viewInsets) * 0.72,
-                    ),
-                    child: Material(
-                      key: const ValueKey<String>('quick-create-card'),
-                      color: scheme.surface,
-                      borderRadius: BorderRadius.circular(DsRadius.r24),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        children: <Widget>[
-                          if (!maximized)
-                            Semantics(
-                              button: true,
-                              label: l10n.fabMaximize,
-                              child: GestureDetector(
-                                key: const ValueKey<String>(
-                                  'quick-create-drag-handle',
-                                ),
-                                onTap: () => notifier.setMaximized(true),
-                                child: Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 20,
+          Positioned.fill(
+            child: SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  DsSpace.x8,
+                  DsSpace.x8,
+                  DsSpace.x8,
+                  DsSpace.x8 + viewInsets,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = math.min(560.0, constraints.maxWidth);
+                    final height = maximized
+                        ? constraints.maxHeight
+                        : math.min(
+                            constraints.maxHeight,
+                            math.max(320.0, constraints.maxHeight * 0.72),
+                          );
+                    return Align(
+                      alignment: maximized
+                          ? Alignment.center
+                          : Alignment.bottomCenter,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 0.06),
+                          end: Offset.zero,
+                        ).animate(curve),
+                        child: FadeTransition(
+                          opacity: curve,
+                          child: AnimatedContainer(
+                            duration: AppMotion.reduced(context)
+                                ? Duration.zero
+                                : DsMotion.normal,
+                            curve: DsMotion.standard,
+                            width: width,
+                            height: height,
+                            child: Material(
+                              key: const ValueKey<String>('quick-create-card'),
+                              color: scheme.surface,
+                              elevation: 8,
+                              shadowColor: scheme.shadow,
+                              borderRadius: BorderRadius.circular(DsRadius.r24),
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(
+                                children: <Widget>[
+                                  if (!maximized)
+                                    Semantics(
+                                      button: true,
+                                      label: l10n.fabMaximize,
+                                      child: GestureDetector(
+                                        key: const ValueKey<String>(
+                                          'quick-create-drag-handle',
+                                        ),
+                                        onTap: () =>
+                                            notifier.setMaximized(true),
+                                        onVerticalDragEnd: (details) {
+                                          if ((details.primaryVelocity ?? 0) <
+                                              -200) {
+                                            notifier.setMaximized(true);
+                                          }
+                                        },
+                                        child: SizedBox(
+                                          height: 44,
+                                          child: Center(
+                                            child: Container(
+                                              width: 32,
+                                              height: 4,
+                                              decoration: BoxDecoration(
+                                                color: scheme.onSurfaceVariant
+                                                    .withValues(alpha: 0.4),
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      DsRadius.pill,
+                                                    ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  else
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: DsSpace.x8,
+                                        vertical: DsSpace.x4,
+                                      ),
+                                      child: Row(
+                                        children: <Widget>[
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.close_fullscreen,
+                                            ),
+                                            tooltip: l10n.fabCollapse,
+                                            onPressed: () =>
+                                                notifier.setMaximized(false),
+                                          ),
+                                          Expanded(
+                                            child:
+                                                TypeSegmentedControl<
+                                                  QuickAddKind
+                                                >(
+                                                  segments: segments,
+                                                  selected: state.kind,
+                                                  onChanged: notifier.setKind,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                    child: Container(
-                                      width: 32,
-                                      height: 4,
-                                      decoration: BoxDecoration(
-                                        color: scheme.onSurfaceVariant
-                                            .withValues(alpha: 0.4),
-                                        borderRadius: BorderRadius.circular(
-                                          DsRadius.pill,
+                                  if (!maximized)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: DsSpace.x8,
+                                      ),
+                                      child: TypeSegmentedControl<QuickAddKind>(
+                                        segments: segments,
+                                        selected: state.kind,
+                                        onChanged: notifier.setKind,
+                                      ),
+                                    ),
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      padding: const EdgeInsets.all(
+                                        DsSpace.x16,
+                                      ),
+                                      child: _layoutFor(state.kind, maximized),
+                                    ),
+                                  ),
+                                  if (!maximized)
+                                    Padding(
+                                      padding: const EdgeInsets.all(DsSpace.x8),
+                                      child: Row(
+                                        children: <Widget>[
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.open_in_full,
+                                            ),
+                                            tooltip: l10n.fabMaximize,
+                                            onPressed: () =>
+                                                notifier.setMaximized(true),
+                                          ),
+                                          Expanded(
+                                            child: Text(
+                                              summary,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              textAlign: TextAlign.center,
+                                            ),
+                                          ),
+                                          Semantics(
+                                            button: true,
+                                            label: _createLabel(
+                                              l10n,
+                                              state.kind,
+                                            ),
+                                            child: Tooltip(
+                                              message: _createLabel(
+                                                l10n,
+                                                state.kind,
+                                              ),
+                                              child: FilledButton(
+                                                onPressed:
+                                                    (state.busy ||
+                                                        !notifier.canSubmit)
+                                                    ? null
+                                                    : _submit,
+                                                child: state.busy
+                                                    ? const SizedBox(
+                                                        width: 16,
+                                                        height: 16,
+                                                        child:
+                                                            CircularProgressIndicator(
+                                                              strokeWidth: 2,
+                                                            ),
+                                                      )
+                                                    : const Icon(Icons.check),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  else
+                                    Padding(
+                                      padding: const EdgeInsets.all(
+                                        DsSpace.x12,
+                                      ),
+                                      child: SizedBox(
+                                        width: double.infinity,
+                                        child: FilledButton(
+                                          onPressed:
+                                              (state.busy ||
+                                                  !notifier.canSubmit)
+                                              ? null
+                                              : _submit,
+                                          child: state.busy
+                                              ? const SizedBox(
+                                                  width: 16,
+                                                  height: 16,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                      ),
+                                                )
+                                              : Text(
+                                                  _createLabel(
+                                                    l10n,
+                                                    state.kind,
+                                                  ),
+                                                ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ),
-                              ),
-                            )
-                          else
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: DsSpace.x8,
-                              ),
-                              child: Row(
-                                children: <Widget>[
-                                  IconButton(
-                                    icon: const Icon(Icons.close_fullscreen),
-                                    tooltip: l10n.fabCollapse,
-                                    onPressed: () =>
-                                        notifier.setMaximized(false),
-                                  ),
-                                  Expanded(
-                                    child: TypeSegmentedControl<QuickAddKind>(
-                                      segments: segments,
-                                      selected: state.kind,
-                                      onChanged: notifier.setKind,
-                                    ),
-                                  ),
                                 ],
                               ),
-                            ),
-                          if (!maximized)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: DsSpace.x8,
-                              ),
-                              child: TypeSegmentedControl<QuickAddKind>(
-                                segments: segments,
-                                selected: state.kind,
-                                onChanged: notifier.setKind,
-                              ),
-                            ),
-                          Expanded(
-                            child: SingleChildScrollView(
-                              padding: const EdgeInsets.all(DsSpace.x16),
-                              child: _layoutFor(state.kind, maximized),
                             ),
                           ),
-                          if (!maximized)
-                            Padding(
-                              padding: const EdgeInsets.all(DsSpace.x8),
-                              child: Row(
-                                children: <Widget>[
-                                  IconButton(
-                                    icon: const Icon(Icons.open_in_full),
-                                    tooltip: l10n.fabMaximize,
-                                    onPressed: () =>
-                                        notifier.setMaximized(true),
-                                  ),
-                                  Expanded(
-                                    child: Text(
-                                      state.kind.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                  Semantics(
-                                    button: true,
-                                    label: _createLabel(l10n, state.kind),
-                                    child: Tooltip(
-                                      message: _createLabel(l10n, state.kind),
-                                      child: FilledButton(
-                                        onPressed:
-                                            (state.busy || !notifier.canSubmit)
-                                            ? null
-                                            : _submit,
-                                        child: state.busy
-                                            ? const SizedBox(
-                                                width: 16,
-                                                height: 16,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                      strokeWidth: 2,
-                                                    ),
-                                              )
-                                            : const Icon(Icons.check),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          else
-                            Padding(
-                              padding: const EdgeInsets.all(DsSpace.x12),
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: FilledButton(
-                                  onPressed: (state.busy || !notifier.canSubmit)
-                                      ? null
-                                      : _submit,
-                                  child: state.busy
-                                      ? const SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : Text(_createLabel(l10n, state.kind)),
-                                ),
-                              ),
-                            ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ),
             ),

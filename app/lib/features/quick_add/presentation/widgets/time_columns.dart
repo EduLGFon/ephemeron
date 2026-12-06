@@ -1,0 +1,40 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'wheel_items.dart';
+
+/// Two wheel columns for an exact hour and minute selection.
+///
+/// The hour and minute columns are independent, loop infinitely and report a
+/// new minute-of-day value. [label] is shown above the hour column; the minute
+/// column keeps an empty label so the pair reads as one control.
+List<WheelColumnSpec> timeWheelColumns({
+  required String label,
+  required int minuteOfDay,
+  required ValueChanged<int> onChanged,
+}) {
+  final safe = minuteOfDay.clamp(0, 24 * 60 - 1);
+  final hour = safe ~/ 60;
+  final minute = safe % 60;
+  return <WheelColumnSpec>[
+    WheelColumnSpec(
+      label: label,
+      entries: <WheelEntry>[
+        for (var h = 0; h < 24; h++)
+          WheelEntry(label: h.toString().padLeft(2, '0'), value: h),
+      ],
+      selectedIndex: hour,
+      loop: true,
+      onSelected: (i) => onChanged(i * 60 + minute),
+    ),
+    WheelColumnSpec(
+      label: '',
+      entries: <WheelEntry>[
+        for (var m = 0; m < 60; m++)
+          WheelEntry(label: m.toString().padLeft(2, '0'), value: m),
+      ],
+      selectedIndex: minute,
+      loop: true,
+      onSelected: (i) => onChanged(hour * 60 + i),
+    ),
+  ];
+}

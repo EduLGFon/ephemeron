@@ -15,6 +15,8 @@ import '../widgets/big_wheel_overlay.dart';
 import '../widgets/preset_row.dart';
 import '../widgets/shared_band_wheel_row.dart';
 import '../widgets/tokenized_title_field.dart';
+import '../widgets/time_columns.dart';
+import '../widgets/wheel_alternatives.dart';
 import '../widgets/wheel_items.dart';
 
 class TaskQuickAddLayout extends ConsumerStatefulWidget {
@@ -115,7 +117,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     final l10n = AppLocalizations.of(context);
     return <WheelColumnSpec>[
       _dueColumn(context, l10n, ref, draft, today),
-      _timeColumn(l10n, ref, draft),
+      ..._timeColumns(l10n, ref, draft),
       _priorityColumn(l10n, ref, draft),
       _lengthColumn(l10n, ref, draft),
     ];
@@ -130,7 +132,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     final l10n = AppLocalizations.of(context);
     return <WheelColumnSpec>[
       _dueColumn(context, l10n, ref, draft, today),
-      _timeColumn(l10n, ref, draft),
+      ..._timeColumns(l10n, ref, draft),
       _planColumn(context, l10n, ref, draft, today),
       _lengthColumn(l10n, ref, draft),
     ];
@@ -149,6 +151,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
       label: l10n.fabDue,
       entries: entries,
       selectedIndex: selected,
+      loop: true,
       onSelected: (i) {
         final value = entries[i].value;
         ref
@@ -161,27 +164,20 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     );
   }
 
-  WheelColumnSpec _timeColumn(
+  List<WheelColumnSpec> _timeColumns(
     AppLocalizations l10n,
     WidgetRef ref,
     TaskDraft draft,
   ) {
-    final entries = _timeEntries();
-    final selected = _timeIndex(entries, draft.dueTimeMinute);
-    return WheelColumnSpec(
+    return timeWheelColumns(
       label: l10n.fabTime,
-      entries: entries,
-      selectedIndex: selected,
-      loop: true,
-      onSelected: (i) {
-        final value = entries[i].value;
-        ref
-            .read(quickAddControllerProvider.notifier)
-            .updateDraft(
-              (d) => (d as TaskDraft).copyWith(dueTimeMinute: value as int?),
-              userField: FabField.time,
-            );
-      },
+      minuteOfDay: draft.dueTimeMinute ?? 9 * 60,
+      onChanged: (value) => ref
+          .read(quickAddControllerProvider.notifier)
+          .updateDraft(
+            (d) => (d as TaskDraft).copyWith(dueTimeMinute: value),
+            userField: FabField.time,
+          ),
     );
   }
 
@@ -208,6 +204,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
       label: l10n.fabPriority,
       entries: entries,
       selectedIndex: selected < 0 ? 0 : selected,
+      loop: true,
       onSelected: (i) {
         ref
             .read(quickAddControllerProvider.notifier)
@@ -231,6 +228,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
       label: l10n.fabLength,
       entries: entries,
       selectedIndex: selected < 0 ? 1 : selected,
+      loop: true,
       onSelected: (i) {
         ref
             .read(quickAddControllerProvider.notifier)
@@ -257,6 +255,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
       label: l10n.fabPlan,
       entries: entries,
       selectedIndex: selected,
+      loop: true,
       onSelected: (i) {
         final value = entries[i].value;
         ref
@@ -326,28 +325,6 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     return 0;
   }
 
-  List<WheelEntry> _timeEntries() {
-    final out = <WheelEntry>[const WheelEntry(label: '—', value: null)];
-    for (var m = 0; m < 24 * 60; m += 5) {
-      final h = (m ~/ 60).toString().padLeft(2, '0');
-      final min = (m % 60).toString().padLeft(2, '0');
-      out.add(WheelEntry(label: '$h:$min', value: m));
-    }
-    return out;
-  }
-
-  int _timeIndex(List<WheelEntry> entries, int? minute) {
-    if (minute == null) return 0;
-    for (var i = 0; i < entries.length; i++) {
-      if (entries[i].value == minute) return i;
-    }
-    final snapped = (minute / 5).round() * 5;
-    for (var i = 0; i < entries.length; i++) {
-      if (entries[i].value == snapped) return i;
-    }
-    return 0;
-  }
-
   Future<void> _openOverlayForColumn(
     BuildContext context,
     WidgetRef ref,
@@ -359,142 +336,112 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     if (maximized) {
       switch (index) {
         case 0:
-          return _openDueOverlay(context, ref, draft, today, plan: false);
+          return _dueAlternative(context, ref, draft, today, plan: false);
         case 1:
-          return _openTimeOverlay(context, ref, draft);
         case 2:
-          return _openDueOverlay(context, ref, draft, today, plan: true);
+          return _timeAlternative(context, ref, draft);
         case 3:
-          return _openLengthOverlay(context, ref, draft);
+          return _dueAlternative(context, ref, draft, today, plan: true);
+        case 4:
+          return _lengthAlternative(context, ref, draft);
       }
     } else {
       switch (index) {
         case 0:
-          return _openDueOverlay(context, ref, draft, today, plan: false);
+          return _dueAlternative(context, ref, draft, today, plan: false);
         case 1:
-          return _openTimeOverlay(context, ref, draft);
         case 2:
-          return _openPriorityOverlay(context, ref, draft);
+          return _timeAlternative(context, ref, draft);
         case 3:
-          return _openLengthOverlay(context, ref, draft);
+          return _priorityAlternative(context, ref, draft);
+        case 4:
+          return _lengthAlternative(context, ref, draft);
       }
     }
   }
 
-  Future<void> _openDueOverlay(
+  Future<void> _dueAlternative(
     BuildContext context,
     WidgetRef ref,
     TaskDraft draft,
     DateTime today, {
     required bool plan,
   }) async {
-    final l10n = AppLocalizations.of(context);
-    final entries = _dueEntries(context, l10n, today);
-    final selectedDate = plan ? draft.plannedDate : draft.dueDate;
-    final selected = _dueIndex(entries, selectedDate, today);
-    await showBigWheelOverlay<void>(
-      context,
-      title: plan ? l10n.fabPlan : l10n.fabDue,
-      entries: entries,
-      selectedIndex: selected,
-      onSelected: (i) {
-        final value = entries[i].value as DateTime?;
-        ref.read(quickAddControllerProvider.notifier).updateDraft((d) {
-          final td = d as TaskDraft;
-          return plan
-              ? td.copyWith(plannedDate: value)
-              : td.copyWith(dueDate: value);
-        }, userField: plan ? null : FabField.date);
-      },
-    );
+    final initial = plan
+        ? (draft.plannedDate ?? today)
+        : (draft.dueDate ?? today);
+    final picked = await showDateInput(context, initial: initial);
+    if (picked == null) return;
+    ref.read(quickAddControllerProvider.notifier).updateDraft((d) {
+      final td = d as TaskDraft;
+      return plan
+          ? td.copyWith(plannedDate: picked)
+          : td.copyWith(dueDate: picked);
+    }, userField: plan ? null : FabField.date);
   }
 
-  Future<void> _openTimeOverlay(
+  Future<void> _timeAlternative(
     BuildContext context,
     WidgetRef ref,
     TaskDraft draft,
   ) async {
     final l10n = AppLocalizations.of(context);
-    final entries = _timeEntries();
-    final selected = _timeIndex(entries, draft.dueTimeMinute);
-    await showBigWheelOverlay<void>(
+    final value = await showTimeInput(
       context,
+      minuteOfDay: draft.dueTimeMinute ?? 9 * 60,
       title: l10n.fabTime,
-      entries: entries,
-      selectedIndex: selected,
-      onSelected: (i) {
-        final value = entries[i].value as int?;
-        ref
-            .read(quickAddControllerProvider.notifier)
-            .updateDraft(
-              (d) => (d as TaskDraft).copyWith(dueTimeMinute: value),
-              userField: FabField.time,
-            );
-      },
     );
+    if (value == null) return;
+    ref
+        .read(quickAddControllerProvider.notifier)
+        .updateDraft(
+          (d) => (d as TaskDraft).copyWith(
+            dueTimeMinute: value == -1 ? null : value,
+          ),
+          userField: FabField.time,
+        );
   }
 
-  Future<void> _openPriorityOverlay(
+  Future<void> _priorityAlternative(
     BuildContext context,
     WidgetRef ref,
     TaskDraft draft,
   ) async {
     final l10n = AppLocalizations.of(context);
-    final entries = <WheelEntry>[
-      WheelEntry(label: l10n.streamPeekPriorityNone, value: 0),
-      for (final flag in const <PriorityFlag>[
-        PriorityFlag.p1,
-        PriorityFlag.p2,
-        PriorityFlag.p3,
-        PriorityFlag.p4,
-      ])
-        WheelEntry(
-          label: priorityFlagLabel(flag) ?? priorityFlagStyle(flag).label,
-          value: priorityFlagValue(flag),
-        ),
-    ];
-    final selected = entries.indexWhere((e) => e.value == draft.priority);
-    await showBigWheelOverlay<void>(
+    final value = await showPriorityInput(
       context,
+      value: draft.priority,
       title: l10n.fabPriority,
-      entries: entries,
-      selectedIndex: selected < 0 ? 0 : selected,
-      onSelected: (i) {
-        ref
-            .read(quickAddControllerProvider.notifier)
-            .updateDraft(
-              (d) =>
-                  (d as TaskDraft).copyWith(priority: entries[i].value as int),
-              userField: FabField.priority,
-            );
-      },
     );
+    if (value == null) return;
+    ref
+        .read(quickAddControllerProvider.notifier)
+        .updateDraft(
+          (d) => (d as TaskDraft).copyWith(priority: value),
+          userField: FabField.priority,
+        );
   }
 
-  Future<void> _openLengthOverlay(
+  Future<void> _lengthAlternative(
     BuildContext context,
     WidgetRef ref,
     TaskDraft draft,
   ) async {
     final l10n = AppLocalizations.of(context);
-    final entries = _durationEntries();
-    final selected = entries.indexWhere((e) => e.value == draft.durationMin);
-    await showBigWheelOverlay<void>(
+    final value = await showNumberInput(
       context,
+      value: draft.durationMin ?? 30,
       title: l10n.fabLength,
-      entries: entries,
-      selectedIndex: selected < 0 ? 1 : selected,
-      onSelected: (i) {
-        ref
-            .read(quickAddControllerProvider.notifier)
-            .updateDraft(
-              (d) => (d as TaskDraft).copyWith(
-                durationMin: entries[i].value as int,
-              ),
-              userField: FabField.duration,
-            );
-      },
+      min: 5,
+      max: 24 * 60,
     );
+    if (value == null) return;
+    ref
+        .read(quickAddControllerProvider.notifier)
+        .updateDraft(
+          (d) => (d as TaskDraft).copyWith(durationMin: value),
+          userField: FabField.duration,
+        );
   }
 }
 
