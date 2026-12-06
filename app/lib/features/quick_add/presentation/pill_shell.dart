@@ -62,6 +62,7 @@ class _PillShellState extends ConsumerState<PillShell>
 
   void _openPill() {
     if (_open) return;
+    ref.read(quickCreatePillOpenProvider.notifier).state = true;
     // The portal is unmounted while the pill is closed, so showing it here
     // only records the request; the overlay child attaches on the rebuild.
     if (!_sheetPortal.isShowing) _sheetPortal.show();
@@ -75,6 +76,7 @@ class _PillShellState extends ConsumerState<PillShell>
   }
 
   void _close() {
+    ref.read(quickCreatePillOpenProvider.notifier).state = false;
     ref.read(quickAddControllerProvider.notifier).close();
     if (AppMotion.reduced(context)) {
       setState(() => _open = false);

@@ -1,3 +1,5 @@
+import 'package:ephemeron/app/shell/adaptive_shell.dart';
+import 'package:ephemeron/app/shell/modal_visibility.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/habits/application/habits_providers.dart';
@@ -106,6 +108,43 @@ Widget _host(
           floatingActionButton: inFabSlot ? pill : null,
           floatingActionButtonLocation:
               FloatingActionButtonLocation.centerFloat,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Hosts the quick-add pill the way the real shell does: through
+/// [AdaptiveShell]'s Scaffold floatingActionButton slot, so the private
+/// visibility logic that watches modal state runs under test.
+Widget _shellFabHost(WidgetTester tester) {
+  tester.view.physicalSize = const Size(420, 900);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final visibility = ModalVisibility();
+  return ProviderScope(
+    overrides: <Override>[
+      ..._overrides(),
+      modalVisibilityProvider.overrideWith(() => visibility),
+    ],
+    child: MaterialApp(
+      navigatorObservers: [ModalRouteObserver(visibility)],
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: MediaQuery(
+        data: const MediaQueryData(size: Size(420, 900)),
+        child: AdaptiveShell(
+          currentIndex: 0,
+          content: const SizedBox.expand(),
+          primary: const <int>[0],
+          secondary: const <int>[],
+          onDestinationSelected: (_) {},
+          onMore: () {},
+          onSettings: () {},
         ),
       ),
     ),
@@ -642,6 +681,109 @@ void main() {
       expect(summary, contains(l10n.fabAllDay));
       expect(summary, contains('2'));
       expect(summary, contains(l10n.fabDays));
+    });
+  });
+
+  group('PillFab modal handling', () {
+    testWidgets(
+      'open sheet stays mounted while a picker dialog opens from it',
+      (tester) async {
+        await tester.pumpWidget(_shellFabHost(tester));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey<String>('quick-create-pill')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('quick-create-card')),
+          findsNothing,
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey<String>('quick-create-pill')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('quick-create-card')),
+          findsOneWidget,
+        );
+
+        await tester.enterText(find.byType(TextField).first, 'Dialog draft');
+        await tester.pump();
+
+        showDialog<void>(
+          context: tester.element(
+            find.byKey(const ValueKey<String>('quick-create-barrier')),
+          ),
+          builder: (context) => AlertDialog(
+            title: const Text('Pick date'),
+            actions: <Widget>[
+              TextButton(
+                key: const ValueKey<String>('dialog-close'),
+                onPressed: () => Navigator.of(context).pop<void>(),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Pick date'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('quick-create-card')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const ValueKey<String>('dialog-close')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey<String>('quick-create-card')),
+          findsOneWidget,
+        );
+        expect(find.text('Dialog draft'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('closed pill hides under an unrelated dialog', (tester) async {
+      await tester.pumpWidget(_shellFabHost(tester));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-pill')),
+        findsOneWidget,
+      );
+
+      showDialog<void>(
+        context: tester.element(find.byType(Scaffold).first),
+        builder: (context) => AlertDialog(
+          title: const Text('Unrelated'),
+          actions: <Widget>[
+            TextButton(
+              key: const ValueKey<String>('unrelated-dialog-close'),
+              onPressed: () => Navigator.of(context).pop<void>(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-pill')),
+        findsNothing,
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('unrelated-dialog-close')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-pill')),
+        findsOneWidget,
+      );
     });
   });
 }

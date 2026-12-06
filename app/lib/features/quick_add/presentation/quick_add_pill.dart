@@ -6,6 +6,12 @@ import 'pill_shell.dart';
 /// Shell-level signal to open the quick-add pill. Increment to request open.
 final quickCreatePillRequestProvider = StateProvider<int>((ref) => 0);
 
+/// Whether the quick-add sheet is currently open. [PillShell] owns the
+/// lifecycle and mirrors it here, so the shell FAB keeps hosting the open
+/// sheet instead of hiding while the sheet's own pickers or dialogs
+/// (PopupRoutes) are on top.
+final quickCreatePillOpenProvider = StateProvider<bool>((ref) => false);
+
 class QuickAddPill extends StatelessWidget {
   const QuickAddPill({super.key});
 

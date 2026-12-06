@@ -561,6 +561,11 @@ class _SidebarAction extends StatelessWidget {
 /// [modalVisibilityProvider], which a [ModalRouteObserver] on every GoRouter
 /// Navigator keeps current. Hiding (not just dimming) also removes the
 /// pill's dismiss barrier from the hit-test path above covered content.
+///
+/// While the quick-add sheet itself is open, the pill keeps hosting it even
+/// when a picker/dialog the sheet opened (a PopupRoute) makes the shell route
+/// no longer the top-most route or flips modal visibility: the open sheet must
+/// survive, and the dialog renders above it. Only a closed pill hides.
 class _PillFab extends ConsumerWidget {
   const _PillFab({required this.show});
 
@@ -568,8 +573,9 @@ class _PillFab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!show) return const SizedBox.shrink();
-    if (ref.watch(modalVisibilityProvider)) {
+    final sheetOpen = ref.watch(quickCreatePillOpenProvider);
+    if (!sheetOpen && !show) return const SizedBox.shrink();
+    if (ref.watch(modalVisibilityProvider) && !sheetOpen) {
       return const SizedBox.shrink();
     }
     if (!ref.watch(fabVisibleProvider)) {
