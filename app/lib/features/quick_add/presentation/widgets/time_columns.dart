@@ -2,11 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import 'wheel_items.dart';
 
+/// Time wheels take half the width of a regular column so the hour and minute
+/// stay adjacent and the freed space fits another column.
+const int _timeWheelFlex = 2;
+
 /// Two wheel columns for an exact hour and minute selection.
 ///
 /// The hour and minute columns are independent, loop infinitely and report a
 /// new minute-of-day value. [label] is shown above the hour column; the minute
-/// column keeps an empty label so the pair reads as one control.
+/// column keeps an empty label so the pair reads as one control. Both columns
+/// use a narrower flex than [kWheelDefaultFlex] to keep the digits together.
 List<WheelColumnSpec> timeWheelColumns({
   required String label,
   required int minuteOfDay,
@@ -24,6 +29,7 @@ List<WheelColumnSpec> timeWheelColumns({
       ],
       selectedIndex: hour,
       loop: true,
+      flex: _timeWheelFlex,
       onSelected: (i) => onChanged(i * 60 + minute),
     ),
     WheelColumnSpec(
@@ -34,6 +40,7 @@ List<WheelColumnSpec> timeWheelColumns({
       ],
       selectedIndex: minute,
       loop: true,
+      flex: _timeWheelFlex,
       onSelected: (i) => onChanged(hour * 60 + i),
     ),
   ];

@@ -79,7 +79,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
           columns: widget.maximized
               ? _maximizedColumns(context, ref, draft, today)
               : _compactColumns(context, ref, draft, today),
-          onLongPressColumn: (index) => _openOverlayForColumn(
+          onTapColumn: (index) => _openOverlayForColumn(
             context,
             ref,
             draft,

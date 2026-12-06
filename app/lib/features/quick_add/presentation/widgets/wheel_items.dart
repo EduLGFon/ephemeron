@@ -27,6 +27,12 @@ class WheelEntry {
   final Color? color;
 }
 
+/// Default relative width of a [WheelColumnSpec] inside a wheel row.
+///
+/// Columns with a smaller flex render narrower, which lets a pair such as the
+/// hour and minute wheels stay close together without leaving a gap.
+const int kWheelDefaultFlex = 4;
+
 /// One wheel inside a [SharedBandWheelRow].
 class WheelColumnSpec {
   const WheelColumnSpec({
@@ -36,7 +42,8 @@ class WheelColumnSpec {
     required this.onSelected,
     this.accentIndex,
     this.loop = false,
-  });
+    this.flex = kWheelDefaultFlex,
+  }) : assert(flex > 0, 'flex must be positive');
 
   /// Small label rendered above the wheel.
   final String label;
@@ -51,6 +58,11 @@ class WheelColumnSpec {
 
   /// Repeat [entries] so the wheel can scroll indefinitely.
   final bool loop;
+
+  /// Relative width of the column inside [SharedBandWheelRow].
+  ///
+  /// Lower values render narrower. The default matches a regular column.
+  final int flex;
 }
 
 /// Number of repeated copies used to fake an endless cyclic wheel. The wheel

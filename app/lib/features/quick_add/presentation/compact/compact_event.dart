@@ -470,7 +470,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
             ),
           ];
 
-    Future<void> longPressColumn(int index) async {
+    Future<void> openColumnAlternative(int index) async {
       final repeatOptions = <String, String>{
         l10n.fabNone: '',
         l10n.fabDailyPreset: 'FREQ=DAILY',
@@ -613,7 +613,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
       ),
       const SizedBox(height: DsSpace.x8),
       // Wheels
-      SharedBandWheelRow(columns: columns, onLongPressColumn: longPressColumn),
+      SharedBandWheelRow(columns: columns, onTapColumn: openColumnAlternative),
       const SizedBox(height: DsSpace.x8),
       // Presets
       PresetRow<_EventPreset>(

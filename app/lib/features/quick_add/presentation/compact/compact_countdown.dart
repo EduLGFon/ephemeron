@@ -487,7 +487,7 @@ class _CountdownQuickAddLayoutState
               onSelected: (i) => _onWheelSelected(3, i),
             ),
           ],
-          onLongPressColumn: (index) => _showBigWheel(context, index),
+          onTapColumn: (index) => _showBigWheel(context, index),
         ),
         const SizedBox(height: DsSpace.x8),
         PresetRow<FabPreset<CountdownDraft>>(

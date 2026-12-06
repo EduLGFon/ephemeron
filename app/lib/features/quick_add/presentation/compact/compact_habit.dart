@@ -252,8 +252,7 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
           const SizedBox(height: DsSpace.x16),
           SharedBandWheelRow(
             columns: columns,
-            onLongPressColumn: (index) =>
-                _openColumnOverlay(index, draft, l10n),
+            onTapColumn: (index) => _openColumnOverlay(index, draft, l10n),
           ),
           const SizedBox(height: DsSpace.x12),
           PresetRow<_HabitPreset>(

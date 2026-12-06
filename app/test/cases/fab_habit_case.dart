@@ -105,6 +105,16 @@ Future<void> _tapPreset(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _tapWheelLabel(WidgetTester tester, String label) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(SharedBandWheelRow),
+      matching: find.text(label.toUpperCase()),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 Future<void> _closeOverlay(WidgetTester tester) async {
   await tester.tapAt(const Offset(4, 4));
   await tester.pumpAndSettle();
@@ -204,21 +214,18 @@ void main() {
   testWidgets('goal, amount and reminder wheels write through', (tester) async {
     final (container, l10n) = await _pump(tester);
 
-    await tester.longPress(find.byKey(sharedWheelColumnKey(1)));
-    await tester.pumpAndSettle();
+    await _tapWheelLabel(tester, l10n.fabGoal);
     await tester.tap(find.text(l10n.fabTime).last);
     await tester.pumpAndSettle();
     expect(_habit(container).goalType, 'time');
 
-    await tester.longPress(find.byKey(sharedWheelColumnKey(2)));
-    await tester.pumpAndSettle();
+    await _tapWheelLabel(tester, l10n.fabAmount);
     await tester.enterText(find.byType(TextField).last, '7');
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     expect(_habit(container).goalAmount, 7);
 
-    await tester.longPress(find.byKey(sharedWheelColumnKey(3)));
-    await tester.pumpAndSettle();
+    await _tapWheelLabel(tester, l10n.fabRemind);
     await tester.enterText(find.byType(TextField).last, '05:05');
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
@@ -356,8 +363,7 @@ void main() {
     );
     semantics.dispose();
 
-    await tester.longPress(find.byKey(sharedWheelColumnKey(3)));
-    await tester.pumpAndSettle();
+    await _tapWheelLabel(tester, l10n.fabRemind);
     await tester.enterText(find.byType(TextField).last, '');
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
@@ -453,8 +459,7 @@ void main() {
         ),
       ),
     );
-    await tester.longPress(find.byKey(sharedWheelColumnKey(0)));
-    await tester.pumpAndSettle();
+    await _tapWheelLabel(tester, l10n.fabRepeat);
     await tester.tap(find.text(l10n.fabEvery2Days).last);
     await tester.pumpAndSettle();
     expect(_habit(container).frequency, 'interval');
@@ -465,8 +470,7 @@ void main() {
     tester,
   ) async {
     final (container, l10n) = await _pump(tester);
-    await tester.longPress(find.byKey(sharedWheelColumnKey(0)));
-    await tester.pumpAndSettle();
+    await _tapWheelLabel(tester, l10n.fabRepeat);
     await tester.tap(find.text(l10n.fabEveryNDays).last);
     await tester.pumpAndSettle();
     expect(_habit(container).frequency, 'interval');

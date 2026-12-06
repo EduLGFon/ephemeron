@@ -146,8 +146,8 @@ void main() {
     expect(find.text('PRIORITY'), findsOneWidget);
     expect(find.text('LENGTH'), findsOneWidget);
 
-    // Priority: long press opens the flags dialog.
-    await tester.longPress(find.text('PRIORITY'));
+    // Priority: tapping the label opens the flags dialog.
+    await tester.tap(find.text('PRIORITY'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<int>(3)));
     await tester.tap(find.text('OK'));
@@ -156,8 +156,8 @@ void main() {
     var draft = captured.read(quickAddControllerProvider).draft as TaskDraft;
     expect(draft.priority, 3);
 
-    // Length: long press opens a numeric input.
-    await tester.longPress(find.text('LENGTH'));
+    // Length: tapping the label opens a numeric input.
+    await tester.tap(find.text('LENGTH'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '60');
     await tester.tap(find.text('OK'));
@@ -165,8 +165,8 @@ void main() {
     draft = captured.read(quickAddControllerProvider).draft as TaskDraft;
     expect(draft.durationMin, 60);
 
-    // Time: long press opens a HH:mm text input.
-    await tester.longPress(find.text('TIME'));
+    // Time: tapping the label opens a HH:mm text input.
+    await tester.tap(find.text('TIME'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '00:00');
     await tester.tap(find.text('OK'));
@@ -174,8 +174,8 @@ void main() {
     draft = captured.read(quickAddControllerProvider).draft as TaskDraft;
     expect(draft.dueTimeMinute, 0);
 
-    // Due: long press opens a monthly calendar.
-    await tester.longPress(find.text('DUE'));
+    // Due: tapping the label opens a monthly calendar.
+    await tester.tap(find.text('DUE'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('5').last);
     await tester.tap(find.text('OK'));

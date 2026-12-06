@@ -1,6 +1,7 @@
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
+import 'package:ephemeron/features/quick_add/presentation/widgets/time_columns.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/wheel_items.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -55,7 +56,7 @@ class _RowHarnessState extends State<_RowHarness> {
   final List<int> timeCalls = <int>[];
   int date = 1;
   int time = 0;
-  int? longPressed;
+  int? tappedColumn;
 
   void selectDate(int index) {
     setState(() => date = index);
@@ -64,7 +65,7 @@ class _RowHarnessState extends State<_RowHarness> {
   @override
   Widget build(BuildContext context) {
     return SharedBandWheelRow(
-      onLongPressColumn: (index) => setState(() => longPressed = index),
+      onTapColumn: (index) => setState(() => tappedColumn = index),
       columns: <WheelColumnSpec>[
         WheelColumnSpec(
           label: 'Date',
@@ -134,6 +135,11 @@ void main() {
       expect(harness.dateCalls, <int>[2]);
       expect(harness.date, 2);
       expect(
+        harness.tappedColumn,
+        isNull,
+        reason: 'tapping a wheel entry must not open the alternative',
+      );
+      expect(
         tester
             .getSemantics(find.byKey(sharedWheelColumnKey(0)))
             .getSemanticsData()
@@ -143,6 +149,25 @@ void main() {
       semantics.dispose();
     },
   );
+
+  test('time wheel columns are narrower than a default column', () {
+    final defaultColumn = WheelColumnSpec(
+      label: 'Default',
+      entries: const <WheelEntry>[],
+      selectedIndex: 0,
+      onSelected: (_) {},
+    );
+    expect(defaultColumn.flex, kWheelDefaultFlex);
+
+    final columns = timeWheelColumns(
+      label: 'Start',
+      minuteOfDay: 9 * 60 + 30,
+      onChanged: (_) {},
+    );
+    expect(columns, hasLength(2));
+    expect(columns[0].flex, lessThan(kWheelDefaultFlex));
+    expect(columns[1].flex, columns[0].flex);
+  });
 
   testWidgets('row renders at 200 percent text scale', (tester) async {
     await tester.pumpWidget(
@@ -174,7 +199,7 @@ void main() {
     expect(find.text('Friday'), findsOneWidget);
   });
 
-  testWidgets('tap, arrow keys and long press drive the wheel row', (
+  testWidgets('tap, arrow keys and label tap drive the wheel row', (
     tester,
   ) async {
     await tester.pumpWidget(_app(const _RowHarness()));
@@ -183,6 +208,11 @@ void main() {
     await tester.tap(find.text('Tuesday'));
     await tester.pump();
     expect(harness.dateCalls, isEmpty, reason: 'tapping centre is a no-op');
+    expect(
+      harness.tappedColumn,
+      isNull,
+      reason: 'tapping a wheel entry must not open the alternative',
+    );
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
@@ -194,13 +224,13 @@ void main() {
     expect(harness.dateCalls, <int>[2, 1]);
     expect(harness.date, 1);
 
-    await tester.longPress(find.byKey(sharedWheelColumnKey(0)));
+    await tester.tap(find.text('DATE'));
     await tester.pump();
-    expect(harness.longPressed, 0);
+    expect(harness.tappedColumn, 0);
 
-    await tester.longPress(find.byKey(sharedWheelColumnKey(1)));
+    await tester.tap(find.text('START'));
     await tester.pump();
-    expect(harness.longPressed, 1);
+    expect(harness.tappedColumn, 1);
 
     await tester.tap(find.text('09:00'));
     await tester.pump();
