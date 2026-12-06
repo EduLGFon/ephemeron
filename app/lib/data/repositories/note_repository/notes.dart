@@ -190,29 +190,10 @@ mixin _NoteCrudOps on _NoteRepositoryBase {
   }
 
   // Tags. Notes share the Tags table with tasks; the note relation is local
-  // only, so no outbox row is queued.
+  // only (notes are not backend-synced), so no outbox row is queued.
 
-  Future<String> ensureTag(String name, {String? color}) async {
-    final clean = name.trim().toLowerCase();
-    final existing = await (_db.select(
-      _db.tags,
-    )..where((g) => g.name.equals(clean))).getSingleOrNull();
-    if (existing != null) return existing.id;
-    final id = newId();
-    final now = nowMs();
-    await _db
-        .into(_db.tags)
-        .insert(
-          TagsCompanion.insert(
-            id: id,
-            name: clean,
-            color: Value(color),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-    return id;
-  }
+  Future<String> ensureTag(String name, {String? color}) =>
+      ensureTagRow(_db, name, color: color);
 
   Future<List<String>> noteTagIds(String noteId) async {
     final rows =
@@ -225,12 +206,32 @@ mixin _NoteCrudOps on _NoteRepositoryBase {
 
   /// Replaces the note's tags with [names]. Names are trimmed, lowercased,
   /// de-duplicated and stripped of leading '#'; an empty list clears them.
-  /// The note is marked dirty so a later sync can pick up the change.
+  /// No-op when the sanitized tag set is unchanged (no row rewrite, no
+  /// updatedAt/dirty bump). When changed, replaces rows and marks the note
+  /// dirty locally.
   Future<void> setNoteTags(String noteId, List<String> names) async {
     final clean = <String>{};
     for (final raw in names) {
       final value = raw.replaceAll('#', '').trim().toLowerCase();
       if (value.isNotEmpty) clean.add(value);
+    }
+    final current = (await noteTagIds(noteId)).toSet();
+    final desired = <String>{};
+    var missing = false;
+    for (final name in clean) {
+      final existing = await (_db.select(
+        _db.tags,
+      )..where((g) => g.name.equals(name))).getSingleOrNull();
+      if (existing == null) {
+        missing = true;
+        break;
+      }
+      desired.add(existing.id);
+    }
+    if (!missing &&
+        current.length == desired.length &&
+        current.containsAll(desired)) {
+      return;
     }
     await _db.transaction(() async {
       await (_db.delete(

@@ -84,6 +84,8 @@ void main() {
     final a = await repo.createTask(title: 'A', priority: 4, tags: ['work']);
     await repo.createTask(title: 'B', priority: 1, tags: ['home']);
     final tagId = await repo.ensureTag('work');
+    // Shared tag helper reuses an existing tag by name.
+    expect(await repo.ensureTag('work'), tagId);
     final byTag = await repo.evalSmartList({
       'tagIds': [tagId],
       'showCompleted': true,

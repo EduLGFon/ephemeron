@@ -3,27 +3,8 @@ part of '../task_repository.dart';
 mixin _TaskTagOps on _TaskRepositoryBase {
   // Tags.
 
-  Future<String> ensureTag(String name, {String? color}) async {
-    final clean = name.trim().toLowerCase();
-    final existing = await (_db.select(
-      _db.tags,
-    )..where((g) => g.name.equals(clean))).getSingleOrNull();
-    if (existing != null) return existing.id;
-    final id = newId();
-    final now = nowMs();
-    await _db
-        .into(_db.tags)
-        .insert(
-          TagsCompanion.insert(
-            id: id,
-            name: clean,
-            color: Value(color),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-    return id;
-  }
+  Future<String> ensureTag(String name, {String? color}) =>
+      ensureTagRow(_db, name, color: color);
 
   Stream<List<Tag>> watchTags() {
     return (_db.select(

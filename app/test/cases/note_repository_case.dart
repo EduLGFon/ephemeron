@@ -98,6 +98,7 @@ void main() {
     expect(before.dirty, isFalse);
     expect(await repo.noteTagIds(id), isEmpty);
 
+    // (c) Shared helper reuses an existing tag by name and creates when missing.
     // The tag itself is shared with tasks: one row in Tags.
     final workId = await TaskRepository(db).ensureTag('work');
     await repo.setNoteTags(id, [' Work ', 'work', '#home']);
@@ -112,16 +113,45 @@ void main() {
     expect(after.updatedAt, greaterThanOrEqualTo(before.updatedAt));
     expect(await db.select(db.outbox).get(), isEmpty);
 
-    // Replacing with the same set is idempotent.
+    // (a) Same tag set is a true no-op: no updatedAt/dirty bump, no row rewrite.
+    final beforeNoop = (await repo.getNote(id))!;
     await repo.setNoteTags(id, ['home', 'work']);
+    final afterNoop = (await repo.getNote(id))!;
     expect((await repo.noteTagIds(id)).toSet(), ids.toSet());
     expect(await db.select(db.noteTags).get(), hasLength(2));
+    expect(afterNoop.updatedAt, beforeNoop.updatedAt);
+    expect(afterNoop.dirty, beforeNoop.dirty);
+
+    // (b) Changing tags replaces rows and marks dirty/updatedAt.
+    await (db.update(db.notes)..where((n) => n.id.equals(id))).write(
+      const NotesCompanion(updatedAt: Value(1000), dirty: Value(false)),
+    );
+    await repo.setNoteTags(id, ['home']);
+    final homeId = ids.firstWhere((tagId) => tagId != workId);
+    expect(await repo.noteTagIds(id), [homeId]);
+    expect(await db.select(db.noteTags).get(), hasLength(1));
+    final afterChange = (await repo.getNote(id))!;
+    expect(afterChange.dirty, isTrue);
+    expect(afterChange.updatedAt, greaterThan(1000));
 
     // Empty clears the relation but keeps the tag rows.
+    await (db.update(db.notes)..where((n) => n.id.equals(id))).write(
+      const NotesCompanion(updatedAt: Value(2000), dirty: Value(false)),
+    );
     await repo.setNoteTags(id, const <String>[]);
     expect(await repo.noteTagIds(id), isEmpty);
     expect(await db.select(db.noteTags).get(), isEmpty);
     expect(await db.select(db.tags).get(), hasLength(2));
+    final afterClear = (await repo.getNote(id))!;
+    expect(afterClear.dirty, isTrue);
+    expect(afterClear.updatedAt, greaterThan(2000));
+
+    // Same empty set is also a no-op.
+    final beforeEmptyNoop = (await repo.getNote(id))!;
+    await repo.setNoteTags(id, const <String>[]);
+    final afterEmptyNoop = (await repo.getNote(id))!;
+    expect(afterEmptyNoop.updatedAt, beforeEmptyNoop.updatedAt);
+    expect(afterEmptyNoop.dirty, beforeEmptyNoop.dirty);
   });
 
   test('fts search finds snippet', () async {

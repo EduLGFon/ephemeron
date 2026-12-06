@@ -1,14 +1,17 @@
 // Notes: nested folders, Markdown bodies, event links, overflow notes,
-// FTS5 search, attachments. Offline-first; sync via backend changesets.
+// FTS5 search, attachments. Offline-first/local; note sync is OneNote-only
+// when configured. Backend sync engine covers habits/focus only, so notes
+// (and note tags) are not backend-synced.
 import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:ephemeron/core/ids/ids.dart';
 import 'package:ephemeron/core/search/sanitize.dart';
+import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/outbox_helper.dart';
 import 'package:ephemeron/data/repositories/pending_operations_repository.dart';
-import 'package:ephemeron/core/time/time.dart';
+import 'package:ephemeron/data/repositories/tag_store.dart';
 import 'package:image/image.dart' as img;
 
 part 'note_repository/folders.dart';

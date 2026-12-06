@@ -26,11 +26,9 @@
 - [ ] Owner/macOS+Xcode: iOS home-screen widgets (WidgetKit extension, App Group, signing, SwiftUI; docs/IOS_WIDGETS.md) and Critical Alerts entitlement + App Store Connect request.
 
 ### Blocked / follow-up
-- [ ] Quick add: extract the duplicated `ensureTag` helper shared by note and task repositories.
 - [ ] Quick add: big-wheel `secondSelectedIndex` converts minutes to index twice for `step != 1` (latent; only step 1 is used).
 - [ ] Quick add: localize the big-wheel step-chip unit suffix instead of hard-coded `m`.
 - [ ] Quick add: replace the remaining raw `Colors.black54` barrier literal in `big_wheel_overlay.dart`.
-- [ ] Quick add: `setNoteTags` rewrites `updatedAt`/`dirty` even when the tag set is unchanged (mirrors task tags).
 - [ ] Linux token sharing for background sync: blocked on an owner-approved secret-sharing design; no insecure fallback.
 - [ ] Google Calendar incremental sync 410 on primary calendar: needs real-account/API reproduction.
 - [ ] Backend deploy hardening (reverse-proxy client_max_body_size ~1MB, strip/overwrite X-Forwarded-For, run API as non-root with least-privilege deno flags): deploy owner.
@@ -53,6 +51,7 @@
 - [ ] Alarm missed history retained 24 h only.
 - [ ] Full-screen alarm audio confined to visible RingScreen; if screen cannot open, alarm becomes missed.
 - [ ] Linked countdowns local-only; not sent to backend.
+- [ ] Note tags are local-only: notes are not backend-synced (backend engine covers habits/focus; note sync is OneNote-only), so note tags have no outbox/sync path.
 - [ ] Habit statistics use local logs; weekly-target stats show current week only.
 - [ ] Three plugins still apply Kotlin Gradle Plugin (flutter_web_auth_2, home_widget, workmanager_android): upstream.
 - [ ] Generated l10n header ignores deprecated_member_use; revisit when generator migrates.
