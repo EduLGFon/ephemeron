@@ -7,11 +7,18 @@ mixin _NoteSearchOps on _NoteRepositoryBase {
     final stripped = sanitizeSearch(q);
     if (stripped.isEmpty) return [];
     final like = '%$stripped%';
+    // Notes tagged via a body hashtag match even when the title/body LIKE
+    // does not (e.g. case or '#' prefix differences). Tag names are stored
+    // lowercased, matching the sanitized query the same way.
+    final tagNoteIds = await _noteIdsForTagQuery(stripped);
     final rows =
         await (_db.select(_db.notes)
-              ..where(
-                (t) =>
-                    t.deletedAt.isNull() &
+              ..where((t) {
+                var textFilter = t.title.like(like) | t.body.like(like);
+                if (tagNoteIds.isNotEmpty) {
+                  textFilter = textFilter | t.id.isIn(tagNoteIds);
+                }
+                return t.deletedAt.isNull() &
                     t.id.isNotInQuery(
                       pendingIdsQuery(
                         _db,
@@ -19,13 +26,28 @@ mixin _NoteSearchOps on _NoteRepositoryBase {
                         ops: const {'trash'},
                       ),
                     ) &
-                    (t.title.like(like) | t.body.like(like)),
-              )
+                    textFilter;
+              })
               ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
             .get();
     return [
       for (final n in rows) NoteSearchHit(note: n, snippet: _snippet(n, q)),
     ];
+  }
+
+  /// Ids of non-trashed notes whose tag name matches the sanitized query.
+  Future<List<String>> _noteIdsForTagQuery(String stripped) async {
+    final tagName = stripped.replaceAll('#', '').trim().toLowerCase();
+    if (tagName.isEmpty) return const [];
+    final tagRows = await (_db.select(
+      _db.tags,
+    )..where((g) => g.name.like('%$tagName%'))).get();
+    if (tagRows.isEmpty) return const [];
+    final tagIds = tagRows.map((t) => t.id).toList();
+    final linkRows = await (_db.select(
+      _db.noteTags,
+    )..where((nt) => nt.tagId.isIn(tagIds))).get();
+    return linkRows.map((r) => r.noteId).toSet().toList();
   }
 
   String _snippet(Note note, String query) {

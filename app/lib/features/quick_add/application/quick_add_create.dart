@@ -132,14 +132,12 @@ class NoteCreateArgs {
     this.body,
     this.folderId,
     required this.pinned,
-    this.tags = const <String>[],
   });
 
   final String title;
   final String? body;
   final String? folderId;
   final bool pinned;
-  final List<String> tags;
 }
 
 class CountdownCreateArgs {
@@ -290,7 +288,6 @@ NoteCreateArgs buildNoteArgs(NoteDraft draft) {
     body: body.trim().isEmpty ? null : body,
     folderId: draft.folderId,
     pinned: draft.pinned,
-    tags: _sanitizeTags(draft.tags),
   );
 }
 
@@ -418,7 +415,6 @@ Future<void> createNoteFromDraft(Ref ref, NoteDraft draft) async {
     body: args.body,
     folderId: args.folderId,
   );
-  if (args.tags.isNotEmpty) await repo.setNoteTags(noteId, args.tags);
   if (args.pinned) await repo.setPinned(noteId, true);
 }
 

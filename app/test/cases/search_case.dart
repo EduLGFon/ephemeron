@@ -88,6 +88,30 @@ void main() {
     );
   });
 
+  test('searchNotes finds notes by derived hashtag names', () async {
+    await _seed(db);
+    final repo = NoteRepository(db);
+    final tagged = await repo.createNote(
+      title: 'Sprint plan',
+      body: 'topics for #sprint42 review',
+    );
+    await repo.createNote(title: 'Unrelated', body: 'nothing to see');
+
+    // Tag-relation match plus the normal body/title matches.
+    expect(
+      (await repo.searchNotes('sprint42')).map((h) => h.note.id),
+      contains(tagged),
+    );
+    expect(
+      (await repo.searchNotes('#sprint42')).map((h) => h.note.id),
+      contains(tagged),
+    );
+    expect(
+      (await repo.searchNotes('topics')).map((h) => h.note.id),
+      contains(tagged),
+    );
+  });
+
   testWidgets('search hint cross-fades to results and settles', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     addTearDown(() => disposeWidgetTree(tester));

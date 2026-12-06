@@ -7,7 +7,6 @@ import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_over
 import 'package:ephemeron/features/quick_add/presentation/widgets/chip_row.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/setting_tile.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/toggle_tile.dart';
-import 'package:ephemeron/features/quick_add/presentation/widgets/token_chips_input.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/tokenized_title_field.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/wheel_items.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
@@ -62,29 +61,6 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
     ref
         .read(quickAddControllerProvider.notifier)
         .updateDraft((draft) => (draft as NoteDraft).copyWith(pinned: value));
-  }
-
-  void _setTags(List<String> tags) {
-    ref
-        .read(quickAddControllerProvider.notifier)
-        .updateDraft(
-          (draft) => (draft as NoteDraft).copyWith(tags: tags),
-          userField: FabField.tag,
-        );
-  }
-
-  Widget _tagInput(AppLocalizations l10n, NoteDraft draft) {
-    return TokenChipsInput(
-      key: const ValueKey<String>('note-tags-input'),
-      values: draft.tags,
-      onChanged: _setTags,
-      hintText: l10n.fabTags,
-      validate: (candidate) {
-        final tag = candidate.trim().replaceAll('#', '');
-        if (tag.isEmpty) return l10n.fabTags;
-        return null;
-      },
-    );
   }
 
   Future<void> _pickFolder(BuildContext context) async {
@@ -176,8 +152,6 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
             onChanged: _onBodyChanged,
           ),
           const SizedBox(height: DsSpace.x12),
-          _tagInput(l10n, draft),
-          const SizedBox(height: DsSpace.x12),
           ChipRow(
             children: <Widget>[
               FilterChip(
@@ -222,16 +196,6 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
           label: l10n.fabPinned,
           value: draft.pinned,
           onChanged: _setPinned,
-        ),
-        SettingTile(
-          key: const ValueKey<String>('note-tags-tile'),
-          label: l10n.fabTags,
-          value: null,
-          trailing: const SizedBox.shrink(),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: DsSpace.x12),
-          child: _tagInput(l10n, draft),
         ),
       ],
     );

@@ -164,14 +164,8 @@ void main() {
       find.byKey(const ValueKey<String>('note-pinned-tile')),
       findsOneWidget,
     );
-    expect(
-      find.byKey(const ValueKey<String>('note-tags-tile')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey<String>('note-tags-input')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey<String>('note-tags-tile')), findsNothing);
+    expect(find.byKey(const ValueKey<String>('note-tags-input')), findsNothing);
 
     // Maximized body: tall multiline field (scrolls with page, no Expanded).
     final bodySize = tester.getSize(
@@ -180,66 +174,35 @@ void main() {
     expect(bodySize.height, greaterThan(60));
   });
 
-  testWidgets('compact tag input updates draft tags', (tester) async {
+  testWidgets('compact layout has no separate tag input', (tester) async {
     await tester.pumpWidget(_app(tester));
     await _openNote(tester);
 
+    // Tags come from #hashtags in the body; there is no tag editor.
+    expect(find.byKey(const ValueKey<String>('note-tags-input')), findsNothing);
     expect(
-      find.byKey(const ValueKey<String>('note-tags-input')),
-      findsOneWidget,
-    );
-
-    await tester.enterText(
       find.byKey(const ValueKey<String>('token-chips-field')),
-      'work ',
-    );
-    await tester.pump();
-
-    final state = _container(tester).read(quickAddControllerProvider);
-    final draft = state.draft as NoteDraft;
-    expect(draft.tags, ['work']);
-    expect(state.userSet.contains(FabField.tag), isTrue);
-    expect(
-      find.byKey(const ValueKey<String>('token-chip-work')),
-      findsOneWidget,
+      findsNothing,
     );
   });
 
-  testWidgets('maximized tag input updates draft tags', (tester) async {
+  testWidgets('maximized layout has no separate tag input', (tester) async {
     await tester.pumpWidget(_app(tester, maximized: true));
     await _openNote(tester);
 
-    await tester.enterText(
-      find.byKey(const ValueKey<String>('token-chips-field')),
-      '#home ',
-    );
-    await tester.pump();
-
-    final draft =
-        _container(tester).read(quickAddControllerProvider).draft as NoteDraft;
-    expect(draft.tags, ['#home']);
-
-    // A bare '#' is rejected by the same validation as task tags.
-    await tester.enterText(
-      find.byKey(const ValueKey<String>('token-chips-field')),
-      '# ',
-    );
-    await tester.pump();
+    expect(find.byKey(const ValueKey<String>('note-tags-input')), findsNothing);
     expect(
-      (_container(tester).read(quickAddControllerProvider).draft as NoteDraft)
-          .tags,
-      ['#home'],
+      find.byKey(const ValueKey<String>('token-chips-field')),
+      findsNothing,
     );
   });
 
   test(
-    'buildNoteArgs sanitizes tags and createNoteFromDraft persists them',
+    'buildNoteArgs keeps the body and createNoteFromDraft derives tags',
     () async {
-      final draft = NoteDraft.defaults(_fixedNow).copyWith(
-        title: 'Tagged',
-        tags: const <String>[' #Work ', 'work', 'home'],
-      );
-      expect(buildNoteArgs(draft).tags, ['Work', 'work', 'home']);
+      final draft = NoteDraft.defaults(_fixedNow)
+          .copyWith(title: 'Tagged', body: 'Standup notes #Work #home.');
+      expect(buildNoteArgs(draft).body, 'Standup notes #Work #home.');
 
       final db = newTestDb();
       addTearDown(db.close);
@@ -251,6 +214,8 @@ void main() {
 
       final notes = await db.select(db.notes).get();
       expect(notes, hasLength(1));
+      // The body is stored verbatim; tags are derived from its hashtags.
+      expect(notes.single.body, 'Standup notes #Work #home.');
       final tagIds = await container
           .read(noteRepositoryProvider)
           .noteTagIds(notes.single.id);

@@ -48,7 +48,7 @@
 - [ ] Alarm missed history retained 24 h only.
 - [ ] Full-screen alarm audio confined to visible RingScreen; if screen cannot open, alarm becomes missed.
 - [ ] Linked countdowns local-only; not sent to backend.
-- [ ] Note tags are local-only: notes are not backend-synced (backend engine covers habits/focus; note sync is OneNote-only), so note tags have no outbox/sync path.
+- [ ] Note tags are local-only and derived from body hashtags: notes are not backend-synced (backend engine covers habits/focus; note sync is OneNote-only), so note tags have no outbox/sync path. Tags come from #tags in the note body (no separate tag editor); editing the body re-derives them.
 - [ ] Habit statistics use local logs; weekly-target stats show current week only.
 - [ ] Three plugins still apply Kotlin Gradle Plugin (flutter_web_auth_2, home_widget, workmanager_android): upstream.
 - [ ] Generated l10n header ignores deprecated_member_use; revisit when generator migrates.
