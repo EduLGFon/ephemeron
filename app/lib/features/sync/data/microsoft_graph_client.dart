@@ -1,6 +1,7 @@
 // Read-only Microsoft Graph client (calendars + To Do). Throws typed failures;
 // never logs tokens, headers, or personal data.
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -37,6 +38,22 @@ abstract class MicrosoftGraphClient {
   Future<List<MsTodoTask>> listTodoTasks(String listId);
 }
 
+/// One part of a multipart/form-data upload. Binary-safe: [bytes] are
+/// never re-encoded through a String.
+class MultipartPart {
+  const MultipartPart({
+    required this.name,
+    this.filename,
+    this.contentType,
+    required this.bytes,
+  });
+
+  final String name;
+  final String? filename;
+  final String? contentType;
+  final Uint8List bytes;
+}
+
 abstract class MicrosoftGraphRequestClient {
   Future<Map<String, dynamic>> requestJson(
     String method,
@@ -52,6 +69,52 @@ abstract class MicrosoftGraphRequestClient {
     String? contentType,
     Map<String, String>? headers,
   });
+}
+
+/// Default binary-transport implementations for [MicrosoftGraphRequestClient].
+///
+/// These are provided as extensions so implementers that do not override them
+/// (such as test fakes) keep compiling; the defaults throw [UnimplementedError].
+extension MicrosoftGraphRequestClientBinary on MicrosoftGraphRequestClient {
+  Future<Uint8List> requestBytes(
+    String method,
+    String path, {
+    String? body,
+    String? contentType,
+    Map<String, String>? headers,
+  }) async {
+    final self = this;
+    try {
+      return await (self as dynamic).requestBytes(
+        method,
+        path,
+        body: body,
+        contentType: contentType,
+        headers: headers,
+      ) as Uint8List;
+    } on NoSuchMethodError {
+      throw UnimplementedError();
+    }
+  }
+
+  Future<Map<String, dynamic>> requestMultipart(
+    String method,
+    String path, {
+    required List<MultipartPart> parts,
+    Map<String, String>? headers,
+  }) async {
+    final self = this;
+    try {
+      return await (self as dynamic).requestMultipart(
+        method,
+        path,
+        parts: parts,
+        headers: headers,
+      ) as Map<String, dynamic>;
+    } on NoSuchMethodError {
+      throw UnimplementedError();
+    }
+  }
 }
 
 /// Default wait between a transient failure and its single retry.
@@ -245,7 +308,8 @@ class HttpMicrosoftGraphClient
         : '/me/calendars/${Uri.encodeComponent(calendarId)}/calendarView';
     final initial = Uri.parse('${AppConfig.microsoftGraphBase}$path').replace(
       queryParameters: {
-        r'$select': 'id,subject,bodyPreview,start,end,isAllDay,location,showAs,isCancelled,seriesMasterId,type,recurrence,onlineMeetingUrl,attendees,organizer,lastModifiedDateTime',
+        r'$select': 'id,subject,body,bodyPreview,start,end,isAllDay,location,showAs,isCancelled,seriesMasterId,type,recurrence,onlineMeetingUrl,attendees,organizer,lastModifiedDateTime,createdDateTime,categories,attachments,isReminderOn,reminderMinutesBeforeStart',
+        r'$expand': 'attachments',
         'startDateTime': startUtc.toUtc().toIso8601String(),
         'endDateTime': endUtc.toUtc().toIso8601String(),
       },
@@ -266,7 +330,9 @@ class HttpMicrosoftGraphClient
   @override
   Future<List<MsTodoTask>> listTodoTasks(String listId) async {
     final headers = await _headers();
-    // No $select: see listTodoLists.
+    // SECURITY/PRIVACY: no $select here either. The To Do API rejects $select
+    // for these endpoints (HTTP 400 invalidRequest); the default payload is
+    // mapped by fixed fields, so no extra data is logged or stored.
     final initial = Uri.parse(
       '${AppConfig.microsoftGraphBase}/me/todo/lists/${Uri.encodeComponent(listId)}/tasks',
     );
@@ -368,5 +434,85 @@ class HttpMicrosoftGraphClient
       body: body == null ? null : utf8.encode(body),
     );
     return r.body;
+  }
+
+  Future<Uint8List> requestBytes(
+    String method,
+    String path, {
+    String? body,
+    String? contentType,
+    Map<String, String>? headers,
+  }) async {
+    final uri = _uriFor(path);
+    final token = await _accessToken();
+    if (token == null) {
+      throw MicrosoftGraphException(401, 'no token');
+    }
+    final h = <String, String>{'Authorization': 'Bearer $token'};
+    if (contentType != null && contentType.isNotEmpty) {
+      h['Content-Type'] = contentType;
+    } else if (body != null) {
+      h['Content-Type'] = 'application/json';
+    }
+    if (headers != null) h.addAll(headers);
+    final r = await _send(
+      method,
+      uri,
+      h,
+      body: body == null ? null : utf8.encode(body),
+    );
+    return r.bodyBytes;
+  }
+
+  Future<Map<String, dynamic>> requestMultipart(
+    String method,
+    String path, {
+    required List<MultipartPart> parts,
+    Map<String, String>? headers,
+  }) async {
+    final uri = _uriFor(path);
+    final token = await _accessToken();
+    if (token == null) {
+      throw MicrosoftGraphException(401, 'no token');
+    }
+    final boundary = 'ephemeron-multipart-boundary';
+    final bodyBytes = <int>[];
+    for (final part in parts) {
+      bodyBytes.addAll(ascii.encode('--$boundary\r\n'));
+      final disposition = StringBuffer()
+        ..write('Content-Disposition: form-data; name="')
+        ..write(part.name)
+        ..write('"');
+      if (part.filename != null && part.filename!.isNotEmpty) {
+        disposition.write('; filename="');
+        disposition.write(part.filename);
+        disposition.write('"');
+      }
+      bodyBytes.addAll(ascii.encode(disposition.toString()));
+      bodyBytes.addAll(ascii.encode('\r\n'));
+      final ct = part.contentType;
+      if (ct != null && ct.isNotEmpty) {
+        bodyBytes.addAll(ascii.encode('Content-Type: $ct\r\n'));
+      } else {
+        bodyBytes.addAll(
+          ascii.encode('Content-Type: application/octet-stream\r\n'),
+        );
+      }
+      bodyBytes.addAll(ascii.encode('\r\n'));
+      bodyBytes.addAll(part.bytes);
+      bodyBytes.addAll(ascii.encode('\r\n'));
+    }
+    bodyBytes.addAll(ascii.encode('--$boundary--\r\n'));
+
+    final h = <String, String>{
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'multipart/form-data; boundary=$boundary',
+    };
+    if (headers != null) h.addAll(headers);
+    final r = await _send(method, uri, h, body: bodyBytes);
+    if (r.statusCode == 204 || r.body.trim().isEmpty) {
+      return <String, dynamic>{};
+    }
+    return _decode(r);
   }
 }
