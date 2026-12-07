@@ -222,12 +222,13 @@ class OneNoteResourcesModule {
 
       Uint8List bytes;
       try {
+        // The metadata etag only decides whether to skip a healthy local
+        // copy. A content request carrying If-None-Match for the *current*
+        // etag gets a 304 from a spec-compliant server, which is not an
+        // attachment download.
         bytes = await client.requestBytes(
           'GET',
           '/me/onenote/resources/${Uri.encodeComponent(ref.id)}/content',
-          headers: etag == null
-              ? null
-              : <String, String>{'If-None-Match': etag},
         );
       } on MicrosoftGraphException catch (error) {
         // Only a genuinely absent binary is tolerable. Auth, throttling and
@@ -247,10 +248,12 @@ class OneNoteResourcesModule {
 
     final created = <_CreatedAttachment>[];
     final touched = <_TouchedResource>[];
+    final markers = <String>[];
+    final replaced = <String>[];
     try {
       for (final plan in missing) {
         if (plan.existing == null) {
-          await _upsertResource(
+          final id = await _upsertResource(
             pageId: page.id,
             remoteId: plan.ref.id,
             attachmentId: null,
@@ -260,6 +263,7 @@ class OneNoteResourcesModule {
             etag: plan.etag,
             existing: null,
           );
+          markers.add(id);
         }
       }
 
@@ -300,14 +304,19 @@ class OneNoteResourcesModule {
 
         final previous = plan.existing?.attachmentId;
         if (previous != null && previous != attachmentId) {
-          await _deleteAttachmentIfUnused(previous);
+          // Keep the old row and file intact until every write has committed:
+          // rollback must be able to restore the previous attachment pointer.
+          replaced.add(previous);
         }
       }
 
       await _savePageHtml(page, html);
     } catch (_) {
-      await _rollback(touched, created);
+      await _rollback(touched, created, markers);
       rethrow;
+    }
+    for (final previous in replaced) {
+      await _deleteAttachmentIfUnused(previous);
     }
     return downloads.length;
   }
@@ -471,8 +480,9 @@ class OneNoteResourcesModule {
 
   Future<void> _rollback(
     List<_TouchedResource> touched,
-    List<_CreatedAttachment> created,
-  ) async {
+    List<_CreatedAttachment> created, [
+    List<String> markers = const <String>[],
+  ]) async {
     for (final entry in touched.reversed) {
       final previous = entry.previous;
       if (previous == null) {
@@ -494,6 +504,15 @@ class OneNoteResourcesModule {
         );
       }
     }
+    // Missing-resource markers inserted by this pull are not part of any
+    // touched row; remove them so a failed pull leaves no partial state.
+    for (final id in markers.reversed) {
+      await (db.delete(
+        db.oneNoteResources,
+      )..where((t) => t.id.equals(id))).go();
+    }
+    // Replaced attachment rows and files are only deleted after commit, so
+    // the restored resource pointer above always resolves to a live binary.
     for (final item in created.reversed) {
       await (db.delete(
         db.attachments,
@@ -549,20 +568,6 @@ class OneNoteResourcesModule {
       final file = File(attachment.path);
       if (!file.existsSync()) continue;
 
-      final bytes = await file.readAsBytes();
-      if (bytes.length > maxResourceBytes) {
-        throw OneNoteResourceSizeExceededException(
-          'attachment $attachmentId is ${bytes.length} bytes, '
-          'exceeds cap of $maxResourceBytes bytes',
-        );
-      }
-      projected += bytes.length;
-      if (projected > maxPageResourceBytes) {
-        throw OneNoteResourcePageCapExceededException(
-          'page ${page.id} resources would be $projected bytes, '
-          'exceeds cap of $maxPageResourceBytes bytes',
-        );
-      }
       final existing =
           await (db.select(db.oneNoteResources)..where(
                 (t) =>
@@ -570,7 +575,25 @@ class OneNoteResourcesModule {
                     t.attachmentId.equals(attachmentId),
               ))
               .getSingleOrNull();
+      // Already uploaded: its bytes are counted once by the page total.
       if (existing?.remoteId != null) continue;
+
+      final bytes = await file.readAsBytes();
+      if (bytes.length > maxResourceBytes) {
+        throw OneNoteResourceSizeExceededException(
+          'attachment $attachmentId is ${bytes.length} bytes, '
+          'exceeds cap of $maxResourceBytes bytes',
+        );
+      }
+      // A mapped row already accounts for its stored size. Count only the
+      // growth, otherwise an unchanged attachment is charged twice.
+      projected += bytes.length - (existing?.size ?? 0);
+      if (projected > maxPageResourceBytes) {
+        throw OneNoteResourcePageCapExceededException(
+          'page ${page.id} resources would be $projected bytes, '
+          'exceeds cap of $maxPageResourceBytes bytes',
+        );
+      }
       uploads.add(
         _UploadPlan(
           attachmentId: attachmentId,
