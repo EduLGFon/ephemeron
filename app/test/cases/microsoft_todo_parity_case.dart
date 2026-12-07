@@ -9,6 +9,20 @@ import '../support/fake_graph_server.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 
+// plannedStart/plannedDate are local wall time. Derive expectations from a
+// known UTC instant so the assertions hold in any device timezone.
+String _localDateIso(DateTime utc) {
+  final l = utc.toLocal();
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${l.year.toString().padLeft(4, '0')}-${two(l.month)}-${two(l.day)}';
+}
+
+String _localMinuteIso(DateTime utc) {
+  final l = utc.toLocal();
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${_localDateIso(utc)}T${two(l.hour)}:${two(l.minute)}';
+}
+
 void main() {
   late AppDatabase db;
   late FakeGraphServer server;
@@ -143,9 +157,19 @@ void main() {
     final task = await (db.select(db.tasks)).getSingle();
     expect(task.remoteRecurrenceJson, contains('unknownField'));
     expect(task.rrule, 'FREQ=DAILY');
+
+    // Explicit remote removal clears both the raw payload and local rule.
+    server.todoTasks['l1'] = [
+      MsTodoTask.fromMap({'id': 't1', 'title': 'Task', 'recurrence': null}),
+    ];
+    await engine.syncNow();
+    final updated = await (db.select(db.tasks)).getSingle();
+    expect(updated.rrule, isNull);
+    expect(updated.remoteRecurrenceJson, contains('"recurrence":false'));
   });
 
   test('reminder start bodyContentType', () async {
+    final startUtc = DateTime.utc(2026, 1, 2, 9, 0);
     server.todoLists = [const MsTodoList(id: 'l1', displayName: 'List')];
     server.todoTasks['l1'] = [
       MsTodoTask.fromMap({
@@ -167,8 +191,8 @@ void main() {
     expect(task.notes, 'hello');
     expect(task.reminders, '[1380]');
     expect(task.startDate, '2026-01-02');
-    expect(task.plannedDate, '2026-01-02');
-    expect(task.plannedStart, '2026-01-02T09:00');
+    expect(task.plannedDate, _localDateIso(startUtc));
+    expect(task.plannedStart, _localMinuteIso(startUtc));
   });
 
   test('ordering and shared-list detection', () async {
@@ -385,5 +409,361 @@ void main() {
     expect(pushed.containsKey('startDateTime'), isFalse);
     expect(pushed.containsKey('isReminderOn'), isFalse);
     expect(pushed.containsKey('reminderDateTime'), isFalse);
+  });
+
+  test(
+    'start pull and push round-trip the same UTC instant in any timezone',
+    () async {
+      final startUtc = DateTime.utc(2026, 1, 11, 9, 0);
+      server.todoLists = [const MsTodoList(id: 'l1', displayName: 'List')];
+      server.todoTasks['l1'] = [
+        MsTodoTask.fromMap({
+          'id': 't1',
+          'title': 'Task',
+          'startDateTime': {
+            'dateTime': '2026-01-11T09:00:00',
+            'timeZone': 'UTC',
+          },
+        }),
+      ];
+      final engine = MicrosoftSyncEngine(db, server, 'acct@example.com');
+      await engine.syncNow();
+      final task = await (db.select(db.tasks)).getSingle();
+      expect(task.plannedDate, _localDateIso(startUtc));
+      expect(task.plannedStart, _localMinuteIso(startUtc));
+
+      Map<String, dynamic>? patchBody;
+      server.on('PATCH', '/me/todo/lists/l1/tasks/t1', (req) {
+        patchBody = req.body;
+        return <String, dynamic>{'eTag': 'etag'};
+      });
+      await TaskRepository(db).updateTask(task.id, title: 'Edited');
+      final push = await MicrosoftTaskPushEngine.pushPending(
+        db,
+        server,
+        'acct@example.com',
+      );
+      expect(push.pushed, 1);
+      expect(patchBody, isNotNull);
+      expect(patchBody!['startDateTime'], {
+        'dateTime': '2026-01-11T09:00:00',
+        'timeZone': 'UTC',
+      });
+    },
+  );
+
+  test(
+    'push payload maps fields and gates category/checklist clears',
+    () async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await db
+          .into(db.taskLists)
+          .insert(
+            TaskListsCompanion.insert(
+              id: 'l1',
+              name: 'L',
+              remoteId: const Value('rl1'),
+              microsoftAccount: const Value('acct@example.com'),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 't1',
+              listId: const Value('l1'),
+              title: const Value('Task'),
+              notes: const Value('hello'),
+              priority: const Value(4),
+              dueDate: const Value('2026-01-05'),
+              dueTime: const Value(540),
+              plannedStart: Value(
+                _localMinuteIso(DateTime.utc(2026, 1, 2, 9, 0)),
+              ),
+              bodyContentType: const Value('html'),
+              microsoftAccount: const Value('acct@example.com'),
+              remoteId: const Value('rt1'),
+              remoteEtag: const Value('old'),
+              remoteRecurrenceJson: const Value(
+                '{"recurrence":null,"presence":{"categories":true,"checklistItems":true,"startDateTime":true,"bodyContentType":true,"reminder":false}}',
+              ),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.tags)
+          .insert(
+            TagsCompanion.insert(
+              id: 'mstag',
+              name: 'work',
+              source: const Value('microsoft'),
+              remoteId: const Value('Work'),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.taskTags)
+          .insert(TaskTagsCompanion.insert(taskId: 't1', tagId: 'mstag'));
+      await db
+          .into(db.taskChecklistItems)
+          .insert(
+            TaskChecklistItemsCompanion.insert(
+              id: 'c1',
+              taskId: 't1',
+              remoteId: const Value('rc1'),
+              displayName: const Value('One'),
+              isChecked: const Value(false),
+              sortOrder: const Value(1),
+              updatedAt: now,
+            ),
+          );
+      final bodies = <Map<String, dynamic>>[];
+      final matchHeaders = <String?>[];
+      server.on('PATCH', '/me/todo/lists/rl1/tasks/rt1', (req) {
+        bodies.add(req.body ?? <String, dynamic>{});
+        matchHeaders.add(req.headers?['If-Match']);
+        return <String, dynamic>{'eTag': 'etag1'};
+      });
+      await TaskRepository(db).updateTask('t1', title: 'Edited');
+      var push = await MicrosoftTaskPushEngine.pushPending(
+        db,
+        server,
+        'acct@example.com',
+      );
+      expect(push.pushed, 1);
+      expect(bodies, hasLength(1));
+      expect(matchHeaders.first, 'old');
+      final first = bodies.single;
+      expect(first['title'], 'Edited');
+      expect(first['importance'], 'high');
+      expect(first['dueDateTime'], {
+        'dateTime': '2026-01-05T09:00:00',
+        'timeZone': 'UTC',
+      });
+      expect(first['startDateTime'], {
+        'dateTime': '2026-01-02T09:00:00',
+        'timeZone': 'UTC',
+      });
+      expect(first['body'], {'contentType': 'html', 'content': 'hello'});
+      expect(first['categories'], ['Work']);
+      expect(first['checklistItems'], [
+        {'displayName': 'One', 'isChecked': false},
+      ]);
+
+      // Presence false means Graph never had these fields: no phantom clears.
+      await (db.delete(db.taskTags)).go();
+      await (db.delete(db.taskChecklistItems)).go();
+      await (db.update(db.tasks)..where((t) => t.id.equals('t1'))).write(
+        const TasksCompanion(
+          remoteRecurrenceJson: Value(
+            '{"recurrence":null,"presence":{"categories":false,"checklistItems":false,"startDateTime":true,"bodyContentType":true,"reminder":false}}',
+          ),
+        ),
+      );
+      await TaskRepository(db).updateTask('t1', title: 'Edited again');
+      push = await MicrosoftTaskPushEngine.pushPending(
+        db,
+        server,
+        'acct@example.com',
+      );
+      expect(push.pushed, 1);
+      expect(bodies, hasLength(2));
+      expect(bodies.last.containsKey('categories'), isFalse);
+      expect(bodies.last.containsKey('checklistItems'), isFalse);
+
+      // Presence true with no local rows means the remote fields were cleared.
+      await (db.update(db.tasks)..where((t) => t.id.equals('t1'))).write(
+        const TasksCompanion(
+          remoteRecurrenceJson: Value(
+            '{"recurrence":null,"presence":{"categories":true,"checklistItems":true,"startDateTime":true,"bodyContentType":true,"reminder":false}}',
+          ),
+        ),
+      );
+      await TaskRepository(db).updateTask('t1', title: 'Cleared');
+      await MicrosoftTaskPushEngine.pushPending(db, server, 'acct@example.com');
+      expect(bodies, hasLength(3));
+      expect(bodies.last['categories'], isEmpty);
+      expect(bodies.last['checklistItems'], isEmpty);
+    },
+  );
+
+  test('task push retries once after 412 with refetched etag', () async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db
+        .into(db.taskLists)
+        .insert(
+          TaskListsCompanion.insert(
+            id: 'l1',
+            name: 'L',
+            remoteId: const Value('rl1'),
+            microsoftAccount: const Value('acct@example.com'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: 't1',
+            listId: const Value('l1'),
+            title: const Value('Conflict'),
+            microsoftAccount: const Value('acct@example.com'),
+            remoteId: const Value('rt1'),
+            remoteEtag: const Value('old'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    const path = '/me/todo/lists/rl1/tasks/rt1';
+    final matchHeaders = <String?>[];
+    server.scriptStatus('PATCH', path, 412);
+    server.on('GET', path, (req) => <String, dynamic>{'eTag': 'fresh'});
+    server.on('PATCH', path, (req) {
+      matchHeaders.add(req.headers?['If-Match']);
+      return <String, dynamic>{'eTag': 'final'};
+    });
+    await TaskRepository(db).updateTask('t1', title: 'Conflict edited');
+    final push = await MicrosoftTaskPushEngine.pushPending(
+      db,
+      server,
+      'acct@example.com',
+    );
+    expect(push.pushed, 1);
+    expect(push.retriedConflicts, 1);
+    expect(matchHeaders, ['fresh']);
+    final task = await (db.select(
+      db.tasks,
+    )..where((t) => t.id.equals('t1'))).getSingle();
+    expect(task.remoteEtag, 'final');
+    expect(task.dirty, isFalse);
+    expect(await (db.select(db.outbox)).get(), isEmpty);
+  });
+
+  test('task update push converges on 404 gone', () async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db
+        .into(db.taskLists)
+        .insert(
+          TaskListsCompanion.insert(
+            id: 'l1',
+            name: 'L',
+            remoteId: const Value('rl1'),
+            microsoftAccount: const Value('acct@example.com'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: 't1',
+            listId: const Value('l1'),
+            title: const Value('Gone'),
+            microsoftAccount: const Value('acct@example.com'),
+            remoteId: const Value('rt1'),
+            remoteEtag: const Value('old'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    server.scriptStatus('PATCH', '/me/todo/lists/rl1/tasks/rt1', 404);
+    await TaskRepository(db).updateTask('t1', title: 'Gone edited');
+    final push = await MicrosoftTaskPushEngine.pushPending(
+      db,
+      server,
+      'acct@example.com',
+    );
+    expect(push.pushed, 1);
+    expect(await (db.select(db.outbox)).get(), isEmpty);
+    final task = await (db.select(
+      db.tasks,
+    )..where((t) => t.id.equals('t1'))).getSingle();
+    expect(task.dirty, isFalse);
+    expect(task.deletedAt, isNull);
+  });
+
+  test('task delete push converges on 404 gone', () async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db
+        .into(db.taskLists)
+        .insert(
+          TaskListsCompanion.insert(
+            id: 'l1',
+            name: 'L',
+            remoteId: const Value('rl1'),
+            microsoftAccount: const Value('acct@example.com'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: 't1',
+            listId: const Value('l1'),
+            title: const Value('Gone'),
+            microsoftAccount: const Value('acct@example.com'),
+            remoteId: const Value('rt1'),
+            remoteEtag: const Value('old'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    server.scriptStatus('DELETE', '/me/todo/lists/rl1/tasks/rt1', 404);
+    await TaskRepository(db).softDeleteTasks(['t1']);
+    final push = await MicrosoftTaskPushEngine.pushPending(
+      db,
+      server,
+      'acct@example.com',
+    );
+    expect(push.pushed, 1);
+    expect(await (db.select(db.outbox)).get(), isEmpty);
+    final task = await (db.select(
+      db.tasks,
+    )..where((t) => t.id.equals('t1'))).getSingle();
+    expect(task.deletedAt, isNotNull);
+    expect(task.remoteId, isNull);
+    expect(task.remoteEtag, isNull);
+    expect(task.dirty, isFalse);
+  });
+
+  test('explicit empty categories clear imported task tags', () async {
+    server.todoLists = [const MsTodoList(id: 'l1', displayName: 'List')];
+    server.todoTasks['l1'] = [
+      MsTodoTask.fromMap({
+        'id': 't1',
+        'title': 'Task',
+        'categories': ['Work'],
+      }),
+    ];
+    final engine = MicrosoftSyncEngine(db, server, 'acct@example.com');
+    await engine.syncNow();
+    final task = await (db.select(db.tasks)).getSingle();
+    expect(
+      await (db.select(
+        db.taskTags,
+      )..where((tt) => tt.taskId.equals(task.id))).get(),
+      hasLength(1),
+    );
+
+    server.todoTasks['l1'] = [
+      MsTodoTask.fromMap({'id': 't1', 'title': 'Task', 'categories': []}),
+    ];
+    await engine.syncNow();
+    expect(
+      await (db.select(
+        db.taskTags,
+      )..where((tt) => tt.taskId.equals(task.id))).get(),
+      isEmpty,
+    );
+    final updated = await (db.select(db.tasks)).getSingle();
+    expect(updated.remoteRecurrenceJson, contains('"categories":false'));
   });
 }

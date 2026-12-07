@@ -115,6 +115,10 @@ class MsTodoTask {
   final List<Map<String, dynamic>>? attachments;
   bool get attachmentsPresent => attachments != null;
 
+  /// Graph carries UTC instants while the app stores planned fields as local
+  /// wall time. Pull converts the start here before deriving planned fields.
+  DateTime? get startLocal => startDateTime?.local;
+
   factory MsTodoTask.fromMap(Map<String, dynamic> m) {
     MsDateTimeTimeZone? due;
     final dueRaw = m['dueDateTime'];

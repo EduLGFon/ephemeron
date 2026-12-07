@@ -133,8 +133,14 @@ extension on MicrosoftSyncEngine {
         final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
         final startUtc = t.startDateTime?.utc;
         final startDate = startUtc != null ? _dateStr(startUtc) : null;
-        final plannedStartIso = startUtc != null
-            ? '${_dateStr(startUtc)}T${startUtc.hour.toString().padLeft(2, '0')}:${startUtc.minute.toString().padLeft(2, '0')}'
+        // plannedStart/plannedDate are local wall-time fields app-wide while
+        // Graph sends a UTC instant. Convert before deriving them so the push
+        // path (local parse -> toUtc) round-trips the same instant on any
+        // device timezone.
+        final startLocal = t.startLocal;
+        final plannedDate = startLocal != null ? _dateStr(startLocal) : null;
+        final plannedStartIso = startLocal != null
+            ? '${_dateStr(startLocal)}T${startLocal.hour.toString().padLeft(2, '0')}:${startLocal.minute.toString().padLeft(2, '0')}'
             : null;
         final bodyContentType = t.bodyContentType;
         // Reminders are local-only minute offsets. Convert the remote single
@@ -257,7 +263,7 @@ extension on MicrosoftSyncEngine {
                   updatedAt: nowMs,
                   startDate: Value(startDate),
                   bodyContentType: Value(bodyContentType),
-                  plannedDate: Value(startDate),
+                  plannedDate: Value(plannedDate),
                   plannedStart: Value(plannedStartIso),
                   reminders: Value(reminderOffsetsJson),
                   remoteRecurrenceJson: Value(storedRecurrenceJson),
@@ -291,7 +297,7 @@ extension on MicrosoftSyncEngine {
                   ? Value(bodyContentType)
                   : const Value.absent(),
               plannedDate: t.startDateTimePresent
-                  ? Value(startDate)
+                  ? Value(plannedDate)
                   : const Value.absent(),
               plannedStart: t.startDateTimePresent
                   ? Value(plannedStartIso)
@@ -304,9 +310,9 @@ extension on MicrosoftSyncEngine {
                   ? Value(reminderOffsetsJson)
                   : const Value.absent(),
               remoteRecurrenceJson: Value(storedRecurrenceJson),
-              rrule: t.recurrencePresent
-                  ? Value(rrule ?? existing.rrule)
-                  : const Value.absent(),
+              // Explicit recurrence:null (or an unsupported pattern) clears
+              // the local rule so it matches the stored raw payload.
+              rrule: t.recurrencePresent ? Value(rrule) : const Value.absent(),
               // Preserve local-only fields.
               seriesId: Value(existing.seriesId),
               recurrenceKey: Value(existing.recurrenceKey),
