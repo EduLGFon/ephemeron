@@ -315,21 +315,24 @@ class OneNoteSectionsModule {
   }
 
   Future<List<String>> _resolveNotebook(String id) async {
-    final byId = await (db.select(
-      db.oneNoteNotebooks,
-    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    final byId =
+        await (db.select(db.oneNoteNotebooks)
+              ..where((t) => t.id.equals(id) & t.account.equals(account)))
+            .getSingleOrNull();
     if (byId != null) return <String>[byId.remoteId, byId.id];
-    final byRemote = await (db.select(
-      db.oneNoteNotebooks,
-    )..where((t) => t.remoteId.equals(id))).getSingleOrNull();
+    final byRemote =
+        await (db.select(db.oneNoteNotebooks)
+              ..where((t) => t.remoteId.equals(id) & t.account.equals(account)))
+            .getSingleOrNull();
     if (byRemote != null) return <String>[id, byRemote.id];
     final now = nowMs();
+    final localId = newId();
     try {
       await db
           .into(db.oneNoteNotebooks)
           .insert(
             OneNoteNotebooksCompanion.insert(
-              id: id,
+              id: localId,
               account: account,
               remoteId: id,
               displayName: const Value(''),
@@ -342,7 +345,11 @@ class OneNoteSectionsModule {
     } catch (_) {
       // ignore duplicate
     }
-    return <String>[id, id];
+    final row =
+        await (db.select(db.oneNoteNotebooks)
+              ..where((t) => t.remoteId.equals(id) & t.account.equals(account)))
+            .getSingleOrNull();
+    return <String>[id, row?.id ?? localId];
   }
 
   Future<void> _collect(

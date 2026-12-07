@@ -92,6 +92,37 @@ class OneNoteEngine {
       var folders = await _allFolders(db);
       final byId = <String, Folder>{for (final f in folders) f.id: f};
 
+      // OneNoteSections rows keyed by their mirrored local folder, so we can
+      // tell which local folders are already-linked leaf sections vs. section
+      // groups or arbitrary local-only folders.
+      final sectionRows = await (db.select(
+        db.oneNoteSections,
+      )..where((t) => t.account.equals(account))).get();
+      final sectionByFolder = <String, OneNoteSection>{
+        for (final r in sectionRows)
+          if (r.localFolderId != null) r.localFolderId!: r,
+      };
+
+      // Folders that are parents of another folder are containers, not leaf
+      // sections; never turn them into sections.
+      final parentFolderIds = folders
+          .map((f) => f.parentId)
+          .whereType<String>()
+          .toSet();
+
+      bool skipFolder(Folder f) {
+        if (f.microsoftAccount != null && f.microsoftAccount != account) {
+          return true;
+        }
+        if (sectionByFolder[f.id]?.isSectionGroup == true) {
+          return true;
+        }
+        if (parentFolderIds.contains(f.id)) {
+          return true;
+        }
+        return false;
+      }
+
       String sectionNameForFolder(String folderId) {
         final parts = <String>[];
         String? cur = folderId;
@@ -108,11 +139,23 @@ class OneNoteEngine {
       }
 
       for (final f in folders) {
-        if (f.microsoftAccount != null && f.microsoftAccount != account) {
-          continue;
+        if (skipFolder(f)) continue;
+        String sid;
+        final row = sectionByFolder[f.id];
+        if (row != null) {
+          // Already-linked leaf section: reuse stored remote id, no POST.
+          sid = row.remoteId;
+          if (!sectionByName.containsKey(row.displayName) &&
+              row.displayName.isNotEmpty) {
+            sectionByName[row.displayName] = <String, dynamic>{
+              'id': sid,
+              'displayName': row.displayName,
+            };
+          }
+        } else {
+          final name = sectionNameForFolder(f.id);
+          sid = await ensureSection(name);
         }
-        final name = sectionNameForFolder(f.id);
-        final sid = await ensureSection(name);
         folderSectionId[f.id] = sid;
         final desiredRemoteId = f.remoteId ?? sid;
         final changed =
@@ -169,12 +212,39 @@ class OneNoteEngine {
       byId
         ..clear()
         ..addAll({for (final f in folders) f.id: f});
+      // Refresh sectionByFolder for newly mirrored folders? They may now have
+      // OneNoteSections rows from discover(); reload.
+      final refreshedRows = await (db.select(
+        db.oneNoteSections,
+      )..where((t) => t.account.equals(account))).get();
+      sectionByFolder
+        ..clear()
+        ..addAll({
+          for (final r in refreshedRows)
+            if (r.localFolderId != null) r.localFolderId!: r,
+        });
+      final refreshedParentIds = folders
+          .map((f) => f.parentId)
+          .whereType<String>()
+          .toSet();
       for (final f in folders) {
+        if (skipFolder(f)) continue; // re-evaluate with refreshed sets? skipFolder uses captured parentFolderIds; update below
+        // use refreshed parent set
+        if (refreshedParentIds.contains(f.id)) continue;
+        if (sectionByFolder[f.id]?.isSectionGroup == true) continue;
+        if (f.microsoftAccount != null && f.microsoftAccount != account) {
+          continue;
+        }
         if (!folderSectionId.containsKey(f.id)) {
-          final name = sectionNameForFolder(f.id);
-          folderSectionId[f.id] =
-              sectionByName[name]?['id'] as String? ??
-              await ensureSection(name);
+          final row = sectionByFolder[f.id];
+          if (row != null) {
+            folderSectionId[f.id] = row.remoteId;
+          } else {
+            final name = sectionNameForFolder(f.id);
+            folderSectionId[f.id] =
+                sectionByName[name]?['id'] as String? ??
+                await ensureSection(name);
+          }
         }
       }
 
@@ -282,9 +352,48 @@ class OneNoteEngine {
 
       // Phase 5: push local changes.
       final localFolders = await _allFolders(db);
+      final phase5SectionRows = await (db.select(
+        db.oneNoteSections,
+      )..where((t) => t.account.equals(account))).get();
+      final phase5SectionByFolder = <String, OneNoteSection>{
+        for (final r in phase5SectionRows)
+          if (r.localFolderId != null) r.localFolderId!: r,
+      };
+      final phase5ParentIds = localFolders
+          .map((f) => f.parentId)
+          .whereType<String>()
+          .toSet();
+      final phase5ById = <String, Folder>{
+        for (final f in localFolders) f.id: f,
+      };
+      String phase5NameForFolder(String folderId) {
+        final parts = <String>[];
+        String? cur = folderId;
+        final seen = <String>{};
+        while (cur != null && !seen.contains(cur)) {
+          seen.add(cur);
+          final f = phase5ById[cur];
+          if (f == null) break;
+          parts.insert(0, f.name);
+          cur = f.parentId;
+        }
+        if (parts.isEmpty) return notesSectionName;
+        return parts.join(' / ');
+      }
+
       for (final f in localFolders) {
-        if (!folderSectionId.containsKey(f.id)) {
-          final name = sectionNameForFolder(f.id);
+        if (f.microsoftAccount != null && f.microsoftAccount != account) {
+          continue;
+        }
+        // Skip section groups and container folders.
+        if (phase5SectionByFolder[f.id]?.isSectionGroup == true) continue;
+        if (phase5ParentIds.contains(f.id)) continue;
+        if (folderSectionId.containsKey(f.id)) continue;
+        final row = phase5SectionByFolder[f.id];
+        if (row != null) {
+          folderSectionId[f.id] = row.remoteId;
+        } else {
+          final name = phase5NameForFolder(f.id);
           folderSectionId[f.id] = await ensureSection(name);
         }
       }

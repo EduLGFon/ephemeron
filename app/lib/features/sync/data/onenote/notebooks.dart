@@ -41,6 +41,13 @@ class OneNoteNotebooksModule {
     return (await _loadAccount()).map(_toModel).toList();
   }
 
+  /// Select or unselect a notebook.
+  ///
+  /// Multiple notebooks may be selected at once (isSelected is independent per
+  /// row); this method never clears another notebook's isSelected flag. The
+  /// "exactly one default" invariant is preserved: selecting marks this
+  /// notebook as the sole default; unselecting moves the default to another
+  /// notebook when this one held it.
   Future<void> select(String notebookId, {bool selected = true}) async {
     final row = await _find(notebookId);
     if (row == null) return;
@@ -66,10 +73,13 @@ class OneNoteNotebooksModule {
           isDefault: Value(false),
         ),
       );
-      // Keep exactly one default if possible.
+      // Keep exactly one default if possible, preferring a still-selected
+      // notebook so the default tracks the remaining selection.
       final all = await _loadAccount();
       if (!all.any((r) => r.isDefault) && all.isNotEmpty) {
-        final sorted = [...all]..sort(_stableCompare);
+        final selected = all.where((r) => r.isSelected).toList();
+        final pool = selected.isNotEmpty ? selected : all;
+        final sorted = [...pool]..sort(_stableCompare);
         await _markDefault(sorted.first.id, selectedToo: false);
       }
     }
@@ -81,9 +91,9 @@ class OneNoteNotebooksModule {
       await discover();
       rows = await _loadAccount();
     }
-    var picked = rows.where((r) => r.isSelected).toList();
+    var picked = rows.where((r) => r.isSelected).toList()..sort(_stableCompare);
     if (picked.isNotEmpty) return picked.map(_toModel).toList();
-    picked = rows.where((r) => r.isDefault).toList();
+    picked = rows.where((r) => r.isDefault).toList()..sort(_stableCompare);
     if (picked.isNotEmpty) return picked.map(_toModel).toList();
     if (rows.isEmpty) {
       // Bootstrap "Ephemeron" when zero notebooks exist.
