@@ -14,6 +14,8 @@ Microsoft sync (optional): calendar events and To Do lists/tasks can sync two-wa
 
 OneNote notes sync (enabled by default; requires a signed-in Microsoft account with the `Notes.ReadWrite` scope): Ephemeron sends note titles, note bodies, and folder/section names to Microsoft Graph to sync notes with OneNote. You can turn it off from Notes.
 
+Contacts import (optional, read-only): after you sign in and grant the needed scope, Ephemeron can import contacts from Google People (`contacts.readonly`) or Microsoft Contacts (`Contacts.Read`) for attendee picking. Imported fields stored locally: name, email address, phone numbers, photo URL, company, account, provider, remote id, and update time. Contacts stay on device and are never sent to the Ephemeron backend. Contact data is not written to app logs. A contact removed from the provider is soft-deleted locally when it is no longer present in the provider import. No contact import runs without your provider sign-in and consent for that scope.
+
 What server stores (email account only): email + password hash + habits, habit logs, focus sessions. Nothing else. Used only for sync.
 
 Tokens: sign-in tokens are stored in device secure storage via SafeSecureStorage (keystore/keyring/portal-backed secure storage where available); never in OS backups without exclusion rules (see SECURITY_REVIEW.md).
@@ -41,6 +43,8 @@ Sincronizacao Google (opcional): eventos e tarefas sincronizam diretamente entre
 Sincronizacao Microsoft (opcional): eventos de calendario e listas/tarefas do To Do podem sincronizar nos dois sentidos diretamente entre o app e Microsoft Graph quando voce conecta uma conta Microsoft. Calendarios primarios compartilhados sao importados manualmente.
 
 Sincronizacao de notas OneNote (ativada por padrao; exige uma conta Microsoft conectada com o escopo `Notes.ReadWrite`): o Ephemeron envia titulos de notas, corpos de notas e nomes de pastas/secoes ao Microsoft Graph para sincronizar notas com OneNote. Voce pode desativar em Notas.
+
+Importacao de contatos (opcional, somente leitura): apos voce entrar e conceder o escopo necessario, o Ephemeron pode importar contatos do Google People (`contacts.readonly`) ou de Contatos Microsoft (`Contacts.Read`) para escolher participantes. Campos importados armazenados localmente: nome, e-mail, telefones, URL da foto, empresa, conta, provedor, id remoto e data de atualizacao. Os contatos ficam no dispositivo e nunca sao enviados ao backend do Ephemeron. Dados de contato nao sao gravados em logs do app. Um contato removido no provedor e marcado como excluido localmente quando deixa de aparecer na importacao do provedor. Nenhuma importacao de contatos ocorre sem seu login/consentimento no provedor para esse escopo.
 
 O que o servidor guarda (so com conta de e-mail): e-mail, hash da senha, habitos, registros de habitos, sessoes de foco. Nada mais.
 
