@@ -77,15 +77,51 @@ mixin _TaskCrudOps on _TaskRepositoryBase {
     return id;
   }
 
-  /// Persists a user-defined task order. Local-only: Google Tasks has no
-  /// position field, so no outbox row is queued.
+  /// Persists the user-defined task order immediately and queues an update so
+  /// sync can round-trip it through tasks.move(previous): Google Tasks patch
+  /// has no position field.
   Future<void> reorderTasks(List<String> orderedIds) async {
+    final now = nowMs();
     await _db.transaction(() async {
       for (var i = 0; i < orderedIds.length; i++) {
-        await (_db.update(_db.tasks)..where((t) => t.id.equals(orderedIds[i])))
-            .write(TasksCompanion(sortOrder: Value(i)));
+        final id = orderedIds[i];
+        await (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(
+          TasksCompanion(
+            sortOrder: Value(i),
+            dirty: const Value(true),
+            updatedAt: Value(now),
+          ),
+        );
+        await _enqueueReorderUpdate(id, now);
       }
     });
+  }
+
+  /// Reorders are frequent (including undo): keep exactly one pending update
+  /// per task instead of appending an op per call. The existing op's backoff
+  /// is preserved so repeated reorders cannot bypass retry throttling.
+  Future<void> _enqueueReorderUpdate(String taskId, int now) async {
+    final existing =
+        await (_db.select(_db.outbox)
+              ..where(
+                (o) =>
+                    o.entity.equals('task') &
+                    o.entityId.equals(taskId) &
+                    o.op.equals('update'),
+              )
+              ..orderBy([(o) => OrderingTerm.asc(o.createdAt)]))
+            .get();
+    if (existing.isEmpty) {
+      await _enqueue('task', taskId, 'update');
+      return;
+    }
+    for (final duplicate in existing.skip(1)) {
+      await (_db.delete(
+        _db.outbox,
+      )..where((o) => o.id.equals(duplicate.id))).go();
+    }
+    await (_db.update(_db.outbox)..where((o) => o.id.equals(existing.first.id)))
+        .write(OutboxCompanion(createdAt: Value(now)));
   }
 
   Future<void> updateTask(

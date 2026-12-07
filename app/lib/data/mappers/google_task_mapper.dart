@@ -35,6 +35,10 @@ MappedTask taskFromGoogle(
             )
           : const Value(null),
       deletedAt: (g['deleted'] == true) ? Value(now) : const Value(null),
+      // Google Tasks position is an opaque ordering token. Store it so
+      // reordering can round-trip via tasks.move(previous=...).
+      // Subtasks/parent are API-limited and intentionally not mapped.
+      orderPosition: Value(g['position'] as String?),
       remoteId: Value(g['id'] as String?),
       remoteEtag: Value(g['etag'] as String?),
       dirty: const Value(false),

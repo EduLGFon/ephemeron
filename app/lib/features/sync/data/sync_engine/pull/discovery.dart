@@ -237,10 +237,13 @@ extension on SyncEngine {
               .toSet();
     final now = _now();
     var created = 0;
-    for (final l in remote) {
+    for (var i = 0; i < remote.length; i++) {
+      final l = remote[i];
       final id = l['id'] as String?;
       if (id == null) continue;
       final name = (l['title'] as String?)?.trim();
+      final color = l['color'] as String?;
+      final isHidden = l['hidden'] is bool ? l['hidden'] as bool : null;
       // A remote id belongs to exactly one local row. Duplicate rows from
       // older runs must not make discovery throw or insert another copy.
       final linked = await (_db.select(
@@ -260,6 +263,9 @@ extension on SyncEngine {
                 id: newId(),
                 remoteId: Value(id),
                 name: (name == null || name.isEmpty) ? id : name,
+                sortOrder: Value(i),
+                color: Value(color),
+                isHidden: Value(isHidden),
                 googleAccount: Value(account),
                 createdAt: now,
                 updatedAt: now,
@@ -278,12 +284,22 @@ extension on SyncEngine {
             ),
           );
         }
-        if (!existing.dirty && name != null && name.isNotEmpty) {
+        if (!existing.dirty) {
+          // Remote metadata wins only when clean. Do not clobber local dirty
+          // edits; only set fields the API actually provided (color/hidden may
+          // be absent for Google TaskLists). List order stays local: the
+          // remote catalog has no order field, so sortOrder is never rewritten.
+          final update = TaskListsCompanion(
+            name: (name == null || name.isEmpty)
+                ? const Value.absent()
+                : Value(name),
+            color: color == null ? const Value.absent() : Value(color),
+            isHidden: isHidden == null ? const Value.absent() : Value(isHidden),
+            updatedAt: Value(now),
+          );
           await (_db.update(
             _db.taskLists,
-          )..where((t) => t.id.equals(existing.id))).write(
-            TaskListsCompanion(name: Value(name), updatedAt: Value(now)),
-          );
+          )..where((t) => t.id.equals(existing.id))).write(update);
         }
       }
     }

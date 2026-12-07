@@ -64,32 +64,80 @@ void main() {
     expect(open.single.plannedDate, '2026-03-02');
   });
 
-  test('reorder assigns sortOrder without enqueueing Google ops', () async {
+  test(
+    'reorder assigns sortOrder, marks dirty and queues task updates',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      final repo = TaskRepository(db);
+      final l1 = await repo.createList('A');
+      final l2 = await repo.createList('B');
+      final l3 = await repo.createList('C');
+      final t1 = await repo.createTask(title: 'One', listId: l1);
+      final t2 = await repo.createTask(title: 'Two', listId: l1);
+      final t3 = await repo.createTask(title: 'Three', listId: l1);
+      final outboxBefore = await db.select(db.outbox).get();
+
+      await repo.reorderLists([l3, l1, l2]);
+      await repo.reorderTasks([t3, t1, t2]);
+
+      final listOrders = {
+        for (final list in await db.select(db.taskLists).get())
+          list.id: list.sortOrder,
+      };
+      expect(listOrders, {l3: 0, l1: 1, l2: 2});
+      final taskOrders = {
+        for (final task in await db.select(db.tasks).get())
+          task.id: task.sortOrder,
+      };
+      expect(taskOrders, {t3: 0, t1: 1, t2: 2});
+      final tasks = await db.select(db.tasks).get();
+      expect(tasks.every((t) => t.dirty), isTrue);
+      final ops = await db.select(db.outbox).get();
+      expect(ops.length, outboxBefore.length + 3);
+      final reorderOps = ops.skip(outboxBefore.length).toList();
+      expect(reorderOps.map((o) => o.entityId).toSet(), {t1, t2, t3});
+      expect(
+        reorderOps.every((o) => o.entity == 'task' && o.op == 'update'),
+        isTrue,
+      );
+    },
+  );
+
+  test('repeated reorders and undo keep one update op per task', () async {
     final db = _db();
     addTearDown(db.close);
     final repo = TaskRepository(db);
-    final l1 = await repo.createList('A');
-    final l2 = await repo.createList('B');
-    final l3 = await repo.createList('C');
-    final t1 = await repo.createTask(title: 'One', listId: l1);
-    final t2 = await repo.createTask(title: 'Two', listId: l1);
-    final t3 = await repo.createTask(title: 'Three', listId: l1);
-    final outboxBefore = await db.select(db.outbox).get();
+    final listId = await repo.createList('Today');
+    final t1 = await repo.createTask(title: 'One', listId: listId);
+    final t2 = await repo.createTask(title: 'Two', listId: listId);
+    final createOps = await db.select(db.outbox).get();
 
-    await repo.reorderLists([l3, l1, l2]);
-    await repo.reorderTasks([t3, t1, t2]);
+    await repo.reorderTasks([t2, t1]);
+    // Simulate a stale duplicate from an earlier reorder call.
+    await db
+        .into(db.outbox)
+        .insert(
+          OutboxCompanion.insert(
+            id: 'stale-update',
+            entity: 'task',
+            entityId: t2,
+            op: 'update',
+            createdAt: DateTime.now().millisecondsSinceEpoch,
+          ),
+        );
+    await repo.reorderTasks([t1, t2]); // undo
 
-    final listOrders = {
-      for (final list in await db.select(db.taskLists).get())
-        list.id: list.sortOrder,
-    };
-    expect(listOrders, {l3: 0, l1: 1, l2: 2});
-    final taskOrders = {
-      for (final task in await db.select(db.tasks).get())
-        task.id: task.sortOrder,
-    };
-    expect(taskOrders, {t3: 0, t1: 1, t2: 2});
-    expect((await db.select(db.outbox).get()).length, outboxBefore.length);
+    final updates = await (db.select(
+      db.outbox,
+    )..where((o) => o.entity.equals('task') & o.op.equals('update'))).get();
+    expect(updates.length, 2);
+    expect(updates.map((o) => o.entityId).toSet(), {t1, t2});
+    expect(await db.select(db.outbox).get(), hasLength(createOps.length + 2));
+    final rows = await (db.select(
+      db.tasks,
+    )..orderBy([(t) => OrderingTerm.asc(t.sortOrder)])).get();
+    expect(rows.map((t) => t.id), [t1, t2]);
   });
 
   test('task and list sort comparators cover every mode', () async {
