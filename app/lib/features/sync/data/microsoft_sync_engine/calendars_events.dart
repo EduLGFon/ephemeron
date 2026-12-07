@@ -1516,7 +1516,7 @@ String _jsonEncodeString(String s) {
 Map<String, dynamic>? _jsonDecodeMap(String? raw) {
   if (raw == null || raw.isEmpty) return null;
   try {
-    final p = _JsonParser(raw);
+    final p = _CalJsonParser(raw);
     final v = p.parseValue();
     if (v is Map) return v.map((k, val) => MapEntry(k.toString(), val));
     return null;
@@ -1525,8 +1525,8 @@ Map<String, dynamic>? _jsonDecodeMap(String? raw) {
   }
 }
 
-class _JsonParser {
-  _JsonParser(this._s);
+class _CalJsonParser {
+  _CalJsonParser(this._s);
   final String _s;
   int _i = 0;
 
