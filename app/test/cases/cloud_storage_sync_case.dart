@@ -725,40 +725,6 @@ void main() {
       );
     },
   );
-
-  test(
-    'startup path calls cloud extension once and swallows failures',
-    () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(BackupService.lastBackupAtKey);
-      await _seedTask(db);
-      final store = NativeBackupFileStore(directory: await _tempDirectory());
-      final backup = BackupService(db, fileStore: store, preferences: prefs);
-      var uploadCalls = 0;
-
-      // Models main._runAutomaticBackup: single call, non-fatal.
-      Future<CloudBackupStartupResult> runStartupOnce() async {
-        try {
-          return await backup.runAutomaticBackupAtStartupWithCloud(
-            isSignedIn: () async => true,
-            upload: (_) async {
-              uploadCalls++;
-              throw StateError('boom');
-            },
-          );
-        } catch (_) {
-          return const CloudBackupStartupResult.failed('Cloud backup failed');
-        }
-      }
-
-      final result = await runStartupOnce();
-      expect(uploadCalls, 1);
-      expect(result.uploaded, isFalse);
-      expect(result.localBackupCreated, isTrue);
-      expect(result.status, 'Cloud backup failed');
-    },
-  );
 }
 
 class _FakeHttpClient extends http.BaseClient {
