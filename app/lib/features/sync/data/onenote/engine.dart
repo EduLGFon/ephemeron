@@ -47,8 +47,11 @@ class OneNoteEngine {
     var deleteFailures = 0;
     String primaryNotebookId = selectedNotebooks.first.remoteId;
 
-    // Shared local folder -> remote section id map (phase 3).
+    // Local folder -> remote section id bindings, scoped per notebook: the
+    // same folder name can mirror a different section in each notebook.
     final folderSectionId = <String, String>{};
+    String sectionBindingKey(String notebookId, String folderId) =>
+        '$notebookId|$folderId';
 
     for (final nb in selectedNotebooks) {
       final notebookId = nb.remoteId;
@@ -163,7 +166,7 @@ class OneNoteEngine {
           final name = sectionNameForFolder(f.id);
           sid = await ensureSection(name, folderId: f.id);
         }
-        folderSectionId[f.id] = sid;
+        folderSectionId[sectionBindingKey(notebookId, f.id)] = sid;
         final desiredRemoteId = f.remoteId ?? sid;
         final changed =
             f.microsoftAccount != account ||
@@ -248,19 +251,24 @@ class OneNoteEngine {
           .whereType<String>()
           .toSet();
       for (final f in folders) {
-        // use refreshed parent set
-        if (refreshedParentIds.contains(f.id)) continue;
-        if (sectionByFolder[f.id]?.isSectionGroup == true) continue;
         if (f.microsoftAccount != null && f.microsoftAccount != account) {
           continue;
         }
-        if (!folderSectionId.containsKey(f.id)) {
+        // Do not bind a folder owned by another notebook to this notebook.
+        if (f.onenoteNotebookId != null && f.onenoteNotebookId != notebookId) {
+          continue;
+        }
+        // use refreshed parent set
+        if (refreshedParentIds.contains(f.id)) continue;
+        if (sectionByFolder[f.id]?.isSectionGroup == true) continue;
+        final bindingKey = sectionBindingKey(notebookId, f.id);
+        if (!folderSectionId.containsKey(bindingKey)) {
           final row = sectionByFolder[f.id];
           if (row != null) {
-            folderSectionId[f.id] = row.remoteId;
+            folderSectionId[bindingKey] = row.remoteId;
           } else {
             final name = sectionNameForFolder(f.id);
-            folderSectionId[f.id] =
+            folderSectionId[bindingKey] =
                 sectionByName[name]?['id'] as String? ??
                 await ensureSection(name);
           }
@@ -411,17 +419,35 @@ class OneNoteEngine {
         // Skip section groups and container folders.
         if (phase5SectionByFolder[f.id]?.isSectionGroup == true) continue;
         if (phase5ParentIds.contains(f.id)) continue;
-        if (folderSectionId.containsKey(f.id)) continue;
+        final bindingKey = sectionBindingKey(notebookId, f.id);
+        if (folderSectionId.containsKey(bindingKey)) continue;
         final row = phase5SectionByFolder[f.id];
         if (row != null) {
-          folderSectionId[f.id] = row.remoteId;
+          folderSectionId[bindingKey] = row.remoteId;
         } else {
           final name = phase5NameForFolder(f.id);
-          folderSectionId[f.id] = await ensureSection(name, folderId: f.id);
+          folderSectionId[bindingKey] = await ensureSection(
+            name,
+            folderId: f.id,
+          );
         }
       }
       final localNotes = await _allNotesForPush(db);
       for (final note in localNotes) {
+        // A note owned by another selected notebook must not be pushed,
+        // patched, or deleted again in this notebook's pass.
+        final noteFolder = note.folderId == null
+            ? null
+            : phase5ById[note.folderId!];
+        if (noteFolder != null &&
+            noteFolder.onenoteNotebookId != null &&
+            noteFolder.onenoteNotebookId != notebookId) {
+          continue;
+        }
+        if (note.onenoteNotebookId != null &&
+            note.onenoteNotebookId != notebookId) {
+          continue;
+        }
         if (note.deletedAt != null) {
           if (note.remoteId != null &&
               (note.microsoftAccount == null ||
@@ -462,7 +488,8 @@ class OneNoteEngine {
         }
         final sectionId = note.folderId == null
             ? notesSectionId
-            : (folderSectionId[note.folderId!] ?? notesSectionId);
+            : (folderSectionId[sectionBindingKey(notebookId, note.folderId!)] ??
+                  notesSectionId);
 
         final fullHtml =
             '<html><head><title>${_escape(note.title)}</title></head>'
