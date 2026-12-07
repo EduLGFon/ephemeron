@@ -84,6 +84,7 @@ class MsEvent {
     this.attachments = const [],
     this.isReminderOn,
     this.reminderMinutesBeforeStart,
+    this.sourceKeys = const {},
   });
 
   final String id;
@@ -110,6 +111,12 @@ class MsEvent {
   final List<MsEventAttachment> attachments;
   final bool? isReminderOn;
   final int? reminderMinutesBeforeStart;
+
+  /// Top-level JSON keys present in the Graph response this event was parsed
+  /// from. Empty for manually constructed events (treated as "all present").
+  /// Used to distinguish an absent field (omitted by $select) from an
+  /// explicit empty/null value during pull reconciliation.
+  final Set<String> sourceKeys;
 
   factory MsEvent.fromMap(Map<String, dynamic> m) {
     DateTime? lastMod;
@@ -177,6 +184,7 @@ class MsEvent {
       reminderMinutesBeforeStart: m['reminderMinutesBeforeStart'] is int
           ? m['reminderMinutesBeforeStart'] as int
           : null,
+      sourceKeys: m.keys.toSet(),
     );
   }
 }

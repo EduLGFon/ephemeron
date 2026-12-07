@@ -232,28 +232,24 @@ class MicrosoftEventPushEngine {
       final attendees = await (_db.select(
         _db.eventAttendees,
       )..where((a) => a.eventId.equals(event.id))).get();
-      if (attendees.isNotEmpty) {
-        // Accepted gaps: attendee type not persisted (pushed as 'required');
-        // calendar-group parity deferred; client $select follow-up is a
-        // separate unit (microsoft_graph_client.dart not touched here).
-        body['attendees'] = attendees
-            .map(
-              (a) => {
-                'emailAddress': {
-                  'address': a.email,
-                  if (a.name != null && a.name!.trim().isNotEmpty)
-                    'name': a.name,
-                },
-                'type': 'required',
+      // Accepted gaps: attendee type not persisted (pushed as 'required');
+      // calendar-group parity deferred; client $select follow-up is a
+      // separate unit (microsoft_graph_client.dart not touched here).
+      // Send an explicit empty array so clearing all attendees propagates.
+      body['attendees'] = attendees
+          .map(
+            (a) => {
+              'emailAddress': {
+                'address': a.email,
+                if (a.name != null && a.name!.trim().isNotEmpty) 'name': a.name,
               },
-            )
-            .toList();
-      }
+              'type': 'required',
+            },
+          )
+          .toList();
     }
-    final categories = _categoriesOf(event);
-    if (categories.isNotEmpty) {
-      body['categories'] = categories;
-    }
+    // Send an explicit empty array so clearing all categories propagates.
+    body['categories'] = _categoriesOf(event);
     final online = _onlineMeetingPayload(event);
     if (online != null) {
       body['isOnlineMeeting'] = online['isOnlineMeeting'];
@@ -1209,24 +1205,41 @@ extension on MicrosoftSyncEngine {
         : e.bodyPreview;
     final meetUrl = e.onlineMeetingUrl ?? e.onlineMeeting?.joinUrl;
     final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
-    final msExt = <String, Object?>{
-      if (e.body?.contentType != null && e.body!.contentType!.isNotEmpty)
-        'bodyContentType': e.body!.contentType,
-      if (e.categories.isNotEmpty) 'categories': e.categories,
-      if (e.onlineMeetingProvider != null &&
-          e.onlineMeetingProvider!.isNotEmpty)
-        'onlineMeetingProvider': e.onlineMeetingProvider,
-      if (e.isReminderOn != null) 'isReminderOn': e.isReminderOn,
-      if (e.reminderMinutesBeforeStart != null)
-        'reminderMinutesBeforeStart': e.reminderMinutesBeforeStart,
-    };
-    final extJson = _msMergeExt(existing?.extendedPropertiesJson, msExt);
-    final hasReminderSignal =
-        e.reminderMinutesBeforeStart != null || e.isReminderOn != null;
+    // Presence-aware: a $select that omits a field must not wipe stored data.
+    // sourceKeys is empty for manually constructed events (treat as present).
+    final fromSource = e.sourceKeys.isNotEmpty;
+    bool present(String key) => !fromSource || e.sourceKeys.contains(key);
+
+    final msPatch = <String, Object?>{};
+    if (present('body')) {
+      final ct = e.body?.contentType;
+      msPatch['bodyContentType'] = (ct == null || ct.isEmpty) ? null : ct;
+    }
+    if (present('categories')) {
+      msPatch['categories'] = e.categories.isEmpty ? null : e.categories;
+    }
+    if (present('onlineMeetingProvider')) {
+      final p = e.onlineMeetingProvider;
+      msPatch['onlineMeetingProvider'] = (p == null || p.isEmpty) ? null : p;
+    }
+    if (present('isReminderOn')) {
+      msPatch['isReminderOn'] = e.isReminderOn;
+    }
+    if (present('reminderMinutesBeforeStart')) {
+      msPatch['reminderMinutesBeforeStart'] = e.reminderMinutesBeforeStart;
+    }
+    final extJson = _msMergeExt(existing?.extendedPropertiesJson, msPatch);
+    final hasReminderSignal = fromSource
+        ? (e.sourceKeys.contains('isReminderOn') ||
+              e.sourceKeys.contains('reminderMinutesBeforeStart'))
+        : (e.reminderMinutesBeforeStart != null || e.isReminderOn != null);
     final String? reminders;
     if (e.reminderMinutesBeforeStart != null) {
       reminders = '[${e.reminderMinutesBeforeStart}]';
     } else if (e.isReminderOn == false) {
+      reminders = null;
+    } else if (hasReminderSignal) {
+      // Present-but-null/unknown: clear.
       reminders = null;
     } else {
       reminders = existing?.reminders;
@@ -1326,8 +1339,15 @@ extension on MicrosoftSyncEngine {
       );
     }
 
-    await _storeRemoteAttendees(eventId, e);
-    await _storeRemoteAttachments(eventId, e, nowMs);
+    // Reconcile only when the response actually carried the field, so a
+    // $select that omits attendees/attachments does not wipe stored data.
+    // An explicit empty list means "cleared remotely" and is reconciled.
+    if (present('attendees')) {
+      await _storeRemoteAttendees(eventId, e);
+    }
+    if (present('attachments')) {
+      await _storeRemoteAttachments(eventId, e, nowMs);
+    }
     return true;
   }
 
@@ -1346,6 +1366,7 @@ extension on MicrosoftSyncEngine {
       final isOrganizer =
           e.organizer?.emailAddress?.address?.trim().toLowerCase() ==
           email.toLowerCase();
+      final isSelf = _isOwnAccount(email);
       await _db
           .into(_db.eventAttendees)
           .insertOnConflictUpdate(
@@ -1356,7 +1377,7 @@ extension on MicrosoftSyncEngine {
               name: Value(name),
               rsvp: Value(rsvp),
               isOrganizer: Value(isOrganizer),
-              isSelf: const Value(false),
+              isSelf: Value(isSelf),
             ),
           );
     }
@@ -1417,9 +1438,20 @@ Map<String, dynamic> _msReadExt(String? raw) {
   return const <String, dynamic>{};
 }
 
-String _msMergeExt(String? existingRaw, Map<String, Object?> ms) {
+String _msMergeExt(String? existingRaw, Map<String, Object?> msPatch) {
   final existing = _jsonDecodeMap(existingRaw);
   final merged = existing ?? <String, dynamic>{};
+  final currentMs = merged['ms'];
+  final ms = currentMs is Map
+      ? currentMs.map((k, v) => MapEntry(k.toString(), v))
+      : <String, dynamic>{};
+  for (final entry in msPatch.entries) {
+    if (entry.value == null) {
+      ms.remove(entry.key);
+    } else {
+      ms[entry.key] = entry.value;
+    }
+  }
   merged['ms'] = ms;
   return _jsonEncodeValue(merged);
 }

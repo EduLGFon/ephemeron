@@ -614,4 +614,229 @@ void main() {
       );
     },
   );
+
+  test('pull omitting attachments/categories/reminders/body preserves stored values', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeGraph()
+      ..calendars = [const MsCalendar(id: 'c1', name: 'Work', canEdit: true)]
+      ..eventsByCalendar = {
+        'c1': [
+          MsEvent(
+            id: 'e1',
+            subject: 'Briefing',
+            body: const MsItemBody(
+              contentType: 'html',
+              content: '<p>Hello</p>',
+            ),
+            start: _dt('2026-03-01T10:00:00'),
+            end: _dt('2026-03-01T11:00:00'),
+            categories: const ['Project'],
+            isReminderOn: true,
+            reminderMinutesBeforeStart: 15,
+            onlineMeetingProvider: 'teamsForBusiness',
+            attendees: const [
+              MsAttendee(
+                emailAddress: MsEmailAddress(
+                  name: 'Alice',
+                  address: 'alice@example.com',
+                ),
+              ),
+            ],
+            attachments: const [
+              MsEventAttachment(id: 'a1', name: 'agenda.pdf'),
+            ],
+          ),
+        ],
+      };
+
+    final engine = MicrosoftSyncEngine(db, fake, 'a@x');
+    await engine.syncNow();
+
+    final before = (await db.select(db.events).get()).single;
+    expect(before.extendedPropertiesJson, contains('Project'));
+    expect(before.extendedPropertiesJson, contains('html'));
+    expect(before.extendedPropertiesJson, contains('teamsForBusiness'));
+    expect(before.reminders, '[15]');
+    expect(
+      await (db.select(
+        db.eventAttachments,
+      )..where((a) => a.eventId.equals(before.id))).get(),
+      hasLength(1),
+    );
+
+    // Real $select shape: fields omitted entirely (not present as empty).
+    fake.eventsByCalendar = {
+      'c1': [
+        MsEvent.fromMap({
+          'id': 'e1',
+          'subject': 'Briefing updated',
+          'start': {'dateTime': '2026-03-01T10:00:00', 'timeZone': 'UTC'},
+          'end': {'dateTime': '2026-03-01T11:00:00', 'timeZone': 'UTC'},
+          'type': 'singleInstance',
+          'isCancelled': false,
+          'isAllDay': false,
+        }),
+      ],
+    };
+    await engine.syncNow();
+
+    final after = (await db.select(db.events).get()).single;
+    expect(after.title, 'Briefing updated');
+    expect(after.reminders, '[15]');
+    expect(after.extendedPropertiesJson, contains('Project'));
+    expect(after.extendedPropertiesJson, contains('html'));
+    expect(after.extendedPropertiesJson, contains('teamsForBusiness'));
+    final atts = await (db.select(
+      db.eventAttachments,
+    )..where((a) => a.eventId.equals(after.id))).get();
+    expect(atts, hasLength(1));
+    expect(atts.single.name, 'agenda.pdf');
+    final attendees = await (db.select(
+      db.eventAttendees,
+    )..where((a) => a.eventId.equals(after.id))).get();
+    expect(attendees, hasLength(1));
+  });
+
+  test('pull explicitly including empty attachments/categories and null reminders clears them', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeGraph()
+      ..calendars = [const MsCalendar(id: 'c1', name: 'Work', canEdit: true)]
+      ..eventsByCalendar = {
+        'c1': [
+          MsEvent(
+            id: 'e1',
+            subject: 'Briefing',
+            body: const MsItemBody(contentType: 'html', content: '<p>x</p>'),
+            start: _dt('2026-03-01T10:00:00'),
+            end: _dt('2026-03-01T11:00:00'),
+            categories: const ['Project'],
+            isReminderOn: true,
+            reminderMinutesBeforeStart: 15,
+            onlineMeetingProvider: 'teamsForBusiness',
+            attachments: const [
+              MsEventAttachment(id: 'a1', name: 'agenda.pdf'),
+            ],
+          ),
+        ],
+      };
+
+    final engine = MicrosoftSyncEngine(db, fake, 'a@x');
+    await engine.syncNow();
+
+    // Explicitly present but empty/null: should clear.
+    fake.eventsByCalendar = {
+      'c1': [
+        MsEvent.fromMap({
+          'id': 'e1',
+          'subject': 'Briefing',
+          'start': {'dateTime': '2026-03-01T10:00:00', 'timeZone': 'UTC'},
+          'end': {'dateTime': '2026-03-01T11:00:00', 'timeZone': 'UTC'},
+          'type': 'singleInstance',
+          'isCancelled': false,
+          'isAllDay': false,
+          'body': {'contentType': '', 'content': ''},
+          'categories': <String>[],
+          'attachments': <Map<String, dynamic>>[],
+          'isReminderOn': null,
+          'reminderMinutesBeforeStart': null,
+          'onlineMeetingProvider': null,
+        }),
+      ],
+    };
+    await engine.syncNow();
+
+    final after = (await db.select(db.events).get()).single;
+    expect(after.reminders, isNull);
+    final ext = after.extendedPropertiesJson ?? '';
+    expect(ext.contains('Project'), isFalse);
+    expect(ext.contains('bodyContentType'), isFalse);
+    expect(ext.contains('teamsForBusiness'), isFalse);
+    final atts = await (db.select(
+      db.eventAttachments,
+    )..where((a) => a.eventId.equals(after.id))).get();
+    expect(atts, isEmpty);
+  });
+
+  test(
+    'push sends explicit empty attendees and categories when cleared locally',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      final calId = await _calendar(db);
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      final id = 'evt_clear';
+      await db
+          .into(db.events)
+          .insert(
+            EventsCompanion.insert(
+              id: id,
+              calendarId: calId,
+              title: const Value('Local'),
+              notes: const Value('Body'),
+              startUtc: Value(
+                DateTime.utc(2026, 1, 1, 10).millisecondsSinceEpoch,
+              ),
+              endUtc: Value(
+                DateTime.utc(2026, 1, 1, 11).millisecondsSinceEpoch,
+              ),
+              extendedPropertiesJson: const Value('{"ms":{"categories":[]}}'),
+              dirty: const Value(true),
+              microsoftAccount: const Value('a@x'),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await enqueueOutbox(db, entity: 'event', entityId: id, op: 'update');
+
+      final fake = FakeGraph();
+      await MicrosoftEventPushEngine(db, fake, 'a@x').pushPending();
+      final body = fake.calls
+          .lastWhere((c) => c.method == 'PATCH' || c.method == 'POST')
+          .body!;
+      expect(body['attendees'], isEmpty);
+      expect(body['categories'], isEmpty);
+    },
+  );
+
+  test('pull marks attendee as isSelf when email matches account', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeGraph()
+      ..calendars = [const MsCalendar(id: 'c1', name: 'Work', canEdit: true)]
+      ..eventsByCalendar = {
+        'c1': [
+          MsEvent(
+            id: 'e1',
+            subject: 'Meeting',
+            start: _dt('2026-03-01T10:00:00'),
+            end: _dt('2026-03-01T11:00:00'),
+            attendees: const [
+              MsAttendee(
+                emailAddress: MsEmailAddress(name: 'Me', address: 'A@X'),
+                type: 'required',
+              ),
+              MsAttendee(
+                emailAddress: MsEmailAddress(
+                  name: 'Other',
+                  address: 'other@example.com',
+                ),
+                type: 'required',
+              ),
+            ],
+          ),
+        ],
+      };
+
+    await MicrosoftSyncEngine(db, fake, 'a@x').syncNow();
+    final rows = await (db.select(
+      db.eventAttendees,
+    )..orderBy([(a) => OrderingTerm.asc(a.email)])).get();
+    expect(rows, hasLength(2));
+    final me = rows.firstWhere((r) => r.email.toLowerCase() == 'a@x');
+    final other = rows.firstWhere((r) => r.email == 'other@example.com');
+    expect(me.isSelf, true);
+    expect(other.isSelf, false);
+  });
 }
