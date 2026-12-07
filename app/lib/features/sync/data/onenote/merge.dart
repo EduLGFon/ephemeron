@@ -205,11 +205,8 @@ class OneNoteThreeWayMerge {
   }
 
   /// Stable fingerprint for a remote version.
+  /// Content-based so etag churn does not duplicate conflict copies.
   static String fingerprint(String title, String body, String? etag) {
-    if (etag != null && etag.isNotEmpty) {
-      final h = _stableHex(etag).substring(0, 16);
-      return 'etag:$h';
-    }
     final raw = '$title\n---\n$body';
     final h = _stableHex(raw).substring(0, 16);
     return 'content:$h';
@@ -261,12 +258,16 @@ class OneNoteMergeApplyResult {
     required this.conflictCopyNoteId,
     required this.appliedRemote,
     required this.wroteConflictCopy,
+    this.remoteDeleted = false,
   });
 
   final OneNoteMergeOutcome outcome;
   final String? conflictCopyNoteId;
   final bool appliedRemote;
   final bool wroteConflictCopy;
+
+  /// True when the remote page returned 404 (remote gone). Local data is kept.
+  final bool remoteDeleted;
 }
 
 /// DB/client module for OneNote 3-way merge.
@@ -318,6 +319,7 @@ class OneNoteMergeModule {
   /// - Preserves dirty local content (never silent overwrite).
   /// - On conflict creates a deterministic conflict copy note.
   /// - Repeated calls with identical remote state converge with no duplicates.
+  /// - Remote 404 (deleted): keeps local dirty note, no data loss.
   Future<OneNoteMergeApplyResult> mergeRemoteIntoLocal({
     required String noteId,
     required String remotePageId,
@@ -337,7 +339,30 @@ class OneNoteMergeModule {
             ))
             .getSingleOrNull();
 
-    final remote = await _fetchRemote(remotePageId, remoteEtagHint);
+    final _RemotePage remote;
+    try {
+      remote = await _fetchRemote(remotePageId, remoteEtagHint);
+    } on MicrosoftGraphException catch (e) {
+      if (e.status == 404) {
+        // Remote page deleted. Keep dirty local content intact; do not
+        // advance/clear base. Surface as remoteDeleted for caller handling.
+        return OneNoteMergeApplyResult(
+          outcome: OneNoteMergeOutcome(
+            mergedTitle: note.title,
+            mergedBody: note.body ?? '',
+            conflict: false,
+            takeRemote: false,
+            takeLocal: note.dirty,
+            localUnchanged: !note.dirty,
+          ),
+          conflictCopyNoteId: null,
+          appliedRemote: false,
+          wroteConflictCopy: false,
+          remoteDeleted: true,
+        );
+      }
+      rethrow;
+    }
     final input = OneNoteMergeInput(
       baseTitle: page?.baseTitle,
       baseBody: page?.baseBody,
@@ -365,11 +390,17 @@ class OneNoteMergeModule {
         note: note,
         page: page,
         remote: remote,
+        remotePageId: remotePageId,
       );
       // Keep local dirty content intact. Advance base to remote so next sync
       // sees "local changed, remote unchanged" (one-sided) and does not create
       // another conflict copy.
-      await _advanceBaseToRemote(note: note, page: page, remote: remote);
+      await _advanceBaseToRemote(
+        note: note,
+        page: page,
+        remote: remote,
+        remotePageId: remotePageId,
+      );
       return OneNoteMergeApplyResult(
         outcome: outcome,
         conflictCopyNoteId: copyId,
@@ -508,6 +539,7 @@ class OneNoteMergeModule {
     required Note note,
     required OneNotePage? page,
     required _RemotePage remote,
+    required String remotePageId,
   }) async {
     // Do NOT touch local title/body/dirty. Only move base snapshot to remote
     // so the conflict is recognized as resolved (local-vs-base becomes the
@@ -526,9 +558,15 @@ class OneNoteMergeModule {
       );
     }
     // Refresh etag on note so a future push uses latest If-Match.
-    if (note.remoteEtag != remote.etag) {
+    // Also ensure remoteId is coherent when it was missing.
+    final needsRemoteId = note.remoteId == null || note.remoteId!.isEmpty;
+    final needsEtag = note.remoteEtag != remote.etag;
+    if (needsEtag || needsRemoteId) {
       await (db.update(db.notes)..where((t) => t.id.equals(note.id))).write(
-        NotesCompanion(remoteEtag: Value(remote.etag)),
+        NotesCompanion(
+          remoteEtag: Value(remote.etag),
+          remoteId: needsRemoteId ? Value(remotePageId) : const Value.absent(),
+        ),
       );
     }
   }
@@ -579,9 +617,9 @@ class OneNoteMergeModule {
     required Note note,
     required OneNotePage? page,
     required _RemotePage remote,
+    required String remotePageId,
   }) async {
-    final remoteId = note.remoteId ?? page?.remoteId;
-    if (remoteId == null) return null;
+    final remoteId = note.remoteId ?? page?.remoteId ?? remotePageId;
     final copyId = OneNoteThreeWayMerge.conflictCopyId(
       account: account,
       remoteId: remoteId,
@@ -593,6 +631,11 @@ class OneNoteMergeModule {
       db.notes,
     )..where((t) => t.id.equals(copyId))).getSingleOrNull();
     if (existing != null) {
+      await _ensureRemoteKeysCoherent(
+        note: note,
+        page: page,
+        remotePageId: remotePageId,
+      );
       return null; // deterministic: already created for this remote version
     }
     final title = OneNoteThreeWayMerge.conflictCopyTitle(
@@ -620,7 +663,28 @@ class OneNoteMergeModule {
             onenoteSectionId: Value(note.onenoteSectionId),
           ),
         );
+    await _ensureRemoteKeysCoherent(
+      note: note,
+      page: page,
+      remotePageId: remotePageId,
+    );
     return copyId;
+  }
+
+  Future<void> _ensureRemoteKeysCoherent({
+    required Note note,
+    required OneNotePage? page,
+    required String remotePageId,
+  }) async {
+    if (note.remoteId == null || note.remoteId!.isEmpty) {
+      await (db.update(db.notes)..where((t) => t.id.equals(note.id))).write(
+        NotesCompanion(remoteId: Value(remotePageId)),
+      );
+    }
+    if (page != null && page.remoteId != remotePageId) {
+      await (db.update(db.oneNotePages)..where((t) => t.id.equals(page.id)))
+          .write(OneNotePagesCompanion(remoteId: Value(remotePageId)));
+    }
   }
 
   Future<void> _markPushed({

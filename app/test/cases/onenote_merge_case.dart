@@ -488,7 +488,7 @@ void main() {
       expect(etag, isNotNull);
     });
 
-    test('deterministic conflict copy id is stable', () {
+    test('deterministic conflict copy id is stable (content-based)', () {
       final a = OneNoteThreeWayMerge.conflictCopyId(
         account: 'a',
         remoteId: 'p',
@@ -510,9 +510,324 @@ void main() {
         remoteBody: 'B',
         remoteEtag: 'e2',
       );
+      // Same content => same id even when etag churns (no duplicate copies).
       expect(a, b);
-      expect(a, isNot(c));
+      expect(a, c);
+      // Different content => different id.
+      final d = OneNoteThreeWayMerge.conflictCopyId(
+        account: 'a',
+        remoteId: 'p',
+        remoteTitle: 'T2',
+        remoteBody: 'B',
+        remoteEtag: 'e1',
+      );
+      expect(a, isNot(d));
       expect(a.startsWith('on-conflict-'), isTrue);
     });
+
+    test('conflict preserves remote when note/page remoteId is null (uses remotePageId fallback)', () async {
+      final db = newTestDb();
+      addTearDown(db.close);
+      // Note has no remoteId and no page mapping row; remotePageId is the
+      // only known identity. Conflict must still create a copy.
+      await db
+          .into(db.notes)
+          .insert(
+            NotesCompanion.insert(
+              id: 'n1',
+              title: const Value('Local edit'),
+              body: const Value('Local body'),
+              createdAt: 1,
+              updatedAt: 1,
+              dirty: const Value(true),
+              remoteId: const Value(null),
+              remoteEtag: const Value(null),
+              microsoftAccount: const Value(account),
+            ),
+          );
+      final fake = FakeMergeGraph()
+        ..remoteTitle = 'Remote edit'
+        ..remoteBodyHtml = '<p>Remote body</p>'
+        ..remoteEtag = 'e2';
+      final mod = OneNoteMergeModule(db, fake, account);
+
+      final r = await mod.mergeRemoteIntoLocal(
+        noteId: 'n1',
+        remotePageId: 'p-no-key',
+      );
+
+      expect(r.outcome.conflict, isTrue);
+      expect(r.wroteConflictCopy, isTrue);
+      expect(r.conflictCopyNoteId, isNotNull);
+
+      final n = await note(db, 'n1');
+      expect(n.title, 'Local edit');
+      expect(n.body, 'Local body');
+      expect(n.dirty, isTrue);
+      // Remote identity made coherent for future syncs.
+      expect(n.remoteId, 'p-no-key');
+
+      final notes = await allNotes(db);
+      expect(notes.length, 2, reason: 'remote content preserved as copy');
+      final copy = notes.firstWhere((x) => x.id != 'n1');
+      expect(copy.body, 'Remote body');
+      expect(copy.remoteId, isNull);
+    });
+
+    test(
+      'remote delete (404) keeps dirty local note and surfaces flag',
+      () async {
+        final db = newTestDb();
+        addTearDown(db.close);
+        await seedNote(
+          db,
+          noteId: 'n1',
+          remoteId: 'p1',
+          title: 'Local dirty',
+          body: 'Local body',
+          dirty: true,
+          etag: 'e1',
+          baseTitle: 'Base',
+          baseBody: 'Base body',
+        );
+        final fake = _NotFoundGraph();
+        final mod = OneNoteMergeModule(db, fake, account);
+
+        final r = await mod.mergeRemoteIntoLocal(
+          noteId: 'n1',
+          remotePageId: 'p1',
+        );
+
+        expect(r.remoteDeleted, isTrue);
+        expect(r.appliedRemote, isFalse);
+        expect(r.wroteConflictCopy, isFalse);
+        final n = await note(db, 'n1');
+        expect(n.title, 'Local dirty');
+        expect(n.body, 'Local body');
+        expect(n.dirty, isTrue);
+        expect(n.remoteEtag, 'e1');
+        final rows = await (db.select(db.oneNotePages)).get();
+        expect(rows.single.baseTitle, 'Base');
+        expect(rows.single.baseBody, 'Base body');
+        expect((await allNotes(db)).length, 1);
+      },
+    );
+
+    test(
+      'remote delete (404) on clean local note surfaces flag without loss',
+      () async {
+        final db = newTestDb();
+        addTearDown(db.close);
+        await seedNote(
+          db,
+          noteId: 'n1',
+          remoteId: 'p1',
+          title: 'Clean',
+          body: 'Clean body',
+          dirty: false,
+          etag: 'e1',
+          baseTitle: 'Clean',
+          baseBody: 'Clean body',
+        );
+        final fake = _NotFoundGraph();
+        final mod = OneNoteMergeModule(db, fake, account);
+
+        final r = await mod.mergeRemoteIntoLocal(
+          noteId: 'n1',
+          remotePageId: 'p1',
+        );
+
+        expect(r.remoteDeleted, isTrue);
+        expect(r.outcome.localUnchanged, isTrue);
+        final n = await note(db, 'n1');
+        expect(n.title, 'Clean');
+        expect(n.body, 'Clean body');
+        expect(n.dirty, isFalse);
+      },
+    );
+
+    test(
+      'etag churn with identical content does not duplicate conflict copy',
+      () async {
+        final db = newTestDb();
+        addTearDown(db.close);
+        await seedNote(
+          db,
+          noteId: 'n1',
+          remoteId: 'p1',
+          title: 'Local edit',
+          body: 'Local body',
+          dirty: true,
+          etag: 'e1',
+          baseTitle: 'Base',
+          baseBody: 'Base body',
+        );
+        final fake = FakeMergeGraph()
+          ..remoteTitle = 'Remote edit'
+          ..remoteBodyHtml = '<p>Remote body</p>'
+          ..remoteEtag = 'e2';
+        final mod = OneNoteMergeModule(db, fake, account);
+
+        final r1 = await mod.mergeRemoteIntoLocal(
+          noteId: 'n1',
+          remotePageId: 'p1',
+        );
+        // Same remote content, different etag.
+        fake.remoteEtag = 'e3-churned';
+        final r2 = await mod.mergeRemoteIntoLocal(
+          noteId: 'n1',
+          remotePageId: 'p1',
+        );
+
+        expect(r1.wroteConflictCopy, isTrue);
+        expect(r2.wroteConflictCopy, isFalse);
+        final notes = await allNotes(db);
+        expect(notes.length, 2, reason: 'etag churn must not duplicate copy');
+      },
+    );
+
+    test('null/empty bodies merge safely', () async {
+      final db = newTestDb();
+      addTearDown(db.close);
+      await db
+          .into(db.notes)
+          .insert(
+            NotesCompanion.insert(
+              id: 'n1',
+              title: const Value('Local'),
+              body: const Value(null),
+              createdAt: 1,
+              updatedAt: 1,
+              dirty: const Value(true),
+              remoteId: const Value('p1'),
+              remoteEtag: const Value('e1'),
+              microsoftAccount: const Value(account),
+            ),
+          );
+      await db
+          .into(db.oneNotePages)
+          .insert(
+            OneNotePagesCompanion.insert(
+              id: 'page-p1',
+              noteId: const Value('n1'),
+              account: account,
+              notebookId: 'nb1',
+              sectionId: 'sec1',
+              remoteId: 'p1',
+              etag: const Value('e1'),
+              baseTitle: const Value('Base'),
+              baseBody: const Value(''),
+            ),
+          );
+      final fake = FakeMergeGraph()
+        ..remoteTitle = 'Remote'
+        ..remoteBodyHtml = ''
+        ..remoteEtag = 'e2';
+      final mod = OneNoteMergeModule(db, fake, account);
+
+      final r = await mod.mergeRemoteIntoLocal(
+        noteId: 'n1',
+        remotePageId: 'p1',
+      );
+      expect(r.outcome.conflict, isTrue);
+      final n = await note(db, 'n1');
+      expect(n.title, 'Local');
+      expect(n.body, isNull); // local preserved as-is (null)
+      final notes = await allNotes(db);
+      expect(notes.length, 2);
+      final copy = notes.firstWhere((x) => x.id != 'n1');
+      expect(copy.body, '');
+    });
+
+    test(
+      'identical content on both sides converges without conflict copy',
+      () async {
+        final db = newTestDb();
+        addTearDown(db.close);
+        await seedNote(
+          db,
+          noteId: 'n1',
+          remoteId: 'p1',
+          title: 'Same',
+          body: 'Same body',
+          dirty: true,
+          etag: 'e1',
+          baseTitle: 'Base',
+          baseBody: 'Base body',
+        );
+        final fake = FakeMergeGraph()
+          ..remoteTitle = 'Same'
+          ..remoteBodyHtml = '<p>Same body</p>'
+          ..remoteEtag = 'e2';
+        final mod = OneNoteMergeModule(db, fake, account);
+
+        final r = await mod.mergeRemoteIntoLocal(
+          noteId: 'n1',
+          remotePageId: 'p1',
+        );
+        expect(r.outcome.conflict, isFalse);
+        expect(r.wroteConflictCopy, isFalse);
+        final n = await note(db, 'n1');
+        expect(n.title, 'Same');
+        expect(n.body, 'Same body');
+        expect((await allNotes(db)).length, 1);
+      },
+    );
+
+    test('legacy merge shim returns coherent merge result', () async {
+      final db = newTestDb();
+      addTearDown(db.close);
+      final fake = FakeMergeGraph();
+      final mod = OneNoteMergeModule(db, fake, account);
+
+      final r = await mod.merge(
+        baseTitle: 'Base',
+        baseBody: 'Base body',
+        localTitle: 'Local',
+        localBody: 'Local body',
+        remoteTitle: 'Remote',
+        remoteBody: 'Remote body',
+      );
+      expect(r.conflict, isTrue);
+      expect(r.title, 'Local');
+      expect(r.body, 'Local body');
+      expect(r.conflictCopyTitle, isNotNull);
+      expect(r.conflictCopyTitle, contains('conflict'));
+
+      final noConflict = await mod.merge(
+        baseTitle: 'Base',
+        baseBody: 'Base body',
+        localTitle: 'Base',
+        localBody: 'Base body',
+        remoteTitle: 'Remote',
+        remoteBody: 'Remote body',
+      );
+      expect(noConflict.conflict, isFalse);
+      expect(noConflict.title, 'Remote');
+      expect(noConflict.body, 'Remote body');
+    });
   });
+}
+
+class _NotFoundGraph implements MicrosoftGraphRequestClient {
+  @override
+  Future<Map<String, dynamic>> requestJson(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? headers,
+  }) async {
+    throw MicrosoftGraphException(404, 'not found');
+  }
+
+  @override
+  Future<String> requestText(
+    String method,
+    String path, {
+    String? body,
+    String? contentType,
+    Map<String, String>? headers,
+  }) async {
+    throw MicrosoftGraphException(404, 'not found');
+  }
 }
