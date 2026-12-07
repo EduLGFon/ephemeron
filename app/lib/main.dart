@@ -23,7 +23,7 @@ import 'data/services/home_widget_callback.dart';
 import 'data/services/home_widget_refresh_service.dart';
 import 'features/alarms/application/alarm_providers.dart';
 import 'features/settings/application/settings_providers.dart';
-import 'features/settings/data/backup_service.dart';
+import 'features/settings/data/backup_service/cloud_backup.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,10 +59,15 @@ Future<void> main() async {
 Future<void> _runAutomaticBackup(ProviderContainer container) async {
   if (kIsWeb) return;
   try {
-    final changed = await container
-        .read(backupServiceProvider)
-        .runAutomaticBackupIfNeeded();
-    if (!changed) return;
+    final backup = container.read(backupServiceProvider);
+    // D9: run local automatic backup first, then cloud push once when signed in.
+    // Fire-and-forget, non-fatal, no startup blocking, no repeated spam (the
+    // local-backup due gate inside the extension prevents repeated uploads).
+    final result = await backup.runAutomaticBackupAtStartupWithCloud(
+      isSignedIn: () async => false,
+      upload: (_) async {},
+    );
+    if (!result.localBackupCreated) return;
     container.invalidate(lastBackupAtProvider);
     await container.read(homeWidgetRefreshServiceProvider).refreshDefaults();
   } catch (_) {

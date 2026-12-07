@@ -317,7 +317,7 @@ class GoogleDriveAppDataClient implements CloudStorageClient {
   @override
   Future<List<CloudBackupEntry>> listBackups() async {
     final q = Uri.encodeComponent(
-      "name contains 'ephemeron' and trashed = false",
+      "name contains 'ephemeron-backup' and trashed = false",
     );
     final uri = Uri.parse(
       '$_driveApiBase/files?spaces=appDataFolder&fields=files(id,name,modifiedTime,size,md5Checksum)&orderBy=modifiedTime desc&pageSize=100&q=$q',
@@ -330,7 +330,9 @@ class GoogleDriveAppDataClient implements CloudStorageClient {
     final out = <CloudBackupEntry>[];
     for (final item in files) {
       if (item is! Map) continue;
-      out.add(_backupEntryFromDriveJson(Map<String, dynamic>.from(item)));
+      final entry = _backupEntryFromDriveJson(Map<String, dynamic>.from(item));
+      if (!_isBackupFileName(entry.name)) continue;
+      out.add(entry);
     }
     return out;
   }
@@ -354,8 +356,9 @@ class GoogleDriveAppDataClient implements CloudStorageClient {
     String? existingRemoteId,
   }) async {
     _ensureSize(bytes.length, maxCloudAttachmentBytes);
+    final safeName = _attachmentRemoteName(attachmentId, name);
     final meta = <String, Object?>{
-      'name': name,
+      'name': safeName,
       'appProperties': {'ephemeronAttachmentId': attachmentId},
       if (existingRemoteId == null) 'parents': ['appDataFolder'],
     };
@@ -384,7 +387,7 @@ class GoogleDriveAppDataClient implements CloudStorageClient {
       provider: provider,
       attachmentId: attachmentId,
       remoteId: _readString(json, 'id') ?? existingRemoteId ?? '',
-      name: _readString(json, 'name') ?? name,
+      name: _readString(json, 'name') ?? safeName,
       mime: _readString(json, 'mimeType') ?? mime,
       size: _readInt(json, 'size') ?? bytes.length,
       etag: _readString(json, 'md5Checksum'),
@@ -465,7 +468,7 @@ class OneDriveAppFolderClient implements CloudStorageClient {
     for (final item in items) {
       if (item is! Map) continue;
       final name = _readString(Map<String, dynamic>.from(item), 'name') ?? '';
-      if (!name.contains('ephemeron')) continue;
+      if (!_isBackupFileName(name)) continue;
       out.add(_backupEntryFromGraphJson(Map<String, dynamic>.from(item)));
     }
     return out;
@@ -539,6 +542,8 @@ class OneDriveAppFolderClient implements CloudStorageClient {
     );
   }
 }
+
+bool _isBackupFileName(String name) => name.startsWith('ephemeron-backup');
 
 String _attachmentRemoteName(String attachmentId, String name) {
   final safeId = attachmentId.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');

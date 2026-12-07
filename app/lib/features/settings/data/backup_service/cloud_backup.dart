@@ -18,19 +18,30 @@ class CloudBackupSnapshot {
 }
 
 class CloudBackupStartupResult {
-  const CloudBackupStartupResult._(this.status, {this.uploaded = false});
+  const CloudBackupStartupResult._(
+    this.status, {
+    this.uploaded = false,
+    this.localBackupCreated = false,
+  });
 
-  const CloudBackupStartupResult.skipped(String status)
-    : this._(status, uploaded: false);
+  const CloudBackupStartupResult.skipped(
+    String status, {
+    bool localBackupCreated = false,
+  }) : this._(status, uploaded: false, localBackupCreated: localBackupCreated);
 
-  const CloudBackupStartupResult.uploaded(String status)
-    : this._(status, uploaded: true);
+  const CloudBackupStartupResult.uploaded(
+    String status, {
+    bool localBackupCreated = true,
+  }) : this._(status, uploaded: true, localBackupCreated: localBackupCreated);
 
-  const CloudBackupStartupResult.failed(String status)
-    : this._(status, uploaded: false);
+  const CloudBackupStartupResult.failed(
+    String status, {
+    bool localBackupCreated = false,
+  }) : this._(status, uploaded: false, localBackupCreated: localBackupCreated);
 
   final String status;
   final bool uploaded;
+  final bool localBackupCreated;
 }
 
 extension BackupServiceCloudBackup on BackupService {
@@ -58,25 +69,34 @@ extension BackupServiceCloudBackup on BackupService {
     required Future<bool> Function() isSignedIn,
     required Future<void> Function(CloudBackupSnapshot snapshot) upload,
   }) async {
+    var localBackupCreated = false;
     try {
-      final localBackupCreated = await runAutomaticBackupIfNeeded();
+      localBackupCreated = await runAutomaticBackupIfNeeded();
       if (!localBackupCreated) {
         return const CloudBackupStartupResult.skipped(
           'Local automatic backup not due',
+          localBackupCreated: false,
         );
       }
       final signedIn = await isSignedIn();
       if (!signedIn) {
         return const CloudBackupStartupResult.skipped(
           'Cloud backup skipped: no signed-in provider',
+          localBackupCreated: true,
         );
       }
       final snapshot = await exportCloudSnapshot();
       await upload(snapshot);
-      return const CloudBackupStartupResult.uploaded('Cloud backup uploaded');
+      return const CloudBackupStartupResult.uploaded(
+        'Cloud backup uploaded',
+        localBackupCreated: true,
+      );
     } catch (_) {
       // Never block startup; no secrets/PII in status.
-      return const CloudBackupStartupResult.failed('Cloud backup failed');
+      return CloudBackupStartupResult.failed(
+        'Cloud backup failed',
+        localBackupCreated: localBackupCreated,
+      );
     }
   }
 }

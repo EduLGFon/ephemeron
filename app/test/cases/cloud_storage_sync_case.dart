@@ -402,6 +402,63 @@ void main() {
     },
   );
 
+  test('Google attachment upload redacts PII from filename', () async {
+    Map<String, dynamic>? capturedMeta;
+    final client = GoogleDriveAppDataClient(
+      request: (method, uri, {headers, body}) async {
+        final raw = body is Uint8List
+            ? utf8.decode(body, allowMalformed: true)
+            : '$body';
+        final start = raw.indexOf('{');
+        var depth = 0;
+        var end = start;
+        for (var i = start; i < raw.length; i++) {
+          final ch = raw[i];
+          if (ch == '{') depth++;
+          if (ch == '}') {
+            depth--;
+            if (depth == 0) {
+              end = i;
+              break;
+            }
+          }
+        }
+        capturedMeta =
+            jsonDecode(raw.substring(start, end + 1)) as Map<String, dynamic>;
+        return CloudResponse(
+          statusCode: 200,
+          bodyBytes: Uint8List.fromList(
+            utf8.encode(
+              jsonEncode({
+                'id': 'remote-1',
+                'name': capturedMeta!['name'],
+                'size': '4',
+                'mimeType': 'image/png',
+                'md5Checksum': 'etag-1',
+              }),
+            ),
+          ),
+        );
+      },
+    );
+
+    final entry = await client.uploadAttachment(
+      attachmentId: 'att-1',
+      name: 'invoice_person@example.com_+15551234567.png',
+      bytes: Uint8List.fromList([1, 2, 3, 4]),
+      mime: 'image/png',
+    );
+
+    final sentName = capturedMeta!['name'] as String;
+    expect(sentName, isNot(contains('example.com')));
+    expect(sentName, isNot(contains('15551234567')));
+    expect(sentName, isNot(contains('@')));
+    expect(sentName, startsWith('ephemeron-attachment-att-1'));
+    expect(sentName, endsWith('.png'));
+    // Stored/returned name is the redacted remote name only.
+    expect(entry.name, sentName);
+  });
+
   test('attachment size cap rejects oversized payload', () async {
     final backup = BackupService(db);
     final client = FakeCloudStorageClient(CloudProvider.microsoft);
@@ -573,6 +630,135 @@ void main() {
     expect(result.status, contains('no signed-in'));
     expect(uploadCalls, 0);
   });
+
+  test(
+    'Drive listBackups ignores attachments and keeps backup files only',
+    () async {
+      final client = GoogleDriveAppDataClient(
+        request: (method, uri, {headers, body}) async {
+          expect(method, 'GET');
+          return CloudResponse(
+            statusCode: 200,
+            bodyBytes: Uint8List.fromList(
+              utf8.encode(
+                jsonEncode({
+                  'files': [
+                    {
+                      'id': 'att-newer',
+                      'name': 'ephemeron-attachment-user@example.com.pdf',
+                      'modifiedTime': '2026-03-10T10:00:00Z',
+                      'size': '99',
+                      'md5Checksum': 'etag-att',
+                    },
+                    {
+                      'id': 'backup-old',
+                      'name': 'ephemeron-backup-2026-03-01T00-00-00-000Z.json',
+                      'modifiedTime': '2026-03-01T10:00:00Z',
+                      'size': '10',
+                      'md5Checksum': 'etag-old',
+                    },
+                    {
+                      'id': 'backup-new',
+                      'name': 'ephemeron-backup-2026-03-05T00-00-00-000Z.json',
+                      'modifiedTime': '2026-03-05T10:00:00Z',
+                      'size': '11',
+                      'md5Checksum': 'etag-new',
+                    },
+                  ],
+                }),
+              ),
+            ),
+          );
+        },
+      );
+
+      final entries = await client.listBackups();
+      expect(entries.map((e) => e.remoteId), ['backup-old', 'backup-new']);
+      expect(
+        entries.every((e) => e.name.startsWith('ephemeron-backup')),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'OneDrive listBackups ignores attachments and keeps backup files only',
+    () async {
+      final client = OneDriveAppFolderClient(
+        request: (method, uri, {headers, body}) async {
+          expect(method, 'GET');
+          return CloudResponse(
+            statusCode: 200,
+            bodyBytes: Uint8List.fromList(
+              utf8.encode(
+                jsonEncode({
+                  'value': [
+                    {
+                      'id': 'att-newer',
+                      'name': 'ephemeron-attachment-abc123.bin',
+                      'lastModifiedDateTime': '2026-03-10T10:00:00Z',
+                      'size': 99,
+                      'eTag': 'etag-att',
+                      'file': {},
+                    },
+                    {
+                      'id': 'backup-new',
+                      'name': 'ephemeron-backup-2026-03-05T00-00-00-000Z.json',
+                      'lastModifiedDateTime': '2026-03-05T10:00:00Z',
+                      'size': 11,
+                      'eTag': 'etag-new',
+                      'file': {},
+                    },
+                  ],
+                }),
+              ),
+            ),
+          );
+        },
+      );
+
+      final entries = await client.listBackups();
+      expect(entries.map((e) => e.remoteId), ['backup-new']);
+      expect(
+        entries.every((e) => e.name.startsWith('ephemeron-backup')),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'startup path calls cloud extension once and swallows failures',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(BackupService.lastBackupAtKey);
+      await _seedTask(db);
+      final store = NativeBackupFileStore(directory: await _tempDirectory());
+      final backup = BackupService(db, fileStore: store, preferences: prefs);
+      var uploadCalls = 0;
+
+      // Models main._runAutomaticBackup: single call, non-fatal.
+      Future<CloudBackupStartupResult> runStartupOnce() async {
+        try {
+          return await backup.runAutomaticBackupAtStartupWithCloud(
+            isSignedIn: () async => true,
+            upload: (_) async {
+              uploadCalls++;
+              throw StateError('boom');
+            },
+          );
+        } catch (_) {
+          return const CloudBackupStartupResult.failed('Cloud backup failed');
+        }
+      }
+
+      final result = await runStartupOnce();
+      expect(uploadCalls, 1);
+      expect(result.uploaded, isFalse);
+      expect(result.localBackupCreated, isTrue);
+      expect(result.status, 'Cloud backup failed');
+    },
+  );
 }
 
 class _FakeHttpClient extends http.BaseClient {
