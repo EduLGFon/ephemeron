@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/focus_screen_case.dart' as focus_screen;
 import 'cases/focus_stopwatch_case.dart' as focus_stopwatch;
 import 'cases/google_calendar_parity_case.dart' as google_calendar_parity;
 import 'cases/google_restore_case.dart' as google_restore;
@@ -91,8 +92,6 @@ import 'cases/stream_agenda_host_case.dart' as stream_agenda_host;
 import 'cases/stream_ambient_case.dart' as stream_ambient;
 import 'cases/stream_ambient_mount_case.dart' as stream_ambient_mount;
 import 'cases/stream_capture_actions_case.dart' as stream_capture_actions;
-import 'cases/stream_capture_bar_case.dart' as stream_capture_bar;
-import 'cases/stream_capture_parser_case.dart' as stream_capture_parser;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -122,6 +121,7 @@ const _allCases = <String>{
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
   'cloud_schema_case.dart',
+  'cloud_storage_sync_case.dart',
   'contacts_sync_case.dart',
   'content_converters_case.dart',
   'countdown_link_case.dart',
@@ -377,6 +377,7 @@ void main() {
     );
   });
 
+  group('focus_screen', focus_screen.main);
   group('focus_stopwatch', focus_stopwatch.main);
   group('google_calendar_parity', google_calendar_parity.main);
   group('google_restore', google_restore.main);
@@ -458,8 +459,6 @@ void main() {
   group('stream_ambient', stream_ambient.main);
   group('stream_ambient_mount', stream_ambient_mount.main);
   group('stream_capture_actions', stream_capture_actions.main);
-  group('stream_capture_bar', stream_capture_bar.main);
-  group('stream_capture_parser', stream_capture_parser.main);
 }
 
 Set<String> _caseFilesOnDisk() {
