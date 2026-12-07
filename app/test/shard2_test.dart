@@ -118,6 +118,7 @@ const _allCases = <String>{
   'focus_overtime_case.dart',
   'focus_screen_case.dart',
   'focus_stopwatch_case.dart',
+  'google_calendar_parity_case.dart',
   'google_restore_case.dart',
   'google_sync_resilience_case.dart',
   'habit_calendar_repository_case.dart',

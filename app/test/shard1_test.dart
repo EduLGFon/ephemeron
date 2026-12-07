@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'cases/focus_screen_case.dart' as focus_screen;
 import 'cases/focus_stopwatch_case.dart' as focus_stopwatch;
+import 'cases/google_calendar_parity_case.dart' as google_calendar_parity;
 import 'cases/google_restore_case.dart' as google_restore;
 import 'cases/google_sync_resilience_case.dart' as google_sync_resilience;
 import 'cases/habit_calendar_repository_case.dart' as habit_calendar_repository;
@@ -150,6 +151,7 @@ const _allCases = <String>{
   'focus_overtime_case.dart',
   'focus_screen_case.dart',
   'focus_stopwatch_case.dart',
+  'google_calendar_parity_case.dart',
   'google_restore_case.dart',
   'google_sync_resilience_case.dart',
   'habit_calendar_repository_case.dart',
@@ -366,6 +368,7 @@ void main() {
 
   group('focus_screen', focus_screen.main);
   group('focus_stopwatch', focus_stopwatch.main);
+  group('google_calendar_parity', google_calendar_parity.main);
   group('google_restore', google_restore.main);
   group('google_sync_resilience', google_sync_resilience.main);
   group('habit_calendar_repository', habit_calendar_repository.main);
