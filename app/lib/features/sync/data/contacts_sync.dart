@@ -30,6 +30,22 @@ class ContactsSyncException implements Exception {
   String toString() => 'ContactsSyncException($status, $code)';
 }
 
+/// Thrown when import stops at the safety page cap. No deletions or cursor
+/// advance are persisted; callers should show an "import incomplete" state.
+class ContactsSyncIncompleteException implements Exception {
+  const ContactsSyncIncompleteException({
+    required this.source,
+    required this.pagesFetched,
+  });
+
+  final String source;
+  final int pagesFetched;
+
+  @override
+  String toString() =>
+      'ContactsSyncIncompleteException($source, pagesFetched=$pagesFetched)';
+}
+
 class GooglePeoplePage {
   const GooglePeoplePage({
     required this.connections,
@@ -279,13 +295,16 @@ class ContactsSyncResult {
 /// Read-only contact import. Imports provider contacts into local DB; never
 /// writes to providers.
 class ContactsSyncEngine {
-  ContactsSyncEngine(this._db, {ContactsRepository? repository})
-    : _repo = repository ?? ContactsRepository(_db);
+  ContactsSyncEngine(
+    this._db, {
+    ContactsRepository? repository,
+    this.maxPages = 50,
+  }) : _repo = repository ?? ContactsRepository(_db);
 
   final AppDatabase _db;
   final ContactsRepository _repo;
 
-  static const int _maxPages = 50;
+  final int maxPages;
 
   Future<ContactsSyncResult> importGoogle({
     required String account,
@@ -300,7 +319,12 @@ class ContactsSyncEngine {
     var imported = 0;
 
     while (true) {
-      if (pages >= _maxPages) break;
+      if (pages >= maxPages) {
+        throw ContactsSyncIncompleteException(
+          source: 'google',
+          pagesFetched: pages,
+        );
+      }
       late final GooglePeoplePage page;
       try {
         page = await client.listConnections(
@@ -371,7 +395,12 @@ class ContactsSyncEngine {
     final seen = <String>{};
     var imported = 0;
     while (true) {
-      if (pages >= _maxPages) break;
+      if (pages >= maxPages) {
+        throw ContactsSyncIncompleteException(
+          source: 'google',
+          pagesFetched: pages,
+        );
+      }
       final page = await client.listConnections(pageToken: pageToken);
       pages++;
       for (final raw in page.connections) {
@@ -428,7 +457,12 @@ class ContactsSyncEngine {
     var imported = 0;
 
     while (true) {
-      if (pages >= _maxPages) break;
+      if (pages >= maxPages) {
+        throw ContactsSyncIncompleteException(
+          source: 'microsoft',
+          pagesFetched: pages,
+        );
+      }
       late final MicrosoftContactsPage page;
       try {
         page = await client.listContacts(url: url);
@@ -496,7 +530,12 @@ class ContactsSyncEngine {
     final seen = <String>{};
     var imported = 0;
     while (true) {
-      if (pages >= _maxPages) break;
+      if (pages >= maxPages) {
+        throw ContactsSyncIncompleteException(
+          source: 'microsoft',
+          pagesFetched: pages,
+        );
+      }
       final page = await client.listContacts(url: url);
       pages++;
       for (final raw in page.contacts) {

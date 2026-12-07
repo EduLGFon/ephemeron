@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/contacts_repository.dart';
 import 'package:ephemeron/features/sync/data/contacts_sync.dart';
@@ -475,5 +476,69 @@ void main() {
     );
     await msHttp.listContacts();
     expect(methodsMs, everyElement(equals('GET')));
+  });
+
+  test('cap hit fails safely: no deletions, no token advance', () async {
+    // Pre-existing contact that would be wrongly deleted by a partial full resync.
+    await repo.upsert(
+      'a@example.com',
+      'google',
+      const ContactUpsert(remoteId: 'people/keep', name: 'Keep Me'),
+    );
+    await db
+        .into(db.syncState)
+        .insertOnConflictUpdate(
+          SyncStateCompanion.insert(
+            key: 'contacts:google:a@example.com:syncToken',
+            value: const Value('old-token'),
+          ),
+        );
+
+    final fake = FakeGooglePeopleClient([
+      const GooglePeoplePage(
+        connections: [
+          {
+            'resourceName': 'people/c1',
+            'names': [
+              {'displayName': 'Alice'},
+            ],
+          },
+        ],
+        nextPageToken: 'page-2',
+      ),
+      const GooglePeoplePage(
+        connections: [
+          {
+            'resourceName': 'people/c2',
+            'names': [
+              {'displayName': 'Bob'},
+            ],
+          },
+        ],
+        nextSyncToken: 'new-token',
+      ),
+    ]);
+
+    final capped = ContactsSyncEngine(db, repository: repo, maxPages: 1);
+    await expectLater(
+      () => capped.importGoogle(account: 'a@example.com', client: fake),
+      throwsA(isA<ContactsSyncIncompleteException>()),
+    );
+
+    final rows = await repo.listAll(source: 'google', account: 'a@example.com');
+    expect(
+      rows.map((c) => c.remoteId),
+      contains('people/keep'),
+      reason: 'must not soft-delete missing rows on capped/incomplete import',
+    );
+    final keep = rows.firstWhere((c) => c.remoteId == 'people/keep');
+    expect(keep.deletedAt, isNull);
+
+    final tokenRow =
+        await (db.select(db.syncState)..where(
+              (s) => s.key.equals('contacts:google:a@example.com:syncToken'),
+            ))
+            .getSingleOrNull();
+    expect(tokenRow?.value, 'old-token', reason: 'must not advance token');
   });
 }
