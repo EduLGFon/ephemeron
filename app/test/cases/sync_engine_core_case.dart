@@ -5,8 +5,6 @@ import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
 import 'package:ephemeron/features/sync/data/microsoft_notes_sync.dart';
 import 'package:ephemeron/features/sync/data/onenote/engine.dart';
 import 'package:ephemeron/features/sync/data/onenote/models.dart';
-import 'package:ephemeron/features/sync/data/onenote/notebooks.dart';
-import 'package:ephemeron/features/sync/data/onenote/sections.dart';
 import 'package:ephemeron/features/sync/data/onenote/pages.dart';
 import 'package:ephemeron/features/sync/data/onenote/resources.dart';
 import 'package:ephemeron/features/sync/data/onenote/native_tags.dart';
@@ -27,14 +25,6 @@ void main() {
     final db = _db();
     addTearDown(db.close);
     final client = FakeGraphServer();
-    expect(
-      () => OneNoteNotebooksModule(db, client, 'a').discover(),
-      throwsA(isA<UnimplementedError>()),
-    );
-    expect(
-      () => OneNoteSectionsModule(db, client, 'a').discover('nb'),
-      throwsA(isA<UnimplementedError>()),
-    );
     expect(
       () => OneNotePagesModule(db, client, 'a').pull('sec'),
       throwsA(isA<UnimplementedError>()),
