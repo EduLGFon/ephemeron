@@ -5,8 +5,6 @@ import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
 import 'package:ephemeron/features/sync/data/microsoft_notes_sync.dart';
 import 'package:ephemeron/features/sync/data/onenote/engine.dart';
 import 'package:ephemeron/features/sync/data/onenote/models.dart';
-import 'package:ephemeron/features/sync/data/onenote/notebooks.dart';
-import 'package:ephemeron/features/sync/data/onenote/sections.dart';
 import 'package:ephemeron/features/sync/data/onenote/pages.dart';
 import 'package:ephemeron/features/sync/data/onenote/resources.dart';
 import 'package:ephemeron/features/sync/data/onenote/native_tags.dart';

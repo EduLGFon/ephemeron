@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/domain/microsoft/microsoft_graph_models.dart';
@@ -23,6 +24,7 @@ class FakeOneNote implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
   final Map<String, List<Map<String, dynamic>>> pagesBySection =
       <String, List<Map<String, dynamic>>>{};
   final Map<String, String> pageContent = <String, String>{};
+  final List<String> postedSections = <String>[];
   final List<String> calls = <String>[];
 
   @override
@@ -108,6 +110,7 @@ class FakeOneNote implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
     }
     if (method == 'POST' && path.contains('/sections')) {
       final name = body?['displayName'] as String? ?? '';
+      postedSections.add(name);
       return <String, dynamic>{'id': 'sec-$name', 'displayName': name};
     }
     if (method == 'POST' && path.contains('/pages')) {
@@ -289,5 +292,119 @@ void main() {
     expect(selected.length, 1);
     expect(selected.first.displayName, 'Ephemeron');
     expect((await db.select(db.oneNoteNotebooks).get()).length, 1);
+  });
+
+  test(
+    'engine does not create duplicate sections for section groups',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      final fake = FakeOneNote(
+        notebooks: <Map<String, dynamic>>[
+          <String, dynamic>{'id': 'nb1', 'displayName': 'One'},
+        ],
+      );
+      fake.groupsByParent['nb1'] = <Map<String, dynamic>>[
+        <String, dynamic>{'id': 'g1', 'displayName': 'Group'},
+      ];
+      fake.sectionsByParent['g1'] = <Map<String, dynamic>>[
+        <String, dynamic>{'id': 's1', 'displayName': 'Nested'},
+      ];
+      fake.pagesBySection['s1'] = <Map<String, dynamic>>[
+        <String, dynamic>{'id': 'page1', 'title': 'P', '@odata.etag': 'e1'},
+      ];
+      fake.pageContent['page1'] = '<p>hi</p>';
+      final nbModule = OneNoteNotebooksModule(db, fake, 'acct@example.com');
+      await nbModule.discover();
+      final engine = OneNoteEngine(
+        db: db,
+        client: fake,
+        account: 'acct@example.com',
+      );
+      final res1 = await engine.run();
+      expect(fake.postedSections, isNot(contains('Group')));
+      expect(fake.postedSections, isNot(contains('Group / Nested')));
+      expect(
+        fake.calls.any((c) => c.contains('/me/onenote/sections/s1/pages')),
+        isTrue,
+      );
+      expect(res1.pagesPulled, greaterThanOrEqualTo(1));
+      final foldersAfter1 = (await db.select(db.folders).get()).length;
+      final sectionsAfter1 = (await db.select(db.oneNoteSections).get()).length;
+      await engine.run();
+      final foldersAfter2 = (await db.select(db.folders).get()).length;
+      final sectionsAfter2 = (await db.select(db.oneNoteSections).get()).length;
+      expect(foldersAfter2, foldersAfter1);
+      expect(sectionsAfter2, sectionsAfter1);
+    },
+  );
+
+  test('selecting multiple notebooks keeps both selected', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeOneNote(
+      notebooks: <Map<String, dynamic>>[
+        <String, dynamic>{'id': 'nb1', 'displayName': 'One'},
+        <String, dynamic>{'id': 'nb2', 'displayName': 'Two'},
+      ],
+    );
+    final module = OneNoteNotebooksModule(db, fake, 'acct@example.com');
+    final discovered = await module.discover();
+    final a = discovered[0];
+    final b = discovered[1];
+    await module.select(a.id, selected: true);
+    await module.select(b.id, selected: true);
+    final selectedRows = (await db.select(db.oneNoteNotebooks).get())
+        .where((n) => n.isSelected)
+        .toList();
+    expect(selectedRows.length, 2);
+    final defaults = (await db.select(db.oneNoteNotebooks).get())
+        .where((n) => n.isDefault)
+        .toList();
+    expect(defaults.length, 1);
+    expect(defaults.first.id, b.id);
+    final sel = await module.selected();
+    expect(sel.length, 2);
+    // unselect the default
+    await module.select(b.id, selected: false);
+    final sel2 = await module.selected();
+    expect(sel2.length, 1);
+    expect(sel2.first.remoteId, a.remoteId);
+    final defaults2 = (await db.select(db.oneNoteNotebooks).get())
+        .where((n) => n.isDefault)
+        .toList();
+    expect(defaults2.length, 1);
+    expect(defaults2.first.id, a.id);
+  });
+
+  test('sections resolveNotebook is account isolated', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.oneNoteNotebooks)
+        .insert(
+          OneNoteNotebooksCompanion.insert(
+            id: 'shared-local',
+            account: 'b@example.com',
+            remoteId: 'remote-b',
+            displayName: const Value('B'),
+            isSelected: const Value(false),
+            isDefault: const Value(false),
+            lastSyncedUtc: Value(1),
+          ),
+        );
+    final fake = FakeOneNote();
+    final module = OneNoteSectionsModule(db, fake, 'a@example.com');
+    await module.discover('shared-local');
+    final aRows = await (db.select(
+      db.oneNoteNotebooks,
+    )..where((t) => t.account.equals('a@example.com'))).get();
+    expect(aRows.any((r) => r.remoteId == 'remote-b'), isFalse);
+    expect(aRows.any((r) => r.remoteId == 'shared-local'), isTrue);
+    final bRow = await (db.select(
+      db.oneNoteNotebooks,
+    )..where((t) => t.id.equals('shared-local'))).getSingle();
+    expect(bRow.account, 'b@example.com');
+    expect(bRow.remoteId, 'remote-b');
   });
 }
