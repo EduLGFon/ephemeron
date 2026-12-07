@@ -76,18 +76,10 @@ extension on SyncEngine {
                 source: const Value('google'),
                 googleAccount: Value(account),
                 readOnly: Value(readOnly),
-                defaultRemindersJson: defaultRemindersJson == null
-                    ? const Value.absent()
-                    : Value(defaultRemindersJson),
-                timeZone: timeZone == null
-                    ? const Value.absent()
-                    : Value(timeZone),
-                workingHoursJson: workingHoursJson == null
-                    ? const Value.absent()
-                    : Value(workingHoursJson),
-                calendarGroup: calendarGroup == null
-                    ? const Value.absent()
-                    : Value(calendarGroup),
+                defaultRemindersJson: Value(defaultRemindersJson),
+                timeZone: Value(timeZone),
+                workingHoursJson: Value(workingHoursJson),
+                calendarGroup: Value(calendarGroup),
                 createdAt: now,
                 updatedAt: now,
               ),
@@ -131,22 +123,17 @@ extension on SyncEngine {
           }
         }
         if (!existing.dirty) {
+          // Unlike event fields, calendar metadata is owned entirely by the
+          // remote: a missing field is a removal, so write Value(null) rather
+          // than Value.absent() to clear a stale local value.
           await (_db.update(
             _db.calendars,
           )..where((t) => t.id.equals(existing!.id))).write(
             CalendarsCompanion(
-              defaultRemindersJson: defaultRemindersJson == null
-                  ? const Value.absent()
-                  : Value(defaultRemindersJson),
-              timeZone: timeZone == null
-                  ? const Value.absent()
-                  : Value(timeZone),
-              workingHoursJson: workingHoursJson == null
-                  ? const Value.absent()
-                  : Value(workingHoursJson),
-              calendarGroup: calendarGroup == null
-                  ? const Value.absent()
-                  : Value(calendarGroup),
+              defaultRemindersJson: Value(defaultRemindersJson),
+              timeZone: Value(timeZone),
+              workingHoursJson: Value(workingHoursJson),
+              calendarGroup: Value(calendarGroup),
               updatedAt: Value(now),
             ),
           );

@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../core/ids/ids.dart';
 import '../../core/time/time.dart';
 import '../../data/drift/app_database.dart';
 
@@ -290,10 +291,14 @@ Map<String, dynamic> eventToGoogle(Event e) {
         if ((e.endTzId ?? e.tzId) != null) 'timeZone': e.endTzId ?? e.tzId,
       },
     if (e.colorId != null) 'colorId': e.colorId,
+    // Google only accepts a createRequest here. The cached conferenceData is
+    // read-only (entryPoints/conferenceId come from the remote), so it is
+    // pulled but never replayed. A fresh requestId avoids claiming an earlier
+    // Meet request on a retry.
     if (e.createMeet)
       'conferenceData': {
         'createRequest': {
-          'requestId': e.id,
+          'requestId': newId(),
           'conferenceSolutionKey': {'type': 'hangoutsMeet'},
         },
       },
@@ -337,17 +342,6 @@ Map<String, dynamic> eventToGoogle(Event e) {
         ]) {
           if (decoded.containsKey(key)) body[key] = decoded[key];
         }
-      }
-    } catch (_) {}
-  }
-
-  if (!e.createMeet &&
-      e.conferenceJson != null &&
-      e.conferenceJson!.trim().isNotEmpty) {
-    try {
-      final decoded = jsonDecode(e.conferenceJson!);
-      if (decoded is Map<String, dynamic>) {
-        body['conferenceData'] = decoded;
       }
     } catch (_) {}
   }

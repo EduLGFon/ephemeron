@@ -160,11 +160,12 @@ extension on SyncEngine {
         for (final e in local)
           if (e.remoteId != null && !(keepDirty && e.dirty)) e.id,
       ];
-      // event_attendees.event_id references events.id without ON DELETE
-      // CASCADE, and foreign keys are enforced. Deleting a parent that still
-      // has attendees aborts the whole resync transaction, so clear the
-      // dependents first.
-      await _deleteAttendeesForEvents(removedIds);
+      // event_attendees.event_id and event_attachments.event_id both
+      // reference events.id without ON DELETE CASCADE, and foreign keys are
+      // enforced. Deleting a parent that still has either kind of dependent
+      // aborts the whole resync transaction, so clear them first, inside the
+      // same transaction as the parent delete.
+      await _deleteEventChildrenForEvents(removedIds);
       for (final id in removedIds) {
         // Keep occurrence rows until the single post-pull rebuild replaces
         // the window atomically; deleting per calendar makes events flicker
@@ -186,17 +187,21 @@ extension on SyncEngine {
     });
   }
 
-  /// Deletes attendee rows for events that are about to be hard-deleted.
+  /// Deletes attendee and attachment rows for events about to be hard-deleted.
   ///
-  /// Chunked to stay below SQLite's host-parameter limit. An empty list is a
-  /// no-op.
-  Future<void> _deleteAttendeesForEvents(List<String> eventIds) async {
+  /// Both tables hold a foreign key to events.id, so the dependents must go
+  /// before their parent. Chunked to stay below SQLite's host-parameter limit;
+  /// an empty list is a no-op.
+  Future<void> _deleteEventChildrenForEvents(List<String> eventIds) async {
     const chunkSize = 500;
     for (var i = 0; i < eventIds.length; i += chunkSize) {
       final end = min(i + chunkSize, eventIds.length);
       final chunk = eventIds.sublist(i, end);
       await (_db.delete(
         _db.eventAttendees,
+      )..where((a) => a.eventId.isIn(chunk))).go();
+      await (_db.delete(
+        _db.eventAttachments,
       )..where((a) => a.eventId.isIn(chunk))).go();
     }
   }

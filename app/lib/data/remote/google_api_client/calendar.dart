@@ -76,10 +76,17 @@ mixin _GoogleApiCalendarOps on _GoogleApiBase {
     String calendarId,
     Map<String, dynamic> body,
   ) async {
+    // Only a createMeet request puts conferenceData in the payload. Google
+    // ignores a conferenceDataVersion that has no createRequest, and cached
+    // entryPoints/conferenceId are read-only, so send the parameter only for
+    // an actual Meet creation.
+    final q = <String, String>{
+      if (body.containsKey('conferenceData')) 'conferenceDataVersion': '1',
+    };
     final r = await _http.post(
       Uri.parse(
         '${AppConfig.calendarApiBase}/calendars/${Uri.encodeComponent(calendarId)}/events',
-      ).replace(queryParameters: {'conferenceDataVersion': '1'}),
+      ).replace(queryParameters: q),
       headers: await _headers(),
       body: jsonEncode(body),
     );
@@ -94,10 +101,15 @@ mixin _GoogleApiCalendarOps on _GoogleApiBase {
     Map<String, dynamic> body, {
     String? etag,
   }) async {
+    // A patch only carries conferenceData when the user asked to create a
+    // Meet (createRequest). Without it, conferenceDataVersion has no effect.
+    final q = <String, String>{
+      if (body.containsKey('conferenceData')) 'conferenceDataVersion': '1',
+    };
     final r = await _http.patch(
       Uri.parse(
         '${AppConfig.calendarApiBase}/calendars/${Uri.encodeComponent(calendarId)}/events/${Uri.encodeComponent(eventId)}',
-      ).replace(queryParameters: {'conferenceDataVersion': '1'}),
+      ).replace(queryParameters: q),
       headers: await _headers(etag: etag),
       body: jsonEncode(body),
     );

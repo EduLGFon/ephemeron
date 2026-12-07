@@ -109,6 +109,9 @@ extension on SyncEngine {
   }
 
   /// Serializes an event with its attendees for Google patches/inserts.
+  ///
+  /// Event attachments are read-only in the Google API: they are pulled from
+  /// the remote but must never be echoed back in an insert/patch payload.
   Future<Map<String, dynamic>> _eventBody(Event e) async {
     final body = eventToGoogle(e);
     final atts = await (_db.select(
@@ -116,20 +119,6 @@ extension on SyncEngine {
     )..where((a) => a.eventId.equals(e.id))).get();
     if (atts.isNotEmpty) {
       body['attendees'] = atts.map((a) => {'email': a.email}).toList();
-    }
-    final attachments = await (_db.select(
-      _db.eventAttachments,
-    )..where((a) => a.eventId.equals(e.id))).get();
-    if (attachments.isNotEmpty) {
-      body['attachments'] = attachments
-          .map(
-            (a) => <String, dynamic>{
-              if (a.url != null) 'fileUrl': a.url,
-              if (a.mime != null) 'mimeType': a.mime,
-              if (a.name != null) 'title': a.name,
-            },
-          )
-          .toList();
     }
     return body;
   }
