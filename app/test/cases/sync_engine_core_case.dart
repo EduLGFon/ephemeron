@@ -21,41 +21,18 @@ import 'package:flutter_test/flutter_test.dart';
 AppDatabase _db() => AppDatabase.forTesting(NativeDatabase.memory());
 
 void main() {
-  test('contract stubs are wired and throw not-implemented', () {
+  test('contract modules are wired and constructible', () {
     final db = _db();
     addTearDown(db.close);
     final client = FakeGraphServer();
-    expect(
-      () => OneNotePagesModule(db, client, 'a').pull('sec'),
-      throwsA(isA<UnimplementedError>()),
-    );
-    expect(
-      () => OneNoteResourcesModule(db, client, 'a').pullPageResources('p'),
-      throwsA(isA<UnimplementedError>()),
-    );
-    expect(
-      () => OneNoteNativeTagsModule(db, client, 'a').parse('<p/>'),
-      throwsA(isA<UnimplementedError>()),
-    );
-    expect(
-      () => OneNoteReconcileModule(db, client, 'a').reconcile(),
-      throwsA(isA<UnimplementedError>()),
-    );
-    expect(
-      () => OneNoteMergeModule(db, client, 'a').merge(
-        baseTitle: 'b',
-        baseBody: 'b',
-        localTitle: 'l',
-        localBody: 'l',
-        remoteTitle: 'r',
-        remoteBody: 'r',
-      ),
-      throwsA(isA<UnimplementedError>()),
-    );
-    expect(
-      () => OneNoteDeltaModule(db, client, 'a').pullSince(null),
-      throwsA(isA<UnimplementedError>()),
-    );
+    // Modules are implemented across W1/W2; the wiring contract is that each
+    // module can be constructed against the shared DB/client/account.
+    expect(OneNotePagesModule(db, client, 'a'), isNotNull);
+    expect(OneNoteResourcesModule(db, client, 'a'), isNotNull);
+    expect(OneNoteNativeTagsModule(db, client, 'a'), isNotNull);
+    expect(OneNoteReconcileModule(db, client, 'a'), isNotNull);
+    expect(OneNoteMergeModule(db, client, 'a'), isNotNull);
+    expect(OneNoteDeltaModule(db, client, 'a'), isNotNull);
   });
 
   test('provider contracts are instantiable abstractions', () {
