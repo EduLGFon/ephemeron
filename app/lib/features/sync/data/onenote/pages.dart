@@ -226,6 +226,10 @@ class OneNotePagesModule {
       db.oneNoteNotebooks,
     )..where((t) => t.account.equals(account))).get();
 
+    // A create whose response body has no id is adopted only if the page was
+    // created during this push. A per-pass boundary keeps a retry from
+    // matching an older page with the same title.
+    final pushStartedUtc = nowMs();
     var pushed = 0;
     for (final note in notes) {
       if (note.microsoftAccount != null && note.microsoftAccount != account) {
@@ -255,11 +259,13 @@ class OneNotePagesModule {
           body: html,
           contentType: 'text/html',
         );
-        final created = _decodeMap(response);
+        final created = await _resolveCreateResult(
+          response: response,
+          note: note,
+          target: target,
+          pushStartedUtc: pushStartedUtc,
+        );
         final newId = _text(created['id']);
-        if (newId.isEmpty) {
-          throw MicrosoftGraphException(0, 'create page response missing id');
-        }
         await _savePushed(
           note: note,
           pageId: newId,
@@ -416,7 +422,21 @@ class OneNotePagesModule {
         db.notes,
       )..where((t) => t.id.equals(id))).getSingle());
     }
-    if (dirty) return note;
+    if (dirty) {
+      // Keep the dirty body/title for the pending push, but refresh the remote
+      // etag: PATCH then sends the latest If-Match instead of a stale one and
+      // avoids a needless 412/refetch. Notes carry no lastSyncedUtc column;
+      // _upsertPageRow records that timestamp on the page row.
+      if (note.remoteEtag != etag) {
+        await (db.update(db.notes)..where((t) => t.id.equals(note.id))).write(
+          NotesCompanion(remoteEtag: Value(etag)),
+        );
+        return (await (db.select(
+          db.notes,
+        )..where((t) => t.id.equals(note.id))).getSingle());
+      }
+      return note;
+    }
 
     final changed =
         note.title != title ||
@@ -487,7 +507,8 @@ class OneNotePagesModule {
           );
       return;
     }
-    if (previous.noteId == noteId &&
+    if (!dirty &&
+        previous.noteId == noteId &&
         previous.level == level &&
         previous.sortOrder == sortOrder &&
         previous.etag == etag &&
@@ -628,6 +649,60 @@ class OneNotePagesModule {
     );
   }
 
+  /// Resolves the identity of a page created by POST.
+  ///
+  /// Graph normally returns the new page as JSON. When it does not, the
+  /// request client exposes only the response body (no Location/self headers),
+  /// so a self link in the body is used first, then a metadata-only listing of
+  /// the section. A just-created page has a createdDateTime at or after
+  /// [pushStartedUtc]; exactly one page matching that time and the note title
+  /// is safe to adopt. Zero or several matches stay ambiguous: adopting an
+  /// arbitrary page would strand the note and a retry could silently add
+  /// another page, so leave the note dirty and fail explicitly instead.
+  Future<Map<String, dynamic>> _resolveCreateResult({
+    required String response,
+    required Note note,
+    required _PushTarget target,
+    required int pushStartedUtc,
+  }) async {
+    final body = _decodeMap(response);
+    if (_text(body['id']).isNotEmpty) return body;
+    final selfId = _idFromLink(body['self']) ?? _idFromLink(body['@odata.id']);
+    if (selfId != null && selfId.isNotEmpty) {
+      return <String, dynamic>{...body, 'id': selfId};
+    }
+
+    final candidates = <Map<String, dynamic>>[];
+    for (final page in await _listPages(target.remoteSectionId)) {
+      if (_text(page['id']).isEmpty || _text(page['title']) != note.title) {
+        continue;
+      }
+      final createdUtc = _dateUtc(page['createdDateTime']);
+      if (createdUtc != null && createdUtc >= pushStartedUtc) {
+        candidates.add(page);
+      }
+    }
+    if (candidates.length == 1) return candidates.single;
+    throw MicrosoftGraphException(
+      0,
+      candidates.isEmpty
+          ? 'create page response missing id and no page created in section'
+          : 'create page response missing id and ${candidates.length} pages match',
+    );
+  }
+
+  static String? _idFromLink(Object? value) {
+    final link = _text(value);
+    if (link.isEmpty) return null;
+    final segment = link.split('?').first.split('/').last;
+    if (segment.isEmpty) return null;
+    try {
+      return Uri.decodeComponent(segment);
+    } on FormatException {
+      return segment;
+    }
+  }
+
   Future<String> _patchPage(String pageId, String body, String? etag) async {
     final path = '/me/onenote/pages/${Uri.encodeComponent(pageId)}/content';
     Future<String> send(String? tag) => client.requestText(
@@ -647,6 +722,27 @@ class OneNotePagesModule {
       );
       return send(_etag(meta) ?? etag);
     }
+  }
+
+  // Both child tables reference OneNotePages.id without ON DELETE CASCADE,
+  // and foreign_keys are enabled: the parent row may only be removed after
+  // its children are gone. On remote-id replacement children are moved to the
+  // new row instead so tags and resources survive the identity change.
+  Future<void> _removePageChildren(String pageId) async {
+    await (db.delete(
+      db.oneNotePageTags,
+    )..where((t) => t.pageId.equals(pageId))).go();
+    await (db.delete(
+      db.oneNoteResources,
+    )..where((t) => t.pageId.equals(pageId))).go();
+  }
+
+  Future<void> _reparentPageChildren(String fromId, String toId) async {
+    await (db.update(db.oneNotePageTags)..where((t) => t.pageId.equals(fromId)))
+        .write(OneNotePageTagsCompanion(pageId: Value(toId)));
+    await (db.update(db.oneNoteResources)
+          ..where((t) => t.pageId.equals(fromId)))
+        .write(OneNoteResourcesCompanion(pageId: Value(toId)));
   }
 
   Future<void> _savePushed({
@@ -713,31 +809,37 @@ class OneNotePagesModule {
     }
     if (previous.remoteId != pageId) {
       // The old page row belongs to a remote page that is gone; replacing it
-      // avoids two rows claiming the same new remote id.
-      await (db.delete(
-        db.oneNotePages,
-      )..where((t) => t.id.equals(previous.id))).go();
-      await db
-          .into(db.oneNotePages)
-          .insert(
-            OneNotePagesCompanion.insert(
-              id: newId(),
-              noteId: Value(note.id),
-              account: account,
-              notebookId: target.notebookId,
-              sectionId: target.localSectionId,
-              remoteId: pageId,
-              level: Value(previous.level),
-              sortOrder: Value(previous.sortOrder),
-              etag: Value(etag),
-              baseTitle: Value(note.title),
-              baseBody: Value(note.body ?? ''),
-              remoteHtml: Value(html),
-              remoteCreatedUtc: Value(createdUtc),
-              remoteModifiedUtc: Value(modifiedUtc),
-              lastSyncedUtc: Value(now),
-            ),
-          );
+      // avoids two rows claiming the same new remote id. Insert the new parent
+      // first, reparent its children, then delete the old parent so every
+      // foreign key check passes inside this one transaction.
+      final newRowId = newId();
+      await db.transaction(() async {
+        await db
+            .into(db.oneNotePages)
+            .insert(
+              OneNotePagesCompanion.insert(
+                id: newRowId,
+                noteId: Value(note.id),
+                account: account,
+                notebookId: target.notebookId,
+                sectionId: target.localSectionId,
+                remoteId: pageId,
+                level: Value(previous.level),
+                sortOrder: Value(previous.sortOrder),
+                etag: Value(etag),
+                baseTitle: Value(note.title),
+                baseBody: Value(note.body ?? ''),
+                remoteHtml: Value(html),
+                remoteCreatedUtc: Value(createdUtc),
+                remoteModifiedUtc: Value(modifiedUtc),
+                lastSyncedUtc: Value(now),
+              ),
+            );
+        await _reparentPageChildren(previous.id, newRowId);
+        await (db.delete(
+          db.oneNotePages,
+        )..where((t) => t.id.equals(previous.id))).go();
+      });
       return;
     }
     await (db.update(
@@ -765,9 +867,12 @@ class OneNotePagesModule {
             ))
             .getSingleOrNull();
     if (linked != null) {
-      await (db.delete(
-        db.oneNotePages,
-      )..where((t) => t.id.equals(linked.id))).go();
+      await db.transaction(() async {
+        await _removePageChildren(linked.id);
+        await (db.delete(
+          db.oneNotePages,
+        )..where((t) => t.id.equals(linked.id))).go();
+      });
     }
   }
 

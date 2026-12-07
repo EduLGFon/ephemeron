@@ -89,6 +89,11 @@ class FakeOneNotePagesServer implements MicrosoftGraphRequestClient {
   bool _failedOnce = false;
   String metaEtag = 'etag-refetched';
 
+  /// When set, POST succeeds on the server but its response has no id; the
+  /// created page is appended to the target section's listing so the module
+  /// has to adopt it from metadata.
+  String? createdWithoutIdPageId;
+
   int get contentGetCount => contentGets.length;
   List<FakePageCall> get patches => calls
       .where((c) => c.method == 'PATCH' && c.path.endsWith('/content'))
@@ -162,6 +167,22 @@ class FakeOneNotePagesServer implements MicrosoftGraphRequestClient {
       return html[id] ?? '';
     }
     if (method == 'POST' && base.endsWith('/pages')) {
+      final adoptedId = createdWithoutIdPageId;
+      if (adoptedId != null) {
+        final sectionId = base.split('/')[4];
+        final title =
+            RegExp(r'<title>(.*?)</title>').firstMatch(body ?? '')?.group(1) ??
+            '';
+        (pages[sectionId] ??= <Map<String, dynamic>>[]).add({
+          'id': adoptedId,
+          'title': title,
+          'level': 1,
+          'order': 2,
+          'createdDateTime': DateTime.now().toUtc().toIso8601String(),
+          '@odata.etag': 'etag-adopted',
+        });
+        return jsonEncode({'@odata.etag': 'etag-in-response'});
+      }
       return jsonEncode({'id': 'page-created', '@odata.etag': 'etag-created'});
     }
     if (method == 'PATCH' && base.endsWith('/content')) {
@@ -225,6 +246,35 @@ Future<OneNotePage?> pageByRemote(AppDatabase db, String remoteId) =>
           (t) => t.remoteId.equals(remoteId) & t.account.equals(account),
         ))
         .getSingleOrNull();
+
+/// Attaches one tag and one resource to a page row. Both tables have an FK
+/// to OneNotePages.id with no cascade, so they expose delete-integrity bugs.
+Future<void> seedPageChildren(AppDatabase db, String pageId) async {
+  await db
+      .into(db.oneNotePageTags)
+      .insert(
+        OneNotePageTagsCompanion.insert(
+          id: 'tag-$pageId',
+          pageId: pageId,
+          tag: 'important',
+        ),
+      );
+  await db
+      .into(db.oneNoteResources)
+      .insert(
+        OneNoteResourcesCompanion.insert(
+          id: 'res-$pageId',
+          pageId: pageId,
+          remoteId: Value('remote-$pageId'),
+        ),
+      );
+}
+
+Future<List<OneNotePageTag>> pageTags(AppDatabase db) =>
+    db.select(db.oneNotePageTags).get();
+
+Future<List<OneNoteResource>> pageResources(AppDatabase db) =>
+    db.select(db.oneNoteResources).get();
 
 void main() {
   test('pull creates notes and page metadata with base snapshot', () async {
@@ -575,5 +625,269 @@ void main() {
       isTrue,
     );
     expect(fake.calls.any((c) => c.path.contains('grp-remote')), isFalse);
+  });
+
+  test('create without id adopts the single fresh listed page once', () async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    await seedHierarchy(db);
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-adopt',
+            folderId: const Value('f1'),
+            title: const Value('Orphaned'),
+            body: const Value('adopted body'),
+            createdAt: 1,
+            updatedAt: 1,
+            dirty: const Value(true),
+          ),
+        );
+    final fake = FakeOneNotePagesServer()
+      ..createdWithoutIdPageId = 'page-adopted';
+    final module = OneNotePagesModule(db, fake, account);
+
+    expect(await module.pushDirty(), 1);
+    expect(fake.creates, hasLength(1));
+    expect(fake.pages['sec-1'], hasLength(3));
+    final note = await noteById(db, 'n-adopt');
+    expect(note.remoteId, 'page-adopted');
+    expect(note.remoteEtag, 'etag-adopted');
+    expect(note.dirty, false);
+    final page = await pageByRemote(db, 'page-adopted');
+    expect(page, isNotNull);
+    expect(page!.noteId, note.id);
+    expect(page.baseTitle, 'Orphaned');
+    expect(page.baseBody, 'adopted body');
+
+    expect(await module.pushDirty(), 0);
+    expect(fake.creates, hasLength(1));
+    expect(fake.pages['sec-1'], hasLength(3));
+  });
+
+  test('soft delete removes page children before the page row', () async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    await seedHierarchy(db);
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-del-children',
+            title: const Value('Deleted with children'),
+            body: const Value('Body'),
+            createdAt: 1,
+            updatedAt: 1,
+            deletedAt: const Value(10),
+            remoteId: const Value('page-del-children'),
+            microsoftAccount: Value(account),
+          ),
+        );
+    await db
+        .into(db.oneNotePages)
+        .insert(
+          OneNotePagesCompanion.insert(
+            id: 'p-del-children',
+            noteId: const Value('n-del-children'),
+            account: account,
+            notebookId: nbLocal,
+            sectionId: secLocal,
+            remoteId: 'page-del-children',
+          ),
+        );
+    await seedPageChildren(db, 'p-del-children');
+    final fake = FakeOneNotePagesServer();
+
+    expect(await OneNotePagesModule(db, fake, account).pushDirty(), 0);
+    expect(fake.deletes, hasLength(1));
+    expect(await pageByRemote(db, 'page-del-children'), isNull);
+    expect(await pageTags(db), isEmpty);
+    expect(await pageResources(db), isEmpty);
+  });
+
+  test('remote id replacement reparents page children', () async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    await seedHierarchy(db);
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-replace',
+            title: const Value('Replace'),
+            body: const Value('Body'),
+            createdAt: 1,
+            updatedAt: 1,
+            dirty: const Value(true),
+            remoteId: const Value('page-old'),
+            remoteEtag: const Value('etag-old'),
+            microsoftAccount: Value(account),
+          ),
+        );
+    await db
+        .into(db.oneNotePages)
+        .insert(
+          OneNotePagesCompanion.insert(
+            id: 'p-old',
+            noteId: const Value('n-replace'),
+            account: account,
+            notebookId: nbLocal,
+            sectionId: secLocal,
+            remoteId: 'page-old',
+            level: const Value(2),
+            sortOrder: const Value(7),
+          ),
+        );
+    await seedPageChildren(db, 'p-old');
+    final fake = FakeOneNotePagesServer()..patchGone = true;
+    final module = OneNotePagesModule(db, fake, account);
+
+    expect(await module.pushDirty(), 0);
+    expect(await module.pushDirty(), 1);
+
+    final note = await noteById(db, 'n-replace');
+    expect(note.remoteId, 'page-created');
+    expect(note.dirty, false);
+    final oldPage = await (db.select(
+      db.oneNotePages,
+    )..where((t) => t.id.equals('p-old'))).getSingleOrNull();
+    expect(oldPage, isNull);
+    final page = await pageByRemote(db, 'page-created');
+    expect(page, isNotNull);
+    expect(page!.level, 2);
+    expect(page.sortOrder, 7);
+    final tags = await pageTags(db);
+    expect(tags, hasLength(1));
+    expect(tags.first.pageId, page.id);
+    final resources = await pageResources(db);
+    expect(resources, hasLength(1));
+    expect(resources.first.pageId, page.id);
+  });
+
+  test('dirty pull refreshes etag while preserving the local body', () async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    await seedHierarchy(db);
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-dirty-etag',
+            title: const Value('Local title'),
+            body: const Value('Local body'),
+            createdAt: 1,
+            updatedAt: 1,
+            dirty: const Value(true),
+            remoteId: const Value('page-1'),
+            remoteEtag: const Value('etag-stale'),
+            microsoftAccount: Value(account),
+          ),
+        );
+    final fake = FakeOneNotePagesServer()
+      ..pages['sec-1'] = [
+        {
+          'id': 'page-1',
+          'title': 'Remote title',
+          'level': 1,
+          'order': 1,
+          '@odata.etag': 'etag-fresh',
+          'lastModifiedDateTime': '2025-01-02T10:00:00Z',
+        },
+      ];
+    final module = OneNotePagesModule(db, fake, account);
+
+    expect(await module.pull('sec-1', notebookId: nbLocal), 1);
+    var note = await noteById(db, 'n-dirty-etag');
+    expect(note.title, 'Local title');
+    expect(note.body, 'Local body');
+    expect(note.remoteEtag, 'etag-fresh');
+    expect(note.dirty, true);
+
+    expect(await module.pushDirty(), 1);
+    expect(fake.patches, hasLength(1));
+    expect(fake.patches.first.headers?['If-Match'], 'etag-fresh');
+    note = await noteById(db, 'n-dirty-etag');
+    expect(note.remoteEtag, 'etag-updated');
+    expect(note.body, 'Local body');
+  });
+
+  test('account A pull, pullAll and pushDirty ignore account B data', () async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    await seedHierarchy(db);
+    const other = 'other@example.com';
+    await db
+        .into(db.oneNoteNotebooks)
+        .insert(
+          OneNoteNotebooksCompanion.insert(
+            id: 'nb-b',
+            account: other,
+            remoteId: 'nb-b-remote',
+          ),
+        );
+    await db
+        .into(db.oneNoteSections)
+        .insert(
+          OneNoteSectionsCompanion.insert(
+            id: 'sec-b',
+            account: other,
+            notebookId: 'nb-b',
+            remoteId: 'sec-b-remote',
+            displayName: const Value('B notes'),
+          ),
+        );
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-b',
+            title: const Value('B note'),
+            body: const Value('B body'),
+            createdAt: 1,
+            updatedAt: 1,
+            dirty: const Value(true),
+            remoteId: const Value('page-1'),
+            remoteEtag: const Value('etag-b'),
+            microsoftAccount: Value(other),
+          ),
+        );
+    await db
+        .into(db.oneNotePages)
+        .insert(
+          OneNotePagesCompanion.insert(
+            id: 'p-b',
+            noteId: const Value('n-b'),
+            account: other,
+            notebookId: 'nb-b',
+            sectionId: 'sec-b',
+            remoteId: 'page-1',
+            baseTitle: const Value('B note'),
+            baseBody: const Value('B body'),
+            etag: const Value('etag-b'),
+          ),
+        );
+    final fake = FakeOneNotePagesServer();
+    final module = OneNotePagesModule(db, fake, account);
+
+    expect(await module.pull('sec-1', notebookId: nbLocal), 2);
+    final alpha = await pageByRemote(db, 'page-1');
+    expect(alpha!.account, account);
+    expect(alpha.noteId, isNot('n-b'));
+    final bNote = await noteById(db, 'n-b');
+    expect(bNote.title, 'B note');
+    expect(bNote.dirty, true);
+    final bPage = await (db.select(
+      db.oneNotePages,
+    )..where((t) => t.id.equals('p-b'))).getSingle();
+    expect(bPage.baseTitle, 'B note');
+
+    expect(await module.pullAll(), 2);
+    expect(fake.calls.any((c) => c.path.contains('sec-b-remote')), isFalse);
+
+    expect(await module.pushDirty(), 0);
+    expect(fake.creates, isEmpty);
+    expect(fake.patches, isEmpty);
+    expect((await noteById(db, 'n-b')).dirty, true);
   });
 }
