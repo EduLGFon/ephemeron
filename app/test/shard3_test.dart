@@ -180,6 +180,7 @@ const _allCases = <String>{
   'microsoft_auth_case.dart',
   'microsoft_events_two_way_case.dart',
   'microsoft_graph_case.dart',
+  'microsoft_graph_select_case.dart',
   'microsoft_onenote_sync_case.dart',
   'microsoft_recurring_deletion_case.dart',
   'microsoft_shared_calendar_case.dart',

@@ -38,6 +38,7 @@ import 'cases/matrix_planned_case.dart' as matrix_planned;
 import 'cases/microsoft_auth_case.dart' as microsoft_auth;
 import 'cases/microsoft_events_two_way_case.dart' as microsoft_events_two_way;
 import 'cases/microsoft_graph_case.dart' as microsoft_graph;
+import 'cases/microsoft_graph_select_case.dart' as microsoft_graph_select;
 import 'cases/microsoft_onenote_sync_case.dart' as microsoft_onenote_sync;
 import 'cases/microsoft_recurring_deletion_case.dart'
     as microsoft_recurring_deletion;
@@ -180,6 +181,7 @@ const _allCases = <String>{
   'microsoft_auth_case.dart',
   'microsoft_events_two_way_case.dart',
   'microsoft_graph_case.dart',
+  'microsoft_graph_select_case.dart',
   'microsoft_onenote_sync_case.dart',
   'microsoft_recurring_deletion_case.dart',
   'microsoft_shared_calendar_case.dart',
@@ -397,6 +399,7 @@ void main() {
   group('microsoft_auth', microsoft_auth.main);
   group('microsoft_events_two_way', microsoft_events_two_way.main);
   group('microsoft_graph', microsoft_graph.main);
+  group('microsoft_graph_select', microsoft_graph_select.main);
   group('microsoft_onenote_sync', microsoft_onenote_sync.main);
   group('microsoft_recurring_deletion', microsoft_recurring_deletion.main);
   group('microsoft_shared_calendar', microsoft_shared_calendar.main);
