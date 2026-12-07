@@ -1,0 +1,542 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/data/remote/google_api_client.dart';
+import 'package:ephemeron/features/sync/data/sync_engine.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/test_fixtures.dart';
+
+late AppDatabase db;
+
+class FakeTasksGoogle implements GoogleApiClient {
+  List<Map<String, dynamic>> taskListsResult = [];
+  Map<String, List<Map<String, dynamic>>> tasksByList = {};
+  final List<Map<String, dynamic>> insertedTasks = [];
+  final List<Map<String, dynamic>> patchedTasks = [];
+  final List<Map<String, dynamic>> movedTasks = [];
+  final List<String?> updatedMinSeen = [];
+  final List<String> tasksListCalls = [];
+  String? nextUpdatedMin;
+  int taskMoveCalls = 0;
+  int taskInsertCalls = 0;
+  int taskPatchCalls = 0;
+  bool failTasksList410Once = false;
+
+  @override
+  Future<List<Map<String, dynamic>>> calendarList() async => const [];
+
+  @override
+  Future<CalendarPage> eventsList(
+    String calendarId, {
+    String? syncToken,
+    String? timeMin,
+    String? timeMax,
+    bool singleEvents = false,
+    bool showDeleted = true,
+  }) async => CalendarPage(items: const []);
+
+  @override
+  Future<Map<String, dynamic>> eventInsert(
+    String calendarId,
+    Map<String, dynamic> body,
+  ) async => const {};
+
+  @override
+  Future<Map<String, dynamic>> eventPatch(
+    String calendarId,
+    String eventId,
+    Map<String, dynamic> body, {
+    String? etag,
+  }) async => const {};
+
+  @override
+  Future<Map<String, dynamic>> eventMove(
+    String sourceCalendarId,
+    String eventId,
+    String destinationCalendarId,
+  ) async => const {};
+
+  @override
+  Future<void> eventDelete(String calendarId, String eventId) async {}
+
+  @override
+  Future<List<Map<String, dynamic>>> taskLists() async =>
+      List<Map<String, dynamic>>.from(taskListsResult);
+
+  @override
+  Future<Map<String, dynamic>> taskListCreate(String title) async => {
+    'id': 'new-list',
+    'title': title,
+    'etag': 'el',
+  };
+
+  @override
+  Future<Map<String, dynamic>> taskListPatch(
+    String listId,
+    String title,
+  ) async => {'id': listId, 'title': title, 'etag': 'el2'};
+
+  @override
+  Future<void> taskListDelete(String listId) async {}
+
+  @override
+  Future<TasksPage> tasksList(String taskListId, {String? updatedMin}) async {
+    tasksListCalls.add(taskListId);
+    updatedMinSeen.add(updatedMin);
+    if (failTasksList410Once) {
+      failTasksList410Once = false;
+      throw GoogleApiException(410, 'gone');
+    }
+    final items = tasksByList[taskListId] ?? const [];
+    return TasksPage(
+      items: List<Map<String, dynamic>>.from(items),
+      nextUpdatedMin: nextUpdatedMin,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> taskInsert(
+    String taskListId,
+    Map<String, dynamic> body,
+  ) async {
+    taskInsertCalls++;
+    final id = 'rt$taskInsertCalls';
+    insertedTasks.add({'listId': taskListId, 'body': body, 'id': id});
+    return {'id': id, 'etag': 'e-insert-$taskInsertCalls', 'position': 'p$id'};
+  }
+
+  @override
+  Future<Map<String, dynamic>> taskPatch(
+    String taskListId,
+    String taskId,
+    Map<String, dynamic> body, {
+    String? etag,
+  }) async {
+    taskPatchCalls++;
+    patchedTasks.add({
+      'listId': taskListId,
+      'taskId': taskId,
+      'body': body,
+      'etag': etag,
+    });
+    return {'id': taskId, 'etag': 'e-patch-$taskPatchCalls'};
+  }
+
+  @override
+  Future<Map<String, dynamic>> taskMove(
+    String sourceTaskListId,
+    String taskId,
+    String destinationTaskListId, {
+    String? previous,
+  }) async {
+    taskMoveCalls++;
+    movedTasks.add({
+      'from': sourceTaskListId,
+      'taskId': taskId,
+      'to': destinationTaskListId,
+      'previous': previous,
+    });
+    return {
+      'id': taskId,
+      'etag': 'e-move-$taskMoveCalls',
+      'position': 'moved-$taskMoveCalls',
+    };
+  }
+
+  @override
+  Future<void> taskDelete(String taskListId, String taskId) async {}
+}
+
+void main() {
+  setUpAll(() => db = newTestDb());
+  setUp(() async => resetTestDb(db));
+  tearDownAll(() => db.close());
+
+  group('Google Tasks parity', () {
+    test('pull stores task position and list metadata; repeated pull is idempotent', () async {
+      final fake = FakeTasksGoogle()
+        ..taskListsResult = [
+          {
+            'id': 'l1',
+            'title': 'Work',
+            'updated': '2026-01-01T00:00:00.000Z',
+            'color': '#ff0000',
+            'hidden': true,
+          },
+          {'id': 'l2', 'title': 'Home', 'updated': '2026-01-02T00:00:00.000Z'},
+        ]
+        ..tasksByList = {
+          'l1': [
+            {
+              'id': 't1',
+              'title': 'First',
+              'position': '00000000000000000001',
+              'status': 'needsAction',
+              'updated': '2026-01-01T00:00:00.000Z',
+            },
+            {
+              'id': 't2',
+              'title': 'Second',
+              'position': '00000000000000000002',
+              'status': 'needsAction',
+              'updated': '2026-01-01T00:00:01.000Z',
+            },
+          ],
+          'l2': [
+            {
+              'id': 't3',
+              'title': 'Third',
+              'position': '00000000000000000003',
+              'status': 'needsAction',
+              'updated': '2026-01-01T00:00:02.000Z',
+            },
+          ],
+        }
+        ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
+
+      final engine = SyncEngine(db, clientFactory: () => fake);
+      await engine.syncNow();
+
+      final lists = await (db.select(
+        db.taskLists,
+      )..orderBy([(l) => OrderingTerm.asc(l.sortOrder)])).get();
+      expect(lists.length, 2);
+      expect(lists[0].remoteId, 'l1');
+      expect(lists[0].name, 'Work');
+      expect(lists[0].sortOrder, 0);
+      expect(lists[0].color, '#ff0000');
+      expect(lists[0].isHidden, true);
+      expect(lists[1].remoteId, 'l2');
+      expect(lists[1].name, 'Home');
+      expect(lists[1].sortOrder, 1);
+      expect(lists[1].isHidden, isNull); // not present in payload
+
+      final tasks = await (db.select(
+        db.tasks,
+      )..orderBy([(t) => OrderingTerm.asc(t.orderPosition)])).get();
+      expect(tasks.length, 3);
+      expect(tasks[0].remoteId, 't1');
+      expect(tasks[0].orderPosition, '00000000000000000001');
+      expect(tasks[0].listId, lists[0].id);
+      expect(tasks[1].remoteId, 't2');
+      expect(tasks[1].orderPosition, '00000000000000000002');
+      expect(tasks[2].remoteId, 't3');
+      expect(tasks[2].orderPosition, '00000000000000000003');
+      expect(tasks[2].listId, lists[1].id);
+
+      // Repeated pull is idempotent (no duplicates, no drift).
+      await engine.syncNow();
+      final lists2 = await db.select(db.taskLists).get();
+      final tasks2 = await db.select(db.tasks).get();
+      expect(lists2.length, 2);
+      expect(tasks2.length, 3);
+      final t1After = tasks2.firstWhere((t) => t.remoteId == 't1');
+      expect(t1After.orderPosition, '00000000000000000001');
+      expect(t1After.dirty, false);
+    });
+
+    test(
+      'cursor is stored and reused; bad cursor recovers once (400/410)',
+      () async {
+        final fake = FakeTasksGoogle()
+          ..taskListsResult = [
+            {'id': 'l1', 'title': 'Work'},
+          ]
+          ..tasksByList = {
+            'l1': [
+              {
+                'id': 't1',
+                'title': 'A',
+                'position': 'p1',
+                'status': 'needsAction',
+                'updated': '2026-01-01T00:00:00.000Z',
+              },
+            ],
+          }
+          ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
+
+        final engine = SyncEngine(db, clientFactory: () => fake);
+        await engine.syncNow();
+
+        // First pull has no cursor.
+        expect(fake.updatedMinSeen.first, isNull);
+
+        // Second pull uses stored cursor.
+        fake.updatedMinSeen.clear();
+        fake.nextUpdatedMin = '2026-01-01T02:00:00.000Z';
+        await engine.syncNow();
+        expect(fake.updatedMinSeen, contains('2026-01-01T01:00:00.000Z'));
+
+        // Bad cursor triggers one full fetch (cursor null) and then continues.
+        fake.updatedMinSeen.clear();
+        fake.failTasksList410Once = true;
+        fake.nextUpdatedMin = '2026-01-01T03:00:00.000Z';
+        await engine.syncNow();
+        // Saw bad-cursor attempt (with cursor) then retry (null cursor).
+        expect(fake.updatedMinSeen, contains('2026-01-01T02:00:00.000Z'));
+        expect(fake.updatedMinSeen, contains(isNull));
+
+        // After recovery, new cursor is used.
+        fake.updatedMinSeen.clear();
+        fake.nextUpdatedMin = '2026-01-01T04:00:00.000Z';
+        await engine.syncNow();
+        expect(fake.updatedMinSeen.first, '2026-01-01T03:00:00.000Z');
+      },
+    );
+
+    test('push ordering uses tasks.move(previous=...) and round-trips', () async {
+      // Seed a local list + two remote-backed tasks in order.
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await db
+          .into(db.taskLists)
+          .insert(
+            TaskListsCompanion.insert(
+              id: 'list-local',
+              remoteId: const Value('l1'),
+              name: 'Work',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 'task-a',
+              listId: const Value('list-local'),
+              title: const Value('A'),
+              remoteId: const Value('ra'),
+              sortOrder: const Value(0),
+              orderPosition: const Value('pos-a'),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 'task-b',
+              listId: const Value('list-local'),
+              title: const Value('B'),
+              remoteId: const Value('rb'),
+              sortOrder: const Value(1),
+              orderPosition: const Value('pos-b'),
+              createdAt: now + 1,
+              updatedAt: now + 1,
+            ),
+          );
+
+      // Reorder locally: move B before A (B becomes sortOrder 0, A becomes 1),
+      // mark dirty and enqueue update (simulates what a reorder+sync would need).
+      await (db.update(db.tasks)..where((t) => t.id.equals('task-b'))).write(
+        const TasksCompanion(sortOrder: Value(0), dirty: Value(true)),
+      );
+      await (db.update(db.tasks)..where((t) => t.id.equals('task-a'))).write(
+        const TasksCompanion(sortOrder: Value(1), dirty: Value(true)),
+      );
+      await db
+          .into(db.outbox)
+          .insert(
+            OutboxCompanion.insert(
+              id: 'op-b',
+              entity: 'task',
+              entityId: 'task-b',
+              op: 'update',
+              createdAt: now,
+            ),
+          );
+      await db
+          .into(db.outbox)
+          .insert(
+            OutboxCompanion.insert(
+              id: 'op-a',
+              entity: 'task',
+              entityId: 'task-a',
+              op: 'update',
+              createdAt: now + 1,
+            ),
+          );
+
+      final fake = FakeTasksGoogle()
+        ..taskListsResult = [
+          {'id': 'l1', 'title': 'Work'},
+        ]
+        ..tasksByList = {'l1': <Map<String, dynamic>>[]}
+        ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
+
+      final engine = SyncEngine(db, clientFactory: () => fake);
+      await engine.syncNow();
+
+      // Both tasks were pushed via patch+move.
+      expect(fake.taskPatchCalls, 2);
+      expect(fake.taskMoveCalls, 2);
+
+      // B was pushed first (outbox order): it became top, so no previous.
+      final moveB = fake.movedTasks.firstWhere((m) => m['taskId'] == 'rb');
+      expect(moveB['to'], 'l1');
+      expect(moveB['previous'], isNull);
+
+      // A was pushed second: it should come after B (previous=rb).
+      final moveA = fake.movedTasks.firstWhere((m) => m['taskId'] == 'ra');
+      expect(moveA['to'], 'l1');
+      expect(moveA['previous'], 'rb');
+
+      // Pushed payloads do not contain API-limited fake fields.
+      for (final p in fake.patchedTasks) {
+        final body = p['body'] as Map<String, dynamic>;
+        expect(body.containsKey('parent'), isFalse);
+        expect(body.containsKey('links'), isFalse);
+        expect(body.containsKey('assignmentInfo'), isFalse);
+        expect(body.containsKey('recurrence'), isFalse);
+      }
+      for (final ins in fake.insertedTasks) {
+        final body = ins['body'] as Map<String, dynamic>;
+        expect(body.containsKey('parent'), isFalse);
+        expect(body.containsKey('links'), isFalse);
+      }
+
+      // Local rows reflect the move response position and are clean.
+      final rows = await (db.select(
+        db.tasks,
+      )..orderBy([(t) => OrderingTerm.asc(t.sortOrder)])).get();
+      final a = rows.firstWhere((t) => t.id == 'task-a');
+      final b = rows.firstWhere((t) => t.id == 'task-b');
+      expect(a.dirty, false);
+      expect(b.dirty, false);
+      expect(a.orderPosition, startsWith('moved-'));
+      expect(b.orderPosition, startsWith('moved-'));
+    });
+
+    test('insert places new task using move(previous) for order', () async {
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await db
+          .into(db.taskLists)
+          .insert(
+            TaskListsCompanion.insert(
+              id: 'list-local',
+              remoteId: const Value('l1'),
+              name: 'Work',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      // Existing remote task at top.
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 'task-a',
+              listId: const Value('list-local'),
+              title: const Value('A'),
+              remoteId: const Value('ra'),
+              sortOrder: const Value(0),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      // New local task to be inserted after A.
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 'task-b',
+              listId: const Value('list-local'),
+              title: const Value('B'),
+              sortOrder: const Value(1),
+              dirty: const Value(true),
+              createdAt: now + 1,
+              updatedAt: now + 1,
+            ),
+          );
+      await db
+          .into(db.outbox)
+          .insert(
+            OutboxCompanion.insert(
+              id: 'op-new',
+              entity: 'task',
+              entityId: 'task-b',
+              op: 'create',
+              createdAt: now,
+            ),
+          );
+
+      final fake = FakeTasksGoogle()
+        ..taskListsResult = [
+          {'id': 'l1', 'title': 'Work'},
+        ]
+        ..tasksByList = {'l1': <Map<String, dynamic>>[]}
+        ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
+
+      final engine = SyncEngine(db, clientFactory: () => fake);
+      await engine.syncNow();
+
+      expect(fake.taskInsertCalls, 1);
+      // After insert, engine moves to apply local order (after A).
+      final move = fake.movedTasks.lastWhere((m) => m['taskId'] == 'rt1');
+      expect(move['previous'], 'ra');
+
+      final row = await (db.select(
+        db.tasks,
+      )..where((t) => t.id.equals('task-b'))).getSingle();
+      expect(row.remoteId, 'rt1');
+      expect(row.orderPosition, startsWith('moved-'));
+      expect(row.dirty, false);
+    });
+
+    test(
+      'delete tombstones: remote deleted task is marked deleted locally',
+      () async {
+        final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+        await db
+            .into(db.taskLists)
+            .insert(
+              TaskListsCompanion.insert(
+                id: 'list-local',
+                remoteId: const Value('l1'),
+                name: 'Work',
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+        await db
+            .into(db.tasks)
+            .insert(
+              TasksCompanion.insert(
+                id: 'task-a',
+                listId: const Value('list-local'),
+                title: const Value('A'),
+                remoteId: const Value('ra'),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+
+        final fake = FakeTasksGoogle()
+          ..taskListsResult = [
+            {'id': 'l1', 'title': 'Work'},
+          ]
+          ..tasksByList = {
+            'l1': [
+              {
+                'id': 'ra',
+                'title': 'A',
+                'status': 'needsAction',
+                'deleted': true,
+                'updated': '2026-01-01T00:00:00.000Z',
+              },
+            ],
+          }
+          ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
+
+        final engine = SyncEngine(db, clientFactory: () => fake);
+        await engine.syncNow();
+
+        final row = await (db.select(
+          db.tasks,
+        )..where((t) => t.id.equals('task-a'))).getSingle();
+        expect(row.deletedAt, isNotNull);
+      },
+    );
+  });
+}

@@ -120,14 +120,17 @@ mixin _GoogleApiTasksOps on _GoogleApiBase {
   Future<Map<String, dynamic>> taskMove(
     String sourceTaskListId,
     String taskId,
-    String destinationTaskListId,
-  ) async {
+    String destinationTaskListId, {
+    String? previous,
+  }) async {
+    final q = <String, String>{'destinationTasklist': destinationTaskListId};
+    // `previous` positions the task after that sibling (opaque id). Omit to
+    // move to the top. Used for within-list reorder round-trips.
+    if (previous != null) q['previous'] = previous;
     final r = await _http.post(
       Uri.parse(
         '${AppConfig.tasksApiBase}/lists/${Uri.encodeComponent(sourceTaskListId)}/tasks/${Uri.encodeComponent(taskId)}/move',
-      ).replace(
-        queryParameters: {'destinationTasklist': destinationTaskListId},
-      ),
+      ).replace(queryParameters: q),
       headers: await _headers(),
     );
     if (r.statusCode != 200) _throw(r);
