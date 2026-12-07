@@ -155,6 +155,7 @@ const _allCases = <String>{
   'google_calendar_parity_case.dart',
   'google_restore_case.dart',
   'google_sync_resilience_case.dart',
+  'google_tasks_parity_case.dart',
   'habit_calendar_repository_case.dart',
   'habit_delete_case.dart',
   'habit_focus_case.dart',

@@ -12,6 +12,7 @@ import 'cases/focus_stopwatch_case.dart' as focus_stopwatch;
 import 'cases/google_calendar_parity_case.dart' as google_calendar_parity;
 import 'cases/google_restore_case.dart' as google_restore;
 import 'cases/google_sync_resilience_case.dart' as google_sync_resilience;
+import 'cases/google_tasks_parity_case.dart' as google_tasks_parity;
 import 'cases/habit_calendar_repository_case.dart' as habit_calendar_repository;
 import 'cases/habit_delete_case.dart' as habit_delete;
 import 'cases/habit_focus_case.dart' as habit_focus;
@@ -156,6 +157,7 @@ const _allCases = <String>{
   'google_calendar_parity_case.dart',
   'google_restore_case.dart',
   'google_sync_resilience_case.dart',
+  'google_tasks_parity_case.dart',
   'habit_calendar_repository_case.dart',
   'habit_delete_case.dart',
   'habit_focus_case.dart',
@@ -375,6 +377,7 @@ void main() {
   group('google_calendar_parity', google_calendar_parity.main);
   group('google_restore', google_restore.main);
   group('google_sync_resilience', google_sync_resilience.main);
+  group('google_tasks_parity', google_tasks_parity.main);
   group('habit_calendar_repository', habit_calendar_repository.main);
   group('habit_delete', habit_delete.main);
   group('habit_focus', habit_focus.main);
