@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/contacts_repository.dart';
 import 'package:ephemeron/features/sync/data/contacts_sync.dart';

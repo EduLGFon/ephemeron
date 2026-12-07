@@ -90,15 +90,14 @@ int? _retryAfterFromHeaders(Map<String, String> headers) {
 
 class HttpGooglePeopleClient implements GooglePeopleClient {
   HttpGooglePeopleClient({
-    required Future<String?> Function() accessToken,
+    required this.accessToken,
     http.Client? httpClient,
     Future<void> Function(Duration)? retryDelay,
     this.baseUrl = _googlePeopleBase,
-  }) : _accessToken = accessToken,
-       _http = httpClient ?? http.Client(),
+  }) : _http = httpClient ?? http.Client(),
        _retryDelay = retryDelay ?? _defaultRetryDelay;
 
-  final Future<String?> Function() _accessToken;
+  final Future<String?> Function() accessToken;
   final http.Client _http;
   final Future<void> Function(Duration) _retryDelay;
   final String baseUrl;
@@ -133,7 +132,7 @@ class HttpGooglePeopleClient implements GooglePeopleClient {
   Future<Map<String, dynamic>> _getJson(Uri uri) async {
     var attempt = 0;
     while (true) {
-      final token = await _accessToken();
+      final token = await accessToken();
       if (token == null || token.isEmpty) {
         throw ContactsSyncException(401, 'no_token');
       }
@@ -179,15 +178,14 @@ class HttpGooglePeopleClient implements GooglePeopleClient {
 
 class HttpMicrosoftContactsClient implements MicrosoftContactsClient {
   HttpMicrosoftContactsClient({
-    required Future<String?> Function() accessToken,
+    required this.accessToken,
     http.Client? httpClient,
     Future<void> Function(Duration)? retryDelay,
     this.baseUrl = _msGraphBase,
-  }) : _accessToken = accessToken,
-       _http = httpClient ?? http.Client(),
+  }) : _http = httpClient ?? http.Client(),
        _retryDelay = retryDelay ?? _defaultRetryDelay;
 
-  final Future<String?> Function() _accessToken;
+  final Future<String?> Function() accessToken;
   final http.Client _http;
   final Future<void> Function(Duration) _retryDelay;
   final String baseUrl;
@@ -218,7 +216,7 @@ class HttpMicrosoftContactsClient implements MicrosoftContactsClient {
   Future<Map<String, dynamic>> _getJson(Uri uri) async {
     var attempt = 0;
     while (true) {
-      final token = await _accessToken();
+      final token = await accessToken();
       if (token == null || token.isEmpty) {
         throw ContactsSyncException(401, 'no_token');
       }
