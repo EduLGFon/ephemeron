@@ -28,14 +28,6 @@ void main() {
     addTearDown(db.close);
     final client = FakeGraphServer();
     expect(
-      () => OneNoteNotebooksModule(db, client, 'a').discover(),
-      throwsA(isA<UnimplementedError>()),
-    );
-    expect(
-      () => OneNoteSectionsModule(db, client, 'a').discover('nb'),
-      throwsA(isA<UnimplementedError>()),
-    );
-    expect(
       () => OneNotePagesModule(db, client, 'a').pull('sec'),
       throwsA(isA<UnimplementedError>()),
     );
