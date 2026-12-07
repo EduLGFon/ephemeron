@@ -102,10 +102,18 @@ class OneNoteEngine {
       final sectionRows = await (db.select(
         db.oneNoteSections,
       )..where((t) => t.account.equals(account))).get();
-      final sectionByFolder = <String, OneNoteSection>{
-        for (final r in sectionRows)
-          if (r.localFolderId != null) r.localFolderId!: r,
-      };
+      final sectionByFolder = <String, OneNoteSection>{};
+      for (final r in sectionRows) {
+        if (r.localFolderId == null) continue;
+        final linkedFolder = byId[r.localFolderId!];
+        if (linkedFolder == null) continue;
+        // Keep section/folder bindings scoped to the current notebook.
+        if (linkedFolder.onenoteNotebookId != null &&
+            linkedFolder.onenoteNotebookId != notebookId) {
+          continue;
+        }
+        sectionByFolder[r.localFolderId!] = r;
+      }
 
       // Folders that are parents of another folder are containers, not leaf
       // sections; never turn them into sections.
@@ -131,6 +139,10 @@ class OneNoteEngine {
 
       for (final f in folders) {
         if (f.microsoftAccount != null && f.microsoftAccount != account) {
+          continue;
+        }
+        // Do not hijack folders already bound to another notebook.
+        if (f.onenoteNotebookId != null && f.onenoteNotebookId != notebookId) {
           continue;
         }
         if (sectionByFolder[f.id]?.isSectionGroup == true) continue;
@@ -178,9 +190,17 @@ class OneNoteEngine {
         if (name.isEmpty || name == notesSectionName) continue;
         final exists =
             folders.any(
-              (f) => f.onenoteSectionId == sid || f.remoteId == sid,
+              (f) =>
+                  (f.onenoteNotebookId == null ||
+                      f.onenoteNotebookId == notebookId) &&
+                  (f.onenoteSectionId == sid || f.remoteId == sid),
             ) ||
-            folders.any((f) => sectionNameForFolder(f.id) == name);
+            folders.any(
+              (f) =>
+                  (f.onenoteNotebookId == null ||
+                      f.onenoteNotebookId == notebookId) &&
+                  sectionNameForFolder(f.id) == name,
+            );
         if (exists) continue;
         final newId = newIdValue();
         await db
@@ -212,12 +232,17 @@ class OneNoteEngine {
       final refreshedRows = await (db.select(
         db.oneNoteSections,
       )..where((t) => t.account.equals(account))).get();
-      sectionByFolder
-        ..clear()
-        ..addAll({
-          for (final r in refreshedRows)
-            if (r.localFolderId != null) r.localFolderId!: r,
-        });
+      sectionByFolder.clear();
+      for (final r in refreshedRows) {
+        if (r.localFolderId == null) continue;
+        final linkedFolder = byId[r.localFolderId!];
+        if (linkedFolder == null) continue;
+        if (linkedFolder.onenoteNotebookId != null &&
+            linkedFolder.onenoteNotebookId != notebookId) {
+          continue;
+        }
+        sectionByFolder[r.localFolderId!] = r;
+      }
       final refreshedParentIds = folders
           .map((f) => f.parentId)
           .whereType<String>()
@@ -377,6 +402,10 @@ class OneNoteEngine {
 
       for (final f in localFolders) {
         if (f.microsoftAccount != null && f.microsoftAccount != account) {
+          continue;
+        }
+        // Do not claim folders already bound to another notebook.
+        if (f.onenoteNotebookId != null && f.onenoteNotebookId != notebookId) {
           continue;
         }
         // Skip section groups and container folders.
