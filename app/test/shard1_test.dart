@@ -46,6 +46,7 @@ import 'cases/microsoft_shared_calendar_case.dart' as microsoft_shared_calendar;
 import 'cases/microsoft_sync_engine_case.dart' as microsoft_sync_engine;
 import 'cases/microsoft_sync_foundation_case.dart' as microsoft_sync_foundation;
 import 'cases/microsoft_tasks_two_way_case.dart' as microsoft_tasks_two_way;
+import 'cases/microsoft_todo_parity_case.dart' as microsoft_todo_parity;
 import 'cases/migration_replay_v11_v14_case.dart' as migration_replay_v11_v14;
 import 'cases/migration_replay_v11_v16_case.dart' as migration_replay_v11_v16;
 import 'cases/migration_v4_v5_case.dart' as migration_v4_v5;
@@ -89,7 +90,6 @@ import 'cases/stream_ambient_mount_case.dart' as stream_ambient_mount;
 import 'cases/stream_capture_actions_case.dart' as stream_capture_actions;
 import 'cases/stream_capture_bar_case.dart' as stream_capture_bar;
 import 'cases/stream_capture_parser_case.dart' as stream_capture_parser;
-import 'cases/stream_capture_plan_case.dart' as stream_capture_plan;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -188,6 +188,7 @@ const _allCases = <String>{
   'microsoft_sync_engine_case.dart',
   'microsoft_sync_foundation_case.dart',
   'microsoft_tasks_two_way_case.dart',
+  'microsoft_todo_parity_case.dart',
   'migration_replay_v11_v14_case.dart',
   'migration_replay_v11_v16_case.dart',
   'migration_v4_v5_case.dart',
@@ -406,6 +407,7 @@ void main() {
   group('microsoft_sync_engine', microsoft_sync_engine.main);
   group('microsoft_sync_foundation', microsoft_sync_foundation.main);
   group('microsoft_tasks_two_way', microsoft_tasks_two_way.main);
+  group('microsoft_todo_parity', microsoft_todo_parity.main);
   group('migration_replay_v11_v14', migration_replay_v11_v14.main);
   group('migration_replay_v11_v16', migration_replay_v11_v16.main);
   group('migration_v4_v5', migration_v4_v5.main);
@@ -448,7 +450,6 @@ void main() {
   group('stream_capture_actions', stream_capture_actions.main);
   group('stream_capture_bar', stream_capture_bar.main);
   group('stream_capture_parser', stream_capture_parser.main);
-  group('stream_capture_plan', stream_capture_plan.main);
 }
 
 Set<String> _caseFilesOnDisk() {

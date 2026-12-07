@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_capture_plan_case.dart' as stream_capture_plan;
 import 'cases/stream_chrome_widgets_case.dart' as stream_chrome_widgets;
 import 'cases/stream_command_actions_case.dart' as stream_command_actions;
 import 'cases/stream_command_overlay_case.dart' as stream_command_overlay;
@@ -154,6 +155,7 @@ const _allCases = <String>{
   'microsoft_sync_engine_case.dart',
   'microsoft_sync_foundation_case.dart',
   'microsoft_tasks_two_way_case.dart',
+  'microsoft_todo_parity_case.dart',
   'migration_replay_v11_v14_case.dart',
   'migration_replay_v11_v16_case.dart',
   'migration_v4_v5_case.dart',
@@ -335,6 +337,7 @@ void main() {
     );
   });
 
+  group('stream_capture_plan', stream_capture_plan.main);
   group('stream_chrome_widgets', stream_chrome_widgets.main);
   group('stream_command_actions', stream_command_actions.main);
   group('stream_command_overlay', stream_command_overlay.main);

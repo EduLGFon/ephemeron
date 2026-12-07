@@ -166,6 +166,7 @@ const _allCases = <String>{
   'microsoft_sync_engine_case.dart',
   'microsoft_sync_foundation_case.dart',
   'microsoft_tasks_two_way_case.dart',
+  'microsoft_todo_parity_case.dart',
   'migration_replay_v11_v14_case.dart',
   'migration_replay_v11_v16_case.dart',
   'migration_v4_v5_case.dart',
