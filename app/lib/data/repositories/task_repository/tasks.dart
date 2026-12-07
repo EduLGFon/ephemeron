@@ -77,13 +77,22 @@ mixin _TaskCrudOps on _TaskRepositoryBase {
     return id;
   }
 
-  /// Persists a user-defined task order. Local-only: Google Tasks has no
-  /// position field, so no outbox row is queued.
+  /// Persists the user-defined task order immediately and queues an update so
+  /// sync can round-trip it through tasks.move(previous): Google Tasks patch
+  /// has no position field.
   Future<void> reorderTasks(List<String> orderedIds) async {
+    final now = nowMs();
     await _db.transaction(() async {
       for (var i = 0; i < orderedIds.length; i++) {
-        await (_db.update(_db.tasks)..where((t) => t.id.equals(orderedIds[i])))
-            .write(TasksCompanion(sortOrder: Value(i)));
+        final id = orderedIds[i];
+        await (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(
+          TasksCompanion(
+            sortOrder: Value(i),
+            dirty: const Value(true),
+            updatedAt: Value(now),
+          ),
+        );
+        await _enqueue('task', id, 'update');
       }
     });
   }

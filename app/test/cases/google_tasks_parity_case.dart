@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/remote/google_api_client.dart';
+import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/sync/data/sync_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -284,6 +285,141 @@ void main() {
       },
     );
 
+    test('pull preserves local list order and metadata edits', () async {
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await db
+          .into(db.taskLists)
+          .insert(
+            TaskListsCompanion.insert(
+              id: 'list-home',
+              remoteId: const Value('l2'),
+              name: 'Home',
+              sortOrder: const Value(0),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.taskLists)
+          .insert(
+            TaskListsCompanion.insert(
+              id: 'list-work',
+              remoteId: const Value('l1'),
+              name: 'Work',
+              sortOrder: const Value(7),
+              color: const Value('#old'),
+              createdAt: now + 1,
+              updatedAt: now + 1,
+              dirty: const Value(true),
+            ),
+          );
+
+      // Remote catalog lists l1 first, but its order is not authoritative.
+      final fake = FakeTasksGoogle()
+        ..taskListsResult = [
+          {'id': 'l1', 'title': 'Work', 'color': '#new', 'hidden': true},
+          {'id': 'l2', 'title': 'Home', 'color': '#00ff00'},
+        ]
+        ..tasksByList = <String, List<Map<String, dynamic>>>{}
+        ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
+
+      final engine = SyncEngine(db, clientFactory: () => fake);
+      await engine.syncNow();
+
+      final home = await (db.select(
+        db.taskLists,
+      )..where((l) => l.id.equals('list-home'))).getSingle();
+      expect(home.sortOrder, 0);
+      expect(home.color, '#00ff00');
+      expect(home.isHidden, isNull);
+      final work = await (db.select(
+        db.taskLists,
+      )..where((l) => l.id.equals('list-work'))).getSingle();
+      expect(work.sortOrder, 7);
+      expect(work.color, '#old');
+      expect(work.isHidden, isNull);
+    });
+
+    test(
+      'repository reorder queues updates so sync applies move(previous)',
+      () async {
+        final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+        await db
+            .into(db.taskLists)
+            .insert(
+              TaskListsCompanion.insert(
+                id: 'list-local',
+                remoteId: const Value('l1'),
+                name: 'Work',
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+        await db
+            .into(db.tasks)
+            .insert(
+              TasksCompanion.insert(
+                id: 'task-a',
+                listId: const Value('list-local'),
+                title: const Value('A'),
+                remoteId: const Value('ra'),
+                sortOrder: const Value(0),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+        await db
+            .into(db.tasks)
+            .insert(
+              TasksCompanion.insert(
+                id: 'task-b',
+                listId: const Value('list-local'),
+                title: const Value('B'),
+                remoteId: const Value('rb'),
+                sortOrder: const Value(1),
+                createdAt: now + 1,
+                updatedAt: now + 1,
+              ),
+            );
+
+        // Reorder through the repository, as the UI does. No outbox rows are
+        // fabricated here.
+        final repo = TaskRepository(db);
+        await repo.reorderTasks(['task-b', 'task-a']);
+
+        final queued = await (db.select(
+          db.outbox,
+        )..where((o) => o.entity.equals('task'))).get();
+        expect(queued, hasLength(2));
+        expect(queued.map((o) => o.entityId).toSet(), {'task-a', 'task-b'});
+        expect(queued.every((o) => o.op == 'update'), isTrue);
+        final local = await (db.select(
+          db.tasks,
+        )..orderBy([(t) => OrderingTerm.asc(t.sortOrder)])).get();
+        expect(local.map((t) => t.id), ['task-b', 'task-a']);
+        expect(local.every((t) => t.dirty), isTrue);
+
+        final fake = FakeTasksGoogle()
+          ..taskListsResult = [
+            {'id': 'l1', 'title': 'Work'},
+          ]
+          ..tasksByList = {'l1': <Map<String, dynamic>>[]}
+          ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
+
+        final engine = SyncEngine(db, clientFactory: () => fake);
+        await engine.syncNow();
+
+        expect(fake.taskPatchCalls, 2);
+        expect(fake.taskMoveCalls, 2);
+        final moveB = fake.movedTasks.firstWhere((m) => m['taskId'] == 'rb');
+        expect(moveB['to'], 'l1');
+        expect(moveB['previous'], isNull);
+        final moveA = fake.movedTasks.firstWhere((m) => m['taskId'] == 'ra');
+        expect(moveA['to'], 'l1');
+        expect(moveA['previous'], 'rb');
+        expect(await db.select(db.outbox).get(), isEmpty);
+      },
+    );
     test('push ordering uses tasks.move(previous=...) and round-trips', () async {
       // Seed a local list + two remote-backed tasks in order.
       final now = DateTime.now().toUtc().millisecondsSinceEpoch;

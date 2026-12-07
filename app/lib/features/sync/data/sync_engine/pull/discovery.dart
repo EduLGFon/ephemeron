@@ -287,12 +287,12 @@ extension on SyncEngine {
         if (!existing.dirty) {
           // Remote metadata wins only when clean. Do not clobber local dirty
           // edits; only set fields the API actually provided (color/hidden may
-          // be absent for Google TaskLists).
+          // be absent for Google TaskLists). List order stays local: the
+          // remote catalog has no order field, so sortOrder is never rewritten.
           final update = TaskListsCompanion(
             name: (name == null || name.isEmpty)
                 ? const Value.absent()
                 : Value(name),
-            sortOrder: Value(i),
             color: color == null ? const Value.absent() : Value(color),
             isHidden: isHidden == null ? const Value.absent() : Value(isHidden),
             updatedAt: Value(now),
