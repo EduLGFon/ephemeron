@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_capture_bar_case.dart' as stream_capture_bar;
 import 'cases/stream_capture_parser_case.dart' as stream_capture_parser;
 import 'cases/stream_capture_plan_case.dart' as stream_capture_plan;
 import 'cases/stream_chrome_widgets_case.dart' as stream_chrome_widgets;
@@ -171,6 +172,7 @@ const _allCases = <String>{
   'occurrence_cache_case.dart',
   'onboarding_case.dart',
   'onboarding_screen_case.dart',
+  'onenote_hierarchy_case.dart',
   'onenote_pages_case.dart',
   'onenote_resources_case.dart',
   'parser_case.dart',
@@ -340,6 +342,7 @@ void main() {
     );
   });
 
+  group('stream_capture_bar', stream_capture_bar.main);
   group('stream_capture_parser', stream_capture_parser.main);
   group('stream_capture_plan', stream_capture_plan.main);
   group('stream_chrome_widgets', stream_chrome_widgets.main);

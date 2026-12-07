@@ -202,6 +202,7 @@ const _allCases = <String>{
   'occurrence_cache_case.dart',
   'onboarding_case.dart',
   'onboarding_screen_case.dart',
+  'onenote_hierarchy_case.dart',
   'onenote_pages_case.dart',
   'onenote_resources_case.dart',
   'parser_case.dart',

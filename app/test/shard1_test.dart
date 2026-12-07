@@ -62,6 +62,7 @@ import 'cases/oauth_raw_define_case.dart' as oauth_raw_define;
 import 'cases/occurrence_cache_case.dart' as occurrence_cache;
 import 'cases/onboarding_case.dart' as onboarding;
 import 'cases/onboarding_screen_case.dart' as onboarding_screen;
+import 'cases/onenote_hierarchy_case.dart' as onenote_hierarchy;
 import 'cases/onenote_pages_case.dart' as onenote_pages;
 import 'cases/onenote_resources_case.dart' as onenote_resources;
 import 'cases/parser_case.dart' as parser;
@@ -90,7 +91,6 @@ import 'cases/stream_agenda_host_case.dart' as stream_agenda_host;
 import 'cases/stream_ambient_case.dart' as stream_ambient;
 import 'cases/stream_ambient_mount_case.dart' as stream_ambient_mount;
 import 'cases/stream_capture_actions_case.dart' as stream_capture_actions;
-import 'cases/stream_capture_bar_case.dart' as stream_capture_bar;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -204,6 +204,7 @@ const _allCases = <String>{
   'occurrence_cache_case.dart',
   'onboarding_case.dart',
   'onboarding_screen_case.dart',
+  'onenote_hierarchy_case.dart',
   'onenote_pages_case.dart',
   'onenote_resources_case.dart',
   'parser_case.dart',
@@ -425,6 +426,7 @@ void main() {
   group('occurrence_cache', occurrence_cache.main);
   group('onboarding', onboarding.main);
   group('onboarding_screen', onboarding_screen.main);
+  group('onenote_hierarchy', onenote_hierarchy.main);
   group('onenote_pages', onenote_pages.main);
   group('onenote_resources', onenote_resources.main);
   group('parser', parser.main);
@@ -453,7 +455,6 @@ void main() {
   group('stream_ambient', stream_ambient.main);
   group('stream_ambient_mount', stream_ambient_mount.main);
   group('stream_capture_actions', stream_capture_actions.main);
-  group('stream_capture_bar', stream_capture_bar.main);
 }
 
 Set<String> _caseFilesOnDisk() {
