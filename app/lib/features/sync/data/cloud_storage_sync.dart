@@ -144,6 +144,7 @@ typedef CloudRequest = Future<CloudResponse> Function(
   Uri uri, {
   Map<String, String>? headers,
   Object? body,
+  int? maxResponseBytes,
 });
 
 class CloudResponse {
@@ -184,6 +185,7 @@ class HttpCloudRequestClient {
     Uri uri, {
     Map<String, String>? headers,
     Object? body,
+    int? maxResponseBytes,
   }) async {
     for (var attempt = 0; attempt <= maxRetries; attempt++) {
       try {
@@ -208,10 +210,22 @@ class HttpCloudRequestClient {
         final streamed = await _http
             .send(req)
             .timeout(const Duration(seconds: 30));
-        final bytes = await streamed.stream.toBytes();
+        final contentLength = streamed.contentLength;
+        if (maxResponseBytes != null &&
+            contentLength != null &&
+            contentLength > maxResponseBytes) {
+          throw const CloudStorageException(
+            CloudStorageErrorKind.tooLarge,
+            'Cloud payload exceeds size limit',
+          );
+        }
+        final bytes = await _readBoundedBytes(
+          streamed.stream,
+          maxResponseBytes,
+        );
         final response = CloudResponse(
           statusCode: streamed.statusCode,
-          bodyBytes: Uint8List.fromList(bytes),
+          bodyBytes: bytes,
           headers: streamed.headers,
         );
         if (_isRetryableStatus(response.statusCode) && attempt < maxRetries) {
@@ -251,6 +265,23 @@ class HttpCloudRequestClient {
       CloudStorageErrorKind.network,
       'Network request failed',
     );
+  }
+
+  static Future<Uint8List> _readBoundedBytes(
+    Stream<List<int>> stream,
+    int? maxBytes,
+  ) async {
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in stream) {
+      builder.add(chunk);
+      if (maxBytes != null && builder.length > maxBytes) {
+        throw const CloudStorageException(
+          CloudStorageErrorKind.tooLarge,
+          'Cloud payload exceeds size limit',
+        );
+      }
+    }
+    return builder.takeBytes();
   }
 
   static bool _isRetryableStatus(int status) =>
@@ -295,19 +326,25 @@ class GoogleDriveAppDataClient implements CloudStorageClient {
       'name': name,
       if (existingRemoteId == null) 'parents': ['appDataFolder'],
     };
-    final body = _multipartBody(meta, bytes, 'application/json');
+    final boundary = _randomBoundary();
+    final body = _multipartBody(
+      metadata: meta,
+      bytes: bytes,
+      contentType: 'application/json',
+      boundary: boundary,
+    );
     final uri = existingRemoteId == null
         ? Uri.parse(
             '$_driveUploadApiBase/files?uploadType=multipart&fields=id,name,modifiedTime,size,md5Checksum',
           )
         : Uri.parse(
-            '$_driveUploadApiBase/files/$existingRemoteId?uploadType=multipart&fields=id,name,modifiedTime,size,md5Checksum',
+            '$_driveUploadApiBase/files/${Uri.encodeComponent(existingRemoteId)}?uploadType=multipart&fields=id,name,modifiedTime,size,md5Checksum',
           );
     final method = existingRemoteId == null ? 'POST' : 'PATCH';
     final res = await _request(
       method,
       uri,
-      headers: {'content-type': 'multipart/related; boundary=$_boundary'},
+      headers: {'content-type': 'multipart/related; boundary=$boundary'},
       body: body,
     );
     _ensureOk(res, 'Drive backup upload failed');
@@ -340,8 +377,14 @@ class GoogleDriveAppDataClient implements CloudStorageClient {
   @override
   Future<Uint8List> downloadBackup(String remoteId) async {
     _ensureSafeId(remoteId);
-    final uri = Uri.parse('$_driveApiBase/files/$remoteId?alt=media');
-    final res = await _request('GET', uri);
+    final uri = Uri.parse(
+      '$_driveApiBase/files/${Uri.encodeComponent(remoteId)}?alt=media',
+    );
+    final res = await _request(
+      'GET',
+      uri,
+      maxResponseBytes: maxCloudBackupBytes,
+    );
     _ensureOk(res, 'Drive backup download failed');
     _ensureSize(res.bodyBytes.length, maxCloudBackupBytes);
     return res.bodyBytes;
@@ -362,23 +405,25 @@ class GoogleDriveAppDataClient implements CloudStorageClient {
       'appProperties': {'ephemeronAttachmentId': attachmentId},
       if (existingRemoteId == null) 'parents': ['appDataFolder'],
     };
+    final boundary = _randomBoundary();
     final body = _multipartBody(
-      meta,
-      bytes,
-      mime.isEmpty ? 'application/octet-stream' : mime,
+      metadata: meta,
+      bytes: bytes,
+      contentType: mime.isEmpty ? 'application/octet-stream' : mime,
+      boundary: boundary,
     );
     final uri = existingRemoteId == null
         ? Uri.parse(
             '$_driveUploadApiBase/files?uploadType=multipart&fields=id,name,size,mimeType,md5Checksum',
           )
         : Uri.parse(
-            '$_driveUploadApiBase/files/$existingRemoteId?uploadType=multipart&fields=id,name,size,mimeType,md5Checksum',
+            '$_driveUploadApiBase/files/${Uri.encodeComponent(existingRemoteId)}?uploadType=multipart&fields=id,name,size,mimeType,md5Checksum',
           );
     final method = existingRemoteId == null ? 'POST' : 'PATCH';
     final res = await _request(
       method,
       uri,
-      headers: {'content-type': 'multipart/related; boundary=$_boundary'},
+      headers: {'content-type': 'multipart/related; boundary=$boundary'},
       body: body,
     );
     _ensureOk(res, 'Drive attachment upload failed');
@@ -397,8 +442,14 @@ class GoogleDriveAppDataClient implements CloudStorageClient {
   @override
   Future<Uint8List> downloadAttachment(String remoteId) async {
     _ensureSafeId(remoteId);
-    final uri = Uri.parse('$_driveApiBase/files/$remoteId?alt=media');
-    final res = await _request('GET', uri);
+    final uri = Uri.parse(
+      '$_driveApiBase/files/${Uri.encodeComponent(remoteId)}?alt=media',
+    );
+    final res = await _request(
+      'GET',
+      uri,
+      maxResponseBytes: maxCloudAttachmentBytes,
+    );
     _ensureOk(res, 'Drive attachment download failed');
     _ensureSize(res.bodyBytes.length, maxCloudAttachmentBytes);
     return res.bodyBytes;
@@ -477,8 +528,14 @@ class OneDriveAppFolderClient implements CloudStorageClient {
   @override
   Future<Uint8List> downloadBackup(String remoteId) async {
     _ensureSafeId(remoteId);
-    final uri = Uri.parse('$_graphBase/me/drive/items/$remoteId/content');
-    final res = await _request('GET', uri);
+    final uri = Uri.parse(
+      '$_graphBase/me/drive/items/${Uri.encodeComponent(remoteId)}/content',
+    );
+    final res = await _request(
+      'GET',
+      uri,
+      maxResponseBytes: maxCloudBackupBytes,
+    );
     _ensureOk(res, 'OneDrive backup download failed');
     _ensureSize(res.bodyBytes.length, maxCloudBackupBytes);
     return res.bodyBytes;
@@ -521,8 +578,14 @@ class OneDriveAppFolderClient implements CloudStorageClient {
   @override
   Future<Uint8List> downloadAttachment(String remoteId) async {
     _ensureSafeId(remoteId);
-    final uri = Uri.parse('$_graphBase/me/drive/items/$remoteId/content');
-    final res = await _request('GET', uri);
+    final uri = Uri.parse(
+      '$_graphBase/me/drive/items/${Uri.encodeComponent(remoteId)}/content',
+    );
+    final res = await _request(
+      'GET',
+      uri,
+      maxResponseBytes: maxCloudAttachmentBytes,
+    );
     _ensureOk(res, 'OneDrive attachment download failed');
     _ensureSize(res.bodyBytes.length, maxCloudAttachmentBytes);
     return res.bodyBytes;
@@ -556,18 +619,24 @@ String _attachmentRemoteName(String attachmentId, String name) {
   return 'ephemeron-attachment-$safeId.$suffix';
 }
 
-const String _boundary = 'ephemeron-cloud-boundary';
+String _randomBoundary() {
+  final r = math.Random.secure();
+  final a = r.nextInt(0x100000000).toRadixString(16).padLeft(8, '0');
+  final b = r.nextInt(0x100000000).toRadixString(16).padLeft(8, '0');
+  return 'ephemeron-$a$b';
+}
 
-Uint8List _multipartBody(
-  Map<String, Object?> metadata,
-  Uint8List bytes,
-  String contentType,
-) {
+Uint8List _multipartBody({
+  required Map<String, Object?> metadata,
+  required Uint8List bytes,
+  required String contentType,
+  required String boundary,
+}) {
   final metaJson = jsonEncode(metadata);
   final head =
-      '--$_boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$metaJson\r\n'
-      '--$_boundary\r\nContent-Type: $contentType\r\n\r\n';
-  final tail = '\r\n--$_boundary--';
+      '--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$metaJson\r\n'
+      '--$boundary\r\nContent-Type: $contentType\r\n\r\n';
+  final tail = '\r\n--$boundary--';
   final builder = BytesBuilder(copy: false)
     ..add(utf8.encode(head))
     ..add(bytes)

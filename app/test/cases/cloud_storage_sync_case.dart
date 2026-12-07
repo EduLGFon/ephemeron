@@ -405,7 +405,7 @@ void main() {
   test('Google attachment upload redacts PII from filename', () async {
     Map<String, dynamic>? capturedMeta;
     final client = GoogleDriveAppDataClient(
-      request: (method, uri, {headers, body}) async {
+      request: (method, uri, {headers, body, maxResponseBytes}) async {
         final raw = body is Uint8List
             ? utf8.decode(body, allowMalformed: true)
             : '$body';
@@ -635,7 +635,7 @@ void main() {
     'Drive listBackups ignores attachments and keeps backup files only',
     () async {
       final client = GoogleDriveAppDataClient(
-        request: (method, uri, {headers, body}) async {
+        request: (method, uri, {headers, body, maxResponseBytes}) async {
           expect(method, 'GET');
           return CloudResponse(
             statusCode: 200,
@@ -685,7 +685,7 @@ void main() {
     'OneDrive listBackups ignores attachments and keeps backup files only',
     () async {
       final client = OneDriveAppFolderClient(
-        request: (method, uri, {headers, body}) async {
+        request: (method, uri, {headers, body, maxResponseBytes}) async {
           expect(method, 'GET');
           return CloudResponse(
             statusCode: 200,
@@ -779,6 +779,130 @@ void main() {
     final tasks = await db.select(db.tasks).get();
     expect(tasks.length, 1);
     expect(tasks.single.title, 'Buy milk');
+  });
+
+  test('Drive multipart uses random per-request boundary', () async {
+    final boundaries = <String>[];
+    final client = GoogleDriveAppDataClient(
+      request: (method, uri, {headers, body, maxResponseBytes}) async {
+        final ct = headers?['content-type'] ?? '';
+        boundaries.add(ct.split('boundary=').last);
+        return CloudResponse(
+          statusCode: 200,
+          bodyBytes: Uint8List.fromList(
+            utf8.encode(
+              jsonEncode({
+                'id': 'b${boundaries.length}',
+                'name': 'ephemeron-backup-x.json',
+                'modifiedTime': '2026-01-01T00:00:00Z',
+                'size': '1',
+                'md5Checksum': 'e',
+              }),
+            ),
+          ),
+        );
+      },
+    );
+    final payload = Uint8List.fromList(
+      utf8.encode('hello --ephemeron-cloud-boundary evil-part'),
+    );
+    await client.uploadBackup(name: 'ephemeron-backup-a.json', bytes: payload);
+    await client.uploadBackup(name: 'ephemeron-backup-b.json', bytes: payload);
+    expect(boundaries.length, 2);
+    expect(boundaries[0], isNot(equals(boundaries[1])));
+    expect(boundaries[0], isNot(contains('ephemeron-cloud-boundary')));
+    expect(boundaries[1], isNot(contains('ephemeron-cloud-boundary')));
+    expect(boundaries[0], startsWith('ephemeron-'));
+  });
+
+  test('remote id is URI-encoded in path segments', () async {
+    Uri? seen;
+    final client = GoogleDriveAppDataClient(
+      request: (method, uri, {headers, body, maxResponseBytes}) async {
+        seen = uri;
+        return CloudResponse(
+          statusCode: 200,
+          bodyBytes: Uint8List.fromList([1]),
+        );
+      },
+    );
+    await client.downloadBackup('a/b?c#d%e');
+    expect(seen, isNotNull);
+    expect(seen!.path, contains('/files/a%2Fb%3Fc%23d%25e'));
+    expect(seen!.pathSegments.last, 'a/b?c#d%e');
+    expect(seen!.queryParameters['alt'], 'media');
+  });
+
+  test('oversized content-length is rejected before buffering', () async {
+    var streamConsumed = false;
+    final stream =
+        Stream<List<int>>.fromIterable([
+          [1, 2, 3],
+        ]).map((c) {
+          streamConsumed = true;
+          return c;
+        });
+    final httpClient = _FakeHttpClient((request) async {
+      return http.StreamedResponse(stream, 200, contentLength: 999999);
+    });
+    final client = HttpCloudRequestClient(
+      accessToken: () async => 't',
+      maxRetries: 0,
+      retryDelay: (_) => Duration.zero,
+      httpClient: httpClient,
+    );
+    await expectLater(
+      () => client.call(
+        'GET',
+        Uri.parse('https://example.test/x'),
+        maxResponseBytes: 10,
+      ),
+      throwsA(
+        isA<CloudStorageException>().having(
+          (e) => e.kind,
+          'kind',
+          CloudStorageErrorKind.tooLarge,
+        ),
+      ),
+    );
+    expect(streamConsumed, isFalse);
+  });
+
+  test('oversized streamed response aborts before full buffering', () async {
+    var chunksRead = 0;
+    final stream =
+        Stream<List<int>>.fromIterable([
+          List<int>.filled(1024, 1),
+          List<int>.filled(1024, 2),
+          List<int>.filled(1024, 3),
+        ]).map((chunk) {
+          chunksRead++;
+          return chunk;
+        });
+    final httpClient = _FakeHttpClient((request) async {
+      return http.StreamedResponse(stream, 200);
+    });
+    final client = HttpCloudRequestClient(
+      accessToken: () async => 't',
+      maxRetries: 0,
+      retryDelay: (_) => Duration.zero,
+      httpClient: httpClient,
+    );
+    await expectLater(
+      () => client.call(
+        'GET',
+        Uri.parse('https://example.test/x'),
+        maxResponseBytes: 1500,
+      ),
+      throwsA(
+        isA<CloudStorageException>().having(
+          (e) => e.kind,
+          'kind',
+          CloudStorageErrorKind.tooLarge,
+        ),
+      ),
+    );
+    expect(chunksRead, lessThan(3));
   });
 }
 
