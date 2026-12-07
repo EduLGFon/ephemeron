@@ -86,6 +86,7 @@ class MsTodoTask {
     this.recurrence,
     this.recurrencePresent = false,
     this.checklistItems,
+    this.checklistItemsPresent = false,
     this.attachments,
   });
 
@@ -110,9 +111,8 @@ class MsTodoTask {
   final dynamic recurrence;
   final bool recurrencePresent;
   final List<Map<String, dynamic>>? checklistItems;
+  final bool checklistItemsPresent;
   final List<Map<String, dynamic>>? attachments;
-
-  bool get checklistItemsPresent => checklistItems != null;
   bool get attachmentsPresent => attachments != null;
 
   factory MsTodoTask.fromMap(Map<String, dynamic> m) {
@@ -155,6 +155,7 @@ class MsTodoTask {
       recurrence: m['recurrence'],
       recurrencePresent: m.containsKey('recurrence'),
       checklistItems: _asMapList(m['checklistItems']),
+      checklistItemsPresent: m.containsKey('checklistItems'),
       attachments: _asMapList(m['attachments']),
     );
   }

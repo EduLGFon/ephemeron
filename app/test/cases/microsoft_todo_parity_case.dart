@@ -1,5 +1,7 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/domain/microsoft/microsoft_graph_models.dart';
 import 'package:ephemeron/features/sync/data/microsoft_sync_engine.dart';
 
@@ -222,5 +224,166 @@ void main() {
     await engine.syncNow();
     final items2 = await (db.select(db.taskChecklistItems)).get();
     expect(items2.length, 0);
+  });
+
+  test('absent reminder/start pull keeps local values and presence', () async {
+    server.todoLists = [const MsTodoList(id: 'l1', displayName: 'List')];
+    server.todoTasks['l1'] = [
+      MsTodoTask.fromMap({
+        'id': 't1',
+        'title': 'Task',
+        'startDateTime': {'dateTime': '2026-01-02T09:00:00', 'timeZone': 'UTC'},
+        'isReminderOn': true,
+        'reminderDateTime': {
+          'dateTime': '2026-01-02T08:45:00',
+          'timeZone': 'UTC',
+        },
+        'recurrence': {
+          'pattern': {'type': 'daily', 'interval': 1},
+          'range': {'type': 'noEnd'},
+        },
+      }),
+    ];
+    final engine = MicrosoftSyncEngine(db, server, 'acct@example.com');
+    await engine.syncNow();
+    var task = await (db.select(db.tasks)).getSingle();
+    expect(task.reminders, '[15]');
+    expect(task.startDate, '2026-01-02');
+    expect(task.rrule, 'FREQ=DAILY');
+
+    // A partial response omits reminder, start and recurrence entirely.
+    server.todoTasks['l1'] = [
+      MsTodoTask.fromMap({'id': 't1', 'title': 'Task'}),
+    ];
+    await engine.syncNow();
+    task = await (db.select(db.tasks)).getSingle();
+    expect(task.reminders, '[15]');
+    expect(task.startDate, '2026-01-02');
+    expect(task.rrule, 'FREQ=DAILY');
+    expect(task.remoteRecurrenceJson, contains('"startDateTime":true'));
+    expect(task.remoteRecurrenceJson, contains('"reminder":true'));
+    expect(task.remoteRecurrenceJson, contains('"recurrence":true'));
+    expect(task.remoteRecurrenceJson, contains('daily'));
+  });
+
+  test('isReminderOn false does not wipe local reminder offsets', () async {
+    server.todoLists = [const MsTodoList(id: 'l1', displayName: 'List')];
+    server.todoTasks['l1'] = [
+      MsTodoTask.fromMap({
+        'id': 't1',
+        'title': 'Task',
+        'startDateTime': {'dateTime': '2026-01-02T09:00:00', 'timeZone': 'UTC'},
+        'isReminderOn': true,
+        'reminderDateTime': {
+          'dateTime': '2026-01-02T08:45:00',
+          'timeZone': 'UTC',
+        },
+      }),
+    ];
+    final engine = MicrosoftSyncEngine(db, server, 'acct@example.com');
+    await engine.syncNow();
+    var task = await (db.select(db.tasks)).getSingle();
+    expect(task.reminders, '[15]');
+
+    server.todoTasks['l1'] = [
+      MsTodoTask.fromMap({'id': 't1', 'title': 'Task', 'isReminderOn': false}),
+    ];
+    await engine.syncNow();
+    task = await (db.select(db.tasks)).getSingle();
+    expect(task.reminders, '[15]');
+    expect(task.remoteRecurrenceJson, contains('"reminder":false'));
+  });
+
+  test('category/checklist presence survives absent pull and clear', () async {
+    server.todoLists = [const MsTodoList(id: 'l1', displayName: 'List')];
+    server.todoTasks['l1'] = [
+      MsTodoTask.fromMap({
+        'id': 't1',
+        'title': 'Task',
+        'categories': ['Work'],
+        'checklistItems': [
+          {
+            'id': 'c1',
+            'displayName': 'One',
+            'isChecked': false,
+            'sortOrder': 1,
+          },
+        ],
+      }),
+    ];
+    final engine = MicrosoftSyncEngine(db, server, 'acct@example.com');
+    await engine.syncNow();
+    var task = await (db.select(db.tasks)).getSingle();
+    expect(task.remoteRecurrenceJson, contains('"categories":true'));
+    expect(task.remoteRecurrenceJson, contains('"checklistItems":true'));
+
+    server.todoTasks['l1'] = [
+      MsTodoTask.fromMap({'id': 't1', 'title': 'Task'}),
+    ];
+    await engine.syncNow();
+    task = await (db.select(db.tasks)).getSingle();
+    expect(task.remoteRecurrenceJson, contains('"categories":true'));
+    expect(task.remoteRecurrenceJson, contains('"checklistItems":true'));
+    expect((await (db.select(db.taskChecklistItems)).get()).length, 1);
+
+    Map<String, dynamic>? patchBody;
+    server.on('PATCH', '/me/todo/lists/l1/tasks/t1', (req) {
+      patchBody = req.body;
+      return <String, dynamic>{'eTag': 'etag'};
+    });
+    await (db.delete(db.taskChecklistItems)).go();
+    await (db.delete(db.taskTags)).go();
+    await TaskRepository(db).updateTask(task.id, title: 'Edited');
+    await engine.syncNow();
+    expect(patchBody, isNotNull);
+    expect(patchBody!['categories'], isEmpty);
+    expect(patchBody!['checklistItems'], isEmpty);
+  });
+
+  test('push omits body start and reminders when never imported', () async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db
+        .into(db.taskLists)
+        .insert(
+          TaskListsCompanion.insert(
+            id: 'l1',
+            name: 'L',
+            remoteId: const Value('rl1'),
+            microsoftAccount: const Value('acct@example.com'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: 't1',
+            listId: const Value('l1'),
+            title: const Value('Task'),
+            microsoftAccount: const Value('acct@example.com'),
+            remoteId: const Value('rt1'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    server.todoLists = [const MsTodoList(id: 'rl1', displayName: 'L')];
+    server.todoTasks['rl1'] = [
+      MsTodoTask.fromMap({'id': 'rt1', 'title': 'Edited'}),
+    ];
+    Map<String, dynamic>? patchBody;
+    server.on('PATCH', '/me/todo/lists/rl1/tasks/rt1', (req) {
+      patchBody = req.body;
+      return <String, dynamic>{'eTag': 'etag'};
+    });
+    await TaskRepository(db).updateTask('t1', title: 'Edited');
+    final engine = MicrosoftSyncEngine(db, server, 'acct@example.com');
+    await engine.syncNow();
+    expect(patchBody, isNotNull);
+    final pushed = patchBody!;
+    expect(pushed.containsKey('body'), isFalse);
+    expect(pushed.containsKey('startDateTime'), isFalse);
+    expect(pushed.containsKey('isReminderOn'), isFalse);
+    expect(pushed.containsKey('reminderDateTime'), isFalse);
   });
 }

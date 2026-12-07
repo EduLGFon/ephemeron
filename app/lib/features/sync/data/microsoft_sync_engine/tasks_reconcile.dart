@@ -155,28 +155,73 @@ extension on MicrosoftSyncEngine {
             : null;
         final previousRaw = existing?.remoteRecurrenceJson;
         dynamic previousRecurrence;
+        var previousPresence = <String, dynamic>{};
         if (previousRaw != null && previousRaw.trim().isNotEmpty) {
           final decoded = _jsonDecode(previousRaw);
           if (decoded is Map<String, dynamic> &&
               decoded.containsKey('presence') &&
               decoded.containsKey('recurrence')) {
             previousRecurrence = decoded['recurrence'];
+            final storedPresence = decoded['presence'];
+            if (storedPresence is Map<String, dynamic>) {
+              previousPresence = storedPresence;
+            }
           } else {
             previousRecurrence = decoded;
+            // Legacy raw payload: only recurrence presence is implied.
+            if (decoded is Map<String, dynamic>) {
+              previousPresence = <String, dynamic>{'recurrence': true};
+            }
           }
         }
         final recurrenceForStorage = t.recurrencePresent
             ? t.recurrence
             : previousRecurrence;
+        // Presence is monotonic for absent keys: a partial To Do response
+        // must not forget a field an earlier pull imported. Only an explicit
+        // null/empty value in the response clears a previously known field.
+        bool mergedPresence(String key, bool present, bool cleared) {
+          if (present) return !cleared;
+          return previousPresence[key] == true;
+        }
+
         final storedRecurrenceJson = _jsonEncode(<String, dynamic>{
           'recurrence': recurrenceForStorage,
           'presence': <String, dynamic>{
-            'startDateTime': t.startDateTimePresent,
-            'bodyContentType': t.bodyContentTypePresent,
-            'reminder': t.reminderPresent,
-            'recurrence': t.recurrencePresent,
-            'categories': t.categoriesPresent,
-            'checklistItems': t.checklistItemsPresent,
+            'startDateTime': mergedPresence(
+              'startDateTime',
+              t.startDateTimePresent,
+              t.startDateTimePresent && t.startDateTime == null,
+            ),
+            'bodyContentType': mergedPresence(
+              'bodyContentType',
+              t.bodyContentTypePresent,
+              t.bodyContentTypePresent &&
+                  t.body == null &&
+                  t.bodyContentType == null,
+            ),
+            'reminder': mergedPresence(
+              'reminder',
+              t.reminderPresent,
+              t.reminderPresent &&
+                  (t.isReminderOn != true || t.reminderDateTime?.utc == null),
+            ),
+            'recurrence': mergedPresence(
+              'recurrence',
+              t.recurrencePresent,
+              t.recurrencePresent && t.recurrence == null,
+            ),
+            'categories': mergedPresence(
+              'categories',
+              t.categoriesPresent,
+              t.categoriesPresent && t.categories.isEmpty,
+            ),
+            'checklistItems': mergedPresence(
+              'checklistItems',
+              t.checklistItemsPresent,
+              t.checklistItemsPresent &&
+                  (t.checklistItems ?? const <Map<String, dynamic>>[]).isEmpty,
+            ),
           },
         });
         String? rrule;
@@ -952,18 +997,27 @@ class MicrosoftTaskPushEngine {
     required AppDatabase db,
   }) async {
     final contentType = task.bodyContentType ?? 'text';
+    final bodyImported = _presenceFromStored(
+      task.remoteRecurrenceJson,
+      'bodyContentType',
+    );
+    final hasLocalBody =
+        (task.notes != null && task.notes!.trim().isNotEmpty) ||
+        (task.bodyContentType != null && task.bodyContentType!.isNotEmpty);
     final body = <String, dynamic>{
       'title': task.title,
-      'body': <String, dynamic>{
-        'contentType': contentType,
-        'content': task.notes ?? '',
-      },
       'importance': task.priority >= 3
           ? 'high'
           : task.priority == 2
           ? 'normal'
           : 'low',
     };
+    if (hasLocalBody || bodyImported) {
+      body['body'] = <String, dynamic>{
+        'contentType': contentType,
+        'content': task.notes ?? '',
+      };
+    }
     final due = _dueUtc(task);
     if (due != null) {
       body['dueDateTime'] = <String, dynamic>{
@@ -973,14 +1027,18 @@ class MicrosoftTaskPushEngine {
     } else if (!forCreate) {
       body['dueDateTime'] = null;
     }
-    // startDateTime
+    // startDateTime: only push fields the remote knows, or a local value.
+    final startPresence = _presenceFromStored(
+      task.remoteRecurrenceJson,
+      'startDateTime',
+    );
     final start = _startUtc(task);
     if (start != null) {
       body['startDateTime'] = <String, dynamic>{
         'dateTime': _graphTime(start),
         'timeZone': 'UTC',
       };
-    } else if (!forCreate) {
+    } else if (!forCreate && startPresence) {
       body['startDateTime'] = null;
     }
     final completedAt = task.completedAt;
@@ -997,6 +1055,10 @@ class MicrosoftTaskPushEngine {
       if (!forCreate) body['completedDateTime'] = null;
     }
     // reminder fields: local minute offsets -> remote single reminder.
+    final reminderPresence = _presenceFromStored(
+      task.remoteRecurrenceJson,
+      'reminder',
+    );
     final reminderOffsets = _parseReminderOffsets(task.reminders);
     final reminderBase = _dueUtc(task) ?? _startUtc(task);
     DateTime? reminderUtc;
@@ -1011,9 +1073,9 @@ class MicrosoftTaskPushEngine {
         'dateTime': _graphTime(reminderUtc),
         'timeZone': 'UTC',
       };
-    } else {
+    } else if (!forCreate && reminderPresence) {
       body['isReminderOn'] = false;
-      if (!forCreate) body['reminderDateTime'] = null;
+      body['reminderDateTime'] = null;
     }
     // recurrence: prefer preserved raw payload, else convert rrule.
     final recurrenceRaw = task.remoteRecurrenceJson;
