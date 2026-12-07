@@ -28,6 +28,8 @@ List<Widget> _accountSyncSection(
             onTap: () => _push(state.context, const AuthScreen()),
           ),
         _LastSyncTile(strings: strings),
+        const _CloudBackupStatusTile(),
+        const _ConflictNoticeTile(),
         _SettingsRow(
           key: const ValueKey('settings-sync-issues'),
           icon: Icons.report_outlined,
@@ -206,5 +208,64 @@ class _LastSyncTile extends ConsumerWidget {
       AppFeedback.error();
       showErrorSnackBar(context, syncIssueMessage(SyncErrorKind.unknown));
     }
+  }
+}
+
+/// Backup status from the single startup attempt plus the persisted local
+/// timestamp. Never renders a token, path, payload or raw error text.
+class _CloudBackupStatusTile extends ConsumerWidget {
+  const _CloudBackupStatusTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = SyncParityStrings.of(context);
+    final status = ref.watch(startupCloudBackupStatusProvider);
+    final last = ref.watch(lastBackupAtProvider).value;
+    final date = last == null
+        ? null
+        : DeviceDateFormat.dateTime(context, last.toLocal());
+    final base = date == null
+        ? l10n.syncParityBackupNever
+        : l10n.syncParityBackupAt(date);
+    final detail = _detail(status, l10n);
+    return _SettingsRow(
+      key: const ValueKey('settings-cloud-backup'),
+      icon: Icons.cloud_outlined,
+      title: l10n.syncParityBackupStatus,
+      subtitle: detail == null ? base : '$base - $detail',
+    );
+  }
+
+  String? _detail(StartupCloudBackupStatus? status, SyncParityStrings l10n) {
+    if (status == null) return null;
+    if (status.failed) return l10n.syncParityBackupFailed;
+    final provider = status.provider == 'google'
+        ? l10n.syncParityProviderGoogle
+        : l10n.syncParityProviderMicrosoft;
+    if (status.uploaded) return l10n.syncParityBackupUploaded(provider);
+    if (status.provider != null) return l10n.syncParityBackupSkipped;
+    return null;
+  }
+}
+
+/// Conflict-prone outbox rows are summarized without payloads or titles.
+class _ConflictNoticeTile extends ConsumerWidget {
+  const _ConflictNoticeTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = SyncParityStrings.of(context);
+    final issues = ref.watch(syncOutboxIssuesProvider).value ?? const [];
+    final count = issues
+        .where((i) => i.failed || i.errorLabel == 'Change was rejected')
+        .length;
+    if (count == 0) return const SizedBox.shrink();
+    return _SettingsRow(
+      key: const ValueKey('settings-conflict-notice'),
+      icon: Icons.report_problem_outlined,
+      title: l10n.syncParityConflictNotice,
+      subtitle: l10n.syncParityConflictOpen,
+      onTap: () => _push(context, const SyncIssuesScreen()),
+    );
   }
 }

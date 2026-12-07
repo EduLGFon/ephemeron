@@ -23,7 +23,7 @@ import 'data/services/home_widget_callback.dart';
 import 'data/services/home_widget_refresh_service.dart';
 import 'features/alarms/application/alarm_providers.dart';
 import 'features/settings/application/settings_providers.dart';
-import 'features/settings/data/backup_service.dart';
+import 'features/sync/application/sync_providers/cloud_startup_lib.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,17 +56,17 @@ Future<void> main() async {
   });
 }
 
+/// Single startup backup attempt, deferred past the first frame. The real
+/// cloud flow records its own non-personal status and never throws.
 Future<void> _runAutomaticBackup(ProviderContainer container) async {
   if (kIsWeb) return;
+  final status = await runStartupCloudBackup(container);
+  if (!status.localBackupCreated) return;
+  container.invalidate(lastBackupAtProvider);
   try {
-    final changed = await container
-        .read(backupServiceProvider)
-        .runAutomaticBackupIfNeeded();
-    if (!changed) return;
-    container.invalidate(lastBackupAtProvider);
     await container.read(homeWidgetRefreshServiceProvider).refreshDefaults();
   } catch (_) {
-    // Backup safety is best-effort and must never prevent app startup.
+    // Widget refresh is cosmetic; backup safety is already complete.
   }
 }
 

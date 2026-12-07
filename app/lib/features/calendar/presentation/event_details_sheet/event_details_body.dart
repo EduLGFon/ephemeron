@@ -128,6 +128,8 @@ class _EventDetailsBody extends ConsumerWidget {
                 leading: Icon(Icons.link_off),
                 title: Text('Linked note not found'),
               ),
+            _EventParityMetadata(event: e),
+            _EventAttachments(eventId: e.id),
             _Attendees(eventId: e.id),
             _LinkedNotes(eventId: e.id, excludeNoteId: e.notesOverflowNoteId),
             EntityCountdownSection(
@@ -284,7 +286,7 @@ class _MeetTile extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.videocam_outlined),
           title: Text(url),
-          subtitle: const Text('Google Meet'),
+          subtitle: Text(SyncParityStrings.of(context).syncParityGoogleMeet),
           onTap: () => _open(context),
         ),
         Padding(

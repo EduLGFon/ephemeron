@@ -25,6 +25,7 @@ extension on _EventEditorState {
     'location': _location.text,
     'notes': _notes.text,
     'attendees': _attendees.text,
+    'categories': _categories.text,
     'calendarId': _calendarId,
     'allDay': _allDay,
     'colorId': _colorId,

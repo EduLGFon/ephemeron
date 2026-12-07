@@ -33,6 +33,7 @@ class _EventEditorState extends ConsumerState<_EventEditor> {
   late final TextEditingController _location;
   late final TextEditingController _notes;
   late final TextEditingController _attendees;
+  late final TextEditingController _categories;
   String? _calendarId;
   bool _addMeet = false;
   bool _allDay = false;
@@ -63,6 +64,9 @@ class _EventEditorState extends ConsumerState<_EventEditor> {
     );
     _attendees = TextEditingController(
       text: (d?['attendees'] as String?) ?? '',
+    );
+    _categories = TextEditingController(
+      text: (d?['categories'] as String?) ?? eventCategoriesOf(e).join(', '),
     );
     _calendarId = (d?['calendarId'] as String?) ?? e?.calendarId;
     _allDay =
@@ -175,7 +179,7 @@ class _EventEditorState extends ConsumerState<_EventEditor> {
         }
       });
     }
-    for (final c in [_title, _location, _notes, _attendees]) {
+    for (final c in [_title, _location, _notes, _attendees, _categories]) {
       c.addListener(_queueDraft);
     }
     // Restore unsaved draft text for a new event, but an explicit grid slot
@@ -233,6 +237,7 @@ class _EventEditorState extends ConsumerState<_EventEditor> {
       _location.text = (j['location'] as String?) ?? '';
       _notes.text = (j['notes'] as String?) ?? '';
       _attendees.text = (j['attendees'] as String?) ?? '';
+      _categories.text = (j['categories'] as String?) ?? '';
       _calendarId = j['calendarId'] as String?;
       _colorId = j['colorId'] as String?;
       _tzId = j['tzId'] as String?;
@@ -286,6 +291,7 @@ class _EventEditorState extends ConsumerState<_EventEditor> {
     _location.dispose();
     _notes.dispose();
     _attendees.dispose();
+    _categories.dispose();
     super.dispose();
   }
 

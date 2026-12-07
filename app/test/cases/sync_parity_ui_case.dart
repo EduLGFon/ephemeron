@@ -1,0 +1,278 @@
+// UI parity worker tests: D9 startup wiring, background task registration,
+// event categories/contacts and task checklist parity. No network, no disk,
+// no secrets; all fakes are injected through the real providers/functions.
+import 'package:ephemeron/core/db/db_provider.dart';
+import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/data/repositories/contacts_repository.dart';
+import 'package:ephemeron/data/repositories/event_repository.dart';
+import 'package:ephemeron/data/repositories/occurrence_repository.dart';
+import 'package:ephemeron/data/repositories/task_repository.dart';
+import 'package:ephemeron/features/calendar/presentation/event_editor_sheet.dart';
+import 'package:ephemeron/features/settings/application/settings_providers.dart';
+import 'package:ephemeron/features/settings/data/backup_service.dart';
+import 'package:ephemeron/features/settings/data/backup_service/backup_file_store.dart';
+import 'package:ephemeron/features/settings/data/backup_service/cloud_backup.dart';
+import 'package:ephemeron/features/settings/data/settings_repository.dart';
+import 'package:ephemeron/features/sync/application/sync_providers/cloud_startup_lib.dart';
+import 'package:ephemeron/features/sync/data/background_sync.dart';
+import 'package:ephemeron/features/sync/data/cloud_storage_sync.dart';
+import 'package:ephemeron/features/tasks/presentation/task_editor_sheet.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/test_fixtures.dart';
+
+class _MemoryBackupStore implements BackupFileStore {
+  final List<String> prefixes = <String>[];
+
+  @override
+  Future<BackupFile> write({
+    required String prefix,
+    required String raw,
+    required DateTime at,
+  }) async {
+    prefixes.add(prefix);
+    return BackupFile(
+      path: 'memory/$prefix-${prefixes.length}.json',
+      name: '$prefix-${prefixes.length}.json',
+      modifiedAt: at,
+    );
+  }
+
+  @override
+  Future<List<BackupFile>> listJson() async => const <BackupFile>[];
+
+  @override
+  Future<String> read(BackupFile file) async => '';
+
+  @override
+  Future<void> delete(BackupFile file) async {}
+}
+
+ProviderContainer _startupContainer(
+  AppDatabase db,
+  BackupService service, {
+  StartupCloudAccount? account,
+  Future<void> Function(CloudBackupSnapshot)? upload,
+}) {
+  return ProviderContainer(
+    overrides: [
+      appDatabaseProvider.overrideWithValue(db),
+      backupServiceProvider.overrideWithValue(service),
+      startupCloudAccountProvider.overrideWith((ref) async => account),
+      if (upload != null)
+        startupCloudUploaderProvider.overrideWithValue(upload),
+    ],
+  );
+}
+
+late AppDatabase db;
+
+void main() {
+  setUpAll(() => db = newTestDb());
+  setUp(() {
+    resetTestDb(db);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+  tearDownAll(() => db.close());
+
+  test('startup cloud backup skips cleanly when signed out', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final store = _MemoryBackupStore();
+    final service = BackupService(db, preferences: prefs, fileStore: store);
+    var uploads = 0;
+    final container = _startupContainer(
+      db,
+      service,
+      upload: (snapshot) async => uploads++,
+    );
+    addTearDown(container.dispose);
+
+    final status = await runStartupCloudBackup(container);
+
+    expect(status.localBackupCreated, isTrue);
+    expect(status.uploaded, isFalse);
+    expect(status.status, contains('no signed-in provider'));
+    expect(uploads, 0);
+    expect(store.prefixes, ['ephemeron-auto']);
+    expect(
+      container.read(startupCloudBackupStatusProvider)?.status,
+      status.status,
+    );
+  });
+
+  test(
+    'startup cloud backup uploads selected provider through real flow',
+    () async {
+      final prefs = await SharedPreferences.getInstance();
+      final service = BackupService(
+        db,
+        preferences: prefs,
+        fileStore: _MemoryBackupStore(),
+      );
+      var uploads = 0;
+      final container = _startupContainer(
+        db,
+        service,
+        // Token callback is never invoked: the test uploader is injected at the
+        // real provider seam and no network client is constructed.
+        account: StartupCloudAccount(
+          provider: CloudProvider.microsoft,
+          account: 'test-account',
+          accessToken: () async =>
+              throw StateError('token must not be read in tests'),
+        ),
+        upload: (snapshot) async {
+          uploads++;
+          expect(snapshot.bytes.isNotEmpty, isTrue);
+          expect(snapshot.name, startsWith('ephemeron-backup-'));
+        },
+      );
+      addTearDown(container.dispose);
+
+      final status = await runStartupCloudBackup(container);
+
+      expect(uploads, 1);
+      expect(status.uploaded, isTrue);
+      expect(status.provider, 'microsoft');
+      expect(status.failed, isFalse);
+      expect(status.localBackupCreated, isTrue);
+    },
+  );
+
+  test('upload failure is swallowed into a non-personal status', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final service = BackupService(
+      db,
+      preferences: prefs,
+      fileStore: _MemoryBackupStore(),
+    );
+    final container = _startupContainer(
+      db,
+      service,
+      account: StartupCloudAccount(
+        provider: CloudProvider.google,
+        account: 'test-account',
+        accessToken: () async =>
+            throw StateError('token must not be read in tests'),
+      ),
+      upload: (snapshot) async =>
+          throw StateError('secret-value-must-not-leak'),
+    );
+    addTearDown(container.dispose);
+
+    final status = await runStartupCloudBackup(container);
+
+    expect(status.failed, isTrue);
+    expect(status.status, 'Cloud backup failed');
+    expect(status.status, isNot(contains('secret')));
+    expect(container.read(startupCloudBackupStatusProvider)?.failed, isTrue);
+  });
+
+  test(
+    'background scheduler registers contacts, notes and cloud tasks',
+    () async {
+      expect(
+        backgroundSyncTaskNames,
+        containsAll([
+          'ephemeron-periodic-sync',
+          'ephemeron-contacts-sync',
+          'ephemeron-onenote-sync',
+          'ephemeron-cloud-backup',
+        ]),
+      );
+      expect(
+        surfaceForBackgroundTask('ephemeron-contacts-sync'),
+        BackgroundSyncSurface.contacts,
+      );
+      expect(
+        surfaceForBackgroundTask('ephemeron-onenote-sync'),
+        BackgroundSyncSurface.oneNote,
+      );
+      expect(
+        surfaceForBackgroundTask('ephemeron-cloud-backup'),
+        BackgroundSyncSurface.cloudBackup,
+      );
+      expect(
+        surfaceForBackgroundTask('unknown-task'),
+        BackgroundSyncSurface.unknown,
+      );
+    },
+  );
+
+  testWidgets('event editor shows parity fields', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsRepositoryProvider.overrideWith(
+            (ref) async => SettingsRepository(prefs),
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showEventEditor(context),
+                child: const Text('Open event'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open event'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Add online meeting (Meet / Teams)'), findsOneWidget);
+    expect(find.byKey(const ValueKey('event-categories')), findsOneWidget);
+    expect(find.byKey(const ValueKey('event-pick-contacts')), findsOneWidget);
+    expect(find.textContaining('Reminders'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('task checklist shows stored parity rows', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = TaskRepository(db);
+    final taskId = await repo.createTask(title: 'Checklist task');
+    final task = (await db.select(db.tasks).get()).firstWhere(
+      (row) => row.id == taskId,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsRepositoryProvider.overrideWith(
+            (ref) async => SettingsRepository(prefs),
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showTaskEditor(context, task: task),
+                child: const Text('Open task'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open task'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Checklist 0/0'), findsOneWidget);
+    expect(find.byKey(const ValueKey('add-checklist-item')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+}

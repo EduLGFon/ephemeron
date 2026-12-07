@@ -1,6 +1,15 @@
 // Sync providers: engine, status, manual triggers, auto-sync schedule.
 import 'dart:async';
 
+// Settings sections import this library; re-export typed parity strings and
+// the standalone D9 startup flow so their part files need no extra imports.
+export 'sync_providers/sync_parity_strings.dart' show SyncParityStrings;
+export 'sync_providers/cloud_startup_lib.dart'
+    show
+        runStartupCloudBackup,
+        StartupCloudBackupStatus,
+        startupCloudBackupStatusProvider;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
