@@ -209,13 +209,13 @@ class MicrosoftEventPushEngine {
     final end = _endOf(event, start);
     final body = <String, dynamic>{
       'subject': event.title,
-      'body': {'contentType': 'text', 'content': event.notes ?? ''},
+      'body': _bodyPayload(event),
       'isAllDay': allDay,
       'start': _dateTimeValue(event, start, allDay),
       'end': _dateTimeValue(event, end, allDay, isEnd: true),
-      'showAs': _showAs(event.transparency),
+      'showAs': _showAsValue(event),
       'sensitivity': _sensitivity(event.visibility),
-      'isReminderOn': _reminderMinutes(event) != null,
+      'isReminderOn': _isReminderOn(event),
       'reminderMinutesBeforeStart': _reminderMinutes(event) ?? 0,
     };
     final location = event.location?.trim();
@@ -232,19 +232,96 @@ class MicrosoftEventPushEngine {
       final attendees = await (_db.select(
         _db.eventAttendees,
       )..where((a) => a.eventId.equals(event.id))).get();
-      if (attendees.isNotEmpty) {
-        body['attendees'] = attendees
-            .map(
-              (a) => {
-                'emailAddress': {'address': a.email},
-                'type': 'required',
+      // Accepted gaps: attendee type not persisted (pushed as 'required');
+      // calendar-group parity deferred; client $select follow-up is a
+      // separate unit (microsoft_graph_client.dart not touched here).
+      // Send an explicit empty array so clearing all attendees propagates.
+      body['attendees'] = attendees
+          .map(
+            (a) => {
+              'emailAddress': {
+                'address': a.email,
+                if (a.name != null && a.name!.trim().isNotEmpty) 'name': a.name,
               },
-            )
-            .toList();
-      }
+              'type': 'required',
+            },
+          )
+          .toList();
+    }
+    // Send an explicit empty array so clearing all categories propagates.
+    body['categories'] = _categoriesOf(event);
+    final online = _onlineMeetingPayload(event);
+    if (online != null) {
+      body['isOnlineMeeting'] = online['isOnlineMeeting'];
+      body['onlineMeetingProvider'] = online['onlineMeetingProvider'];
     }
     return body;
   }
+
+  Map<String, dynamic> _bodyPayload(Event event) {
+    final ext = _readMsExt(event.extendedPropertiesJson);
+    final contentType = (ext['bodyContentType'] as String?)?.trim();
+    return {
+      'contentType': (contentType == null || contentType.isEmpty)
+          ? 'text'
+          : contentType,
+      'content': event.notes ?? '',
+    };
+  }
+
+  String _showAsValue(Event event) {
+    final raw = event.showAs?.trim();
+    if (raw != null && raw.isNotEmpty) {
+      // Preserve canonical Graph casing; normalize only for comparison.
+      switch (raw.toLowerCase()) {
+        case 'free':
+          return 'free';
+        case 'tentative':
+          return 'tentative';
+        case 'busy':
+          return 'busy';
+        case 'oof':
+        case 'outofoffice':
+          return 'oof';
+        case 'workingelsewhere':
+          return 'workingElsewhere';
+        case 'unknown':
+          return 'unknown';
+      }
+    }
+    return _showAs(event.transparency);
+  }
+
+  bool _isReminderOn(Event event) {
+    // Derive from current local reminders state (source of truth), not stale
+    // pulled metadata, so local add/clear is pushed correctly.
+    final raw = event.reminders;
+    return raw != null && raw.isNotEmpty;
+  }
+
+  List<String> _categoriesOf(Event event) {
+    final ext = _readMsExt(event.extendedPropertiesJson);
+    final raw = ext['categories'];
+    if (raw is List) return raw.whereType<String>().toList();
+    return const <String>[];
+  }
+
+  Map<String, dynamic>? _onlineMeetingPayload(Event event) {
+    final ext = _readMsExt(event.extendedPropertiesJson);
+    final storedProvider = ext['onlineMeetingProvider'] as String?;
+    final meetUrl = event.meetUrl?.trim();
+    final hasExistingMeeting = meetUrl != null && meetUrl.isNotEmpty;
+    final wantsMeeting = event.createMeet || hasExistingMeeting;
+    if (!wantsMeeting) return null;
+    // D7: create Teams meetings by default and preserve existing join URLs.
+    final provider =
+        (storedProvider != null && storedProvider.trim().isNotEmpty)
+        ? storedProvider.trim()
+        : 'teamsForBusiness';
+    return {'isOnlineMeeting': true, 'onlineMeetingProvider': provider};
+  }
+
+  Map<String, dynamic> _readMsExt(String? raw) => _msReadExt(raw);
 
   DateTime _startOf(Event event) {
     final ms = event.startUtc;
@@ -1122,14 +1199,66 @@ extension on MicrosoftSyncEngine {
     final title = e.subject ?? '';
     final status = e.isCancelled ? 'cancelled' : 'confirmed';
     final location = e.location?.displayName;
-    final notes = e.bodyPreview;
+    final bodyContent = e.body?.content;
+    final notes = (bodyContent != null && bodyContent.isNotEmpty)
+        ? bodyContent
+        : e.bodyPreview;
+    final meetUrl = e.onlineMeetingUrl ?? e.onlineMeeting?.joinUrl;
     final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+    // Presence-aware: a $select that omits a field must not wipe stored data.
+    // sourceKeys is empty for manually constructed events (treat as present).
+    final fromSource = e.sourceKeys.isNotEmpty;
+    bool present(String key) => !fromSource || e.sourceKeys.contains(key);
+
+    final msPatch = <String, Object?>{};
+    if (present('body')) {
+      final ct = e.body?.contentType;
+      msPatch['bodyContentType'] = (ct == null || ct.isEmpty) ? null : ct;
+    }
+    if (present('categories')) {
+      msPatch['categories'] = e.categories.isEmpty ? null : e.categories;
+    }
+    if (present('onlineMeetingProvider')) {
+      final p = e.onlineMeetingProvider;
+      msPatch['onlineMeetingProvider'] = (p == null || p.isEmpty) ? null : p;
+    }
+    if (present('isReminderOn')) {
+      msPatch['isReminderOn'] = e.isReminderOn;
+    }
+    if (present('reminderMinutesBeforeStart')) {
+      msPatch['reminderMinutesBeforeStart'] = e.reminderMinutesBeforeStart;
+    }
+    final extJson = _msMergeExt(existing?.extendedPropertiesJson, msPatch);
+    final hasReminderSignal = fromSource
+        ? (e.sourceKeys.contains('isReminderOn') ||
+              e.sourceKeys.contains('reminderMinutesBeforeStart'))
+        : (e.reminderMinutesBeforeStart != null || e.isReminderOn != null);
+    final String? reminders;
+    if (e.reminderMinutesBeforeStart != null) {
+      reminders = '[${e.reminderMinutesBeforeStart}]';
+    } else if (e.isReminderOn == false) {
+      reminders = null;
+    } else if (hasReminderSignal) {
+      // Present-but-null/unknown: clear.
+      reminders = null;
+    } else {
+      reminders = existing?.reminders;
+    }
+    final organizerJson = e.organizer == null
+        ? existing?.organizerJson
+        : _jsonEncodeValue({
+            'name': e.organizer?.emailAddress?.name,
+            'email': e.organizer?.emailAddress?.address,
+          });
+
+    String eventId;
     if (existing == null) {
+      eventId = 'msevt_${eventOwner}_$remoteId';
       await _db
           .into(_db.events)
           .insert(
             EventsCompanion.insert(
-              id: 'msevt_${eventOwner}_$remoteId',
+              id: eventId,
               calendarId: localCalId,
               title: Value(title),
               notes: Value(notes),
@@ -1142,55 +1271,147 @@ extension on MicrosoftSyncEngine {
               endDate: Value(endDate),
               isAllDay: Value(isAllDay),
               status: Value(status),
-              meetUrl: Value(e.onlineMeetingUrl),
+              meetUrl: Value(meetUrl),
               rrule: Value(rrule),
               recurringMasterId: Value(masterId),
               originalStart: Value(originalStartMs),
               microsoftAccount: Value(eventOwner),
               remoteId: Value(remoteId),
+              showAs: Value(e.showAs),
+              reminders: Value(reminders),
+              extendedPropertiesJson: Value(extJson),
+              organizerJson: Value(organizerJson),
+              createdUtc: Value(e.createdDateTime?.millisecondsSinceEpoch),
+              updatedUtc: Value(e.lastModifiedDateTime?.millisecondsSinceEpoch),
               dirty: const Value(false),
               createdAt: nowMs,
               updatedAt: nowMs,
             ),
           );
-      return true;
+    } else {
+      eventId = existing.id;
+      await (_db.update(
+        _db.events,
+      )..where((t) => t.id.equals(existing.id))).write(
+        EventsCompanion(
+          calendarId: Value(localCalId),
+          title: Value(title),
+          notes: Value(notes ?? existing.notes),
+          location: Value(location ?? existing.location),
+          startUtc: Value(isAllDay ? null : startUtc?.millisecondsSinceEpoch),
+          endUtc: Value(isAllDay ? null : endUtc?.millisecondsSinceEpoch),
+          startDate: Value(startDate),
+          endDate: Value(endDate),
+          isAllDay: Value(isAllDay),
+          status: Value(status),
+          meetUrl: Value(meetUrl ?? existing.meetUrl),
+          microsoftAccount: Value(eventOwner),
+          remoteId: Value(remoteId),
+          rrule: Value(rrule),
+          recurringMasterId: Value(masterId),
+          originalStart: Value(originalStartMs ?? existing.originalStart),
+          showAs: Value(e.showAs ?? existing.showAs),
+          reminders: hasReminderSignal
+              ? Value(reminders)
+              : Value(existing.reminders),
+          extendedPropertiesJson: Value(extJson),
+          organizerJson: Value(organizerJson),
+          createdUtc: Value(
+            e.createdDateTime?.millisecondsSinceEpoch ?? existing.createdUtc,
+          ),
+          updatedUtc: Value(
+            e.lastModifiedDateTime?.millisecondsSinceEpoch ??
+                existing.updatedUtc,
+          ),
+          dirty: const Value(false),
+          // A remote row reappeared in a complete calendarView, so revive a
+          // reconciliation tombstone.
+          deletedAt: const Value(null),
+          updatedAt: Value(nowMs),
+          // Preserve local-only fields.
+          alarmPreset: Value(existing.alarmPreset),
+          visibility: Value(existing.visibility),
+          transparency: Value(existing.transparency),
+          createMeet: Value(existing.createMeet),
+          colorId: Value(existing.colorId),
+          tzId: Value(existing.tzId),
+        ),
+      );
     }
-    await (_db.update(
-      _db.events,
-    )..where((t) => t.id.equals(existing.id))).write(
-      EventsCompanion(
-        calendarId: Value(localCalId),
-        title: Value(title),
-        notes: Value(notes ?? existing.notes),
-        location: Value(location ?? existing.location),
-        startUtc: Value(isAllDay ? null : startUtc?.millisecondsSinceEpoch),
-        endUtc: Value(isAllDay ? null : endUtc?.millisecondsSinceEpoch),
-        startDate: Value(startDate),
-        endDate: Value(endDate),
-        isAllDay: Value(isAllDay),
-        status: Value(status),
-        meetUrl: Value(e.onlineMeetingUrl ?? existing.meetUrl),
-        microsoftAccount: Value(eventOwner),
-        remoteId: Value(remoteId),
-        rrule: Value(rrule),
-        recurringMasterId: Value(masterId),
-        originalStart: Value(originalStartMs ?? existing.originalStart),
-        dirty: const Value(false),
-        // A remote row reappeared in a complete calendarView, so revive a
-        // reconciliation tombstone.
-        deletedAt: const Value(null),
-        updatedAt: Value(nowMs),
-        // Preserve local-only fields.
-        alarmPreset: Value(existing.alarmPreset),
-        reminders: Value(existing.reminders),
-        visibility: Value(existing.visibility),
-        transparency: Value(existing.transparency),
-        createMeet: Value(existing.createMeet),
-        colorId: Value(existing.colorId),
-        tzId: Value(existing.tzId),
-      ),
-    );
+
+    // Reconcile only when the response actually carried the field, so a
+    // $select that omits attendees/attachments does not wipe stored data.
+    // An explicit empty list means "cleared remotely" and is reconciled.
+    if (present('attendees')) {
+      await _storeRemoteAttendees(eventId, e);
+    }
+    if (present('attachments')) {
+      await _storeRemoteAttachments(eventId, e, nowMs);
+    }
     return true;
+  }
+
+  Future<void> _storeRemoteAttendees(String eventId, MsEvent e) async {
+    // Always reconcile: a remote empty list means all attendees were removed.
+    await (_db.delete(
+      _db.eventAttendees,
+    )..where((a) => a.eventId.equals(eventId))).go();
+    if (e.attendees.isEmpty) return;
+    for (var i = 0; i < e.attendees.length; i++) {
+      final a = e.attendees[i];
+      final email = a.emailAddress?.address?.trim();
+      if (email == null || email.isEmpty) continue;
+      final name = a.emailAddress?.name;
+      final rsvp = a.status?.response;
+      final isOrganizer =
+          e.organizer?.emailAddress?.address?.trim().toLowerCase() ==
+          email.toLowerCase();
+      final isSelf = _isOwnAccount(email);
+      await _db
+          .into(_db.eventAttendees)
+          .insertOnConflictUpdate(
+            EventAttendeesCompanion.insert(
+              id: 'msatt_${eventId}_${email.toLowerCase()}_$i',
+              eventId: eventId,
+              email: email,
+              name: Value(name),
+              rsvp: Value(rsvp),
+              isOrganizer: Value(isOrganizer),
+              isSelf: Value(isSelf),
+            ),
+          );
+    }
+  }
+
+  Future<void> _storeRemoteAttachments(
+    String eventId,
+    MsEvent e,
+    int nowMs,
+  ) async {
+    // Always reconcile: a remote empty list means all attachments were removed.
+    await (_db.delete(
+      _db.eventAttachments,
+    )..where((a) => a.eventId.equals(eventId))).go();
+    if (e.attachments.isEmpty) return;
+    for (var i = 0; i < e.attachments.length; i++) {
+      final a = e.attachments[i];
+      await _db
+          .into(_db.eventAttachments)
+          .insertOnConflictUpdate(
+            EventAttachmentsCompanion.insert(
+              id: 'msatch_${eventId}_${a.id ?? i}',
+              eventId: eventId,
+              remoteId: Value(a.id),
+              name: Value(a.name),
+              mime: Value(a.contentType),
+              size: Value(a.size),
+              url: const Value(null),
+              provider: const Value('microsoft'),
+              etag: const Value(null),
+              createdAt: nowMs,
+            ),
+          );
+    }
   }
 
   /// Records a durable, generic limitation note. [remoteId] is a key only;
@@ -1205,5 +1426,261 @@ extension on MicrosoftSyncEngine {
             lastSyncAt: Value(DateTime.now().toUtc().millisecondsSinceEpoch),
           ),
         );
+  }
+}
+
+Map<String, dynamic> _msReadExt(String? raw) {
+  if (raw == null || raw.isEmpty) return const <String, dynamic>{};
+  final decoded = _jsonDecodeMap(raw);
+  if (decoded == null) return const <String, dynamic>{};
+  final ms = decoded['ms'];
+  if (ms is Map<String, dynamic>) return ms;
+  return const <String, dynamic>{};
+}
+
+String _msMergeExt(String? existingRaw, Map<String, Object?> msPatch) {
+  final existing = _jsonDecodeMap(existingRaw);
+  final merged = existing ?? <String, dynamic>{};
+  final currentMs = merged['ms'];
+  final ms = currentMs is Map
+      ? currentMs.map((k, v) => MapEntry(k.toString(), v))
+      : <String, dynamic>{};
+  for (final entry in msPatch.entries) {
+    if (entry.value == null) {
+      ms.remove(entry.key);
+    } else {
+      ms[entry.key] = entry.value;
+    }
+  }
+  merged['ms'] = ms;
+  return _jsonEncodeValue(merged);
+}
+
+String _jsonEncodeValue(Object? value) {
+  if (value == null) return 'null';
+  if (value is bool) return value ? 'true' : 'false';
+  if (value is num) return value.toString();
+  if (value is String) return _jsonEncodeString(value);
+  if (value is List) {
+    final buf = StringBuffer('[');
+    for (var i = 0; i < value.length; i++) {
+      if (i > 0) buf.write(',');
+      buf.write(_jsonEncodeValue(value[i]));
+    }
+    buf.write(']');
+    return buf.toString();
+  }
+  if (value is Map) {
+    final buf = StringBuffer('{');
+    var first = true;
+    for (final entry in value.entries) {
+      if (!first) buf.write(',');
+      first = false;
+      buf.write(_jsonEncodeString(entry.key.toString()));
+      buf.write(':');
+      buf.write(_jsonEncodeValue(entry.value));
+    }
+    buf.write('}');
+    return buf.toString();
+  }
+  return _jsonEncodeString(value.toString());
+}
+
+String _jsonEncodeString(String s) {
+  final buf = StringBuffer('"');
+  for (var i = 0; i < s.length; i++) {
+    final ch = s[i];
+    final code = s.codeUnitAt(i);
+    if (ch == '"') {
+      buf.write(r'\"');
+    } else if (code == 92) {
+      buf.write(r'\\');
+    } else if (code == 10) {
+      buf.write(r'\n');
+    } else if (code == 13) {
+      buf.write(r'\r');
+    } else if (code == 9) {
+      buf.write(r'\t');
+    } else if (code < 32) {
+      final hex = code.toRadixString(16).padLeft(4, '0');
+      buf.write(r'\u');
+      buf.write(hex);
+    } else {
+      buf.write(ch);
+    }
+  }
+  buf.write('"');
+  return buf.toString();
+}
+
+Map<String, dynamic>? _jsonDecodeMap(String? raw) {
+  if (raw == null || raw.isEmpty) return null;
+  try {
+    final p = _JsonParser(raw);
+    final v = p.parseValue();
+    if (v is Map) return v.map((k, val) => MapEntry(k.toString(), val));
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
+
+class _JsonParser {
+  _JsonParser(this._s);
+  final String _s;
+  int _i = 0;
+
+  Object? parseValue() {
+    _ws();
+    if (_i >= _s.length) throw const FormatException('json');
+    final ch = _s[_i];
+    if (ch == '{') return _parseObject();
+    if (ch == '[') return _parseArray();
+    if (ch == '"') return _parseString();
+    if (ch == 't') return _lit('true', true);
+    if (ch == 'f') return _lit('false', false);
+    if (ch == 'n') return _lit('null', null);
+    return _parseNumber();
+  }
+
+  Map<String, dynamic> _parseObject() {
+    _expect('{');
+    _ws();
+    final out = <String, dynamic>{};
+    if (_i < _s.length && _s[_i] == '}') {
+      _i++;
+      return out;
+    }
+    while (true) {
+      _ws();
+      final key = _parseString();
+      _ws();
+      _expect(':');
+      out[key] = parseValue();
+      _ws();
+      if (_i < _s.length && _s[_i] == ',') {
+        _i++;
+        continue;
+      }
+      break;
+    }
+    _expect('}');
+    return out;
+  }
+
+  List<dynamic> _parseArray() {
+    _expect('[');
+    _ws();
+    final out = <dynamic>[];
+    if (_i < _s.length && _s[_i] == ']') {
+      _i++;
+      return out;
+    }
+    while (true) {
+      out.add(parseValue());
+      _ws();
+      if (_i < _s.length && _s[_i] == ',') {
+        _i++;
+        continue;
+      }
+      break;
+    }
+    _expect(']');
+    return out;
+  }
+
+  String _parseString() {
+    _expect('"');
+    final buf = StringBuffer();
+    while (_i < _s.length) {
+      final ch = _s[_i++];
+      if (ch == '"') return buf.toString();
+      if (ch == r'\') {
+        if (_i >= _s.length) throw const FormatException('json');
+        final esc = _s[_i++];
+        switch (esc) {
+          case '"':
+            buf.write('"');
+          case r'\':
+            buf.write(r'\');
+          case '/':
+            buf.write('/');
+          case 'n':
+            buf.write('\n');
+          case 'r':
+            buf.write('\r');
+          case 't':
+            buf.write('\t');
+          case 'b':
+            buf.write('\b');
+          case 'f':
+            buf.write('\f');
+          case 'u':
+            if (_i + 4 > _s.length) throw const FormatException('json');
+            final hex = _s.substring(_i, _i + 4);
+            _i += 4;
+            buf.writeCharCode(int.parse(hex, radix: 16));
+          default:
+            buf.write(esc);
+        }
+      } else {
+        buf.write(ch);
+      }
+    }
+    throw const FormatException('json');
+  }
+
+  Object? _lit(String name, Object? value) {
+    if (_s.startsWith(name, _i)) {
+      _i += name.length;
+      return value;
+    }
+    throw const FormatException('json');
+  }
+
+  num _parseNumber() {
+    final start = _i;
+    if (_i < _s.length && (_s[_i] == '-' || _s[_i] == '+')) _i++;
+    while (_i < _s.length &&
+        _s[_i].codeUnitAt(0) >= 48 &&
+        _s[_i].codeUnitAt(0) <= 57) {
+      _i++;
+    }
+    if (_i < _s.length && _s[_i] == '.') {
+      _i++;
+      while (_i < _s.length &&
+          _s[_i].codeUnitAt(0) >= 48 &&
+          _s[_i].codeUnitAt(0) <= 57) {
+        _i++;
+      }
+    }
+    if (_i < _s.length && (_s[_i] == 'e' || _s[_i] == 'E')) {
+      _i++;
+      if (_i < _s.length && (_s[_i] == '+' || _s[_i] == '-')) _i++;
+      while (_i < _s.length &&
+          _s[_i].codeUnitAt(0) >= 48 &&
+          _s[_i].codeUnitAt(0) <= 57) {
+        _i++;
+      }
+    }
+    final raw = _s.substring(start, _i);
+    return int.tryParse(raw) ?? double.parse(raw);
+  }
+
+  void _ws() {
+    while (_i < _s.length) {
+      final c = _s[_i];
+      if (c == ' ' || c == '\n' || c == '\r' || c == '\t') {
+        _i++;
+      } else {
+        break;
+      }
+    }
+  }
+
+  void _expect(String ch) {
+    _ws();
+    if (_i >= _s.length || _s[_i] != ch) throw const FormatException('json');
+    _i++;
   }
 }
