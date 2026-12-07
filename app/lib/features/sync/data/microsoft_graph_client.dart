@@ -308,7 +308,7 @@ class HttpMicrosoftGraphClient
         : '/me/calendars/${Uri.encodeComponent(calendarId)}/calendarView';
     final initial = Uri.parse('${AppConfig.microsoftGraphBase}$path').replace(
       queryParameters: {
-        r'$select': 'id,subject,body,bodyPreview,start,end,isAllDay,location,showAs,isCancelled,seriesMasterId,type,recurrence,onlineMeeting,onlineMeetingProvider,attendees,organizer,lastModifiedDateTime,createdDateTime,categories,attachments,isReminderOn,reminderMinutesBeforeStart',
+        r'$select': 'id,subject,body,bodyPreview,start,end,isAllDay,location,showAs,isCancelled,seriesMasterId,type,recurrence,onlineMeetingUrl,attendees,organizer,lastModifiedDateTime,createdDateTime,categories,attachments,isReminderOn,reminderMinutesBeforeStart',
         r'$expand': 'attachments',
         'startDateTime': startUtc.toUtc().toIso8601String(),
         'endDateTime': endUtc.toUtc().toIso8601String(),
@@ -330,13 +330,11 @@ class HttpMicrosoftGraphClient
   @override
   Future<List<MsTodoTask>> listTodoTasks(String listId) async {
     final headers = await _headers();
+    // SECURITY/PRIVACY: no $select here either. The To Do API rejects $select
+    // for these endpoints (HTTP 400 invalidRequest); the default payload is
+    // mapped by fixed fields, so no extra data is logged or stored.
     final initial = Uri.parse(
       '${AppConfig.microsoftGraphBase}/me/todo/lists/${Uri.encodeComponent(listId)}/tasks',
-    ).replace(
-      queryParameters: const {
-        r'$select':
-            'id,title,checklistItems,linkedResources,categories,recurrence,reminderDateTime,isReminderOn,startDateTime,body,importance,status,dueDateTime,completedDateTime,order,createdDateTime,lastModifiedDateTime',
-      },
     );
     return _paginate(initial, headers, MsTodoTask.fromMap);
   }
@@ -496,7 +494,9 @@ class HttpMicrosoftGraphClient
       if (ct != null && ct.isNotEmpty) {
         bodyBytes.addAll(ascii.encode('Content-Type: $ct\r\n'));
       } else {
-        bodyBytes.addAll(ascii.encode('Content-Type: application/octet-stream\r\n'));
+        bodyBytes.addAll(
+          ascii.encode('Content-Type: application/octet-stream\r\n'),
+        );
       }
       bodyBytes.addAll(ascii.encode('\r\n'));
       bodyBytes.addAll(part.bytes);

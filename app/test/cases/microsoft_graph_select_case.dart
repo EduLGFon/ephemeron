@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  // Exactly the fields MsEvent.fromMap consumes. onlineMeetingUrl feeds
+  // meetUrl; onlineMeeting/onlineMeetingProvider are not read by the model.
   const calendarFields = <String>[
     'id',
     'subject',
@@ -21,8 +23,7 @@ void main() {
     'seriesMasterId',
     'type',
     'recurrence',
-    'onlineMeeting',
-    'onlineMeetingProvider',
+    'onlineMeetingUrl',
     'attendees',
     'organizer',
     'lastModifiedDateTime',
@@ -31,22 +32,6 @@ void main() {
     'attachments',
     'isReminderOn',
     'reminderMinutesBeforeStart',
-  ];
-
-  const todoFields = <String>[
-    'checklistItems',
-    'linkedResources',
-    'categories',
-    'recurrence',
-    'reminderDateTime',
-    'isReminderOn',
-    'startDateTime',
-    'body',
-    'importance',
-    'status',
-    'dueDateTime',
-    'completedDateTime',
-    'order',
   ];
 
   test('calendarView query contains every required field', () async {
@@ -63,21 +48,20 @@ void main() {
       accessToken: () async => 'tok',
       httpClient: client,
     );
-    await api.calendarView(
-      DateTime.utc(2026, 1, 1),
-      DateTime.utc(2026, 1, 2),
-    );
+    await api.calendarView(DateTime.utc(2026, 1, 1), DateTime.utc(2026, 1, 2));
     final select = seen!.queryParameters[r'$select']!;
-    for (final field in calendarFields) {
-      expect(select, contains(field), reason: field);
-    }
+    expect(
+      select.split(',').toSet(),
+      calendarFields.toSet(),
+      reason: 'calendarView selects exactly the consumed event fields',
+    );
     expect(seen!.queryParameters[r'$expand'], 'attachments');
   });
 
-  test('listTodoTasks query contains every required field', () async {
-    Uri? seen;
+  test(r'To Do queries have no $select', () async {
+    final seen = <Uri>[];
     final client = MockClient((req) async {
-      seen = req.url;
+      seen.add(req.url);
       return http.Response(
         jsonEncode({'value': <Object>[]}),
         200,
@@ -88,15 +72,26 @@ void main() {
       accessToken: () async => 'tok',
       httpClient: client,
     );
+    await api.listTodoLists();
     await api.listTodoTasks('l1');
-    final select = seen!.queryParameters[r'$select']!;
-    for (final field in todoFields) {
-      expect(select, contains(field), reason: field);
+    expect(seen, hasLength(2));
+    expect(seen[0].path, endsWith('/me/todo/lists'));
+    expect(seen[1].path, endsWith('/me/todo/lists/l1/tasks'));
+    for (final uri in seen) {
+      expect(uri.queryParameters.containsKey(r'$select'), isFalse);
+      expect(uri.query, isEmpty);
     }
   });
 
   test('requestBytes round-trips non-UTF8 bytes', () async {
-    final payload = Uint8List.fromList(<int>[0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF]);
+    final payload = Uint8List.fromList(<int>[
+      0x89,
+      0x50,
+      0x4E,
+      0x47,
+      0x00,
+      0xFF,
+    ]);
     final client = MockClient((req) async {
       return http.Response.bytes(
         payload,
