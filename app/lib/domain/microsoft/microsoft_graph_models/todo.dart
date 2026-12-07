@@ -69,6 +69,7 @@ class MsTodoTask {
     required this.title,
     this.body,
     this.bodyContentType,
+    this.bodyContentTypePresent = false,
     this.importance,
     this.status,
     this.dueDateTime,
@@ -78,9 +79,12 @@ class MsTodoTask {
     this.categories = const <String>[],
     this.categoriesPresent = false,
     this.isReminderOn,
+    this.reminderPresent = false,
     this.reminderDateTime,
     this.startDateTime,
+    this.startDateTimePresent = false,
     this.recurrence,
+    this.recurrencePresent = false,
     this.checklistItems,
     this.attachments,
   });
@@ -89,6 +93,7 @@ class MsTodoTask {
   final String title;
   final String? body;
   final String? bodyContentType;
+  final bool bodyContentTypePresent;
   final String? importance;
   final String? status;
   final MsDateTimeTimeZone? dueDateTime;
@@ -98,9 +103,12 @@ class MsTodoTask {
   final List<String> categories;
   final bool categoriesPresent;
   final bool? isReminderOn;
+  final bool reminderPresent;
   final MsDateTimeTimeZone? reminderDateTime;
   final MsDateTimeTimeZone? startDateTime;
+  final bool startDateTimePresent;
   final dynamic recurrence;
+  final bool recurrencePresent;
   final List<Map<String, dynamic>>? checklistItems;
   final List<Map<String, dynamic>>? attachments;
 
@@ -128,6 +136,8 @@ class MsTodoTask {
       body: _bodyContent(m['body']),
       bodyContentType:
           _bodyContentType(m['body']) ?? m['bodyContentType'] as String?,
+      bodyContentTypePresent:
+          m.containsKey('body') || m.containsKey('bodyContentType'),
       importance: m['importance'] as String?,
       status: m['status'] as String?,
       dueDateTime: due,
@@ -137,9 +147,13 @@ class MsTodoTask {
       categories: categories,
       categoriesPresent: m.containsKey('categories'),
       isReminderOn: m['isReminderOn'] as bool?,
+      reminderPresent:
+          m.containsKey('isReminderOn') || m.containsKey('reminderDateTime'),
       reminderDateTime: _parseDt(m['reminderDateTime']),
       startDateTime: _parseDt(m['startDateTime']),
+      startDateTimePresent: m.containsKey('startDateTime'),
       recurrence: m['recurrence'],
+      recurrencePresent: m.containsKey('recurrence'),
       checklistItems: _asMapList(m['checklistItems']),
       attachments: _asMapList(m['attachments']),
     );

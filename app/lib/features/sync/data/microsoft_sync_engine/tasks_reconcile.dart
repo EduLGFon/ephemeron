@@ -137,14 +137,50 @@ extension on MicrosoftSyncEngine {
             ? '${_dateStr(startUtc)}T${startUtc.hour.toString().padLeft(2, '0')}:${startUtc.minute.toString().padLeft(2, '0')}'
             : null;
         final bodyContentType = t.bodyContentType;
-        final reminders = (t.isReminderOn == true && t.reminderDateTime != null)
-            ? t.reminderDateTime!.utc?.toIso8601String()
+        // Reminders are local-only minute offsets. Convert the remote single
+        // reminder datetime into offsets relative to the reminder base (due
+        // date if present, else start date). Never store an ISO string.
+        final reminderBaseUtc = dueUtc ?? startUtc;
+        final reminderUtc = t.reminderDateTime?.utc;
+        int? reminderOffset;
+        if (t.reminderPresent &&
+            t.isReminderOn == true &&
+            reminderUtc != null &&
+            reminderBaseUtc != null) {
+          final mins = reminderBaseUtc.difference(reminderUtc).inMinutes;
+          if (mins >= 0 && mins <= 40320) reminderOffset = mins;
+        }
+        final reminderOffsetsJson = reminderOffset != null
+            ? _encodeReminderOffsets(<int>[reminderOffset])
             : null;
-        final remoteRecurrenceJson = t.recurrence is Map<String, dynamic>
-            ? _jsonEncode(t.recurrence)
-            : (t.recurrence != null ? _jsonEncode(t.recurrence) : null);
+        final previousRaw = existing?.remoteRecurrenceJson;
+        dynamic previousRecurrence;
+        if (previousRaw != null && previousRaw.trim().isNotEmpty) {
+          final decoded = _jsonDecode(previousRaw);
+          if (decoded is Map<String, dynamic> &&
+              decoded.containsKey('presence') &&
+              decoded.containsKey('recurrence')) {
+            previousRecurrence = decoded['recurrence'];
+          } else {
+            previousRecurrence = decoded;
+          }
+        }
+        final recurrenceForStorage = t.recurrencePresent
+            ? t.recurrence
+            : previousRecurrence;
+        final storedRecurrenceJson = _jsonEncode(<String, dynamic>{
+          'recurrence': recurrenceForStorage,
+          'presence': <String, dynamic>{
+            'startDateTime': t.startDateTimePresent,
+            'bodyContentType': t.bodyContentTypePresent,
+            'reminder': t.reminderPresent,
+            'recurrence': t.recurrencePresent,
+            'categories': t.categoriesPresent,
+            'checklistItems': t.checklistItemsPresent,
+          },
+        });
         String? rrule;
-        if (t.recurrence is Map<String, dynamic>) {
+        if (t.recurrencePresent && t.recurrence is Map<String, dynamic>) {
           try {
             rrule = graphToRrule(
               MsRecurrence.fromMap(t.recurrence as Map<String, dynamic>),
@@ -178,8 +214,8 @@ extension on MicrosoftSyncEngine {
                   bodyContentType: Value(bodyContentType),
                   plannedDate: Value(startDate),
                   plannedStart: Value(plannedStartIso),
-                  reminders: Value(reminders),
-                  remoteRecurrenceJson: Value(remoteRecurrenceJson),
+                  reminders: Value(reminderOffsetsJson),
+                  remoteRecurrenceJson: Value(storedRecurrenceJson),
                   rrule: Value(rrule),
                 ),
               );
@@ -203,14 +239,29 @@ extension on MicrosoftSyncEngine {
               // reconciliation tombstone.
               deletedAt: const Value(null),
               updatedAt: Value(nowMs),
-              startDate: Value(startDate),
-              bodyContentType: Value(bodyContentType),
-              plannedDate: Value(startDate ?? existing.plannedDate),
-              plannedStart: Value(plannedStartIso ?? existing.plannedStart),
+              startDate: t.startDateTimePresent
+                  ? Value(startDate)
+                  : const Value.absent(),
+              bodyContentType: t.bodyContentTypePresent
+                  ? Value(bodyContentType)
+                  : const Value.absent(),
+              plannedDate: t.startDateTimePresent
+                  ? Value(startDate)
+                  : const Value.absent(),
+              plannedStart: t.startDateTimePresent
+                  ? Value(plannedStartIso)
+                  : const Value.absent(),
               plannedEnd: Value(existing.plannedEnd),
-              reminders: Value(reminders),
-              remoteRecurrenceJson: Value(remoteRecurrenceJson),
-              rrule: Value(rrule ?? existing.rrule),
+              reminders:
+                  (t.reminderPresent &&
+                      t.isReminderOn == true &&
+                      reminderOffset != null)
+                  ? Value(reminderOffsetsJson)
+                  : const Value.absent(),
+              remoteRecurrenceJson: Value(storedRecurrenceJson),
+              rrule: t.recurrencePresent
+                  ? Value(rrule ?? existing.rrule)
+                  : const Value.absent(),
               // Preserve local-only fields.
               seriesId: Value(existing.seriesId),
               recurrenceKey: Value(existing.recurrenceKey),
@@ -945,11 +996,14 @@ class MicrosoftTaskPushEngine {
       body['status'] = 'notStarted';
       if (!forCreate) body['completedDateTime'] = null;
     }
-    // reminder fields
+    // reminder fields: local minute offsets -> remote single reminder.
+    final reminderOffsets = _parseReminderOffsets(task.reminders);
+    final reminderBase = _dueUtc(task) ?? _startUtc(task);
     DateTime? reminderUtc;
-    final reminderRaw = task.reminders;
-    if (reminderRaw != null && reminderRaw.trim().isNotEmpty) {
-      reminderUtc = DateTime.tryParse(reminderRaw.trim())?.toUtc();
+    if (reminderOffsets.isNotEmpty && reminderBase != null) {
+      reminderUtc = reminderBase.subtract(
+        Duration(minutes: reminderOffsets.first),
+      );
     }
     if (reminderUtc != null) {
       body['isReminderOn'] = true;
@@ -962,11 +1016,26 @@ class MicrosoftTaskPushEngine {
       if (!forCreate) body['reminderDateTime'] = null;
     }
     // recurrence: prefer preserved raw payload, else convert rrule.
-    if (task.remoteRecurrenceJson != null &&
-        task.remoteRecurrenceJson!.trim().isNotEmpty) {
+    final recurrenceRaw = task.remoteRecurrenceJson;
+    if (recurrenceRaw != null && recurrenceRaw.trim().isNotEmpty) {
       try {
-        final decoded = _jsonDecode(task.remoteRecurrenceJson!);
-        if (decoded is Map<String, dynamic>) {
+        final decoded = _jsonDecode(recurrenceRaw);
+        if (decoded is Map<String, dynamic> &&
+            decoded.containsKey('presence') &&
+            decoded.containsKey('recurrence')) {
+          final presence = decoded['presence'];
+          final recurrencePresent =
+              presence is Map<String, dynamic> &&
+              presence['recurrence'] == true;
+          final recurrenceValue = decoded['recurrence'];
+          if (recurrencePresent) {
+            if (recurrenceValue is Map<String, dynamic>) {
+              body['recurrence'] = recurrenceValue;
+            } else if (!forCreate) {
+              body['recurrence'] = null;
+            }
+          }
+        } else if (decoded is Map<String, dynamic>) {
           body['recurrence'] = decoded;
         }
       } catch (_) {}
@@ -993,7 +1062,8 @@ class MicrosoftTaskPushEngine {
     }
     if (categories.isNotEmpty) {
       body['categories'] = categories;
-    } else if (!forCreate) {
+    } else if (!forCreate &&
+        _presenceFromStored(task.remoteRecurrenceJson, 'categories')) {
       body['categories'] = <String>[];
     }
     // checklist items where Graph supports inline.
@@ -1009,6 +1079,9 @@ class MicrosoftTaskPushEngine {
             },
           )
           .toList();
+    } else if (!forCreate &&
+        _presenceFromStored(task.remoteRecurrenceJson, 'checklistItems')) {
+      body['checklistItems'] = <Map<String, dynamic>>[];
     }
     return body;
   }
@@ -1107,6 +1180,53 @@ class MicrosoftTaskPushEngine {
     );
     await _deleteOp(db, op);
   }
+}
+
+bool _presenceFromStored(String? raw, String key) {
+  if (raw == null || raw.trim().isEmpty) return false;
+  try {
+    final decoded = _jsonDecode(raw);
+    if (decoded is Map<String, dynamic> &&
+        decoded.containsKey('presence') &&
+        decoded['presence'] is Map<String, dynamic>) {
+      final presence = decoded['presence'] as Map<String, dynamic>;
+      return presence[key] == true;
+    }
+    // Legacy raw recurrence payload: only recurrence presence is implied.
+    if (decoded is Map<String, dynamic>) {
+      return key == 'recurrence';
+    }
+  } catch (_) {}
+  return false;
+}
+
+List<int> _parseReminderOffsets(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return const <int>[];
+  try {
+    final t = raw.trim();
+    List<dynamic> list;
+    if (t.startsWith('[')) {
+      final decoded = _jsonDecode(t);
+      if (decoded is! List<dynamic>) return const <int>[];
+      list = decoded;
+    } else {
+      list = t.split(',');
+    }
+    final out = <int>{};
+    for (final e in list) {
+      final v = e is int ? e : int.tryParse('$e'.trim());
+      if (v != null && v >= 0 && v <= 40320) out.add(v);
+    }
+    final sorted = out.toList()..sort();
+    return sorted;
+  } catch (_) {
+    return const <int>[];
+  }
+}
+
+String _encodeReminderOffsets(List<int> offsets) {
+  final sorted = {...offsets}.toList()..sort();
+  return _jsonEncode(sorted);
 }
 
 String _jsonEncode(Object? value) {

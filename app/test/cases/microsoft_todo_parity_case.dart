@@ -163,7 +163,7 @@ void main() {
     final task = await (db.select(db.tasks)).getSingle();
     expect(task.bodyContentType, 'html');
     expect(task.notes, 'hello');
-    expect(task.reminders, '2026-01-01T10:00:00.000Z');
+    expect(task.reminders, '[1380]');
     expect(task.startDate, '2026-01-02');
     expect(task.plannedDate, '2026-01-02');
     expect(task.plannedStart, '2026-01-02T09:00');
