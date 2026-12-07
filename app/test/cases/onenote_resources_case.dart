@@ -811,6 +811,183 @@ void main() {
     expect(fake.uploads, hasLength(4));
   });
 
+  test('reordered multi-upload response maps by echoed name', () async {
+    final fake = FakeResourceServer()
+      ..uploadResponse = <String, dynamic>{
+        'value': <dynamic>[
+          <String, dynamic>{
+            'id': 'remote-b',
+            'name': 'b.bin',
+            'contentUrl': '/me/onenote/resources/remote-b/content',
+          },
+          <String, dynamic>{
+            'id': 'remote-a',
+            'name': 'a.bin',
+            'contentUrl': '/me/onenote/resources/remote-a/content',
+          },
+        ],
+      };
+    await seedPage(
+      db,
+      html:
+          '<object data="attachment://att-a" '
+          'data-attachment="a.bin" />'
+          '<object data="attachment://att-b" '
+          'data-attachment="b.bin" />',
+    );
+    await seedAttachment(db, dir, 'att-a', Uint8List.fromList(<int>[1]));
+    await seedAttachment(db, dir, 'att-b', Uint8List.fromList(<int>[2]));
+
+    expect(
+      await OneNoteResourcesModule(
+        db,
+        fake,
+        resAccount,
+        dir,
+      ).pushForPage(resPageId),
+      2,
+    );
+    final rows = await resourcesFor(db);
+    expect(rows, hasLength(2));
+    final a = rows.firstWhere((row) => row.attachmentId == 'att-a');
+    final b = rows.firstWhere((row) => row.attachmentId == 'att-b');
+    expect(a.remoteId, 'remote-a');
+    expect(a.remoteUrl, '/me/onenote/resources/remote-a/content');
+    expect(b.remoteId, 'remote-b');
+    expect(b.remoteUrl, '/me/onenote/resources/remote-b/content');
+    expect(fake.uploads.single.parts, hasLength(3));
+  });
+
+  test('multi-upload name mismatches leave all rows unlinked', () async {
+    final fake = FakeResourceServer();
+    final page = await seedPage(
+      db,
+      html:
+          '<object data="attachment://att-a" '
+          'data-attachment="a.bin" />'
+          '<object data="attachment://att-b" '
+          'data-attachment="b.bin" />',
+    );
+    await seedAttachment(db, dir, 'att-a', Uint8List.fromList(<int>[1]));
+    await seedAttachment(db, dir, 'att-b', Uint8List.fromList(<int>[2]));
+    for (final id in <String>['att-a', 'att-b']) {
+      await db
+          .into(db.oneNoteResources)
+          .insert(
+            OneNoteResourcesCompanion.insert(
+              id: 'r-$id',
+              pageId: page.id,
+              attachmentId: Value(id),
+            ),
+          );
+    }
+    final module = OneNoteResourcesModule(db, fake, resAccount, dir);
+
+    Future<void> expectUnlinked() async {
+      final rows = await resourcesFor(db);
+      expect(rows, hasLength(2));
+      for (final row in rows) {
+        expect(row.remoteId, isNull);
+        expect(row.remoteUrl, isNull);
+      }
+    }
+
+    // A missing echoed name cannot identify the second upload.
+    fake.uploadResponse = <String, dynamic>{
+      'value': <dynamic>[
+        <String, dynamic>{
+          'id': 'remote-a',
+          'name': 'a.bin',
+          'contentUrl': '/me/onenote/resources/remote-a/content',
+        },
+        <String, dynamic>{
+          'id': 'remote-b',
+          'contentUrl': '/me/onenote/resources/remote-b/content',
+        },
+      ],
+    };
+    await expectLater(
+      module.pushForPage(resPageId),
+      throwsA(isA<OneNoteResourceUploadResponseException>()),
+    );
+    await expectUnlinked();
+
+    // A duplicated echoed name would cross-link one attachment twice.
+    fake.uploadResponse = <String, dynamic>{
+      'value': <dynamic>[
+        <String, dynamic>{
+          'id': 'remote-x',
+          'name': 'a.bin',
+          'contentUrl': '/me/onenote/resources/remote-x/content',
+        },
+        <String, dynamic>{
+          'id': 'remote-y',
+          'name': 'a.bin',
+          'contentUrl': '/me/onenote/resources/remote-y/content',
+        },
+      ],
+    };
+    await expectLater(
+      module.pushForPage(resPageId),
+      throwsA(isA<OneNoteResourceUploadResponseException>()),
+    );
+    await expectUnlinked();
+
+    // An echoed name that matches no upload is equally invalid.
+    fake.uploadResponse = <String, dynamic>{
+      'value': <dynamic>[
+        <String, dynamic>{
+          'id': 'remote-x',
+          'name': 'c.bin',
+          'contentUrl': '/me/onenote/resources/remote-x/content',
+        },
+        <String, dynamic>{
+          'id': 'remote-y',
+          'name': 'b.bin',
+          'contentUrl': '/me/onenote/resources/remote-y/content',
+        },
+      ],
+    };
+    await expectLater(
+      module.pushForPage(resPageId),
+      throwsA(isA<OneNoteResourceUploadResponseException>()),
+    );
+    await expectUnlinked();
+
+    // Once the response is fixed, the same two rows become linkable.
+    fake.uploadResponse = null;
+    expect(await module.pushForPage(resPageId), 2);
+    final rows = await resourcesFor(db);
+    expect(
+      rows.firstWhere((row) => row.attachmentId == 'att-a').remoteId,
+      'remote-uploaded',
+    );
+    expect(
+      rows.firstWhere((row) => row.attachmentId == 'att-b').remoteId,
+      'remote-uploaded-1',
+    );
+  });
+
+  test('multi-upload requires unique echoed filenames', () async {
+    final fake = FakeResourceServer();
+    await seedPage(
+      db,
+      html:
+          '<object data="attachment://att-a" '
+          'data-attachment="same.bin" />'
+          '<object data="attachment://att-b" '
+          'data-attachment="same.bin" />',
+    );
+    await seedAttachment(db, dir, 'att-a', Uint8List.fromList(<int>[1]));
+    await seedAttachment(db, dir, 'att-b', Uint8List.fromList(<int>[2]));
+
+    await expectLater(
+      OneNoteResourcesModule(db, fake, resAccount, dir).pushForPage(resPageId),
+      throwsA(isA<OneNoteResourceUploadResponseException>()),
+    );
+    expect(await resourcesFor(db), isEmpty);
+  });
+
   test('placeholder pages are rejected instead of invented', () async {
     final fake = FakeResourceServer();
     final module = OneNoteResourcesModule(db, fake, resAccount, dir);

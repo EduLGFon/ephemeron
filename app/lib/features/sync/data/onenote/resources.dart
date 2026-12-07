@@ -689,11 +689,78 @@ class OneNoteResourcesModule {
       );
     }
 
+    // With one part, position is unambiguous. With several parts the
+    // server-echoed name (or part id) is the only safe correlation token.
+    final byName = <String, int>{};
+    if (uploads.length > 1) {
+      for (var i = 0; i < uploads.length; i++) {
+        final filename = uploads[i].filename;
+        if (filename.isEmpty || byName.containsKey(filename)) {
+          throw OneNoteResourceUploadResponseException(
+            'multi-resource upload needs unique non-empty filenames',
+          );
+        }
+        byName[filename] = i;
+      }
+    }
+
     final resolved = <_ResolvedUpload>[];
     final remoteIds = <String>{};
-    for (var i = 0; i < uploads.length; i++) {
-      final upload = uploads[i];
+    final assigned = <int>{};
+    for (var i = 0; i < returned.length; i++) {
       final item = returned[i];
+      final echoedName = _stringField(item, 'name');
+      final partId =
+          _stringField(item, 'partId') ?? _stringField(item, 'partName');
+      late int uploadIndex;
+      if (uploads.length == 1) {
+        uploadIndex = 0;
+        if (echoedName != null &&
+            echoedName.isNotEmpty &&
+            echoedName != uploads.single.filename) {
+          throw OneNoteResourceUploadResponseException(
+            'multipart upload entry $i for ${uploads.single.attachmentId} '
+            'has name $echoedName, expected ${uploads.single.filename}',
+          );
+        }
+      } else if (partId != null && partId.isNotEmpty) {
+        uploadIndex = uploads.indexWhere(
+          (candidate) => candidate.attachmentId == partId,
+        );
+        if (uploadIndex < 0) {
+          throw OneNoteResourceUploadResponseException(
+            'multipart upload entry $i has unmatched part id $partId',
+          );
+        }
+        if (echoedName != null &&
+            echoedName.isNotEmpty &&
+            echoedName != uploads[uploadIndex].filename) {
+          throw OneNoteResourceUploadResponseException(
+            'multipart upload entry $i has name $echoedName for part '
+            '$partId, expected ${uploads[uploadIndex].filename}',
+          );
+        }
+      } else if (echoedName != null && echoedName.isNotEmpty) {
+        final match = byName[echoedName];
+        if (match == null) {
+          throw OneNoteResourceUploadResponseException(
+            'multipart upload entry $i has unmatched name $echoedName',
+          );
+        }
+        uploadIndex = match;
+      } else {
+        throw OneNoteResourceUploadResponseException(
+          'multipart upload entry $i has no echoed name or part id',
+        );
+      }
+      if (!assigned.add(uploadIndex)) {
+        throw OneNoteResourceUploadResponseException(
+          'multipart upload entry $i repeats response for '
+          '${uploads[uploadIndex].filename}',
+        );
+      }
+
+      final upload = uploads[uploadIndex];
       final remoteId =
           _stringField(item, 'id') ?? _stringField(item, 'remoteId');
       if (remoteId == null ||
@@ -716,17 +783,14 @@ class OneNoteResourcesModule {
           'multipart upload entry $i for $remoteId has no content URL',
         );
       }
-      final returnedName = _stringField(item, 'name');
-      if (returnedName != null &&
-          returnedName.isNotEmpty &&
-          returnedName != upload.filename) {
-        throw OneNoteResourceUploadResponseException(
-          'multipart upload entry $i for $remoteId has name $returnedName, '
-          'expected ${upload.filename}',
-        );
-      }
       resolved.add(
         _ResolvedUpload(upload, remoteId, contentUrl, _etagOf(item)),
+      );
+    }
+    if (assigned.length != uploads.length) {
+      throw OneNoteResourceUploadResponseException(
+        'multipart upload returned responses for ${assigned.length} of '
+        '${uploads.length} resources',
       );
     }
     return resolved;
