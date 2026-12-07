@@ -703,10 +703,29 @@ class CloudStorageSync {
     }
     final bytes = await client.downloadBackup(latest.remoteId);
     _ensureSize(bytes.length, maxCloudBackupBytes);
-    final decoded = backupService.decodeBytes(bytes);
-    // Validate structure before returning.
-    BackupPreview.fromBackup(decoded);
-    return CloudBackupDownload(entry: latest, bytes: bytes, json: decoded);
+    try {
+      final decoded = backupService.decodeBytes(bytes);
+      // Validate structure before returning.
+      BackupPreview.fromBackup(decoded);
+      return CloudBackupDownload(entry: latest, bytes: bytes, json: decoded);
+    } on CloudStorageException {
+      rethrow;
+    } on BackupFormatException {
+      throw const CloudStorageException(
+        CloudStorageErrorKind.validation,
+        'Invalid cloud backup payload',
+      );
+    } on FormatException {
+      throw const CloudStorageException(
+        CloudStorageErrorKind.validation,
+        'Invalid cloud backup payload',
+      );
+    } on Exception {
+      throw const CloudStorageException(
+        CloudStorageErrorKind.validation,
+        'Invalid cloud backup payload',
+      );
+    }
   }
 
   Future<CloudAttachmentEntry> uploadNoteAttachment({

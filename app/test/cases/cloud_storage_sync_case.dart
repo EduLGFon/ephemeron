@@ -725,6 +725,61 @@ void main() {
       );
     },
   );
+
+  test('downloadLatestBackup surfaces malformed payloads as typed validation errors', () async {
+    await _seedTask(db);
+    final backup = BackupService(db);
+    final client = FakeCloudStorageClient(CloudProvider.google);
+    final sync = CloudStorageSync(
+      backupService: backup,
+      client: client,
+      db: db,
+    );
+
+    Future<void> expectTypedValidation(Uint8List bytes) async {
+      client.backups
+        ..clear()
+        ..add(
+          CloudBackupEntry(
+            provider: CloudProvider.google,
+            remoteId: 'bad',
+            name: 'ephemeron-backup-bad.json',
+            modifiedUtc: 1,
+            size: bytes.length,
+            etag: 'e',
+          ),
+        );
+      client.backupBytes['bad'] = bytes;
+      await expectLater(
+        sync.downloadLatestBackup(),
+        throwsA(
+          isA<CloudStorageException>().having(
+            (e) => e.kind,
+            'kind',
+            CloudStorageErrorKind.validation,
+          ),
+        ),
+      );
+    }
+
+    // Non-UTF8 bytes.
+    await expectTypedValidation(Uint8List.fromList(<int>[0xff, 0xfe, 0xfd]));
+
+    // Invalid JSON.
+    await expectTypedValidation(Uint8List.fromList(utf8.encode('{nope')));
+
+    // Valid JSON but wrong shape (missing version/tables contract).
+    await expectTypedValidation(
+      Uint8List.fromList(
+        utf8.encode(jsonEncode({'version': 999, 'tables': []})),
+      ),
+    );
+
+    // No import/restore occurred: original data still intact.
+    final tasks = await db.select(db.tasks).get();
+    expect(tasks.length, 1);
+    expect(tasks.single.title, 'Buy milk');
+  });
 }
 
 class _FakeHttpClient extends http.BaseClient {
