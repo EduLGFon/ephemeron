@@ -134,23 +134,66 @@ class OneNoteSectionsModule {
           ),
         );
       } else {
-        folderId = newId();
-        await db
-            .into(db.folders)
-            .insert(
-              FoldersCompanion.insert(
-                id: folderId,
-                parentId: Value(parentFolderId),
-                name: displayName,
-                createdAt: now,
-                updatedAt: now,
-                microsoftAccount: Value(account),
-                remoteId: Value(remoteId),
-                remoteEtag: Value(etag),
-                onenoteNotebookId: Value(notebookId),
-                onenoteSectionId: Value(remoteId),
-              ),
-            );
+        // Adopt a pre-existing unmapped local folder with the same name and
+        // parent context instead of inserting a duplicate mirror folder.
+        final nameForMatch = displayName.isEmpty ? '' : displayName;
+        final adoptCandidates =
+            await (db.select(db.folders)..where(
+                  (t) =>
+                      (t.microsoftAccount.equals(account) |
+                          t.microsoftAccount.isNull()) &
+                      t.deletedAt.isNull() &
+                      (t.onenoteNotebookId.equals(notebookId) |
+                          t.onenoteNotebookId.isNull()) &
+                      t.name.equals(nameForMatch) &
+                      (parentFolderId == null
+                          ? t.parentId.isNull()
+                          : t.parentId.equals(parentFolderId)) &
+                      t.remoteId.isNull() &
+                      t.onenoteSectionId.isNull(),
+                ))
+                .get();
+        adoptCandidates.sort((a, b) {
+          final c = a.createdAt.compareTo(b.createdAt);
+          if (c != 0) return c;
+          return a.id.compareTo(b.id);
+        });
+        if (adoptCandidates.isNotEmpty) {
+          final adopted = adoptCandidates.first;
+          folderId = adopted.id;
+          await (db.update(
+            db.folders,
+          )..where((t) => t.id.equals(adopted.id))).write(
+            FoldersCompanion(
+              parentId: Value(parentFolderId),
+              name: Value(displayName.isEmpty ? adopted.name : displayName),
+              updatedAt: Value(now),
+              microsoftAccount: Value(account),
+              remoteId: Value(remoteId),
+              remoteEtag: Value(etag ?? adopted.remoteEtag),
+              onenoteNotebookId: Value(notebookId),
+              onenoteSectionId: Value(remoteId),
+            ),
+          );
+        } else {
+          folderId = newId();
+          await db
+              .into(db.folders)
+              .insert(
+                FoldersCompanion.insert(
+                  id: folderId,
+                  parentId: Value(parentFolderId),
+                  name: displayName,
+                  createdAt: now,
+                  updatedAt: now,
+                  microsoftAccount: Value(account),
+                  remoteId: Value(remoteId),
+                  remoteEtag: Value(etag),
+                  onenoteNotebookId: Value(notebookId),
+                  onenoteSectionId: Value(remoteId),
+                ),
+              );
+        }
       }
 
       // Link section row to folder.
@@ -308,12 +351,18 @@ class OneNoteSectionsModule {
       if (row == null) folderId = null;
     }
     if (folderId == null) {
-      // Look up an existing local folder by parent + name.
+      // Look up an existing local folder by parent + name, including
+      // unmapped local folders (no account/mapping) that can be adopted.
       final byName =
           await (db.select(db.folders)..where(
                 (t) =>
-                    t.microsoftAccount.equals(account) &
+                    (t.microsoftAccount.equals(account) |
+                        t.microsoftAccount.isNull()) &
                     t.deletedAt.isNull() &
+                    t.remoteId.isNull() &
+                    t.onenoteSectionId.isNull() &
+                    (t.onenoteNotebookId.equals(notebookId) |
+                        t.onenoteNotebookId.isNull()) &
                     t.name.equals(displayName.isEmpty ? '' : displayName) &
                     (parentFolderId == null
                         ? t.parentId.isNull()
@@ -501,6 +550,7 @@ class OneNoteSectionsModule {
         await (db.select(db.folders)..where(
               (t) =>
                   t.microsoftAccount.equals(account) &
+                  t.deletedAt.isNull() &
                   (t.onenoteSectionId.equals(remoteId) |
                       t.remoteId.equals(remoteId)),
             ))
