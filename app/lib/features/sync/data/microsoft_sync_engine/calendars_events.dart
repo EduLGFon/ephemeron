@@ -233,6 +233,9 @@ class MicrosoftEventPushEngine {
         _db.eventAttendees,
       )..where((a) => a.eventId.equals(event.id))).get();
       if (attendees.isNotEmpty) {
+        // Accepted gaps: attendee type not persisted (pushed as 'required');
+        // calendar-group parity deferred; client $select follow-up is a
+        // separate unit (microsoft_graph_client.dart not touched here).
         body['attendees'] = attendees
             .map(
               (a) => {
@@ -241,7 +244,7 @@ class MicrosoftEventPushEngine {
                   if (a.name != null && a.name!.trim().isNotEmpty)
                     'name': a.name,
                 },
-                'type': (a.isOrganizer ? 'required' : 'required'),
+                'type': 'required',
               },
             )
             .toList();
@@ -273,25 +276,31 @@ class MicrosoftEventPushEngine {
   String _showAsValue(Event event) {
     final raw = event.showAs?.trim();
     if (raw != null && raw.isNotEmpty) {
-      final lower = raw.toLowerCase();
-      // Pass through Graph-native values; map legacy transparency otherwise.
-      if (lower == 'free' ||
-          lower == 'tentative' ||
-          lower == 'busy' ||
-          lower == 'oof' ||
-          lower == 'workingelsewhere' ||
-          lower == 'unknown') {
-        return lower;
+      // Preserve canonical Graph casing; normalize only for comparison.
+      switch (raw.toLowerCase()) {
+        case 'free':
+          return 'free';
+        case 'tentative':
+          return 'tentative';
+        case 'busy':
+          return 'busy';
+        case 'oof':
+        case 'outofoffice':
+          return 'oof';
+        case 'workingelsewhere':
+          return 'workingElsewhere';
+        case 'unknown':
+          return 'unknown';
       }
     }
     return _showAs(event.transparency);
   }
 
   bool _isReminderOn(Event event) {
-    final ext = _readMsExt(event.extendedPropertiesJson);
-    final stored = ext['isReminderOn'];
-    if (stored is bool) return stored;
-    return _reminderMinutes(event) != null;
+    // Derive from current local reminders state (source of truth), not stale
+    // pulled metadata, so local add/clear is pushed correctly.
+    final raw = event.reminders;
+    return raw != null && raw.isNotEmpty;
   }
 
   List<String> _categoriesOf(Event event) {
@@ -1208,6 +1217,8 @@ extension on MicrosoftSyncEngine {
           e.onlineMeetingProvider!.isNotEmpty)
         'onlineMeetingProvider': e.onlineMeetingProvider,
       if (e.isReminderOn != null) 'isReminderOn': e.isReminderOn,
+      if (e.reminderMinutesBeforeStart != null)
+        'reminderMinutesBeforeStart': e.reminderMinutesBeforeStart,
     };
     final extJson = _msMergeExt(existing?.extendedPropertiesJson, msExt);
     final hasReminderSignal =
@@ -1321,10 +1332,11 @@ extension on MicrosoftSyncEngine {
   }
 
   Future<void> _storeRemoteAttendees(String eventId, MsEvent e) async {
-    if (e.attendees.isEmpty) return;
+    // Always reconcile: a remote empty list means all attendees were removed.
     await (_db.delete(
       _db.eventAttendees,
     )..where((a) => a.eventId.equals(eventId))).go();
+    if (e.attendees.isEmpty) return;
     for (var i = 0; i < e.attendees.length; i++) {
       final a = e.attendees[i];
       final email = a.emailAddress?.address?.trim();
@@ -1355,10 +1367,11 @@ extension on MicrosoftSyncEngine {
     MsEvent e,
     int nowMs,
   ) async {
-    if (e.attachments.isEmpty) return;
+    // Always reconcile: a remote empty list means all attachments were removed.
     await (_db.delete(
       _db.eventAttachments,
     )..where((a) => a.eventId.equals(eventId))).go();
+    if (e.attachments.isEmpty) return;
     for (var i = 0; i < e.attachments.length; i++) {
       final a = e.attachments[i];
       await _db

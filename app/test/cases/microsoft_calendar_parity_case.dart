@@ -276,7 +276,9 @@ void main() {
       'a@x',
     ).pushPending();
     expect(result.pushed, 1);
-    final body = fake.calls.lastWhere((c) => c.method == 'POST').body!;
+    final body = fake.calls
+        .lastWhere((c) => c.method == 'PATCH' || c.method == 'POST')
+        .body!;
     expect(body['body'], {'contentType': 'html', 'content': 'Body text'});
     expect(body['categories'], ['A', 'B']);
     expect(body['isReminderOn'], true);
@@ -311,7 +313,9 @@ void main() {
       );
       final fake = FakeGraph();
       await MicrosoftEventPushEngine(db, fake, 'a@x').pushPending();
-      final body = fake.calls.lastWhere((c) => c.method == 'POST').body!;
+      final body = fake.calls
+          .lastWhere((c) => c.method == 'PATCH' || c.method == 'POST')
+          .body!;
       expect(body['isOnlineMeeting'], true);
       expect(body['onlineMeetingProvider'], 'teamsForBusiness');
     },
@@ -364,6 +368,250 @@ void main() {
       expect(e.body?.contentType, 'text');
       expect(e.body?.content, 'hi');
       expect(e.attachments.single.name, 'f.txt');
+    },
+  );
+
+  test(
+    'push preserves canonical workingElsewhere showAs from pulled event',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      final fake = FakeGraph()
+        ..calendars = [const MsCalendar(id: 'c1', name: 'Work', canEdit: true)]
+        ..eventsByCalendar = {
+          'c1': [
+            MsEvent(
+              id: 'e1',
+              subject: 'Remote',
+              start: _dt('2026-03-01T10:00:00'),
+              end: _dt('2026-03-01T11:00:00'),
+              showAs: 'workingElsewhere',
+            ),
+          ],
+        };
+
+      await MicrosoftSyncEngine(db, fake, 'a@x').syncNow();
+      final row = (await db.select(db.events).get()).single;
+      expect(row.showAs, 'workingElsewhere');
+
+      // Mark dirty and push back; showAs must keep canonical Graph casing.
+      await (db.update(db.events)..where((t) => t.id.equals(row.id))).write(
+        const EventsCompanion(dirty: Value(true)),
+      );
+      await enqueueOutbox(db, entity: 'event', entityId: row.id, op: 'update');
+
+      final pusher = FakeGraph();
+      final result = await MicrosoftEventPushEngine(
+        db,
+        pusher,
+        'a@x',
+      ).pushPending();
+      expect(result.pushed, 1);
+      final body = pusher.calls
+          .lastWhere((c) => c.method == 'PATCH' || c.method == 'POST')
+          .body!;
+      expect(body['showAs'], 'workingElsewhere');
+    },
+  );
+
+  test('pull with isReminderOn true then clear reminders locally pushes isReminderOn false', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeGraph()
+      ..calendars = [const MsCalendar(id: 'c1', name: 'Work', canEdit: true)]
+      ..eventsByCalendar = {
+        'c1': [
+          MsEvent(
+            id: 'e1',
+            subject: 'Reminded',
+            start: _dt('2026-03-01T10:00:00'),
+            end: _dt('2026-03-01T11:00:00'),
+            isReminderOn: true,
+            reminderMinutesBeforeStart: 15,
+          ),
+        ],
+      };
+
+    await MicrosoftSyncEngine(db, fake, 'a@x').syncNow();
+    final row = (await db.select(db.events).get()).single;
+    expect(row.reminders, '[15]');
+
+    // Local clear: user removed the reminder.
+    await (db.update(db.events)..where((t) => t.id.equals(row.id))).write(
+      const EventsCompanion(reminders: Value(null), dirty: Value(true)),
+    );
+    await enqueueOutbox(db, entity: 'event', entityId: row.id, op: 'update');
+
+    final pusher = FakeGraph();
+    await MicrosoftEventPushEngine(db, pusher, 'a@x').pushPending();
+    final body = pusher.calls
+        .lastWhere((c) => c.method == 'PATCH' || c.method == 'POST')
+        .body!;
+    expect(body['isReminderOn'], false);
+  });
+
+  test(
+    'pull with reminders then add locally pushes isReminderOn true and minutes',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      final fake = FakeGraph()
+        ..calendars = [const MsCalendar(id: 'c1', name: 'Work', canEdit: true)]
+        ..eventsByCalendar = {
+          'c1': [
+            MsEvent(
+              id: 'e1',
+              subject: 'No reminder',
+              start: _dt('2026-03-01T10:00:00'),
+              end: _dt('2026-03-01T11:00:00'),
+              isReminderOn: false,
+            ),
+          ],
+        };
+
+      await MicrosoftSyncEngine(db, fake, 'a@x').syncNow();
+      final row = (await db.select(db.events).get()).single;
+      expect(row.reminders, isNull);
+
+      // Local add: user set a reminder.
+      await (db.update(db.events)..where((t) => t.id.equals(row.id))).write(
+        const EventsCompanion(reminders: Value('[30]'), dirty: Value(true)),
+      );
+      await enqueueOutbox(db, entity: 'event', entityId: row.id, op: 'update');
+
+      final pusher = FakeGraph();
+      await MicrosoftEventPushEngine(db, pusher, 'a@x').pushPending();
+      final body = pusher.calls
+          .lastWhere((c) => c.method == 'PATCH' || c.method == 'POST')
+          .body!;
+      expect(body['isReminderOn'], true);
+      expect(body['reminderMinutesBeforeStart'], 30);
+    },
+  );
+
+  test('repeated pull is idempotent for attendees and attachments', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeGraph()
+      ..calendars = [const MsCalendar(id: 'c1', name: 'Work', canEdit: true)]
+      ..eventsByCalendar = {
+        'c1': [
+          MsEvent(
+            id: 'e1',
+            subject: 'Meeting',
+            start: _dt('2026-03-01T10:00:00'),
+            end: _dt('2026-03-01T11:00:00'),
+            attendees: const [
+              MsAttendee(
+                emailAddress: MsEmailAddress(
+                  name: 'Alice',
+                  address: 'alice@example.com',
+                ),
+              ),
+              MsAttendee(
+                emailAddress: MsEmailAddress(
+                  name: 'Bob',
+                  address: 'bob@example.com',
+                ),
+              ),
+            ],
+            attachments: const [
+              MsEventAttachment(id: 'a1', name: 'agenda.pdf'),
+            ],
+          ),
+        ],
+      };
+
+    final engine = MicrosoftSyncEngine(db, fake, 'a@x');
+    await engine.syncNow();
+    await engine.syncNow();
+
+    final rows = await db.select(db.events).get();
+    expect(rows, hasLength(1));
+    final eventId = rows.single.id;
+    final attendees = await (db.select(
+      db.eventAttendees,
+    )..where((a) => a.eventId.equals(eventId))).get();
+    expect(attendees, hasLength(2));
+    final atts = await (db.select(
+      db.eventAttachments,
+    )..where((a) => a.eventId.equals(eventId))).get();
+    expect(atts, hasLength(1));
+  });
+
+  test(
+    'remote removal of all attendees and attachments clears local rows',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      final fake = FakeGraph()
+        ..calendars = [const MsCalendar(id: 'c1', name: 'Work', canEdit: true)]
+        ..eventsByCalendar = {
+          'c1': [
+            MsEvent(
+              id: 'e1',
+              subject: 'Meeting',
+              start: _dt('2026-03-01T10:00:00'),
+              end: _dt('2026-03-01T11:00:00'),
+              attendees: const [
+                MsAttendee(
+                  emailAddress: MsEmailAddress(
+                    name: 'Alice',
+                    address: 'alice@example.com',
+                  ),
+                ),
+              ],
+              attachments: const [
+                MsEventAttachment(id: 'a1', name: 'agenda.pdf'),
+              ],
+            ),
+          ],
+        };
+
+      final engine = MicrosoftSyncEngine(db, fake, 'a@x');
+      await engine.syncNow();
+
+      final eventId = (await db.select(db.events).get()).single.id;
+      expect(
+        await (db.select(
+          db.eventAttendees,
+        )..where((a) => a.eventId.equals(eventId))).get(),
+        hasLength(1),
+      );
+      expect(
+        await (db.select(
+          db.eventAttachments,
+        )..where((a) => a.eventId.equals(eventId))).get(),
+        hasLength(1),
+      );
+
+      // Remote now reports the event with no attendees/attachments.
+      fake.eventsByCalendar = {
+        'c1': [
+          MsEvent(
+            id: 'e1',
+            subject: 'Meeting',
+            start: _dt('2026-03-01T10:00:00'),
+            end: _dt('2026-03-01T11:00:00'),
+            attendees: const [],
+            attachments: const [],
+          ),
+        ],
+      };
+      await engine.syncNow();
+
+      expect(
+        await (db.select(
+          db.eventAttendees,
+        )..where((a) => a.eventId.equals(eventId))).get(),
+        isEmpty,
+      );
+      expect(
+        await (db.select(
+          db.eventAttachments,
+        )..where((a) => a.eventId.equals(eventId))).get(),
+        isEmpty,
+      );
     },
   );
 }
