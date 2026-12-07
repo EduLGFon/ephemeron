@@ -41,6 +41,12 @@ class OneNotePageMissingException extends MicrosoftGraphException {
   OneNotePageMissingException(String message) : super(404, message);
 }
 
+/// Typed failure when a successful multipart response lacks a real remote
+/// identity for every uploaded resource.
+class OneNoteResourceUploadResponseException extends MicrosoftGraphException {
+  OneNoteResourceUploadResponseException(String message) : super(502, message);
+}
+
 /// Syncs OneNote page resources (images, attachments, audio, embedded files).
 ///
 /// Binaries are fetched and uploaded with the Graph client's byte APIs, stored
@@ -633,29 +639,21 @@ class OneNoteResourcesModule {
       parts: parts,
     );
 
-    final listed = response['value'];
-    final returned = listed is List ? listed : <dynamic>[];
+    // Validate every returned identity before writing anything: a partial
+    // or malformed 200 must never be persisted as a successful upload.
+    final resolved = _resolveUploadResponses(response, uploads);
     final touched = <_TouchedResource>[];
     try {
-      for (var i = 0; i < uploads.length; i++) {
-        final upload = uploads[i];
-        final item = i < returned.length ? returned[i] : response;
-        final remoteId =
-            _stringField(item, 'id') ??
-            _stringField(item, 'remoteId') ??
-            upload.attachmentId;
-        final contentUrl =
-            _stringField(item, 'contentUrl') ??
-            _stringField(item, 'remoteUrl') ??
-            '/me/onenote/resources/$remoteId/content';
+      for (final entry in resolved) {
+        final upload = entry.upload;
         final id = await _upsertResource(
           pageId: page.id,
-          remoteId: remoteId,
+          remoteId: entry.remoteId,
           attachmentId: upload.attachmentId,
           size: upload.bytes.length,
           contentType: upload.contentType,
-          remoteUrl: contentUrl,
-          etag: _etagOf(item),
+          remoteUrl: entry.contentUrl,
+          etag: entry.etag,
           existing: upload.existing,
         );
         touched.add(_TouchedResource(id, upload.existing));
@@ -665,6 +663,73 @@ class OneNoteResourcesModule {
       rethrow;
     }
     return uploads.length;
+  }
+
+  List<_ResolvedUpload> _resolveUploadResponses(
+    Map<String, dynamic> response,
+    List<_UploadPlan> uploads,
+  ) {
+    final value = response['value'];
+    final List<dynamic> returned;
+    if (value is List) {
+      returned = value;
+    } else if (uploads.length == 1 && value == null && response['id'] != null) {
+      // A single-resource response may omit the collection wrapper.
+      returned = <dynamic>[response];
+    } else {
+      throw OneNoteResourceUploadResponseException(
+        'multipart upload of ${uploads.length} resource(s) returned no '
+        'resource entries',
+      );
+    }
+    if (returned.length != uploads.length) {
+      throw OneNoteResourceUploadResponseException(
+        'multipart upload expected ${uploads.length} resource entries, '
+        'got ${returned.length}',
+      );
+    }
+
+    final resolved = <_ResolvedUpload>[];
+    final remoteIds = <String>{};
+    for (var i = 0; i < uploads.length; i++) {
+      final upload = uploads[i];
+      final item = returned[i];
+      final remoteId =
+          _stringField(item, 'id') ?? _stringField(item, 'remoteId');
+      if (remoteId == null ||
+          remoteId.isEmpty ||
+          remoteId == upload.attachmentId) {
+        throw OneNoteResourceUploadResponseException(
+          'multipart upload entry $i for ${upload.attachmentId} has no real '
+          'remote id',
+        );
+      }
+      if (!remoteIds.add(remoteId)) {
+        throw OneNoteResourceUploadResponseException(
+          'multipart upload returned duplicate remote id $remoteId',
+        );
+      }
+      final contentUrl =
+          _stringField(item, 'contentUrl') ?? _stringField(item, 'remoteUrl');
+      if (contentUrl == null || contentUrl.isEmpty) {
+        throw OneNoteResourceUploadResponseException(
+          'multipart upload entry $i for $remoteId has no content URL',
+        );
+      }
+      final returnedName = _stringField(item, 'name');
+      if (returnedName != null &&
+          returnedName.isNotEmpty &&
+          returnedName != upload.filename) {
+        throw OneNoteResourceUploadResponseException(
+          'multipart upload entry $i for $remoteId has name $returnedName, '
+          'expected ${upload.filename}',
+        );
+      }
+      resolved.add(
+        _ResolvedUpload(upload, remoteId, contentUrl, _etagOf(item)),
+      );
+    }
+    return resolved;
   }
 
   static String _baseName(String path) {
@@ -894,6 +959,15 @@ class _CreatedAttachment {
 
   final String id;
   final String path;
+}
+
+class _ResolvedUpload {
+  const _ResolvedUpload(this.upload, this.remoteId, this.contentUrl, this.etag);
+
+  final _UploadPlan upload;
+  final String remoteId;
+  final String contentUrl;
+  final String? etag;
 }
 
 class _TouchedResource {

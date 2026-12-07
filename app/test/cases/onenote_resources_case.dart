@@ -69,6 +69,7 @@ class FakeResourceServer implements MicrosoftGraphRequestClient {
   String nextRemoteId = 'remote-uploaded';
   int multipartStatus = 0;
   bool honorIfNoneMatch = true;
+  Map<String, dynamic>? uploadResponse;
 
   int get resourceGetCount => resourceGets.length;
   int get postCount => uploads.length;
@@ -172,11 +173,21 @@ class FakeResourceServer implements MicrosoftGraphRequestClient {
     if (multipartStatus >= 400) {
       throw MicrosoftGraphException(multipartStatus, 'upload failure');
     }
-    return <String, dynamic>{
-      'id': nextRemoteId,
-      'contentUrl': '/me/onenote/resources/$nextRemoteId/content',
-      '@odata.etag': 'upload-etag',
-    };
+    if (uploadResponse != null) return uploadResponse!;
+    final resourceParts = parts
+        .where((part) => part.name != 'Presentation')
+        .toList();
+    final items = <Map<String, dynamic>>[];
+    for (var i = 0; i < resourceParts.length; i++) {
+      final id = i == 0 ? nextRemoteId : '$nextRemoteId-$i';
+      items.add(<String, dynamic>{
+        'id': id,
+        'name': resourceParts[i].filename,
+        'contentUrl': '/me/onenote/resources/$id/content',
+        '@odata.etag': 'upload-etag',
+      });
+    }
+    return <String, dynamic>{'value': items};
   }
 }
 
@@ -711,6 +722,93 @@ void main() {
       db.oneNoteResources,
     )..where((t) => t.id.equals('r-skip'))).getSingle();
     expect(skipped.remoteId, 'pushed-before');
+  });
+
+  test('malformed multipart success leaves the upload retryable', () async {
+    final fake = FakeResourceServer();
+    final page = await seedPage(
+      db,
+      html:
+          '<object data="attachment://att-bad" '
+          'data-attachment="bad.bin" />',
+    );
+    await seedAttachment(
+      db,
+      dir,
+      'att-bad',
+      Uint8List.fromList(<int>[1, 2, 3]),
+    );
+    await db
+        .into(db.oneNoteResources)
+        .insert(
+          OneNoteResourcesCompanion.insert(
+            id: 'r-retry',
+            pageId: page.id,
+            attachmentId: const Value('att-bad'),
+          ),
+        );
+    final module = OneNoteResourcesModule(db, fake, resAccount, dir);
+
+    Future<void> expectUnlinked() async {
+      final row = await (db.select(
+        db.oneNoteResources,
+      )..where((t) => t.id.equals('r-retry'))).getSingle();
+      expect(row.attachmentId, 'att-bad');
+      expect(row.remoteId, isNull);
+      expect(row.remoteUrl, isNull);
+    }
+
+    // Missing id: the local attachment id must not be fabricated as remote.
+    fake.uploadResponse = <String, dynamic>{
+      'value': <dynamic>[
+        <String, dynamic>{
+          'name': 'bad.bin',
+          'contentUrl': '/me/onenote/resources/fabricated/content',
+        },
+      ],
+    };
+    await expectLater(
+      module.pushForPage(resPageId),
+      throwsA(isA<OneNoteResourceUploadResponseException>()),
+    );
+    await expectUnlinked();
+
+    // Real id without a content URL is still malformed.
+    fake.uploadResponse = <String, dynamic>{
+      'name': 'bad.bin',
+      'id': 'remote-without-url',
+    };
+    await expectLater(
+      module.pushForPage(resPageId),
+      throwsA(isA<OneNoteResourceUploadResponseException>()),
+    );
+    await expectUnlinked();
+
+    // Index correspondence must agree with the returned part name.
+    fake.uploadResponse = <String, dynamic>{
+      'value': <dynamic>[
+        <String, dynamic>{
+          'id': 'remote-wrong-name',
+          'name': 'other.bin',
+          'contentUrl': '/me/onenote/resources/remote-wrong-name/content',
+        },
+      ],
+    };
+    await expectLater(
+      module.pushForPage(resPageId),
+      throwsA(isA<OneNoteResourceUploadResponseException>()),
+    );
+    await expectUnlinked();
+
+    // A valid response on the next sync links the very same row.
+    fake.uploadResponse = null;
+    expect(await module.pushForPage(resPageId), 1);
+    final linked = await (db.select(
+      db.oneNoteResources,
+    )..where((t) => t.id.equals('r-retry'))).getSingle();
+    expect(linked.remoteId, 'remote-uploaded');
+    expect(linked.remoteUrl, '/me/onenote/resources/remote-uploaded/content');
+    expect(fake.uploads, hasLength(4));
   });
 
   test('placeholder pages are rejected instead of invented', () async {
