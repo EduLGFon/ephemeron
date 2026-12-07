@@ -131,11 +131,13 @@ class OneNoteNotebooksModule {
     );
     final etag = n['@odata.etag'] as String? ?? n['etag'] as String?;
     final now = nowMs();
-    final existing =
+    final existingRows =
         await (db.select(db.oneNoteNotebooks)..where(
               (t) => t.account.equals(account) & t.remoteId.equals(remoteId),
             ))
-            .getSingleOrNull();
+            .get();
+    existingRows.sort((a, b) => a.id.compareTo(b.id));
+    final existing = existingRows.isEmpty ? null : existingRows.first;
     if (existing != null) {
       await (db.update(
         db.oneNoteNotebooks,
@@ -177,16 +179,19 @@ class OneNoteNotebooksModule {
   }
 
   Future<OneNoteNotebook?> _find(String idOrRemote) async {
-    final byId = await (db.select(
+    final byIdRows = await (db.select(
       db.oneNoteNotebooks,
-    )..where((t) => t.id.equals(idOrRemote))).getSingleOrNull();
+    )..where((t) => t.id.equals(idOrRemote))).get();
+    byIdRows.sort((a, b) => a.id.compareTo(b.id));
+    final byId = byIdRows.isEmpty ? null : byIdRows.first;
     if (byId != null && byId.account == account) return byId;
-    final byRemote =
+    final byRemoteRows =
         await (db.select(db.oneNoteNotebooks)..where(
               (t) => t.account.equals(account) & t.remoteId.equals(idOrRemote),
             ))
-            .getSingleOrNull();
-    return byRemote;
+            .get();
+    byRemoteRows.sort((a, b) => a.id.compareTo(b.id));
+    return byRemoteRows.isEmpty ? null : byRemoteRows.first;
   }
 
   Future<List<OneNoteNotebook>> _loadAccount() async {

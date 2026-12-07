@@ -75,10 +75,14 @@ class OneNoteEngine {
         if (name.isNotEmpty) sectionByName[name] = s;
       }
 
-      Future<String> ensureSection(String name) async {
+      Future<String> ensureSection(String name, {String? folderId}) async {
         final existing = sectionByName[name];
         if (existing != null) return existing['id'] as String;
-        final sid = await sectionsModule.ensure(notebookId, name);
+        final sid = await sectionsModule.ensure(
+          notebookId,
+          name,
+          localFolderId: folderId,
+        );
         final created = <String, dynamic>{'id': sid, 'displayName': name};
         sectionByName[name] = created;
         remoteSections.add(created);
@@ -110,19 +114,6 @@ class OneNoteEngine {
           .whereType<String>()
           .toSet();
 
-      bool skipFolder(Folder f) {
-        if (f.microsoftAccount != null && f.microsoftAccount != account) {
-          return true;
-        }
-        if (sectionByFolder[f.id]?.isSectionGroup == true) {
-          return true;
-        }
-        if (parentFolderIds.contains(f.id)) {
-          return true;
-        }
-        return false;
-      }
-
       String sectionNameForFolder(String folderId) {
         final parts = <String>[];
         String? cur = folderId;
@@ -139,7 +130,11 @@ class OneNoteEngine {
       }
 
       for (final f in folders) {
-        if (skipFolder(f)) continue;
+        if (f.microsoftAccount != null && f.microsoftAccount != account) {
+          continue;
+        }
+        if (sectionByFolder[f.id]?.isSectionGroup == true) continue;
+        if (parentFolderIds.contains(f.id)) continue;
         String sid;
         final row = sectionByFolder[f.id];
         if (row != null) {
@@ -154,7 +149,7 @@ class OneNoteEngine {
           }
         } else {
           final name = sectionNameForFolder(f.id);
-          sid = await ensureSection(name);
+          sid = await ensureSection(name, folderId: f.id);
         }
         folderSectionId[f.id] = sid;
         final desiredRemoteId = f.remoteId ?? sid;
@@ -228,7 +223,6 @@ class OneNoteEngine {
           .whereType<String>()
           .toSet();
       for (final f in folders) {
-        if (skipFolder(f)) continue; // re-evaluate with refreshed sets? skipFolder uses captured parentFolderIds; update below
         // use refreshed parent set
         if (refreshedParentIds.contains(f.id)) continue;
         if (sectionByFolder[f.id]?.isSectionGroup == true) continue;
@@ -394,7 +388,7 @@ class OneNoteEngine {
           folderSectionId[f.id] = row.remoteId;
         } else {
           final name = phase5NameForFolder(f.id);
-          folderSectionId[f.id] = await ensureSection(name);
+          folderSectionId[f.id] = await ensureSection(name, folderId: f.id);
         }
       }
       final localNotes = await _allNotesForPush(db);

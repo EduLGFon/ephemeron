@@ -44,26 +44,51 @@ class OneNoteSectionsModule {
         parentFolderId = folderIdByGroupRemote[parentGroupId];
       }
 
-      // Upsert OneNoteSections.
-      final existingSection =
+      // Upsert OneNoteSections (converge duplicates).
+      final sectionCandidates =
           await (db.select(db.oneNoteSections)..where(
                 (t) => t.account.equals(account) & t.remoteId.equals(remoteId),
               ))
-              .getSingleOrNull();
+              .get();
+      sectionCandidates.sort((a, b) => a.id.compareTo(b.id));
       String sectionRowId;
-      if (existingSection != null) {
-        sectionRowId = existingSection.id;
+      if (sectionCandidates.isNotEmpty) {
+        // Prefer a row that already links a folder.
+        var canonical = sectionCandidates.reduce((a, b) {
+          final aLinked = a.localFolderId != null;
+          final bLinked = b.localFolderId != null;
+          if (aLinked != bLinked) return aLinked ? a : b;
+          return a.id.compareTo(b.id) <= 0 ? a : b;
+        });
+        // Merge duplicates: preserve a folder link, then drop the duplicate row.
+        for (final dup in sectionCandidates) {
+          if (dup.id == canonical.id) continue;
+          if (dup.localFolderId != null && canonical.localFolderId == null) {
+            await (db.update(
+              db.oneNoteSections,
+            )..where((t) => t.id.equals(canonical.id))).write(
+              OneNoteSectionsCompanion(localFolderId: Value(dup.localFolderId)),
+            );
+            canonical = canonical.copyWith(
+              localFolderId: Value(dup.localFolderId),
+            );
+          }
+          await (db.delete(
+            db.oneNoteSections,
+          )..where((t) => t.id.equals(dup.id))).go();
+        }
+        sectionRowId = canonical.id;
         await (db.update(
           db.oneNoteSections,
-        )..where((t) => t.id.equals(existingSection.id))).write(
+        )..where((t) => t.id.equals(canonical.id))).write(
           OneNoteSectionsCompanion(
             notebookId: Value(localNotebookId),
             parentGroupId: Value(parentGroupId),
             displayName: Value(
-              displayName.isEmpty ? existingSection.displayName : displayName,
+              displayName.isEmpty ? canonical.displayName : displayName,
             ),
             isSectionGroup: Value(isGroup),
-            etag: Value(etag ?? existingSection.etag),
+            etag: Value(etag ?? canonical.etag),
             lastSyncedUtc: Value(now),
           ),
         );
@@ -87,30 +112,23 @@ class OneNoteSectionsModule {
             );
       }
 
-      // Mirror into Folders.
-      final existingFolder =
-          await (db.select(db.folders)..where(
-                (t) =>
-                    t.microsoftAccount.equals(account) &
-                    (t.onenoteSectionId.equals(remoteId) |
-                        t.remoteId.equals(remoteId)),
-              ))
-              .getSingleOrNull();
+      // Mirror into Folders (converge duplicates first).
+      final canonicalFolder = await _convergeFolders(remoteId);
       String folderId;
-      if (existingFolder != null) {
-        folderId = existingFolder.id;
+      if (canonicalFolder != null) {
+        folderId = canonicalFolder.id;
         await (db.update(
           db.folders,
-        )..where((t) => t.id.equals(existingFolder.id))).write(
+        )..where((t) => t.id.equals(canonicalFolder.id))).write(
           FoldersCompanion(
             parentId: Value(parentFolderId),
             name: Value(
-              displayName.isEmpty ? existingFolder.name : displayName,
+              displayName.isEmpty ? canonicalFolder.name : displayName,
             ),
             updatedAt: Value(now),
             microsoftAccount: Value(account),
             remoteId: Value(remoteId),
-            remoteEtag: Value(etag ?? existingFolder.remoteEtag),
+            remoteEtag: Value(etag ?? canonicalFolder.remoteEtag),
             onenoteNotebookId: Value(notebookId),
             onenoteSectionId: Value(remoteId),
           ),
@@ -163,7 +181,13 @@ class OneNoteSectionsModule {
     return models;
   }
 
-  Future<String> ensure(String notebookId, String displayName) async {
+  Future<String> ensure(
+    String notebookId,
+    String displayName, {
+    String? localFolderId,
+    String? parentGroupId,
+    bool isGroup = false,
+  }) async {
     final resolved = await _resolveNotebook(notebookId);
     final remoteNotebookId = resolved[0];
     final created = await client.requestJson(
@@ -174,7 +198,14 @@ class OneNoteSectionsModule {
     final remoteId = created['id'] as String;
     final etag =
         created['@odata.etag'] as String? ?? created['etag'] as String?;
-    await _upsertOne(remoteNotebookId, created, null, false, etag);
+    await _upsertOne(
+      remoteNotebookId,
+      created,
+      parentGroupId,
+      isGroup,
+      etag,
+      localFolderId: localFolderId,
+    );
     return remoteId;
   }
 
@@ -183,8 +214,9 @@ class OneNoteSectionsModule {
     Map<String, dynamic> item,
     String? parentGroupId,
     bool isGroup,
-    String? etagOverride,
-  ) async {
+    String? etagOverride, {
+    String? localFolderId,
+  }) async {
     final resolved = await _resolveNotebook(notebookId);
     final localNotebookId = resolved[1];
     final remoteId = item['id'] as String;
@@ -193,25 +225,50 @@ class OneNoteSectionsModule {
         etagOverride ??
         (item['@odata.etag'] as String? ?? item['etag'] as String?);
     final now = nowMs();
-    final existingSection =
+
+    // Converge OneNoteSections rows.
+    final sectionCandidates =
         await (db.select(db.oneNoteSections)..where(
               (t) => t.account.equals(account) & t.remoteId.equals(remoteId),
             ))
-            .getSingleOrNull();
+            .get();
+    sectionCandidates.sort((a, b) => a.id.compareTo(b.id));
     String sectionRowId;
-    if (existingSection != null) {
-      sectionRowId = existingSection.id;
+    if (sectionCandidates.isNotEmpty) {
+      var canonical = sectionCandidates.reduce((a, b) {
+        final aLinked = a.localFolderId != null;
+        final bLinked = b.localFolderId != null;
+        if (aLinked != bLinked) return aLinked ? a : b;
+        return a.id.compareTo(b.id) <= 0 ? a : b;
+      });
+      for (final dup in sectionCandidates) {
+        if (dup.id == canonical.id) continue;
+        if (dup.localFolderId != null && canonical.localFolderId == null) {
+          await (db.update(
+            db.oneNoteSections,
+          )..where((t) => t.id.equals(canonical.id))).write(
+            OneNoteSectionsCompanion(localFolderId: Value(dup.localFolderId)),
+          );
+          canonical = canonical.copyWith(
+            localFolderId: Value(dup.localFolderId),
+          );
+        }
+        await (db.delete(
+          db.oneNoteSections,
+        )..where((t) => t.id.equals(dup.id))).go();
+      }
+      sectionRowId = canonical.id;
       await (db.update(
         db.oneNoteSections,
-      )..where((t) => t.id.equals(existingSection.id))).write(
+      )..where((t) => t.id.equals(canonical.id))).write(
         OneNoteSectionsCompanion(
           notebookId: Value(localNotebookId),
           parentGroupId: Value(parentGroupId),
           displayName: Value(
-            displayName.isEmpty ? existingSection.displayName : displayName,
+            displayName.isEmpty ? canonical.displayName : displayName,
           ),
           isSectionGroup: Value(isGroup),
-          etag: Value(etag ?? existingSection.etag),
+          etag: Value(etag ?? canonical.etag),
           lastSyncedUtc: Value(now),
         ),
       );
@@ -234,39 +291,57 @@ class OneNoteSectionsModule {
             ),
           );
     }
-    final existingFolder =
-        await (db.select(db.folders)..where(
-              (t) =>
-                  t.microsoftAccount.equals(account) &
-                  (t.onenoteSectionId.equals(remoteId) |
-                      t.remoteId.equals(remoteId)),
-            ))
-            .getSingleOrNull();
-    String folderId;
-    if (existingFolder != null) {
-      folderId = existingFolder.id;
-      await (db.update(
+
+    // Resolve parent folder id from parentGroupId (section group) if present.
+    String? parentFolderId;
+    if (parentGroupId != null) {
+      final parentCanonical = await _convergeFolders(parentGroupId);
+      parentFolderId = parentCanonical?.id;
+    }
+
+    // Resolve which local folder to mirror/link.
+    String? folderId = localFolderId;
+    if (folderId != null) {
+      final row = await (db.select(
         db.folders,
-      )..where((t) => t.id.equals(existingFolder.id))).write(
-        FoldersCompanion(
-          parentId: const Value(null),
-          name: Value(displayName.isEmpty ? existingFolder.name : displayName),
-          updatedAt: Value(now),
-          microsoftAccount: Value(account),
-          remoteId: Value(remoteId),
-          remoteEtag: Value(etag ?? existingFolder.remoteEtag),
-          onenoteNotebookId: Value(notebookId),
-          onenoteSectionId: Value(remoteId),
-        ),
-      );
-    } else {
+      )..where((t) => t.id.equals(folderId!))).getSingleOrNull();
+      if (row == null) folderId = null;
+    }
+    if (folderId == null) {
+      // Look up an existing local folder by parent + name.
+      final byName =
+          await (db.select(db.folders)..where(
+                (t) =>
+                    t.microsoftAccount.equals(account) &
+                    t.deletedAt.isNull() &
+                    t.name.equals(displayName.isEmpty ? '' : displayName) &
+                    (parentFolderId == null
+                        ? t.parentId.isNull()
+                        : t.parentId.equals(parentFolderId)),
+              ))
+              .get();
+      if (byName.isNotEmpty) {
+        byName.sort((a, b) {
+          final c = a.createdAt.compareTo(b.createdAt);
+          if (c != 0) return c;
+          return a.id.compareTo(b.id);
+        });
+        folderId = byName.first.id;
+      }
+    }
+    if (folderId == null) {
+      final canonical = await _convergeFolders(remoteId);
+      folderId = canonical?.id;
+    }
+
+    if (folderId == null) {
       folderId = newId();
       await db
           .into(db.folders)
           .insert(
             FoldersCompanion.insert(
               id: folderId,
-              parentId: const Value(null),
+              parentId: Value(parentFolderId),
               name: displayName,
               createdAt: now,
               updatedAt: now,
@@ -278,6 +353,27 @@ class OneNoteSectionsModule {
             ),
           );
     }
+
+    final existingFolder = await (db.select(
+      db.folders,
+    )..where((t) => t.id.equals(folderId!))).getSingleOrNull();
+    await (db.update(db.folders)..where((t) => t.id.equals(folderId!))).write(
+      FoldersCompanion(
+        parentId: parentFolderId == null
+            ? const Value.absent()
+            : Value(parentFolderId),
+        name: Value(
+          displayName.isEmpty ? (existingFolder?.name ?? '') : displayName,
+        ),
+        updatedAt: Value(now),
+        microsoftAccount: Value(account),
+        remoteId: Value(remoteId),
+        remoteEtag: Value(etag ?? existingFolder?.remoteEtag),
+        onenoteNotebookId: Value(notebookId),
+        onenoteSectionId: Value(remoteId),
+      ),
+    );
+
     await (db.update(db.oneNoteSections)
           ..where((t) => t.id.equals(sectionRowId)))
         .write(OneNoteSectionsCompanion(localFolderId: Value(folderId)));
@@ -315,15 +411,19 @@ class OneNoteSectionsModule {
   }
 
   Future<List<String>> _resolveNotebook(String id) async {
-    final byId =
-        await (db.select(db.oneNoteNotebooks)
-              ..where((t) => t.id.equals(id) & t.account.equals(account)))
-            .getSingleOrNull();
+    final byIdRows = await (db.select(
+      db.oneNoteNotebooks,
+    )..where((t) => t.id.equals(id) & t.account.equals(account))).get();
+    final byId = byIdRows.isEmpty
+        ? null
+        : (byIdRows..sort((a, b) => a.id.compareTo(b.id))).first;
     if (byId != null) return <String>[byId.remoteId, byId.id];
-    final byRemote =
-        await (db.select(db.oneNoteNotebooks)
-              ..where((t) => t.remoteId.equals(id) & t.account.equals(account)))
-            .getSingleOrNull();
+    final byRemoteRows = await (db.select(
+      db.oneNoteNotebooks,
+    )..where((t) => t.remoteId.equals(id) & t.account.equals(account))).get();
+    final byRemote = byRemoteRows.isEmpty
+        ? null
+        : (byRemoteRows..sort((a, b) => a.id.compareTo(b.id))).first;
     if (byRemote != null) return <String>[id, byRemote.id];
     final now = nowMs();
     final localId = newId();
@@ -345,10 +445,12 @@ class OneNoteSectionsModule {
     } catch (_) {
       // ignore duplicate
     }
-    final row =
-        await (db.select(db.oneNoteNotebooks)
-              ..where((t) => t.remoteId.equals(id) & t.account.equals(account)))
-            .getSingleOrNull();
+    final rowRows = await (db.select(
+      db.oneNoteNotebooks,
+    )..where((t) => t.remoteId.equals(id) & t.account.equals(account))).get();
+    final row = rowRows.isEmpty
+        ? null
+        : (rowRows..sort((a, b) => a.id.compareTo(b.id))).first;
     return <String>[id, row?.id ?? localId];
   }
 
@@ -392,6 +494,46 @@ class OneNoteSectionsModule {
         await _collect(notebookId, gid, acc, isGroup: true, depth: depth + 1);
       }
     }
+  }
+
+  Future<Folder?> _convergeFolders(String remoteId) async {
+    final candidates =
+        await (db.select(db.folders)..where(
+              (t) =>
+                  t.microsoftAccount.equals(account) &
+                  (t.onenoteSectionId.equals(remoteId) |
+                      t.remoteId.equals(remoteId)),
+            ))
+            .get();
+    if (candidates.isEmpty) return null;
+    final sectionRows = await (db.select(
+      db.oneNoteSections,
+    )..where((t) => t.account.equals(account))).get();
+    final linkedFolderIds = <String>{
+      for (final r in sectionRows)
+        if (r.localFolderId != null) r.localFolderId!,
+    };
+    final sorted = [...candidates]
+      ..sort((a, b) {
+        final aLinked = linkedFolderIds.contains(a.id) ? 0 : 1;
+        final bLinked = linkedFolderIds.contains(b.id) ? 0 : 1;
+        if (aLinked != bLinked) return aLinked.compareTo(bLinked);
+        final c = a.createdAt.compareTo(b.createdAt);
+        if (c != 0) return c;
+        return a.id.compareTo(b.id);
+      });
+    final canonical = sorted.first;
+    for (final dup in sorted.skip(1)) {
+      await (db.update(db.notes)..where((t) => t.folderId.equals(dup.id)))
+          .write(NotesCompanion(folderId: Value(canonical.id)));
+      await (db.update(db.folders)..where((t) => t.parentId.equals(dup.id)))
+          .write(FoldersCompanion(parentId: Value(canonical.id)));
+      await (db.update(db.oneNoteSections)
+            ..where((t) => t.localFolderId.equals(dup.id)))
+          .write(OneNoteSectionsCompanion(localFolderId: Value(canonical.id)));
+      await (db.delete(db.folders)..where((t) => t.id.equals(dup.id))).go();
+    }
+    return canonical;
   }
 
   List<Map<String, dynamic>> _list(Map<String, dynamic> body) {

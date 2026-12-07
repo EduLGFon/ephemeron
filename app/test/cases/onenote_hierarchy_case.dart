@@ -407,4 +407,189 @@ void main() {
     expect(bRow.account, 'b@example.com');
     expect(bRow.remoteId, 'remote-b');
   });
+
+  test('notebook rename does not duplicate', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeOneNote(
+      notebooks: <Map<String, dynamic>>[
+        <String, dynamic>{'id': 'nb1', 'displayName': 'One'},
+      ],
+    );
+    final module = OneNoteNotebooksModule(db, fake, 'acct@example.com');
+    await module.discover();
+    fake.notebooks[0]['displayName'] = 'Renamed';
+    await module.discover();
+    final rows = await (db.select(
+      db.oneNoteNotebooks,
+    )..where((t) => t.account.equals('acct@example.com'))).get();
+    expect(rows.length, 1);
+    expect(rows.first.displayName, 'Renamed');
+    await module.discover();
+    final rows2 = await (db.select(
+      db.oneNoteNotebooks,
+    )..where((t) => t.account.equals('acct@example.com'))).get();
+    expect(rows2.length, 1);
+  });
+
+  test('section rename does not duplicate folders', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeOneNote();
+    fake.sectionsByParent['nb1'] = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 's1', 'displayName': 'Old'},
+    ];
+    final module = OneNoteSectionsModule(db, fake, 'acct@example.com');
+    await module.discover('nb1');
+    fake.sectionsByParent['nb1'] = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 's1', 'displayName': 'New'},
+    ];
+    await module.discover('nb1');
+    final folders = await (db.select(
+      db.folders,
+    )..where((t) => t.microsoftAccount.equals('acct@example.com'))).get();
+    expect(folders.length, 1);
+    expect(folders.first.name, 'New');
+    final sections = await db.select(db.oneNoteSections).get();
+    expect(sections.length, 1);
+    expect(sections.first.displayName, 'New');
+    await module.discover('nb1');
+    final folders2 = await (db.select(
+      db.folders,
+    )..where((t) => t.microsoftAccount.equals('acct@example.com'))).get();
+    expect(folders2.length, 1);
+  });
+
+  test('section move between groups updates parent chain', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeOneNote();
+    fake.groupsByParent['nb1'] = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 'g1', 'displayName': 'G1'},
+      <String, dynamic>{'id': 'g2', 'displayName': 'G2'},
+    ];
+    fake.sectionsByParent['g1'] = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 's1', 'displayName': 'Nested'},
+    ];
+    final module = OneNoteSectionsModule(db, fake, 'acct@example.com');
+    await module.discover('nb1');
+    // move s1 from g1 to g2
+    fake.sectionsByParent['g1'] = <Map<String, dynamic>>[];
+    fake.sectionsByParent['g2'] = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 's1', 'displayName': 'Nested'},
+    ];
+    await module.discover('nb1');
+    final folders = await (db.select(
+      db.folders,
+    )..where((t) => t.microsoftAccount.equals('acct@example.com'))).get();
+    expect(folders.length, 3);
+    final g2Folder = folders.firstWhere((f) => f.name == 'G2');
+    final sFolder = folders.firstWhere((f) => f.name == 'Nested');
+    expect(sFolder.parentId, g2Folder.id);
+    await module.discover('nb1');
+    final folders2 = await (db.select(
+      db.folders,
+    )..where((t) => t.microsoftAccount.equals('acct@example.com'))).get();
+    expect(folders2.length, 3);
+    final sFolder2 = folders2.firstWhere((f) => f.name == 'Nested');
+    expect(sFolder2.parentId, g2Folder.id);
+  });
+
+  test('converges duplicate folders mapped to same section', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'f1',
+            name: 'S',
+            createdAt: 1,
+            updatedAt: 1,
+            microsoftAccount: const Value('acct@example.com'),
+            remoteId: const Value('s1'),
+            onenoteSectionId: const Value('s1'),
+          ),
+        );
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'f2',
+            name: 'S',
+            createdAt: 2,
+            updatedAt: 2,
+            microsoftAccount: const Value('acct@example.com'),
+            remoteId: const Value('s1'),
+            onenoteSectionId: const Value('s1'),
+          ),
+        );
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n1',
+            folderId: const Value('f2'),
+            title: const Value('T'),
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    final fake = FakeOneNote();
+    fake.sectionsByParent['nb1'] = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 's1', 'displayName': 'S'},
+    ];
+    final module = OneNoteSectionsModule(db, fake, 'acct@example.com');
+    await module.discover('nb1');
+    final folders = await (db.select(
+      db.folders,
+    )..where((t) => t.microsoftAccount.equals('acct@example.com'))).get();
+    expect(folders.length, 1);
+    expect(folders.first.id, 'f1');
+    final note = await (db.select(
+      db.notes,
+    )..where((t) => t.id.equals('n1'))).getSingle();
+    expect(note.folderId, 'f1');
+    await module.discover('nb1');
+    final folders2 = await (db.select(
+      db.folders,
+    )..where((t) => t.microsoftAccount.equals('acct@example.com'))).get();
+    expect(folders2.length, 1);
+  });
+
+  test('engine links pre-existing local folder without duplicate', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'f1',
+            name: 'Work',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    final fake = FakeOneNote(
+      notebooks: <Map<String, dynamic>>[
+        <String, dynamic>{'id': 'nb1', 'displayName': 'One'},
+      ],
+    );
+    final engine = OneNoteEngine(
+      db: db,
+      client: fake,
+      account: 'acct@example.com',
+    );
+    await engine.run();
+    final workFolders = await (db.select(
+      db.folders,
+    )..where((t) => t.name.equals('Work'))).get();
+    expect(workFolders.length, 1);
+    expect(workFolders.first.id, 'f1');
+    expect(workFolders.first.onenoteSectionId != null, isTrue);
+    final before = (await db.select(db.folders).get()).length;
+    await engine.run();
+    final after = (await db.select(db.folders).get()).length;
+    expect(after, before);
+  });
 }
