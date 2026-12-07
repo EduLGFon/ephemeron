@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/core/ids/ids.dart';
+import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
 import 'package:ephemeron/features/sync/data/onenote/resources.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,20 +13,16 @@ import '../support/test_fixtures.dart';
 const String resAccount = 'acct@example.com';
 const String resPageId = 'page-1';
 
-class FakeResourceCall {
-  const FakeResourceCall({
+class RecordedMultipart {
+  const RecordedMultipart({
     required this.method,
     required this.path,
-    required this.body,
-    required this.contentType,
-    required this.headers,
+    required this.parts,
   });
 
   final String method;
   final String path;
-  final String? body;
-  final String? contentType;
-  final Map<String, String>? headers;
+  final List<MultipartPart> parts;
 }
 
 class FakeResourceServer implements MicrosoftGraphRequestClient {
@@ -37,21 +33,28 @@ class FakeResourceServer implements MicrosoftGraphRequestClient {
         '<img src="/me/onenote/resources/img-1/content" data-src-type="image/png" />'
         '<object data="/me/onenote/resources/file-1/content" data-attachment="doc.pdf" type="application/pdf" />'
         '</body></html>';
-    resourceBytes['img-1'] = 'IMAGEBYTES';
-    resourceBytes['file-1'] = 'FILEBYTES';
+    resourceBytes['img-1'] = Uint8List.fromList(utf8.encode('IMAGEBYTES'));
+    resourceBytes['file-1'] = Uint8List.fromList(utf8.encode('FILEBYTES'));
   }
 
   final Map<String, String> pageHtml = <String, String>{};
-  final Map<String, String> resourceBytes = <String, String>{};
+  final Map<String, Uint8List> resourceBytes = <String, Uint8List>{};
   final Map<String, int> resourceStatus = <String, int>{};
-  final List<FakeResourceCall> calls = <FakeResourceCall>[];
+  final Map<String, int> metadataStatus = <String, int>{};
+  final Map<String, String> resourceEtags = <String, String>{};
   final List<String> resourceGets = <String>[];
-  int postCount = 0;
+  final List<String> metadataGets = <String>[];
+  final List<String> contentGets = <String>[];
+  final List<RecordedMultipart> uploads = <RecordedMultipart>[];
   String nextRemoteId = 'remote-uploaded';
+  int multipartStatus = 0;
 
   int get resourceGetCount => resourceGets.length;
+  int get postCount => uploads.length;
 
   static String _base(String path) => path.split('?').first;
+
+  static String _resourceId(String path) => path.split('/')[4];
 
   @override
   Future<Map<String, dynamic>> requestJson(
@@ -60,22 +63,20 @@ class FakeResourceServer implements MicrosoftGraphRequestClient {
     Map<String, dynamic>? body,
     Map<String, String>? headers,
   }) async {
-    calls.add(
-      FakeResourceCall(
-        method: method,
-        path: path,
-        body: body == null ? null : jsonEncode(body),
-        contentType: 'application/json',
-        headers: headers,
-      ),
-    );
     final base = _base(path);
-    if (method == 'POST' && base == '/me/onenote/pages/$resPageId/resources') {
-      postCount++;
-      return <String, dynamic>{
-        'id': nextRemoteId,
-        'contentUrl': '/me/onenote/resources/$nextRemoteId/content',
-      };
+    if (method == 'GET' &&
+        base.startsWith('/me/onenote/resources/') &&
+        !base.endsWith('/content')) {
+      final id = _resourceId(base);
+      metadataGets.add(id);
+      final status = metadataStatus[id];
+      if (status != null && status >= 400) {
+        throw MicrosoftGraphException(status, 'metadata failure');
+      }
+      final etag = resourceEtags[id];
+      return etag == null
+          ? <String, dynamic>{}
+          : <String, dynamic>{'@odata.etag': etag};
     }
     return <String, dynamic>{};
   }
@@ -88,42 +89,64 @@ class FakeResourceServer implements MicrosoftGraphRequestClient {
     String? contentType,
     Map<String, String>? headers,
   }) async {
-    calls.add(
-      FakeResourceCall(
-        method: method,
-        path: path,
-        body: body,
-        contentType: contentType,
-        headers: headers,
-      ),
-    );
     final base = _base(path);
-    if (method == 'GET' && base == '/me/onenote/pages/$resPageId/content') {
-      return pageHtml[resPageId] ?? '';
-    }
     if (method == 'GET' &&
-        base.startsWith('/me/onenote/resources/') &&
+        base.startsWith('/me/onenote/pages/') &&
         base.endsWith('/content')) {
       final id = base.split('/')[4];
-      resourceGets.add(id);
-      final status = resourceStatus[id];
-      if (status != null && status >= 400) {
-        throw MicrosoftGraphException(status, 'not found');
-      }
-      final bytes = resourceBytes[id];
-      if (bytes == null) {
-        throw MicrosoftGraphException(404, 'ErrorItemNotFound');
-      }
-      return bytes;
-    }
-    if (method == 'POST' && base == '/me/onenote/pages/$resPageId/resources') {
-      postCount++;
-      return jsonEncode(<String, dynamic>{
-        'id': nextRemoteId,
-        'contentUrl': '/me/onenote/resources/$nextRemoteId/content',
-      });
+      contentGets.add(id);
+      return pageHtml[id] ?? '';
     }
     return '';
+  }
+
+  Future<Uint8List> requestBytes(
+    String method,
+    String path, {
+    String? body,
+    String? contentType,
+    Map<String, String>? headers,
+  }) async {
+    final base = _base(path);
+    if (method != 'GET' ||
+        !base.startsWith('/me/onenote/resources/') ||
+        !base.endsWith('/content')) {
+      throw MicrosoftGraphException(0, 'unexpected binary request');
+    }
+    final id = _resourceId(base);
+    resourceGets.add(id);
+    final status = resourceStatus[id];
+    if (status != null && status >= 400) {
+      throw MicrosoftGraphException(status, 'binary failure');
+    }
+    final bytes = resourceBytes[id];
+    if (bytes == null) {
+      throw MicrosoftGraphException(404, 'ErrorItemNotFound');
+    }
+    return bytes;
+  }
+
+  Future<Map<String, dynamic>> requestMultipart(
+    String method,
+    String path, {
+    required List<MultipartPart> parts,
+    Map<String, String>? headers,
+  }) async {
+    uploads.add(
+      RecordedMultipart(
+        method: method,
+        path: path,
+        parts: List<MultipartPart>.from(parts),
+      ),
+    );
+    if (multipartStatus >= 400) {
+      throw MicrosoftGraphException(multipartStatus, 'upload failure');
+    }
+    return <String, dynamic>{
+      'id': nextRemoteId,
+      'contentUrl': '/me/onenote/resources/$nextRemoteId/content',
+      '@odata.etag': 'upload-etag',
+    };
   }
 }
 
@@ -134,6 +157,61 @@ Future<OneNoteResource?> resourceByRemote(AppDatabase db, String remoteId) =>
     (db.select(
       db.oneNoteResources,
     )..where((t) => t.remoteId.equals(remoteId))).getSingleOrNull();
+
+Future<Attachment?> attachmentById(AppDatabase db, String id) => (db.select(
+  db.attachments,
+)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+Future<OneNotePage> seedPage(
+  AppDatabase db, {
+  String remoteId = resPageId,
+  String? noteId,
+  String? html,
+}) async {
+  final id = newId();
+  await db
+      .into(db.oneNotePages)
+      .insert(
+        OneNotePagesCompanion.insert(
+          id: id,
+          account: resAccount,
+          notebookId: 'nb-1',
+          sectionId: 'sec-1',
+          remoteId: remoteId,
+          noteId: Value(noteId),
+          remoteHtml: Value(html),
+        ),
+      );
+  return (db.select(
+    db.oneNotePages,
+  )..where((t) => t.id.equals(id))).getSingle();
+}
+
+Future<Attachment> seedAttachment(
+  AppDatabase db,
+  Directory dir,
+  String id,
+  Uint8List bytes, {
+  String mime = 'application/octet-stream',
+}) async {
+  final file = File('${dir.path}/$id.bin');
+  await file.writeAsBytes(bytes);
+  await db
+      .into(db.attachments)
+      .insert(
+        AttachmentsCompanion.insert(
+          id: id,
+          ownerType: 'note',
+          ownerId: 'n-1',
+          path: file.path,
+          mime: Value(mime),
+          size: Value(bytes.length),
+          hash: const Value(null),
+          createdAt: 1,
+        ),
+      );
+  return (db.select(db.attachments)..where((t) => t.id.equals(id))).getSingle();
+}
 
 void main() {
   late AppDatabase db;
@@ -149,143 +227,376 @@ void main() {
     if (await dir.exists()) await dir.delete(recursive: true);
   });
 
-  test('pull downloads image and attachment resources', () async {
-    final fake = FakeResourceServer();
+  test('pull stores exact non-UTF8 bytes, size and content digest', () async {
+    final png = Uint8List.fromList(<int>[
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, // PNG signature
+      0xff, 0xff, 0xfe, 0x80, 0x00, 0xff, // non-UTF8 payload
+    ]);
+    final fake = FakeResourceServer()..resourceBytes['img-1'] = png;
+    await seedPage(db);
     final module = OneNoteResourcesModule(db, fake, resAccount, dir);
 
-    final pulled = await module.pullForPage(resPageId);
-    expect(pulled, 2);
+    expect(await module.pullForPage(resPageId), 2);
+    final row = await resourceByRemote(db, 'img-1');
+    expect(row, isNotNull);
+    expect(row!.size, png.length);
+    expect(fake.resourceGets.where((id) => id == 'img-1'), hasLength(1));
 
-    final rows = await resourcesFor(db);
-    expect(rows, hasLength(2));
-    final img = rows.firstWhere((r) => r.remoteId == 'img-1');
-    expect(img.contentType, 'image/png');
-    expect(img.size, 'IMAGEBYTES'.length);
-    expect(img.attachmentId, isNotNull);
-    final att = await (db.select(
-      db.attachments,
-    )..where((t) => t.id.equals(img.attachmentId!))).getSingle();
-    expect(File(att.path).existsSync(), isTrue);
-    expect(await File(att.path).readAsBytes(), 'IMAGEBYTES'.codeUnits);
-    expect(att.path, startsWith(dir.path));
+    final attachment = await attachmentById(db, row.attachmentId!);
+    expect(attachment, isNotNull);
+    expect(attachment!.size, png.length);
+    expect(attachment.hash, fnv1a64Hex(png));
+    expect(await File(attachment.path).readAsBytes(), png);
+    expect(attachment.path, startsWith(dir.path));
   });
 
-  test('repeated pull does not re-download unchanged resources', () async {
-    final fake = FakeResourceServer();
-    final module = OneNoteResourcesModule(db, fake, resAccount, dir);
-
-    await module.pullForPage(resPageId);
-    final before = fake.resourceGetCount;
-    expect(before, 2);
-
-    await module.pullForPage(resPageId);
-    expect(fake.resourceGetCount, before);
-  });
-
-  test('missing binary does not lose page text or crash', () async {
+  test('missing binary keeps page text and records no attachment', () async {
     final fake = FakeResourceServer()
       ..resourceStatus['img-1'] = 404
       ..resourceBytes.remove('img-1');
+    await seedPage(db);
     final module = OneNoteResourcesModule(db, fake, resAccount, dir);
 
     await module.pullForPage(resPageId);
-
     final page = await (db.select(
       db.oneNotePages,
-    )..where((t) => t.remoteId.equals(resPageId))).getSingleOrNull();
-    expect(page, isNotNull);
-    expect(page!.remoteHtml, contains('Page text survives'));
-
+    )..where((t) => t.remoteId.equals(resPageId))).getSingle();
+    expect(page.remoteHtml, contains('Page text survives'));
     final img = await resourceByRemote(db, 'img-1');
     expect(img, isNotNull);
     expect(img!.attachmentId, isNull);
+    expect(img.size, isNull);
   });
 
-  test('size cap rejection throws typed failure', () async {
-    final fake = FakeResourceServer()
-      ..resourceBytes['img-1'] =
-          'X' * (OneNoteResourcesModule.maxResourceBytes + 1);
-    final module = OneNoteResourcesModule(db, fake, resAccount, dir);
+  test('auth, forbidden, throttling and server failures propagate', () async {
+    for (final status in <int>[401, 403, 429, 500]) {
+      final fake = FakeResourceServer()..resourceStatus['img-1'] = status;
+      await seedPage(db, remoteId: 'page-$status');
+      fake.pageHtml['page-$status'] = fake.pageHtml[resPageId]!;
+      final module = OneNoteResourcesModule(db, fake, resAccount, dir);
 
-    expect(
-      () => module.pullForPage(resPageId),
+      await expectLater(
+        module.pullForPage('page-$status'),
+        throwsA(
+          isA<MicrosoftGraphException>().having(
+            (error) => error.status,
+            'status',
+            status,
+          ),
+        ),
+      );
+      expect(fake.resourceGets, contains('img-1'));
+      expect(await resourceByRemote(db, 'img-1'), isNull);
+      expect(await db.select(db.attachments).get(), isEmpty);
+    }
+  });
+
+  test('metadata failures propagate', () async {
+    final fake = FakeResourceServer()..metadataStatus['img-1'] = 429;
+    await seedPage(db);
+    final module = OneNoteResourcesModule(db, fake, resAccount, dir);
+    await expectLater(
+      module.pullForPage(resPageId),
+      throwsA(
+        isA<MicrosoftGraphException>().having(
+          (error) => error.status,
+          'status',
+          429,
+        ),
+      ),
+    );
+    expect(fake.resourceGets, isEmpty);
+  });
+
+  test('pull caps reject before any row or file is written', () async {
+    final huge = FakeResourceServer()
+      ..resourceBytes['img-1'] = Uint8List(
+        OneNoteResourcesModule.maxResourceBytes + 1,
+      );
+    await seedPage(db);
+    await expectLater(
+      OneNoteResourcesModule(db, huge, resAccount, dir).pullForPage(resPageId),
       throwsA(isA<OneNoteResourceSizeExceededException>()),
     );
+    expect(await resourcesFor(db), isEmpty);
+    expect(await db.select(db.attachments).get(), isEmpty);
+    expect(dir.listSync(), isEmpty);
+
+    final fake = FakeResourceServer()
+      ..resourceBytes['img-1'] = Uint8List.fromList(List<int>.filled(64, 0xff));
+    final page = await seedPage(db, remoteId: 'page-cap');
+    fake.pageHtml['page-cap'] = fake.pageHtml[resPageId]!;
+    await db
+        .into(db.oneNoteResources)
+        .insert(
+          OneNoteResourcesCompanion.insert(
+            id: 'r-existing',
+            pageId: page.id,
+            remoteId: const Value('other'),
+            size: Value(OneNoteResourcesModule.maxPageResourceBytes - 16),
+          ),
+        );
+    await expectLater(
+      OneNoteResourcesModule(db, fake, resAccount, dir).pullForPage('page-cap'),
+      throwsA(isA<OneNoteResourcePageCapExceededException>()),
+    );
+    expect(await resourceByRemote(db, 'img-1'), isNull);
+    expect(await db.select(db.attachments).get(), isEmpty);
+    expect(dir.listSync(), isEmpty);
   });
 
-  test('ink resource is preserved and not downloaded', () async {
+  test('etag short-circuits download and refreshes on change', () async {
     final fake = FakeResourceServer()
-      ..pageHtml[resPageId] =
-          '<html><body><p>Text</p>'
-          '```onenote-ink\n<ink><img src="/me/onenote/resources/ink-1/content" /></ink>\n```'
-          '</body></html>';
+      ..resourceEtags['img-1'] = 'v1'
+      ..resourceEtags['file-1'] = 'v1';
+    await seedPage(db);
+    final module = OneNoteResourcesModule(db, fake, resAccount, dir);
+
+    expect(await module.pullForPage(resPageId), 2);
+    expect((await resourceByRemote(db, 'img-1'))!.etag, 'v1');
+    final before = fake.resourceGetCount;
+
+    expect(await module.pullForPage(resPageId), 0);
+    expect(fake.resourceGetCount, before);
+
+    final updated = Uint8List.fromList(<int>[0xff, 0xd8, 0xff, 0x00]);
+    fake
+      ..resourceEtags['img-1'] = 'v2'
+      ..resourceBytes['img-1'] = updated;
+    expect(await module.pullForPage(resPageId), 1);
+    expect(fake.resourceGetCount, before + 1);
+    final row = (await resourceByRemote(db, 'img-1'))!;
+    expect(row.etag, 'v2');
+    expect(row.size, updated.length);
+    final attachment = (await attachmentById(db, row.attachmentId!))!;
+    expect(await File(attachment.path).readAsBytes(), updated);
+    expect(attachment.hash, fnv1a64Hex(updated));
+  });
+
+  test('re-download removes orphaned old attachment row and file', () async {
+    final fake = FakeResourceServer()
+      ..pageHtml[resPageId] = '<html><body><img src="/me/onenote/resources/img-1/content" /></body></html>'
+      ..resourceEtags['img-1'] = 'old';
+    await seedPage(db);
     final module = OneNoteResourcesModule(db, fake, resAccount, dir);
 
     await module.pullForPage(resPageId);
-    expect(fake.resourceGets, isNot(contains('ink-1')));
+    final oldRow = (await resourceByRemote(db, 'img-1'))!;
+    final oldId = oldRow.attachmentId!;
+    final oldAttachment = (await attachmentById(db, oldId))!;
+    final oldPath = oldAttachment.path;
+    expect(File(oldPath).existsSync(), isTrue);
 
+    final bytes = Uint8List.fromList(<int>[0x00, 0xff, 0x89, 0x50]);
+    fake
+      ..resourceEtags['img-1'] = 'new'
+      ..resourceBytes['img-1'] = bytes;
+    await module.pullForPage(resPageId);
+
+    expect(await attachmentById(db, oldId), isNull);
+    expect(File(oldPath).existsSync(), isFalse);
+    final newRow = (await resourceByRemote(db, 'img-1'))!;
+    expect(newRow.attachmentId, isNot(oldId));
+    expect(
+      await File((await attachmentById(db, newRow.attachmentId!))!.path)
+          .readAsBytes(),
+      bytes,
+    );
+  });
+
+  test(
+    'push uploads real bytes as multipart and keeps note body unchanged',
+    () async {
+      final binary = Uint8List.fromList(<int>[0x89, 0x50, 0xff, 0xfe, 0x00]);
+      final fake = FakeResourceServer();
+      await db
+          .into(db.notes)
+          .insert(
+            NotesCompanion.insert(
+              id: 'n-1',
+              title: const Value('T'),
+              body: const Value('Markdown ![img](attachment://att-1) stays'),
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      final page = await seedPage(
+        db,
+        noteId: 'n-1',
+        html:
+            '<p>keep</p><object data="attachment://att-1" '
+            'data-attachment="doc.pdf" type="image/png" />',
+      );
+      await seedAttachment(db, dir, 'att-1', binary, mime: 'image/png');
+
+      final pushed = await OneNoteResourcesModule(
+        db,
+        fake,
+        resAccount,
+        dir,
+      ).pushForPage(resPageId);
+      expect(pushed, 1);
+      expect(fake.uploads, hasLength(1));
+      final upload = fake.uploads.single;
+      expect(upload.method, 'POST');
+      expect(upload.path, '/me/onenote/pages/$resPageId/resources');
+      expect(upload.parts, hasLength(2));
+      expect(upload.parts.first.name, 'Presentation');
+      expect(utf8.decode(upload.parts.first.bytes), contains('keep'));
+
+      final part = upload.parts[1];
+      expect(part.name, 'att-1');
+      expect(part.filename, 'doc.pdf');
+      expect(part.contentType, 'image/png');
+      expect(part.bytes, binary);
+
+      final row = await (db.select(
+        db.oneNoteResources,
+      )..where((t) => t.attachmentId.equals('att-1'))).getSingleOrNull();
+      expect(row, isNotNull);
+      expect(row!.remoteId, 'remote-uploaded');
+      expect(row.size, binary.length);
+
+      final note = await (db.select(
+        db.notes,
+      )..where((t) => t.id.equals('n-1'))).getSingle();
+      expect(note.body, 'Markdown ![img](attachment://att-1) stays');
+      final stored = await (db.select(
+        db.oneNotePages,
+      )..where((t) => t.id.equals(page.id))).getSingle();
+      expect(stored.remoteHtml, contains('attachment://att-1'));
+    },
+  );
+
+  test('push caps reject before upload or any row is written', () async {
+    final fake = FakeResourceServer();
+    await seedPage(
+      db,
+      html: '<object data="attachment://att-big" data-attachment="big.bin" />',
+    );
+    await seedAttachment(
+      db,
+      dir,
+      'att-big',
+      Uint8List(OneNoteResourcesModule.maxResourceBytes + 1),
+    );
+    await expectLater(
+      OneNoteResourcesModule(db, fake, resAccount, dir).pushForPage(resPageId),
+      throwsA(isA<OneNoteResourceSizeExceededException>()),
+    );
+    expect(fake.uploads, isEmpty);
+    expect(await resourcesFor(db), isEmpty);
+
+    final pageCap = FakeResourceServer();
+    final page = await seedPage(
+      db,
+      remoteId: 'page-push-cap',
+      html: '<object data="attachment://att-small" data-attachment="s.bin" />',
+    );
+    await seedAttachment(
+      db,
+      dir,
+      'att-small',
+      Uint8List.fromList(<int>[1, 2, 3]),
+    );
+    await db
+        .into(db.oneNoteResources)
+        .insert(
+          OneNoteResourcesCompanion.insert(
+            id: 'r-large',
+            pageId: page.id,
+            remoteId: const Value('large'),
+            size: Value(OneNoteResourcesModule.maxPageResourceBytes),
+          ),
+        );
+    await expectLater(
+      OneNoteResourcesModule(
+        db,
+        pageCap,
+        resAccount,
+        dir,
+      ).pushForPage('page-push-cap'),
+      throwsA(isA<OneNoteResourcePageCapExceededException>()),
+    );
+    expect(pageCap.uploads, isEmpty);
+    expect(await resourceByRemote(db, 'large'), isNotNull);
+    expect(
+      await (db.select(
+        db.oneNoteResources,
+      )..where((t) => t.attachmentId.equals('att-small'))).get(),
+      isEmpty,
+    );
+  });
+
+  test('placeholder pages are rejected instead of invented', () async {
+    final fake = FakeResourceServer();
+    final module = OneNoteResourcesModule(db, fake, resAccount, dir);
+    await expectLater(
+      module.pullForPage('unknown-page'),
+      throwsA(isA<OneNotePageMissingException>()),
+    );
+    await expectLater(
+      module.pushForPage('unknown-page'),
+      throwsA(isA<OneNotePageMissingException>()),
+    );
+    expect(await db.select(db.oneNotePages).get(), isEmpty);
+    expect(fake.contentGets, isEmpty);
+  });
+
+  test('paired and self-closing ink plus raw fences are preserved', () async {
+    const paired =
+        '<one:ink:shape id="i1"><img src="/me/onenote/resources/ink-1/content" /></one:ink:shape>';
+    const selfClosing =
+        '<ink:stroke data-fullres-src="/me/onenote/resources/ink-2/content" />';
+    const fence =
+        '```onenote-raw\n'
+        '<img src="/me/onenote/resources/ink-3/content" />\n```';
+    final html =
+        '<html><body><p>text</p>$paired$selfClosing$fence'
+        '<img src="/me/onenote/resources/img-1/content" /></body></html>';
+    final fake = FakeResourceServer()..pageHtml[resPageId] = html;
+    await seedPage(db);
+    final module = OneNoteResourcesModule(db, fake, resAccount, dir);
+
+    expect(await module.pullForPage(resPageId), 1);
+    expect(fake.resourceGets, isNot(contains('ink-1')));
+    expect(fake.resourceGets, isNot(contains('ink-2')));
+    expect(fake.resourceGets, isNot(contains('ink-3')));
     final page = await (db.select(
       db.oneNotePages,
-    )..where((t) => t.remoteId.equals(resPageId))).getSingleOrNull();
-    expect(page!.remoteHtml, contains('onenote-ink'));
-    expect(page.remoteHtml, contains('ink-1'));
-  });
+    )..where((t) => t.remoteId.equals(resPageId))).getSingle();
+    expect(page.remoteHtml, contains(paired));
+    expect(page.remoteHtml, contains(selfClosing));
+    expect(page.remoteHtml, contains(fence));
 
-  test('push uploads local attachment and records remote id', () async {
-    final fake = FakeResourceServer();
-    // Seed a page row with a linked attachment reference.
-    final page = await _ensurePageRow(db, resPageId);
-    final attFile = File('${dir.path}/att-1.bin');
-    await attFile.writeAsBytes('LOCALBYTES'.codeUnits);
-    await db
-        .into(db.attachments)
-        .insert(
-          AttachmentsCompanion.insert(
-            id: 'att-1',
-            ownerType: 'note',
-            ownerId: page.id,
-            path: attFile.path,
-            mime: const Value('text/plain'),
-            size: const Value('LOCALBYTES'.length),
-            createdAt: 1,
-          ),
-        );
-    await (db.update(
+    await module.rewriteLinks(resPageId);
+    final after = await (db.select(
       db.oneNotePages,
-    )..where((t) => t.id.equals(page.id))).write(
-      OneNotePagesCompanion(remoteHtml: const Value('See attachment://att-1')),
-    );
-
-    final module = OneNoteResourcesModule(db, fake, resAccount, dir);
-    final pushed = await module.pushForPage(resPageId);
-    expect(pushed, 1);
-    expect(fake.postCount, 1);
-
-    final row = await (db.select(
-      db.oneNoteResources,
-    )..where((t) => t.attachmentId.equals('att-1'))).getSingleOrNull();
-    expect(row, isNotNull);
-    expect(row!.remoteId, 'remote-uploaded');
+    )..where((t) => t.id.equals(page.id))).getSingle();
+    expect(after.remoteHtml, contains(paired));
+    expect(after.remoteHtml, contains(selfClosing));
+    expect(after.remoteHtml, contains(fence));
   });
 
-  test('rewriteLinks replaces attachment links with remote urls', () async {
-    final fake = FakeResourceServer();
-    final page = await _ensurePageRow(db, resPageId);
-    final attFile = File('${dir.path}/att-2.bin');
-    await attFile.writeAsBytes('X'.codeUnits);
+  test('rewriteLinks changes display HTML only, never editable body', () async {
+    const body = 'My own text attachment://att-2 do not touch';
     await db
-        .into(db.attachments)
+        .into(db.notes)
         .insert(
-          AttachmentsCompanion.insert(
-            id: 'att-2',
-            ownerType: 'note',
-            ownerId: page.id,
-            path: attFile.path,
-            mime: const Value('text/plain'),
-            size: const Value(1),
+          NotesCompanion.insert(
+            id: 'n-2',
+            title: const Value('T'),
+            body: const Value(body),
             createdAt: 1,
+            updatedAt: 1,
           ),
         );
+    await seedAttachment(db, dir, 'att-2', Uint8List.fromList(<int>[1]));
+    final page = await seedPage(
+      db,
+      noteId: 'n-2',
+      html: '<p>Link attachment://att-2 here</p>',
+    );
     await db
         .into(db.oneNoteResources)
         .insert(
@@ -299,48 +610,18 @@ void main() {
             remoteUrl: const Value('/me/onenote/resources/remote-2/content'),
           ),
         );
-    await (db.update(
-      db.oneNotePages,
-    )..where((t) => t.id.equals(page.id))).write(
-      OneNotePagesCompanion(
-        remoteHtml: const Value('Link attachment://att-2 here'),
-      ),
-    );
 
-    final module = OneNoteResourcesModule(db, fake, resAccount, dir);
-    final rewritten = await module.rewriteLinks(resPageId);
+    final rewritten = await OneNoteResourcesModule(
+      db,
+      FakeResourceServer(),
+      resAccount,
+      dir,
+    ).rewriteLinks(resPageId);
     expect(rewritten, contains('/me/onenote/resources/remote-2/content'));
     expect(rewritten, isNot(contains('attachment://att-2')));
-
-    final updated = await (db.select(
-      db.oneNotePages,
-    )..where((t) => t.id.equals(page.id))).getSingle();
-    expect(
-      updated.remoteHtml,
-      contains('/me/onenote/resources/remote-2/content'),
-    );
+    final note = await (db.select(
+      db.notes,
+    )..where((t) => t.id.equals('n-2'))).getSingle();
+    expect(note.body, body);
   });
-}
-
-Future<OneNotePage> _ensurePageRow(AppDatabase db, String remoteId) async {
-  final existing = await (db.select(
-    db.oneNotePages,
-  )..where((t) => t.remoteId.equals(remoteId))).getSingleOrNull();
-  if (existing != null) return existing;
-  final id = newId();
-  await db
-      .into(db.oneNotePages)
-      .insert(
-        OneNotePagesCompanion.insert(
-          id: id,
-          account: resAccount,
-          notebookId: '',
-          sectionId: '',
-          remoteId: remoteId,
-          noteId: const Value(null),
-        ),
-      );
-  return (db.select(
-    db.oneNotePages,
-  )..where((t) => t.id.equals(id))).getSingle();
 }
