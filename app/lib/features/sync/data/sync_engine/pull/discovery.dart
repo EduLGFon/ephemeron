@@ -26,6 +26,16 @@ extension on SyncEngine {
       final name = (c['summary'] as String?)?.trim();
       final accessRole = c['accessRole'] as String?;
       final readOnly = _isReadOnlyRole(accessRole);
+      final defaultRemindersRaw = c['defaultReminders'];
+      final defaultRemindersJson = defaultRemindersRaw == null
+          ? null
+          : jsonEncode(defaultRemindersRaw);
+      final timeZone = c['timeZone'] as String?;
+      final workingHoursRaw = c['workingHours'];
+      final workingHoursJson = workingHoursRaw == null
+          ? null
+          : jsonEncode(workingHoursRaw);
+      final calendarGroup = (c['calendarGroup'] ?? c['group']) as String?;
       final linkedRows = await (_db.select(
         _db.calendars,
       )..where((t) => t.remoteId.equals(id))).get();
@@ -66,6 +76,10 @@ extension on SyncEngine {
                 source: const Value('google'),
                 googleAccount: Value(account),
                 readOnly: Value(readOnly),
+                defaultRemindersJson: Value(defaultRemindersJson),
+                timeZone: Value(timeZone),
+                workingHoursJson: Value(workingHoursJson),
+                calendarGroup: Value(calendarGroup),
                 createdAt: now,
                 updatedAt: now,
               ),
@@ -107,6 +121,22 @@ extension on SyncEngine {
               _db.calendars,
             )..where((t) => t.id.equals(existing!.id))).write(update);
           }
+        }
+        if (!existing.dirty) {
+          // Unlike event fields, calendar metadata is owned entirely by the
+          // remote: a missing field is a removal, so write Value(null) rather
+          // than Value.absent() to clear a stale local value.
+          await (_db.update(
+            _db.calendars,
+          )..where((t) => t.id.equals(existing!.id))).write(
+            CalendarsCompanion(
+              defaultRemindersJson: Value(defaultRemindersJson),
+              timeZone: Value(timeZone),
+              workingHoursJson: Value(workingHoursJson),
+              calendarGroup: Value(calendarGroup),
+              updatedAt: Value(now),
+            ),
+          );
         }
       }
     }

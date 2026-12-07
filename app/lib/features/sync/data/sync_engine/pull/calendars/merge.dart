@@ -196,6 +196,9 @@ extension on SyncEngine {
                 .write(EventsCompanion(meetUrl: Value(hangout)));
           }
           await _mergeAttendees(localId, g);
+          if (g.containsKey('attachments')) {
+            await _mergeAttachments(localId, g);
+          }
         }
       } catch (e) {
         // Deliberate external-data isolation, not silent swallowing: a
@@ -207,6 +210,36 @@ extension on SyncEngine {
       }
     }
     return n;
+  }
+
+  Future<void> _mergeAttachments(String eventId, Map<String, dynamic> g) async {
+    final atts = g['attachments'] as List?;
+    await _db.transaction(() async {
+      await (_db.delete(_db.eventAttachments)..where(
+            (a) => a.eventId.equals(eventId) & a.provider.equals('google'),
+          ))
+          .go();
+      if (atts == null) return;
+      for (final a in atts) {
+        final m = a as Map<String, dynamic>;
+        await _db
+            .into(_db.eventAttachments)
+            .insert(
+              EventAttachmentsCompanion.insert(
+                id: newId(),
+                eventId: eventId,
+                remoteId: Value(m['fileId'] as String? ?? m['id'] as String?),
+                name: Value(m['title'] as String?),
+                mime: Value(m['mimeType'] as String?),
+                size: Value(null),
+                url: Value(m['fileUrl'] as String?),
+                provider: const Value('google'),
+                etag: Value(m['etag'] as String?),
+                createdAt: _now(),
+              ),
+            );
+      }
+    });
   }
 
   Future<void> _mergeAttendees(String eventId, Map<String, dynamic> g) async {
