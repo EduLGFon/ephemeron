@@ -62,7 +62,6 @@ MappedEvent eventFromGoogle(
   String? startDate;
   String? endDate;
   if (isAllDay) {
-    // Google all-day end.date is EXCLUSIVE; store it unchanged.
     startDate = start['date'] as String?;
     endDate = end['date'] as String?;
   } else {
@@ -77,14 +76,11 @@ MappedEvent eventFromGoogle(
   }
   String? notes = g['description'] as String?;
   if (notes != null && notes.length > 8000) {
-    // Remainder stays local-only until notes overflow lands (Phase 7).
     notes = notes.substring(0, 8000);
   }
   String? rrule;
   final rec = g['recurrence'] as List?;
   if (rec != null) {
-    // Google may list EXDATE/RDATE lines before the RRULE; take the first
-    // RRULE line instead of blindly reading the first element.
     for (final line in rec) {
       if (line is String && line.startsWith('RRULE:')) {
         rrule = line.substring('RRULE:'.length);
@@ -95,65 +91,92 @@ MappedEvent eventFromGoogle(
   final now = DateTime.now().toUtc().millisecondsSinceEpoch;
   final originalStart = originalStartMsFromGoogle(g);
 
-  // Reminders: keep the local minute-offset array shape for alarm scheduling,
-  // and preserve the full Google reminders object (useDefault + overrides with
-  // method) inside extendedPropertiesJson so method/useDefault round-trip.
+  // Reminders. Absent remote field => Value.absent() so local values survive.
   String? remindersLocal;
+  Value<String?> remindersValue = const Value.absent();
   final rem = g['reminders'];
-  if (rem is Map) {
-    final overrides = rem['overrides'] as List?;
-    final minutes = <int>[];
-    if (overrides != null) {
-      for (final o in overrides) {
-        if (o is Map) {
-          final m = o['minutes'];
-          if (m is int) {
-            minutes.add(m);
-          } else if (m is num) {
-            minutes.add(m.toInt());
+  if (g.containsKey('reminders')) {
+    if (rem is Map) {
+      final overrides = rem['overrides'] as List?;
+      final minutes = <int>[];
+      if (overrides != null) {
+        for (final o in overrides) {
+          if (o is Map) {
+            final m = o['minutes'];
+            if (m is int) {
+              minutes.add(m);
+            } else if (m is num) {
+              minutes.add(m.toInt());
+            }
           }
         }
       }
-    }
-    if (minutes.isNotEmpty) {
-      remindersLocal = jsonEncode(minutes);
+      if (minutes.isNotEmpty) {
+        remindersLocal = jsonEncode(minutes);
+      }
+      remindersValue = Value(remindersLocal);
+    } else {
+      remindersValue = const Value(null);
     }
   }
 
-  // Extended properties: merge Google's private/shared with the eventType
-  // properties and other read-only payloads we do not model as columns.
-  // eventType properties live here (extendedPropertiesJson) as sibling keys,
-  // because the v20 schema has no dedicated column for them.
+  // Extended properties merge. Absent remote field => Value.absent().
   final extended = <String, dynamic>{};
+  var hasExtendedInput = false;
   final ep = g['extendedProperties'];
-  if (ep is Map) {
-    if (ep['private'] is Map) extended['private'] = ep['private'];
-    if (ep['shared'] is Map) extended['shared'] = ep['shared'];
+  if (g.containsKey('extendedProperties')) {
+    hasExtendedInput = true;
+    if (ep is Map) {
+      if (ep['private'] is Map) extended['private'] = ep['private'];
+      if (ep['shared'] is Map) extended['shared'] = ep['shared'];
+    }
   }
   for (final key in const [
     'workingLocationProperties',
     'outOfOfficeProperties',
     'focusTimeProperties',
   ]) {
-    if (g[key] is Map) extended[key] = g[key];
+    if (g.containsKey(key)) {
+      hasExtendedInput = true;
+      if (g[key] is Map) extended[key] = g[key];
+    }
   }
-  if (g['creator'] is Map) extended['creator'] = g['creator'];
-  if (rem is Map) extended['reminders'] = rem;
-  if (rec is List) extended['recurrence'] = rec;
+  if (g.containsKey('creator')) {
+    hasExtendedInput = true;
+    if (g['creator'] is Map) extended['creator'] = g['creator'];
+  }
+  if (g.containsKey('reminders')) {
+    hasExtendedInput = true;
+    if (rem is Map) extended['reminders'] = rem;
+  }
+  if (g.containsKey('recurrence')) {
+    hasExtendedInput = true;
+    if (rec is List) extended['recurrence'] = rec;
+  }
   final extendedJson = extended.isEmpty ? null : jsonEncode(extended);
+  final Value<String?> extendedValue = hasExtendedInput
+      ? Value(extendedJson)
+      : const Value.absent();
 
   // Guest permissions.
   final guestPerms = <String, dynamic>{};
+  var hasGuestPerms = false;
   for (final key in const [
     'guestsCanInviteOthers',
     'guestsCanModify',
     'guestsCanSeeOtherGuests',
   ]) {
-    if (g.containsKey(key)) guestPerms[key] = g[key];
+    if (g.containsKey(key)) {
+      hasGuestPerms = true;
+      guestPerms[key] = g[key];
+    }
   }
   final guestPermissionsJson = guestPerms.isEmpty
       ? null
       : jsonEncode(guestPerms);
+  final Value<String?> guestPermissionsValue = hasGuestPerms
+      ? Value(guestPermissionsJson)
+      : const Value.absent();
 
   final organizerJson = g['organizer'] is Map
       ? jsonEncode(g['organizer'])
@@ -163,41 +186,73 @@ MappedEvent eventFromGoogle(
       ? jsonEncode(g['conferenceData'])
       : null;
 
+  final Value<String?> organizerValue = g.containsKey('organizer')
+      ? Value(organizerJson)
+      : const Value.absent();
+  final Value<String?> sourceValue = g.containsKey('source')
+      ? Value(sourceJson)
+      : const Value.absent();
+  final Value<String?> conferenceValue = g.containsKey('conferenceData')
+      ? Value(conferenceJson)
+      : const Value.absent();
+
   return MappedEvent(
     companion: EventsCompanion(
       id: Value(localId),
       calendarId: Value(calendarId),
-      title: Value((g['summary'] as String?) ?? ''),
-      notes: Value(notes),
-      location: Value(g['location'] as String?),
-      startUtc: Value(startUtc),
-      endUtc: Value(endUtc),
-      startDate: Value(startDate),
-      endDate: Value(endDate),
-      isAllDay: Value(isAllDay),
-      tzId: Value(start['timeZone'] as String?),
-      endTzId: Value(end['timeZone'] as String?),
-      rrule: Value(rrule),
+      title: g.containsKey('summary')
+          ? Value((g['summary'] as String?) ?? '')
+          : const Value.absent(),
+      notes: g.containsKey('description') ? Value(notes) : const Value.absent(),
+      location: g.containsKey('location')
+          ? Value(g['location'] as String?)
+          : const Value.absent(),
+      startUtc: g.containsKey('start') ? Value(startUtc) : const Value.absent(),
+      endUtc: g.containsKey('end') ? Value(endUtc) : const Value.absent(),
+      startDate: g.containsKey('start')
+          ? Value(startDate)
+          : const Value.absent(),
+      endDate: g.containsKey('end') ? Value(endDate) : const Value.absent(),
+      isAllDay: g.containsKey('start') ? Value(isAllDay) : const Value.absent(),
+      tzId: g.containsKey('start')
+          ? Value(start['timeZone'] as String?)
+          : const Value.absent(),
+      endTzId: g.containsKey('end')
+          ? Value(end['timeZone'] as String?)
+          : const Value.absent(),
+      rrule: g.containsKey('recurrence') ? Value(rrule) : const Value.absent(),
       recurringMasterId: Value(recurringMasterLocalId),
       originalStart: Value(originalStart),
       status: Value((g['status'] as String?) ?? 'confirmed'),
-      transparency: Value(g['transparency'] as String?),
-      visibility: Value(g['visibility'] as String?),
-      colorId: Value(g['colorId'] as String?),
+      transparency: g.containsKey('transparency')
+          ? Value(g['transparency'] as String?)
+          : const Value.absent(),
+      visibility: g.containsKey('visibility')
+          ? Value(g['visibility'] as String?)
+          : const Value.absent(),
+      colorId: g.containsKey('colorId')
+          ? Value(g['colorId'] as String?)
+          : const Value.absent(),
       remoteId: Value(g['id'] as String?),
       remoteEtag: Value(g['etag'] as String?),
       dirty: const Value(false),
       createdAt: Value(now),
       updatedAt: Value(now),
-      eventType: Value(g['eventType'] as String?),
-      conferenceJson: Value(conferenceJson),
-      guestPermissionsJson: Value(guestPermissionsJson),
-      extendedPropertiesJson: Value(extendedJson),
-      organizerJson: Value(organizerJson),
-      sourceJson: Value(sourceJson),
-      createdUtc: Value(_parseUtcMs(g['created'])),
-      updatedUtc: Value(_parseUtcMs(g['updated'])),
-      reminders: Value(remindersLocal),
+      eventType: g.containsKey('eventType')
+          ? Value(g['eventType'] as String?)
+          : const Value.absent(),
+      conferenceJson: conferenceValue,
+      guestPermissionsJson: guestPermissionsValue,
+      extendedPropertiesJson: extendedValue,
+      organizerJson: organizerValue,
+      sourceJson: sourceValue,
+      createdUtc: g.containsKey('created')
+          ? Value(_parseUtcMs(g['created']))
+          : const Value.absent(),
+      updatedUtc: g.containsKey('updated')
+          ? Value(_parseUtcMs(g['updated']))
+          : const Value.absent(),
+      reminders: remindersValue,
     ),
     remoteEtag: g['etag'] as String?,
   );
@@ -244,8 +299,6 @@ Map<String, dynamic> eventToGoogle(Event e) {
       },
   };
 
-  // extendedPropertiesJson is the merged store: split back out into the
-  // Google-shaped fields on write.
   Map<String, dynamic>? ext;
   if (e.extendedPropertiesJson != null &&
       e.extendedPropertiesJson!.trim().isNotEmpty) {
@@ -255,7 +308,6 @@ Map<String, dynamic> eventToGoogle(Event e) {
     } catch (_) {}
   }
 
-  // eventType + its properties.
   if (e.eventType != null && e.eventType!.isNotEmpty) {
     body['eventType'] = e.eventType;
   }
@@ -268,13 +320,11 @@ Map<String, dynamic> eventToGoogle(Event e) {
     if (v is Map) body[key] = v;
   }
 
-  // extendedProperties (private + shared only).
   final ep = <String, dynamic>{};
   if (ext?['private'] is Map) ep['private'] = ext!['private'];
   if (ext?['shared'] is Map) ep['shared'] = ext!['shared'];
   if (ep.isNotEmpty) body['extendedProperties'] = ep;
 
-  // guest permissions.
   if (e.guestPermissionsJson != null &&
       e.guestPermissionsJson!.trim().isNotEmpty) {
     try {
@@ -291,7 +341,6 @@ Map<String, dynamic> eventToGoogle(Event e) {
     } catch (_) {}
   }
 
-  // conference data (non-Meet entry points).
   if (!e.createMeet &&
       e.conferenceJson != null &&
       e.conferenceJson!.trim().isNotEmpty) {
@@ -303,7 +352,6 @@ Map<String, dynamic> eventToGoogle(Event e) {
     } catch (_) {}
   }
 
-  // reminders.
   Map<String, dynamic>? rem;
   if (ext?['reminders'] is Map) {
     rem = Map<String, dynamic>.from(ext!['reminders'] as Map);
@@ -318,7 +366,6 @@ Map<String, dynamic> eventToGoogle(Event e) {
   }
   if (rem != null) body['reminders'] = rem;
 
-  // recurrence (RRULE + preserved EXDATE/RDATE lines).
   final recurrence = <String>[];
   if (e.rrule != null && e.rrule!.isNotEmpty) {
     recurrence.add('RRULE:${e.rrule}');
@@ -357,9 +404,6 @@ List<int> _parseReminderMinutes(String? raw) {
   }
 }
 
-/// Ensures an all-day event's end date is EXCLUSIVE (Google-style) when
-/// serializing to the Calendar API. Legacy rows with end==start become a
-/// single day.
 String? _exclusiveAllDayEnd(Event e) {
   final start = e.startDate;
   var end = e.endDate ?? start;
