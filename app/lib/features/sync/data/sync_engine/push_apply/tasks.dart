@@ -25,79 +25,174 @@ extension on SyncEngine {
           destinationRemote != null &&
           fromRemote != destinationRemote) {
         final previous = await _previousRemoteTaskId(t);
-        final moved = await _taskMove(
+        final moved = await _taskMoveWithConflictRetry(
           client,
-          fromRemote,
-          t.remoteId!,
-          destinationRemote,
+          sourceListId: fromRemote,
+          taskId: t.remoteId!,
+          destinationListId: destinationRemote,
           previous: previous,
-        );
-        await (_db.update(_db.tasks)..where((x) => x.id.equals(t.id))).write(
-          TasksCompanion(
-            remoteId: Value(moved['id'] as String? ?? t.remoteId),
-            remoteEtag: Value(moved['etag'] as String?),
-            orderPosition: Value(moved['position'] as String?),
-            dirty: const Value(false),
+          onFresh: (etag, position) => _saveTaskSyncState(
+            t.id,
+            remoteEtag: Value(etag),
+            orderPosition: Value(position),
+            dirty: true,
           ),
         );
+        await _saveTaskSyncState(
+          t.id,
+          remoteId: Value(moved['id'] as String? ?? t.remoteId),
+          remoteEtag: Value(moved['etag'] as String?),
+          orderPosition: Value(moved['position'] as String?),
+          dirty: false,
+        );
+        return;
+      }
+      if (fromRemote == listId) {
+        // Insert/patch already succeeded and was persisted before the move.
+        // This op now only applies local ordering; never re-insert or re-patch.
+        await _applyTaskOrder(client, t, listId, remoteId: t.remoteId!);
         return;
       }
     }
     if (t.remoteId == null) {
       final created = await client.taskInsert(listId, taskToGoogle(t));
-      var remoteId = created['id'] as String?;
-      var remoteEtag = created['etag'] as String?;
-      var orderPosition = created['position'] as String?;
-      if (remoteId != null) {
-        // Place the new task according to local ordering. Google inserts at
-        // top by default; move(previous=...) makes local reorder round-trip.
-        final previous = await _previousRemoteTaskId(t, remoteId: remoteId);
-        final moved = await _taskMove(
-          client,
-          listId,
-          remoteId,
-          listId,
-          previous: previous,
-        );
-        remoteId = moved['id'] as String? ?? remoteId;
-        remoteEtag = moved['etag'] as String? ?? remoteEtag;
-        orderPosition = moved['position'] as String? ?? orderPosition;
+      final remoteId = created['id'] as String?;
+      if (remoteId == null) {
+        throw GoogleApiException(500, 'Google insert returned no id');
       }
-      await (_db.update(_db.tasks)..where((x) => x.id.equals(t.id))).write(
-        TasksCompanion(
-          remoteId: Value(remoteId),
-          remoteEtag: Value(remoteEtag),
-          orderPosition: Value(orderPosition),
-          dirty: const Value(false),
-        ),
+      // Persist before moving: a failed move must not cause a second insert
+      // on the next sync. The op becomes move-only below.
+      await _saveTaskSyncState(
+        t.id,
+        remoteId: Value(remoteId),
+        remoteEtag: Value(created['etag'] as String?),
+        orderPosition: Value(created['position'] as String?),
+        dirty: true,
       );
-    } else {
-      final updated = await client.taskPatch(
-        listId,
-        t.remoteId!,
-        taskToGoogle(t),
-        etag: t.remoteEtag,
-      );
-      var remoteEtag = updated['etag'] as String?;
-      var orderPosition = updated['position'] as String?;
-      // Re-apply local ordering so a reorder (dirty+update) round-trips.
-      // Google does not expose position via patch; only tasks.move does.
-      final previous = await _previousRemoteTaskId(t, remoteId: t.remoteId);
-      final moved = await _taskMove(
+      await _switchTaskOpToMove(op.id, listId);
+      await _applyTaskOrder(client, t, listId, remoteId: remoteId);
+      return;
+    }
+    final updated = await client.taskPatch(
+      listId,
+      t.remoteId!,
+      taskToGoogle(t),
+      etag: t.remoteEtag,
+    );
+    // Same split as insert: keep the patched etag/position even if the
+    // following move fails, so the retry is move-only with a fresh etag.
+    await _saveTaskSyncState(
+      t.id,
+      remoteEtag: Value(updated['etag'] as String?),
+      orderPosition: Value(updated['position'] as String?),
+      dirty: true,
+    );
+    await _switchTaskOpToMove(op.id, listId);
+    await _applyTaskOrder(client, t, listId, remoteId: t.remoteId!);
+  }
+
+  /// Applies the locally stored order through tasks.move(previous) and marks
+  /// the row clean only after the move succeeds.
+  Future<void> _applyTaskOrder(
+    GoogleApiClient client,
+    Task t,
+    String remoteListId, {
+    required String remoteId,
+  }) async {
+    final previous = await _previousRemoteTaskId(t, remoteId: remoteId);
+    final moved = await _taskMoveWithConflictRetry(
+      client,
+      sourceListId: remoteListId,
+      taskId: remoteId,
+      destinationListId: remoteListId,
+      previous: previous,
+      onFresh: (etag, position) => _saveTaskSyncState(
+        t.id,
+        remoteEtag: Value(etag),
+        orderPosition: Value(position),
+        dirty: true,
+      ),
+    );
+    await _saveTaskSyncState(
+      t.id,
+      remoteId: Value(moved['id'] as String? ?? remoteId),
+      remoteEtag: Value(moved['etag'] as String?),
+      orderPosition: Value(moved['position'] as String?),
+      dirty: false,
+    );
+  }
+
+  /// Writes the remote identity/ordering reply without implicitly clearing
+  /// anything else: insert/patch keep [dirty] true until the move succeeds.
+  Future<void> _saveTaskSyncState(
+    String taskId, {
+    Value<String?> remoteId = const Value.absent(),
+    Value<String?> remoteEtag = const Value.absent(),
+    Value<String?> orderPosition = const Value.absent(),
+    required bool dirty,
+  }) async {
+    await (_db.update(_db.tasks)..where((x) => x.id.equals(taskId))).write(
+      TasksCompanion(
+        remoteId: remoteId,
+        remoteEtag: remoteEtag,
+        orderPosition: orderPosition,
+        dirty: Value(dirty),
+      ),
+    );
+  }
+
+  /// Converts a successful insert/patch into a move-only retry. Retry state
+  /// (attempts, nextTryAt) is kept, so an interrupted push cannot bypass
+  /// backoff by rewriting its op.
+  Future<void> _switchTaskOpToMove(String opId, String remoteListId) async {
+    await (_db.update(_db.outbox)..where((o) => o.id.equals(opId))).write(
+      OutboxCompanion(
+        op: const Value('move'),
+        payload: Value(jsonEncode({'fromRemoteListId': remoteListId})),
+      ),
+    );
+  }
+
+  /// Calls tasks.move, recovering once from a stale etag (412): re-read the
+  /// task from the remote list, persist the fresh etag/position, then retry.
+  /// The second failure propagates, leaving the row dirty and its op due.
+  Future<Map<String, dynamic>> _taskMoveWithConflictRetry(
+    GoogleApiClient client, {
+    required String sourceListId,
+    required String taskId,
+    required String destinationListId,
+    required String? previous,
+    required Future<void> Function(String? etag, String? position) onFresh,
+  }) async {
+    try {
+      return await _taskMove(
         client,
-        listId,
-        t.remoteId!,
-        listId,
+        sourceListId,
+        taskId,
+        destinationListId,
         previous: previous,
       );
-      remoteEtag = moved['etag'] as String? ?? remoteEtag;
-      orderPosition = moved['position'] as String? ?? orderPosition;
-      await (_db.update(_db.tasks)..where((x) => x.id.equals(t.id))).write(
-        TasksCompanion(
-          remoteEtag: Value(remoteEtag),
-          orderPosition: Value(orderPosition),
-          dirty: const Value(false),
-        ),
+    } on GoogleApiException catch (e) {
+      if (!e.isConflict) rethrow;
+      Map<String, dynamic>? fresh;
+      for (final listId in <String>{sourceListId, destinationListId}) {
+        final page = await client.tasksList(listId);
+        for (final item in page.items) {
+          if (item['id'] == taskId) {
+            fresh = item;
+            break;
+          }
+        }
+        if (fresh != null) break;
+      }
+      if (fresh == null) rethrow;
+      await onFresh(fresh['etag'] as String?, fresh['position'] as String?);
+      return await _taskMove(
+        client,
+        sourceListId,
+        taskId,
+        destinationListId,
+        previous: previous,
       );
     }
   }
@@ -105,11 +200,12 @@ extension on SyncEngine {
   /// Computes the remoteId of the task immediately before [t] in local order.
   /// Used as the `previous` argument for tasks.move (null = top of list).
   Future<String?> _previousRemoteTaskId(Task t, {String? remoteId}) async {
+    // An unassigned task has no reliable sibling scope: do not group it with
+    // unrelated rows that happen to have an empty listId.
+    if (t.listId == null) return null;
     final all =
         await (_db.select(_db.tasks)
-              ..where(
-                (x) => x.listId.equals(t.listId ?? '') & x.deletedAt.isNull(),
-              )
+              ..where((x) => x.listId.equals(t.listId!) & x.deletedAt.isNull())
               ..orderBy([
                 (x) => OrderingTerm.asc(x.sortOrder),
                 (x) => OrderingTerm.asc(x.createdAt),

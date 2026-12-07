@@ -22,6 +22,8 @@ class FakeTasksGoogle implements GoogleApiClient {
   int taskInsertCalls = 0;
   int taskPatchCalls = 0;
   bool failTasksList410Once = false;
+  int failMoveTimes = 0;
+  int failMoveStatus = 500;
 
   @override
   Future<List<Map<String, dynamic>>> calendarList() async => const [];
@@ -131,6 +133,10 @@ class FakeTasksGoogle implements GoogleApiClient {
     String? previous,
   }) async {
     taskMoveCalls++;
+    if (failMoveTimes > 0) {
+      failMoveTimes--;
+      throw GoogleApiException(failMoveStatus, 'move failed');
+    }
     movedTasks.add({
       'from': sourceTaskListId,
       'taskId': taskId,
@@ -672,6 +678,186 @@ void main() {
           db.tasks,
         )..where((t) => t.id.equals('task-a'))).getSingle();
         expect(row.deletedAt, isNotNull);
+      },
+    );
+
+    test(
+      'insert then failed move persists remoteId and retries move only',
+      () async {
+        final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+        await db
+            .into(db.taskLists)
+            .insert(
+              TaskListsCompanion.insert(
+                id: 'list-local',
+                remoteId: const Value('l1'),
+                name: 'Work',
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+        await db
+            .into(db.tasks)
+            .insert(
+              TasksCompanion.insert(
+                id: 'task-a',
+                listId: const Value('list-local'),
+                title: const Value('A'),
+                remoteId: const Value('ra'),
+                sortOrder: const Value(0),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+        await db
+            .into(db.tasks)
+            .insert(
+              TasksCompanion.insert(
+                id: 'task-b',
+                listId: const Value('list-local'),
+                title: const Value('B'),
+                sortOrder: const Value(1),
+                dirty: const Value(true),
+                createdAt: now + 1,
+                updatedAt: now + 1,
+              ),
+            );
+        await db
+            .into(db.outbox)
+            .insert(
+              OutboxCompanion.insert(
+                id: 'op-new',
+                entity: 'task',
+                entityId: 'task-b',
+                op: 'create',
+                createdAt: now,
+              ),
+            );
+
+        final fake = FakeTasksGoogle()
+          ..taskListsResult = [
+            {'id': 'l1', 'title': 'Work'},
+          ]
+          ..tasksByList = {'l1': <Map<String, dynamic>>[]}
+          ..nextUpdatedMin = '2026-01-01T01:00:00.000Z'
+          ..failMoveTimes = 1;
+        final engine = SyncEngine(db, clientFactory: () => fake);
+        await engine.syncNow();
+
+        expect(fake.taskInsertCalls, 1);
+        expect(fake.taskMoveCalls, 1);
+        final interrupted = await (db.select(
+          db.tasks,
+        )..where((t) => t.id.equals('task-b'))).getSingle();
+        expect(interrupted.remoteId, 'rt1');
+        expect(interrupted.remoteEtag, 'e-insert-1');
+        expect(interrupted.orderPosition, 'prt1');
+        expect(interrupted.dirty, isTrue);
+        final retryOp = await (db.select(
+          db.outbox,
+        )..where((o) => o.id.equals('op-new'))).getSingle();
+        expect(retryOp.op, 'move');
+
+        await engine.retryFailed('op-new');
+        await engine.syncNow();
+
+        // Only a move is retried: no second insert and no redundant patch.
+        expect(fake.taskInsertCalls, 1);
+        expect(fake.taskPatchCalls, 0);
+        expect(fake.taskMoveCalls, 2);
+        final settled = await (db.select(
+          db.tasks,
+        )..where((t) => t.id.equals('task-b'))).getSingle();
+        expect(settled.remoteId, 'rt1');
+        expect(settled.orderPosition, 'moved-2');
+        expect(settled.dirty, isFalse);
+        expect(await db.select(db.outbox).get(), isEmpty);
+      },
+    );
+
+    test(
+      'move conflict refetches etag once, retries once, then stays dirty',
+      () async {
+        final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+        await db
+            .into(db.taskLists)
+            .insert(
+              TaskListsCompanion.insert(
+                id: 'list-local',
+                remoteId: const Value('l1'),
+                name: 'Work',
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+        await db
+            .into(db.tasks)
+            .insert(
+              TasksCompanion.insert(
+                id: 'task-a',
+                listId: const Value('list-local'),
+                title: const Value('A'),
+                remoteId: const Value('ra'),
+                remoteEtag: const Value('stale'),
+                sortOrder: const Value(0),
+                dirty: const Value(true),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+        await db
+            .into(db.outbox)
+            .insert(
+              OutboxCompanion.insert(
+                id: 'op-order',
+                entity: 'task',
+                entityId: 'task-a',
+                op: 'update',
+                createdAt: now,
+              ),
+            );
+
+        final fake = FakeTasksGoogle()
+          ..taskListsResult = [
+            {'id': 'l1', 'title': 'Work'},
+          ]
+          ..tasksByList = {
+            'l1': [
+              {'id': 'ra', 'etag': 'fresh-etag', 'position': 'fresh-pos'},
+            ],
+          }
+          ..nextUpdatedMin = '2026-01-01T01:00:00.000Z'
+          ..failMoveTimes = 2
+          ..failMoveStatus = 412;
+        final engine = SyncEngine(db, clientFactory: () => fake);
+        await engine.syncNow();
+
+        // One 412 triggers exactly one list refetch and one extra move; the
+        // second 412 propagates and keeps the row dirty for a later retry.
+        expect(fake.taskPatchCalls, 1);
+        expect(fake.taskMoveCalls, 2);
+        expect(fake.tasksListCalls, ['l1', 'l1']);
+        final conflicted = await (db.select(
+          db.tasks,
+        )..where((t) => t.id.equals('task-a'))).getSingle();
+        expect(conflicted.remoteEtag, 'fresh-etag');
+        expect(conflicted.orderPosition, 'fresh-pos');
+        expect(conflicted.dirty, isTrue);
+        final failed = await (db.select(
+          db.outbox,
+        )..where((o) => o.id.equals('op-order'))).getSingle();
+        expect(failed.op, 'move');
+        expect(failed.nextTryAt, isNotNull);
+
+        fake.failMoveTimes = 2;
+        await engine.retryFailed('op-order');
+        await engine.syncNow();
+        expect(fake.taskMoveCalls, 4);
+        expect(fake.taskPatchCalls, 1);
+        final stillDirty = await (db.select(
+          db.tasks,
+        )..where((t) => t.id.equals('task-a'))).getSingle();
+        expect(stillDirty.dirty, isTrue);
       },
     );
   });

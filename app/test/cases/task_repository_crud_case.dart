@@ -104,6 +104,42 @@ void main() {
     },
   );
 
+  test('repeated reorders and undo keep one update op per task', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final repo = TaskRepository(db);
+    final listId = await repo.createList('Today');
+    final t1 = await repo.createTask(title: 'One', listId: listId);
+    final t2 = await repo.createTask(title: 'Two', listId: listId);
+    final createOps = await db.select(db.outbox).get();
+
+    await repo.reorderTasks([t2, t1]);
+    // Simulate a stale duplicate from an earlier reorder call.
+    await db
+        .into(db.outbox)
+        .insert(
+          OutboxCompanion.insert(
+            id: 'stale-update',
+            entity: 'task',
+            entityId: t2,
+            op: 'update',
+            createdAt: DateTime.now().millisecondsSinceEpoch,
+          ),
+        );
+    await repo.reorderTasks([t1, t2]); // undo
+
+    final updates = await (db.select(
+      db.outbox,
+    )..where((o) => o.entity.equals('task') & o.op.equals('update'))).get();
+    expect(updates.length, 2);
+    expect(updates.map((o) => o.entityId).toSet(), {t1, t2});
+    expect(await db.select(db.outbox).get(), hasLength(createOps.length + 2));
+    final rows = await (db.select(
+      db.tasks,
+    )..orderBy([(t) => OrderingTerm.asc(t.sortOrder)])).get();
+    expect(rows.map((t) => t.id), [t1, t2]);
+  });
+
   test('task and list sort comparators cover every mode', () async {
     final db = _db();
     addTearDown(db.close);

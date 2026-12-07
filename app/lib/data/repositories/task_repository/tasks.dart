@@ -92,9 +92,36 @@ mixin _TaskCrudOps on _TaskRepositoryBase {
             updatedAt: Value(now),
           ),
         );
-        await _enqueue('task', id, 'update');
+        await _enqueueReorderUpdate(id, now);
       }
     });
+  }
+
+  /// Reorders are frequent (including undo): keep exactly one pending update
+  /// per task instead of appending an op per call. The existing op's backoff
+  /// is preserved so repeated reorders cannot bypass retry throttling.
+  Future<void> _enqueueReorderUpdate(String taskId, int now) async {
+    final existing =
+        await (_db.select(_db.outbox)
+              ..where(
+                (o) =>
+                    o.entity.equals('task') &
+                    o.entityId.equals(taskId) &
+                    o.op.equals('update'),
+              )
+              ..orderBy([(o) => OrderingTerm.asc(o.createdAt)]))
+            .get();
+    if (existing.isEmpty) {
+      await _enqueue('task', taskId, 'update');
+      return;
+    }
+    for (final duplicate in existing.skip(1)) {
+      await (_db.delete(
+        _db.outbox,
+      )..where((o) => o.id.equals(duplicate.id))).go();
+    }
+    await (_db.update(_db.outbox)..where((o) => o.id.equals(existing.first.id)))
+        .write(OutboxCompanion(createdAt: Value(now)));
   }
 
   Future<void> updateTask(
