@@ -58,6 +58,7 @@ import 'cases/oauth_raw_define_case.dart' as oauth_raw_define;
 import 'cases/occurrence_cache_case.dart' as occurrence_cache;
 import 'cases/onboarding_case.dart' as onboarding;
 import 'cases/onboarding_screen_case.dart' as onboarding_screen;
+import 'cases/onenote_pages_case.dart' as onenote_pages;
 import 'cases/parser_case.dart' as parser;
 import 'cases/picker_memory_case.dart' as picker_memory;
 import 'cases/power_saving_case.dart' as power_saving;
@@ -195,6 +196,7 @@ const _allCases = <String>{
   'occurrence_cache_case.dart',
   'onboarding_case.dart',
   'onboarding_screen_case.dart',
+  'onenote_pages_case.dart',
   'parser_case.dart',
   'picker_memory_case.dart',
   'power_saving_case.dart',
@@ -410,6 +412,7 @@ void main() {
   group('occurrence_cache', occurrence_cache.main);
   group('onboarding', onboarding.main);
   group('onboarding_screen', onboarding_screen.main);
+  group('onenote_pages', onenote_pages.main);
   group('parser', parser.main);
   group('picker_memory', picker_memory.main);
   group('power_saving', power_saving.main);
