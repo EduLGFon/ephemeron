@@ -63,6 +63,7 @@ import 'cases/occurrence_cache_case.dart' as occurrence_cache;
 import 'cases/onboarding_case.dart' as onboarding;
 import 'cases/onboarding_screen_case.dart' as onboarding_screen;
 import 'cases/onenote_pages_case.dart' as onenote_pages;
+import 'cases/onenote_resources_case.dart' as onenote_resources;
 import 'cases/parser_case.dart' as parser;
 import 'cases/picker_memory_case.dart' as picker_memory;
 import 'cases/power_saving_case.dart' as power_saving;
@@ -90,7 +91,6 @@ import 'cases/stream_ambient_case.dart' as stream_ambient;
 import 'cases/stream_ambient_mount_case.dart' as stream_ambient_mount;
 import 'cases/stream_capture_actions_case.dart' as stream_capture_actions;
 import 'cases/stream_capture_bar_case.dart' as stream_capture_bar;
-import 'cases/stream_capture_parser_case.dart' as stream_capture_parser;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -205,6 +205,7 @@ const _allCases = <String>{
   'onboarding_case.dart',
   'onboarding_screen_case.dart',
   'onenote_pages_case.dart',
+  'onenote_resources_case.dart',
   'parser_case.dart',
   'picker_memory_case.dart',
   'power_saving_case.dart',
@@ -425,6 +426,7 @@ void main() {
   group('onboarding', onboarding.main);
   group('onboarding_screen', onboarding_screen.main);
   group('onenote_pages', onenote_pages.main);
+  group('onenote_resources', onenote_resources.main);
   group('parser', parser.main);
   group('picker_memory', picker_memory.main);
   group('power_saving', power_saving.main);
@@ -452,7 +454,6 @@ void main() {
   group('stream_ambient_mount', stream_ambient_mount.main);
   group('stream_capture_actions', stream_capture_actions.main);
   group('stream_capture_bar', stream_capture_bar.main);
-  group('stream_capture_parser', stream_capture_parser.main);
 }
 
 Set<String> _caseFilesOnDisk() {
