@@ -779,6 +779,24 @@ void main() {
           .length,
       1,
     );
+    // An unpushed local note in notebook B must never be claimed by A's
+    // same-named Work section.
+    final folderB = workFolders.firstWhere((f) => f.onenoteNotebookId == 'nb2');
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n-cross',
+            folderId: Value(folderB.id),
+            title: const Value('Local in B'),
+            body: const Value('Body'),
+            createdAt: 1,
+            updatedAt: 1,
+            dirty: const Value(true),
+          ),
+        );
+    fake.calls.clear();
+
     final foldersBefore = (await db.select(db.folders).get()).length;
     final sectionsBefore = (await db.select(db.oneNoteSections).get()).length;
     await engine.run();
@@ -786,6 +804,21 @@ void main() {
     final sectionsAfter = (await db.select(db.oneNoteSections).get()).length;
     expect(foldersAfter, foldersBefore);
     expect(sectionsAfter, sectionsBefore);
+    await engine.run();
+    final pagePosts = fake.calls
+        .where(
+          (c) =>
+              c.startsWith('POST /me/onenote/sections/') &&
+              c.endsWith('/pages'),
+        )
+        .toList();
+    expect(pagePosts, <String>['POST /me/onenote/sections/s2/pages']);
+    final crossNote = await (db.select(
+      db.notes,
+    )..where((t) => t.id.equals('n-cross'))).getSingle();
+    expect(crossNote.microsoftAccount, 'acct@example.com');
+    expect(crossNote.onenoteNotebookId, 'nb2');
+    expect(crossNote.onenoteSectionId, 's2');
     final workFolders2 = await (db.select(
       db.folders,
     )..where((t) => t.name.equals('Work'))).get();
