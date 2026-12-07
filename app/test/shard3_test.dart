@@ -179,6 +179,7 @@ const _allCases = <String>{
   'matrix_layout_case.dart',
   'matrix_planned_case.dart',
   'microsoft_auth_case.dart',
+  'microsoft_calendar_parity_case.dart',
   'microsoft_events_two_way_case.dart',
   'microsoft_graph_case.dart',
   'microsoft_graph_select_case.dart',

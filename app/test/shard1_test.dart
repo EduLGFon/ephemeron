@@ -7,7 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/focus_screen_case.dart' as focus_screen;
 import 'cases/focus_stopwatch_case.dart' as focus_stopwatch;
 import 'cases/google_calendar_parity_case.dart' as google_calendar_parity;
 import 'cases/google_restore_case.dart' as google_restore;
@@ -37,6 +36,7 @@ import 'cases/matrix_case.dart' as matrix;
 import 'cases/matrix_layout_case.dart' as matrix_layout;
 import 'cases/matrix_planned_case.dart' as matrix_planned;
 import 'cases/microsoft_auth_case.dart' as microsoft_auth;
+import 'cases/microsoft_calendar_parity_case.dart' as microsoft_calendar_parity;
 import 'cases/microsoft_events_two_way_case.dart' as microsoft_events_two_way;
 import 'cases/microsoft_graph_case.dart' as microsoft_graph;
 import 'cases/microsoft_graph_select_case.dart' as microsoft_graph_select;
@@ -91,6 +91,8 @@ import 'cases/stream_agenda_host_case.dart' as stream_agenda_host;
 import 'cases/stream_ambient_case.dart' as stream_ambient;
 import 'cases/stream_ambient_mount_case.dart' as stream_ambient_mount;
 import 'cases/stream_capture_actions_case.dart' as stream_capture_actions;
+import 'cases/stream_capture_bar_case.dart' as stream_capture_bar;
+import 'cases/stream_capture_parser_case.dart' as stream_capture_parser;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -181,6 +183,7 @@ const _allCases = <String>{
   'matrix_layout_case.dart',
   'matrix_planned_case.dart',
   'microsoft_auth_case.dart',
+  'microsoft_calendar_parity_case.dart',
   'microsoft_events_two_way_case.dart',
   'microsoft_graph_case.dart',
   'microsoft_graph_select_case.dart',
@@ -374,7 +377,6 @@ void main() {
     );
   });
 
-  group('focus_screen', focus_screen.main);
   group('focus_stopwatch', focus_stopwatch.main);
   group('google_calendar_parity', google_calendar_parity.main);
   group('google_restore', google_restore.main);
@@ -403,6 +405,7 @@ void main() {
   group('matrix_layout', matrix_layout.main);
   group('matrix_planned', matrix_planned.main);
   group('microsoft_auth', microsoft_auth.main);
+  group('microsoft_calendar_parity', microsoft_calendar_parity.main);
   group('microsoft_events_two_way', microsoft_events_two_way.main);
   group('microsoft_graph', microsoft_graph.main);
   group('microsoft_graph_select', microsoft_graph_select.main);
@@ -455,6 +458,8 @@ void main() {
   group('stream_ambient', stream_ambient.main);
   group('stream_ambient_mount', stream_ambient_mount.main);
   group('stream_capture_actions', stream_capture_actions.main);
+  group('stream_capture_bar', stream_capture_bar.main);
+  group('stream_capture_parser', stream_capture_parser.main);
 }
 
 Set<String> _caseFilesOnDisk() {

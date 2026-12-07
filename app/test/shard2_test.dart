@@ -7,8 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/stream_capture_bar_case.dart' as stream_capture_bar;
-import 'cases/stream_capture_parser_case.dart' as stream_capture_parser;
 import 'cases/stream_capture_plan_case.dart' as stream_capture_plan;
 import 'cases/stream_chrome_widgets_case.dart' as stream_chrome_widgets;
 import 'cases/stream_command_actions_case.dart' as stream_command_actions;
@@ -149,6 +147,7 @@ const _allCases = <String>{
   'matrix_layout_case.dart',
   'matrix_planned_case.dart',
   'microsoft_auth_case.dart',
+  'microsoft_calendar_parity_case.dart',
   'microsoft_events_two_way_case.dart',
   'microsoft_graph_case.dart',
   'microsoft_graph_select_case.dart',
@@ -342,8 +341,6 @@ void main() {
     );
   });
 
-  group('stream_capture_bar', stream_capture_bar.main);
-  group('stream_capture_parser', stream_capture_parser.main);
   group('stream_capture_plan', stream_capture_plan.main);
   group('stream_chrome_widgets', stream_chrome_widgets.main);
   group('stream_command_actions', stream_command_actions.main);

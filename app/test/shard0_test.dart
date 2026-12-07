@@ -68,6 +68,7 @@ import 'cases/fab_task_case.dart' as fab_task;
 import 'cases/focus_breaks_metrics_case.dart' as focus_breaks_metrics;
 import 'cases/focus_goal_case.dart' as focus_goal;
 import 'cases/focus_overtime_case.dart' as focus_overtime;
+import 'cases/focus_screen_case.dart' as focus_screen;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -158,6 +159,7 @@ const _allCases = <String>{
   'matrix_layout_case.dart',
   'matrix_planned_case.dart',
   'microsoft_auth_case.dart',
+  'microsoft_calendar_parity_case.dart',
   'microsoft_events_two_way_case.dart',
   'microsoft_graph_case.dart',
   'microsoft_graph_select_case.dart',
@@ -410,6 +412,7 @@ void main() {
   group('focus_breaks_metrics', focus_breaks_metrics.main);
   group('focus_goal', focus_goal.main);
   group('focus_overtime', focus_overtime.main);
+  group('focus_screen', focus_screen.main);
 }
 
 Set<String> _caseFilesOnDisk() {
