@@ -9,8 +9,6 @@ mixin _TaskCrudOps on _TaskRepositoryBase {
     )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
-
-
   // Tasks.
 
   Future<String> createTask({
