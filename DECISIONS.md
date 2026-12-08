@@ -234,3 +234,9 @@ Date: 2026-12-08
 Decision: Folder-derived OneNote section names join path segments with " - " and replace OneNote-forbidden characters (? * \ / : < > | & # ' " % ~) with "-". Remote section names keep their original display name when mirrored back.
 Reason: Device sync failed with HTTP 400 "The name value contains invalid characters" because nested folders were joined with " / " and folder names were passed through unchanged.
 Consequences: Nested folders map to valid flat section names; names that differ only in forbidden characters intentionally converge on one section; page content and titles are unaffected.
+
+## D66 - Account health dots and per-account reconnect
+Date: 2026-12-08
+Decision: Settings and the Accounts screen show a per-account health dot. An account is healthy when it is not marked for reconnection and a bounded (5 s) token probe succeeds; otherwise it is stale and the row offers a Reconnect action. Green/red/grey is paired with a semantics label and a text state ("Reconnect required"), so color is never the only signal.
+Reason: Owner request: connected accounts that cannot produce a token were invisible and only surfaced later as a generic validation failure.
+Consequences: Opening Settings or Accounts may silently refresh provider tokens; a slow, offline or transient probe shows stale until it succeeds; no token value or probe error is logged.

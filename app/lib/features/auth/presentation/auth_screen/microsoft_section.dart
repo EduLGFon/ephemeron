@@ -45,12 +45,51 @@ class _MicrosoftSectionState extends ConsumerState<_MicrosoftSection> {
     }
   }
 
+  Future<void> _reconnect(String email) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(microsoftAccountProvider.notifier)
+          .signIn()
+          .timeout(const Duration(minutes: 6));
+      final active = ref.read(microsoftAuthProvider).activeEmail;
+      if (!isSameAccountEmail(active ?? '', email)) {
+        if (mounted) {
+          setState(
+            () => _error =
+                'Signed in with a different account. '
+                'Reconnect $email to continue syncing it.',
+          );
+        }
+        return;
+      }
+      ref.invalidate(accountHealthProvider);
+      if (mounted) AppFeedback.success();
+    } on MicrosoftAuthException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _error = 'Microsoft sign-in timed out. Please try again.',
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Microsoft sign-in failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final clientId = AppConfig.microsoftClientId;
     final accounts = ref.watch(microsoftAccountsProvider);
     final reconnecting = ref.watch(microsoftReconnectAccountsProvider);
     final active = ref.watch(microsoftAccountProvider);
+    final health = ref.watch(accountHealthProvider).value;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -102,43 +141,69 @@ class _MicrosoftSectionState extends ConsumerState<_MicrosoftSection> {
                       ],
                       if (accounts.isNotEmpty) ...[
                         for (final a in accounts)
-                          ListTile(
-                            key: ValueKey('microsoft-account-$a'),
-                            title: Text(a),
-                            subtitle: Text(
-                              reconnecting.contains(a)
-                                  ? 'Reconnect required'
-                                  : a == active
-                                  ? 'Active'
-                                  : 'Connected to Microsoft',
-                              style: reconnecting.contains(a)
-                                  ? TextStyle(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .error,
-                                    )
-                                  : null,
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (reconnecting.contains(a))
-                                  IconButton(
-                                    icon: const Icon(Icons.refresh),
-                                    tooltip: 'Reconnect',
-                                    onPressed: _busy ? null : _signIn,
-                                  ),
-                                IconButton(
-                                  icon: const Icon(Icons.logout),
-                                  onPressed: () => ref
-                                      .read(microsoftAccountProvider.notifier)
-                                      .signOut(a),
+                          Builder(
+                            builder: (context) {
+                              final stale =
+                                  reconnecting.any(
+                                    (r) => isSameAccountEmail(r, a),
+                                  ) ||
+                                  health?.healthOf(
+                                        CloudProvider.microsoft,
+                                        a,
+                                      ) ==
+                                      AccountHealth.needsReconnect;
+                              return ListTile(
+                                key: ValueKey('microsoft-account-$a'),
+                                leading: AccountHealthDot(
+                                  key: ValueKey('microsoft-account-health-$a'),
+                                  health: stale
+                                      ? AccountHealth.needsReconnect
+                                      : health?.healthOf(
+                                              CloudProvider.microsoft,
+                                              a,
+                                            ) ??
+                                            AccountHealth.none,
                                 ),
-                              ],
-                            ),
-                            onTap: () => ref
-                                .read(microsoftAccountProvider.notifier)
-                                .setActive(a),
+                                title: Text(a),
+                                subtitle: Text(
+                                  stale
+                                      ? 'Reconnect required'
+                                      : a == active
+                                      ? 'Active'
+                                      : 'Connected to Microsoft',
+                                  style: stale
+                                      ? TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error,
+                                        )
+                                      : null,
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (stale)
+                                      TextButton(
+                                        onPressed: _busy
+                                            ? null
+                                            : () => _reconnect(a),
+                                        child: const Text('Reconnect'),
+                                      ),
+                                    IconButton(
+                                      icon: const Icon(Icons.logout),
+                                      onPressed: () => ref
+                                          .read(
+                                            microsoftAccountProvider.notifier,
+                                          )
+                                          .signOut(a),
+                                    ),
+                                  ],
+                                ),
+                                onTap: () => ref
+                                    .read(microsoftAccountProvider.notifier)
+                                    .setActive(a),
+                              );
+                            },
                           ),
                         const SizedBox(height: 8),
                         PressableScale(

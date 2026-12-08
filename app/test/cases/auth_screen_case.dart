@@ -3,7 +3,9 @@ import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/auth/application/auth_providers.dart';
 import 'package:ephemeron/features/auth/data/backend_auth.dart';
+import 'package:ephemeron/features/auth/presentation/account_health_dot.dart';
 import 'package:ephemeron/features/auth/presentation/auth_screen.dart';
+import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,6 +41,15 @@ class _MutableMicrosoftAccounts extends MicrosoftAccountsNotifier {
 class _MutableMicrosoftReconnectAccounts
     extends MicrosoftReconnectAccountsNotifier {
   _MutableMicrosoftReconnectAccounts(this.initial);
+
+  final List<String> initial;
+
+  @override
+  List<String> build() => List<String>.from(initial);
+}
+
+class _MutableGoogleReconsent extends GoogleReconsentAccounts {
+  _MutableGoogleReconsent(this.initial);
 
   final List<String> initial;
 
@@ -409,6 +420,9 @@ void main() {
             'user@example.com',
           ]),
         ),
+        accountHealthProvider.overrideWith(
+          (ref) async => const AccountHealthSnapshot(<AccountHealthEntry>[]),
+        ),
       ],
     );
     addTearDown(container.dispose);
@@ -425,9 +439,96 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Reconnect required'), findsOneWidget);
-    expect(find.byIcon(Icons.refresh), findsOneWidget);
-    expect(find.byTooltip('Reconnect'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Reconnect'), findsOneWidget);
+    final dot = tester.widget<AccountHealthDot>(
+      find.byKey(const ValueKey('microsoft-account-health-user@example.com')),
+    );
+    expect(dot.health, AccountHealth.needsReconnect);
     expect(tester.takeException(), isNull);
+
+    await db.close();
+    await tester.pumpWidget(Container());
+    await tester.pump();
+  });
+  testWidgets('healthy account shows a healthy dot and no reconnect action', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          backendAuthProvider.overrideWithValue(
+            BackendAuth(client: FakeBackend(), tokenStore: MemoryTokenStore()),
+          ),
+          googleAccountsProvider.overrideWith(
+            () => _MutableGoogleAccounts(const <String>['ok@example.com']),
+          ),
+          accountHealthProvider.overrideWith(
+            (ref) async => const AccountHealthSnapshot(<AccountHealthEntry>[
+              AccountHealthEntry(
+                provider: CloudProvider.google,
+                account: 'ok@example.com',
+                health: AccountHealth.healthy,
+              ),
+            ]),
+          ),
+        ],
+        child: const MaterialApp(home: AuthScreen()),
+      ),
+    );
+    await settle(tester);
+
+    final dot = tester.widget<AccountHealthDot>(
+      find.byKey(const ValueKey('google-account-health-ok@example.com')),
+    );
+    expect(dot.health, AccountHealth.healthy);
+    expect(find.text('Reconnect required'), findsNothing);
+    expect(find.widgetWithText(TextButton, 'Reconnect'), findsNothing);
+
+    await db.close();
+    await tester.pumpWidget(Container());
+    await tester.pump();
+  });
+
+  testWidgets('Google account needing reconsent shows a dot and reconnect', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          backendAuthProvider.overrideWithValue(
+            BackendAuth(client: FakeBackend(), tokenStore: MemoryTokenStore()),
+          ),
+          googleAccountsProvider.overrideWith(
+            () => _MutableGoogleAccounts(const <String>['stale@example.com']),
+          ),
+          googleReconsentAccountsProvider.overrideWith(
+            () => _MutableGoogleReconsent(const <String>['stale@example.com']),
+          ),
+          accountHealthProvider.overrideWith(
+            (ref) async => const AccountHealthSnapshot(<AccountHealthEntry>[
+              AccountHealthEntry(
+                provider: CloudProvider.google,
+                account: 'stale@example.com',
+                health: AccountHealth.needsReconnect,
+              ),
+            ]),
+          ),
+        ],
+        child: const MaterialApp(home: AuthScreen()),
+      ),
+    );
+    await settle(tester);
+
+    expect(find.text('Reconnect required'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Reconnect'), findsOneWidget);
+    final dot = tester.widget<AccountHealthDot>(
+      find.byKey(const ValueKey('google-account-health-stale@example.com')),
+    );
+    expect(dot.health, AccountHealth.needsReconnect);
 
     await db.close();
     await tester.pumpWidget(Container());

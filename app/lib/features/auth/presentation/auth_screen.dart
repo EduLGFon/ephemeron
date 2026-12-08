@@ -27,6 +27,7 @@ import '../application/auth_providers.dart';
 import '../data/google_auth.dart';
 import '../data/microsoft_auth.dart';
 import '../domain/account_email.dart';
+import 'account_health_dot.dart';
 
 part 'auth_screen/reconnect_banner.dart';
 part 'auth_screen/backend_section.dart';
@@ -68,6 +69,8 @@ class AuthScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final accounts = ref.watch(googleAccountsProvider);
     final email = ref.watch(googleAccountProvider);
+    final health = ref.watch(accountHealthProvider).value;
+    final reconsent = ref.watch(googleReconsentAccountsProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Account')),
       body: ListView(
@@ -104,21 +107,66 @@ class AuthScreen extends ConsumerWidget {
                       children: <Widget>[
                         const _ReconnectBanner(),
                         for (final a in accounts)
-                          ListTile(
-                            key: ValueKey('google-account-$a'),
-                            title: Text(a),
-                            subtitle: Text(
-                              a == email ? 'Active' : 'Connected to Google',
-                            ),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.logout),
-                              onPressed: () => ref
-                                  .read(googleAccountProvider.notifier)
-                                  .signOut(a),
-                            ),
-                            onTap: () => ref
-                                .read(googleAccountProvider.notifier)
-                                .setActive(a),
+                          Builder(
+                            builder: (context) {
+                              final stale =
+                                  reconsent.any(
+                                    (r) => isSameAccountEmail(r, a),
+                                  ) ||
+                                  health?.healthOf(CloudProvider.google, a) ==
+                                      AccountHealth.needsReconnect;
+                              return ListTile(
+                                key: ValueKey('google-account-$a'),
+                                leading: AccountHealthDot(
+                                  key: ValueKey('google-account-health-$a'),
+                                  health: stale
+                                      ? AccountHealth.needsReconnect
+                                      : health?.healthOf(
+                                              CloudProvider.google,
+                                              a,
+                                            ) ??
+                                            AccountHealth.none,
+                                ),
+                                title: Text(a),
+                                subtitle: Text(
+                                  stale
+                                      ? 'Reconnect required'
+                                      : a == email
+                                      ? 'Active'
+                                      : 'Connected to Google',
+                                  style: stale
+                                      ? TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .error,
+                                        )
+                                      : null,
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (stale)
+                                      TextButton(
+                                        onPressed: () => reconnectGoogleAccount(
+                                          context,
+                                          ref,
+                                          a,
+                                        ),
+                                        child: const Text('Reconnect'),
+                                      ),
+                                    IconButton(
+                                      icon: const Icon(Icons.logout),
+                                      onPressed: () => ref
+                                          .read(googleAccountProvider.notifier)
+                                          .signOut(a),
+                                    ),
+                                  ],
+                                ),
+                                onTap: () => ref
+                                    .read(googleAccountProvider.notifier)
+                                    .setActive(a),
+                              );
+                            },
                           ),
                         const SizedBox(height: 8),
                         PressableScale(

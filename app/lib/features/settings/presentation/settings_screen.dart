@@ -24,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/shell/destinations.dart';
 import '../../alarms/application/alarm_providers.dart';
 import '../../alarms/data/alarm_scheduler.dart';
+import '../../auth/presentation/account_health_dot.dart';
 import '../../auth/presentation/auth_screen.dart';
 import '../../calendar/presentation/calendar_settings_screen.dart';
 import '../../sync/application/sync_providers.dart';

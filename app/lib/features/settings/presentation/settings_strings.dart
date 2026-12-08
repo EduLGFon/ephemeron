@@ -36,6 +36,9 @@ class SettingsStrings {
   String get accountRowSubtitle =>
       'Google Calendar and Tasks, Microsoft calendars, and the habits/focus '
       'account.';
+  String accountsNeedReconnect(int count) => count == 1
+      ? '1 account needs reconnect'
+      : '$count accounts need reconnect';
   String get lastSyncTitle => 'Last sync';
   String get syncedNow => 'Synced - just now';
   String syncedAt(String date) => 'Synced - $date';

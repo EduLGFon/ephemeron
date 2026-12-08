@@ -25,6 +25,8 @@ import '../../../core/db/db_provider.dart';
 import '../../../data/remote/backend_sync_api.dart';
 import '../../../data/remote/google_api_client.dart';
 import '../../auth/application/auth_providers.dart';
+import '../../auth/domain/account_email.dart';
+import '../data/cloud_storage_sync.dart' show CloudProvider;
 import '../data/microsoft_sync_engine.dart';
 import '../data/microsoft_graph_client.dart';
 import '../../calendar/application/calendar_providers.dart';
@@ -40,6 +42,7 @@ import '../data/sync_engine.dart';
 part 'sync_providers/google_sync_status.dart';
 part 'sync_providers/google_auto_sync.dart';
 part 'sync_providers/backend_sync.dart';
+part 'sync_providers/account_health.dart';
 
 final googleApiClientProvider = Provider<GoogleApiClient>((ref) {
   final auth = ref.watch(googleAuthProvider);

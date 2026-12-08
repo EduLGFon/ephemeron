@@ -11,7 +11,8 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/alarms/application/alarm_providers.dart';
 import 'package:ephemeron/features/alarms/data/alarm_repository.dart';
 import 'package:ephemeron/features/alarms/presentation/ring_screen.dart';
-import 'package:ephemeron/features/settings/data/backup_service/cloud_backup.dart';
+import 'package:ephemeron/features/auth/presentation/account_health_dot.dart';
+import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:ephemeron/features/sync/application/sync_providers/cloud_startup_lib.dart';
 import 'package:ephemeron/features/settings/presentation/settings_screen.dart';
@@ -979,5 +980,61 @@ void main() {
     expect(repo.snoozeCalls, 1);
     expect(tester.binding.transientCallbackCount, 0);
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('accounts row names stale accounts and shows attention dot', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    await _pumpSettings(
+      tester,
+      overrides: [
+        accountHealthProvider.overrideWith(
+          (ref) async => const AccountHealthSnapshot(<AccountHealthEntry>[
+            AccountHealthEntry(
+              provider: CloudProvider.google,
+              account: 'a@example.com',
+              health: AccountHealth.needsReconnect,
+            ),
+            AccountHealthEntry(
+              provider: CloudProvider.microsoft,
+              account: 'b@example.com',
+              health: AccountHealth.healthy,
+            ),
+          ]),
+        ),
+      ],
+    );
+
+    expect(find.text('1 account needs reconnect'), findsOneWidget);
+    final dot = tester.widget<AccountHealthDot>(
+      find.byKey(const ValueKey('settings-accounts-health')),
+    );
+    expect(dot.health, AccountHealth.needsReconnect);
+  });
+
+  testWidgets('accounts row shows a healthy dot when every account is usable', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    await _pumpSettings(
+      tester,
+      overrides: [
+        accountHealthProvider.overrideWith(
+          (ref) async => const AccountHealthSnapshot(<AccountHealthEntry>[
+            AccountHealthEntry(
+              provider: CloudProvider.microsoft,
+              account: 'b@example.com',
+              health: AccountHealth.healthy,
+            ),
+          ]),
+        ),
+      ],
+    );
+
+    expect(find.textContaining('needs reconnect'), findsNothing);
+    final dot = tester.widget<AccountHealthDot>(
+      find.byKey(const ValueKey('settings-accounts-health')),
+    );
+    expect(dot.health, AccountHealth.healthy);
   });
 }

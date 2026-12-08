@@ -12,13 +12,7 @@ List<Widget> _accountSyncSection(
     ),
     _SettingsGroup(
       children: <Widget>[
-        _SettingsRow(
-          key: const ValueKey('settings-accounts'),
-          icon: Icons.person_outline,
-          title: strings.accountRowTitle,
-          subtitle: strings.accountRowSubtitle,
-          onTap: () => _push(state.context, const AuthScreen()),
-        ),
+        _AccountsRow(strings: strings),
         if (needsReconnect)
           _SettingsRow(
             key: const ValueKey('settings-reconnect'),
@@ -109,6 +103,45 @@ String syncIssueMessage(SyncErrorKind? kind) => switch (kind) {
   SyncErrorKind.unknown => 'Sync failed. Try again.',
   SyncErrorKind.none || null => 'Sync failed. Try again.',
 };
+
+/// Accounts summary with an at-a-glance health dot. The subtitle names the
+/// stale count so the dot is never the only signal.
+class _AccountsRow extends ConsumerWidget {
+  const _AccountsRow({required this.strings});
+
+  final SettingsStrings strings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final snapshot = ref.watch(accountHealthProvider).value;
+    final health = snapshot?.overall ?? AccountHealth.none;
+    final stale = snapshot?.staleCount ?? 0;
+    return _SettingsRow(
+      key: const ValueKey('settings-accounts'),
+      icon: Icons.person_outline,
+      title: strings.accountRowTitle,
+      subtitle: stale > 0
+          ? strings.accountsNeedReconnect(stale)
+          : strings.accountRowSubtitle,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          AccountHealthDot(
+            key: const ValueKey('settings-accounts-health'),
+            health: health,
+          ),
+          const SizedBox(width: DsSpace.x8),
+          Icon(
+            Icons.chevron_right,
+            size: DsIcon.md,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ],
+      ),
+      onTap: () => _push(context, const AuthScreen()),
+    );
+  }
+}
 
 class _LastSyncTile extends ConsumerWidget {
   const _LastSyncTile({required this.strings});

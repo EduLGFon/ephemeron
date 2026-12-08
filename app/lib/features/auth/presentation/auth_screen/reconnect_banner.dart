@@ -29,7 +29,8 @@ class _ReconnectBanner extends ConsumerWidget {
                   Expanded(child: Text(email)),
                   const SizedBox(width: 8),
                   FilledButton(
-                    onPressed: () => _reconnect(context, ref, email),
+                    onPressed: () =>
+                        reconnectGoogleAccount(context, ref, email),
                     child: const Text('Reconnect'),
                   ),
                 ],
@@ -40,40 +41,43 @@ class _ReconnectBanner extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Future<void> _reconnect(
-    BuildContext context,
-    WidgetRef ref,
-    String email,
-  ) async {
-    try {
-      await ref.read(googleAccountProvider.notifier).setActive(email);
-      await ref.read(googleAccountProvider.notifier).signIn(tasks: true);
-      final active = ref.read(googleAccountProvider);
-      if (!isSameAccountEmail(active ?? '', email)) {
-        if (!context.mounted) return;
-        showErrorSnackBar(
-          context,
-          'Signed in with a different account. '
-          'Reconnect $email to continue syncing it.',
-        );
-        return;
-      }
-      ref.read(googleReconsentAccountsProvider.notifier).clear(email);
-      await ref
-          .read(googleReconnectNeededProvider.notifier)
-          .set(ref.read(googleReconsentAccountsProvider).isNotEmpty);
-      await ref.read(syncStatusProvider.notifier).syncNow();
-      await ref.read(googleAutoSyncServiceProvider).start();
+/// Re-authorizes [email] and resumes sync. Shared by the reconnect banner and
+/// the per-account Reconnect action so both flows stay identical.
+Future<void> reconnectGoogleAccount(
+  BuildContext context,
+  WidgetRef ref,
+  String email,
+) async {
+  try {
+    await ref.read(googleAccountProvider.notifier).setActive(email);
+    await ref.read(googleAccountProvider.notifier).signIn(tasks: true);
+    final active = ref.read(googleAccountProvider);
+    if (!isSameAccountEmail(active ?? '', email)) {
       if (!context.mounted) return;
-      AppFeedback.success();
-      showAppSnackBar(context, 'Google access renewed.', icon: Icons.check);
-    } on GoogleAuthException catch (e) {
-      if (!context.mounted) return;
-      showErrorSnackBar(context, e.message);
-    } catch (e) {
-      if (!context.mounted) return;
-      showErrorSnackBar(context, 'Google sign-in failed: $e');
+      showErrorSnackBar(
+        context,
+        'Signed in with a different account. '
+        'Reconnect $email to continue syncing it.',
+      );
+      return;
     }
+    ref.read(googleReconsentAccountsProvider.notifier).clear(email);
+    await ref
+        .read(googleReconnectNeededProvider.notifier)
+        .set(ref.read(googleReconsentAccountsProvider).isNotEmpty);
+    ref.invalidate(accountHealthProvider);
+    await ref.read(syncStatusProvider.notifier).syncNow();
+    await ref.read(googleAutoSyncServiceProvider).start();
+    if (!context.mounted) return;
+    AppFeedback.success();
+    showAppSnackBar(context, 'Google access renewed.', icon: Icons.check);
+  } on GoogleAuthException catch (e) {
+    if (!context.mounted) return;
+    showErrorSnackBar(context, e.message);
+  } catch (e) {
+    if (!context.mounted) return;
+    showErrorSnackBar(context, 'Google sign-in failed: $e');
   }
 }

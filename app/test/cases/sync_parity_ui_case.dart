@@ -16,9 +16,9 @@ import 'package:ephemeron/features/settings/data/backup_service.dart';
 import 'package:ephemeron/features/settings/data/backup_service/backup_file_store.dart';
 import 'package:ephemeron/features/settings/data/backup_service/cloud_backup.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
+import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/features/sync/application/sync_providers/cloud_startup_lib.dart';
 import 'package:ephemeron/features/sync/data/background_sync.dart';
-import 'package:ephemeron/features/sync/data/cloud_storage_sync.dart';
 import 'package:ephemeron/features/tasks/presentation/task_editor_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -303,6 +303,50 @@ void main() {
       expect(await consentWith(preference: true, account: null), isTrue);
     },
   );
+
+  test('account health classifies marked and tokenless accounts', () {
+    expect(accountHealthFor(marked: false, token: 't'), AccountHealth.healthy);
+    expect(
+      accountHealthFor(marked: false, token: null),
+      AccountHealth.needsReconnect,
+    );
+    expect(
+      accountHealthFor(marked: false, token: ''),
+      AccountHealth.needsReconnect,
+    );
+    expect(
+      accountHealthFor(marked: true, token: 't'),
+      AccountHealth.needsReconnect,
+    );
+
+    const snapshot = AccountHealthSnapshot(<AccountHealthEntry>[
+      AccountHealthEntry(
+        provider: CloudProvider.google,
+        account: 'A@Example.com',
+        health: AccountHealth.healthy,
+      ),
+      AccountHealthEntry(
+        provider: CloudProvider.microsoft,
+        account: 'b@example.com',
+        health: AccountHealth.needsReconnect,
+      ),
+    ]);
+    expect(snapshot.overall, AccountHealth.needsReconnect);
+    expect(snapshot.staleCount, 1);
+    // Account identity is case-insensitive.
+    expect(
+      snapshot.healthOf(CloudProvider.google, 'a@example.com'),
+      AccountHealth.healthy,
+    );
+    expect(
+      snapshot.healthOf(CloudProvider.google, 'b@example.com'),
+      AccountHealth.none,
+    );
+    expect(
+      const AccountHealthSnapshot(<AccountHealthEntry>[]).overall,
+      AccountHealth.none,
+    );
+  });
 
   test('startup picks a usable account over a stale connected one', () async {
     final stale = StartupCloudAccount(
