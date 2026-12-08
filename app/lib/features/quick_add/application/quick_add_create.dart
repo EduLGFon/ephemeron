@@ -23,6 +23,7 @@ import 'quick_add_draft.dart';
 import 'dart:convert';
 
 import 'package:ephemeron/core/db/db_provider.dart';
+
 import '../../../domain/recurrence/recurrence_rule.dart';
 
 class EventCreateArgs {
@@ -372,7 +373,7 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
       .read(noteRepositoryProvider)
       .ensureDescriptionNote(
         eventId,
-        draft.description,
+        draft.description.trim(),
         mirrorEventNotes: false,
       );
   await _saveEventCategories(ref, eventId, draft.categories);

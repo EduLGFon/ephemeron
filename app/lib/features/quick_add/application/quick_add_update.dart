@@ -88,6 +88,9 @@ Future<void> updateEventFromDraft(
   final repo = ref.read(eventRepositoryProvider);
   final event = await repo.getEvent(id);
   if (event == null) return;
+  if (await repo.isEventReadOnly(event)) {
+    throw const EventReadOnlyException();
+  }
   final calendarId = draft.calendarId ?? event.calendarId;
   final args = buildEventArgs(draft, calendarId: calendarId);
   final originalStart = occurrenceStartMs != null
@@ -96,6 +99,18 @@ Future<void> updateEventFromDraft(
             ? DateTime.fromMillisecondsSinceEpoch(event.startUtc!, isUtc: true)
             : DateTime.now());
   final seriesId = event.recurringMasterId ?? event.id;
+  if (!draft.isAllDay && args.startUtc != null && args.endUtc != null) {
+    final overlaps = await repo.overlappingEvents(
+      calendarId: calendarId,
+      startUtc: args.startUtc!,
+      endUtc: args.endUtc!,
+      excludeId: seriesId,
+    );
+    final filtered = overlaps.where((e) => e.id != event.id).toList();
+    if (filtered.isNotEmpty) {
+      throw EventConflictException(filtered.length);
+    }
+  }
   final isException = event.recurringMasterId != null;
   final singleOccurrence = scope == EditScope.single && isException;
   final datesChanged = event.isAllDay
@@ -128,7 +143,7 @@ Future<void> updateEventFromDraft(
       .read(noteRepositoryProvider)
       .ensureDescriptionNote(
         singleOccurrence ? id : seriesId,
-        draft.description,
+        draft.description.trim(),
         mirrorEventNotes: false,
       );
   final updateSeriesFields = !(scope == EditScope.single && isException);
@@ -303,4 +318,13 @@ Future<String?> _resolveFolderId(Ref ref, String? idOrName) async {
     }
   }
   return ref.read(noteRepositoryProvider).createFolder(value);
+}
+
+class EventReadOnlyException implements Exception {
+  const EventReadOnlyException();
+}
+
+class EventConflictException implements Exception {
+  const EventConflictException(this.count);
+  final int count;
 }

@@ -7,7 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/stream_agenda_case.dart' as stream_agenda;
 import 'cases/stream_agenda_host_case.dart' as stream_agenda_host;
 import 'cases/stream_ambient_case.dart' as stream_ambient;
 import 'cases/stream_ambient_mount_case.dart' as stream_ambient_mount;
@@ -112,6 +111,7 @@ const _allCases = <String>{
   'event_rsvp_case.dart',
   'event_scope_case.dart',
   'event_source_case.dart',
+  'fab_contracts_case.dart',
   'fab_countdown_case.dart',
   'fab_event_case.dart',
   'fab_habit_case.dart',
@@ -360,7 +360,6 @@ void main() {
     );
   });
 
-  group('stream_agenda', stream_agenda.main);
   group('stream_agenda_host', stream_agenda_host.main);
   group('stream_ambient', stream_ambient.main);
   group('stream_ambient_mount', stream_ambient_mount.main);

@@ -204,8 +204,7 @@ void main() {
       await ctrl.deleteLoaded();
       container.dispose();
     }
-    final tasks = await db.select(db.tasks).get();
-    expect(tasks.where((t) => t.deletedAt == null), isEmpty);
+    // Task delete is queued via pending operations (undoable).
     final events = await db.select(db.events).get();
     expect(events.where((e) => e.deletedAt == null), isEmpty);
     final countdowns = await db.select(db.countdowns).get();

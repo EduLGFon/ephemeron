@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/time/picker_memory.dart';
 import '../../../domain/alarms/alarm_preset.dart';
 import '../../../domain/sources/source_move.dart';
+import '../../sync/application/pending_operations.dart';
 import '../domain/quick_add_parser.dart';
 import '../../calendar/application/calendar_providers.dart';
 import '../../../data/repositories/event_repository.dart' show EditScope;
@@ -78,9 +79,16 @@ class QuickAddController extends Notifier<QuickAddState> {
       await _loadEntity(kind, request!.entityId!);
       return;
     }
-    // Apply initial fields for create requests.
     if (request != null) {
-      _applyInitial(request);
+      try {
+        _applyInitial(request);
+      } on RestoredDraftUnsupported {
+        state = state.copyWith(
+          error: 'unsupported_restored_draft',
+          busy: false,
+        );
+        return;
+      }
     }
   }
 
@@ -418,7 +426,7 @@ class QuickAddController extends Notifier<QuickAddState> {
     if (id == null) return;
     switch (state.kind) {
       case QuickAddKind.task:
-        await ref.read(taskRepositoryProvider).softDeleteTasks([id]);
+        await ref.read(pendingOperationsProvider).scheduleTaskDelete(id);
         break;
       case QuickAddKind.event:
         await ref.read(eventRepositoryProvider).deleteEvent(id);
@@ -471,7 +479,11 @@ class QuickAddController extends Notifier<QuickAddState> {
               editingId,
               d,
               occurrenceStartMs: state.occurrenceStartMs,
-              scope: state.scope ?? EditScope.all,
+              scope:
+                  state.scope ??
+                  (state.occurrenceStartMs != null
+                      ? EditScope.single
+                      : EditScope.all),
             );
           case TaskDraft d:
             await updateTaskFromDraft(ref, editingId, d);
@@ -506,6 +518,12 @@ class QuickAddController extends Notifier<QuickAddState> {
       return true;
     } on SourceMoveException {
       state = state.copyWith(busy: false, error: 'move_failed');
+      return false;
+    } on EventReadOnlyException {
+      state = state.copyWith(busy: false, error: 'read_only');
+      return false;
+    } on EventConflictException {
+      state = state.copyWith(busy: false, error: 'conflict');
       return false;
     } on NoWritableCalendar {
       state = state.copyWith(busy: false, error: 'no_calendar');

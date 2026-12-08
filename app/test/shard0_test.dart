@@ -55,6 +55,7 @@ import 'cases/event_editor_time_case.dart' as event_editor_time;
 import 'cases/event_rsvp_case.dart' as event_rsvp;
 import 'cases/event_scope_case.dart' as event_scope;
 import 'cases/event_source_case.dart' as event_source;
+import 'cases/fab_contracts_case.dart' as fab_contracts;
 import 'cases/fab_countdown_case.dart' as fab_countdown;
 import 'cases/fab_event_case.dart' as fab_event;
 import 'cases/fab_habit_case.dart' as fab_habit;
@@ -120,6 +121,7 @@ const _allCases = <String>{
   'event_rsvp_case.dart',
   'event_scope_case.dart',
   'event_source_case.dart',
+  'fab_contracts_case.dart',
   'fab_countdown_case.dart',
   'fab_event_case.dart',
   'fab_habit_case.dart',
@@ -414,6 +416,7 @@ void main() {
   group('event_rsvp', event_rsvp.main);
   group('event_scope', event_scope.main);
   group('event_source', event_source.main);
+  group('fab_contracts', fab_contracts.main);
   group('fab_countdown', fab_countdown.main);
   group('fab_event', fab_event.main);
   group('fab_habit', fab_habit.main);

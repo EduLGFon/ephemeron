@@ -139,6 +139,7 @@ const _allCases = <String>{
   'event_rsvp_case.dart',
   'event_scope_case.dart',
   'event_source_case.dart',
+  'fab_contracts_case.dart',
   'fab_countdown_case.dart',
   'fab_event_case.dart',
   'fab_habit_case.dart',

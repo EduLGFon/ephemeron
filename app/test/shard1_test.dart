@@ -93,6 +93,7 @@ import 'cases/smart_filter_case.dart' as smart_filter;
 import 'cases/source_label_case.dart' as source_label;
 import 'cases/source_move_case.dart' as source_move;
 import 'cases/source_picker_case.dart' as source_picker;
+import 'cases/stream_agenda_case.dart' as stream_agenda;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -141,6 +142,7 @@ const _allCases = <String>{
   'event_rsvp_case.dart',
   'event_scope_case.dart',
   'event_source_case.dart',
+  'fab_contracts_case.dart',
   'fab_countdown_case.dart',
   'fab_event_case.dart',
   'fab_habit_case.dart',
@@ -472,6 +474,7 @@ void main() {
   group('source_label', source_label.main);
   group('source_move', source_move.main);
   group('source_picker', source_picker.main);
+  group('stream_agenda', stream_agenda.main);
 }
 
 Set<String> _caseFilesOnDisk() {
