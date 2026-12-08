@@ -1567,5 +1567,66 @@ void main() {
       expect(second, 0);
       expect(first, isNotNull);
     });
+
+    test('folder owned by another account with same onenoteNotebookId is not soft-deleted', () async {
+      final db = _db();
+      addTearDown(db.close);
+      final client = FakeGraphServer();
+      _stubSectionGroups(client);
+      final now = DateTime.utc(2026, 1, 1).millisecondsSinceEpoch;
+      const otherAccount = 'other@example.com';
+
+      // Local notebook for current account that is absent from remote -> triggers cleanup.
+      await db
+          .into(db.oneNoteNotebooks)
+          .insert(
+            OneNoteNotebooksCompanion.insert(
+              id: 'nb-local-mine',
+              account: account,
+              remoteId: 'nb-shared',
+              displayName: const Value('Mine'),
+              lastSyncedUtc: Value(now),
+            ),
+          );
+      // Folder owned by another account on the same notebook remote id.
+      await db
+          .into(db.folders)
+          .insert(
+            FoldersCompanion.insert(
+              id: 'folder-other',
+              name: 'Other folder',
+              createdAt: now,
+              updatedAt: now,
+              microsoftAccount: const Value(otherAccount),
+              onenoteNotebookId: const Value('nb-shared'),
+            ),
+          );
+      // Control: folder owned by this account on same notebook should be cleaned up.
+      await db
+          .into(db.folders)
+          .insert(
+            FoldersCompanion.insert(
+              id: 'folder-mine',
+              name: 'My folder',
+              createdAt: now,
+              updatedAt: now,
+              microsoftAccount: const Value(account),
+              onenoteNotebookId: const Value('nb-shared'),
+            ),
+          );
+
+      final module = OneNoteReconcileModule(db, client, account);
+      await module.reconcile(scope: ReconciliationScope.authoritative);
+
+      final other = await (db.select(
+        db.folders,
+      )..where((t) => t.id.equals('folder-other'))).getSingle();
+      final mine = await (db.select(
+        db.folders,
+      )..where((t) => t.id.equals('folder-mine'))).getSingle();
+      expect(other.deletedAt, isNull);
+      expect(other.microsoftAccount, otherAccount);
+      expect(mine.deletedAt, isNotNull);
+    });
   });
 }
