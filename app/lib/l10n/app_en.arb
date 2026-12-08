@@ -484,6 +484,7 @@
     }
   },
   "syncParityAttachmentSyncUnknown": "Sync state unknown",
+  "syncParityAttachmentSyncError": "Sync failed. File is still local.",
   "syncParityBackupStatus": "Cloud backup",
   "syncParityBackupNever": "No backup yet",
   "syncParityBackupAt": "Last backup: {date}",

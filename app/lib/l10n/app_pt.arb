@@ -396,6 +396,7 @@
     }
   },
   "syncParityAttachmentSyncUnknown": "Estado de sincronização desconhecido",
+  "syncParityAttachmentSyncError": "Falha na sincronização. O arquivo permanece local.",
   "syncParityBackupStatus": "Backup na nuvem",
   "syncParityBackupNever": "Ainda sem backup",
   "syncParityBackupAt": "Último backup: {date}",

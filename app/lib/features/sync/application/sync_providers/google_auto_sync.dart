@@ -43,11 +43,12 @@ class GoogleAutoSyncService {
     _timer?.cancel();
     _timer = null;
     debugPrint('[sync] auto-sync reschedule intervalMin=$intervalMin');
-    // Keep a WorkManager periodic task in step with the foreground timer so
-    // sync also runs when the app was killed. 0 cancels the background task.
-    // The foreground timer stays useful if the background channel is absent.
+    // Only this provider's schedule changes. The shared scheduler keeps the
+    // contacts, OneNote and cloud tasks alive when Google goes manual.
     try {
-      unawaited(BackgroundSync.reschedule(intervalMin));
+      _ref
+          .read(backgroundSyncSchedulerProvider.notifier)
+          .setGoogleIntervalMin(intervalMin);
     } catch (_) {
       // Ignore platform-channel failures on desktop/headless hosts.
     }

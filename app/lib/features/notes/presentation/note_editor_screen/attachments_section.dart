@@ -124,20 +124,76 @@ class _AttachmentsSection extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           SizedBox(
-            height: 56,
+            height: 78,
             child: ListView.separated(
               key: const Key('note-attachments'),
               scrollDirection: Axis.horizontal,
               itemCount: items.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (ctx, i) => _AttachmentTile(
-                key: ValueKey(items[i].id),
-                attachment: items[i],
+              itemBuilder: (ctx, i) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _AttachmentTile(
+                    key: ValueKey(items[i].id),
+                    attachment: items[i],
+                  ),
+                  const SizedBox(height: 2),
+                  _AttachmentSyncLabel(
+                    noteId: noteId,
+                    attachmentId: items[i].id,
+                  ),
+                ],
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Read-only sync label derived from the existing remote mapping and outbox
+/// rows. Errors take precedence over an older successful upload mapping.
+class _AttachmentSyncLabel extends ConsumerWidget {
+  const _AttachmentSyncLabel({
+    required this.noteId,
+    required this.attachmentId,
+  });
+
+  final String noteId;
+  final String attachmentId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref
+        .watch(
+          _attachmentSyncStateProvider((
+            noteId: noteId,
+            attachmentId: attachmentId,
+          )),
+        )
+        .state;
+    final strings = SyncParityStrings.of(context);
+    final label = switch (state) {
+      _AttachmentSyncState.localOnly => strings.syncParityAttachmentLocal,
+      _AttachmentSyncState.google => strings.syncParityAttachmentCloud(
+        strings.syncParityProviderGoogle,
+      ),
+      _AttachmentSyncState.microsoft => strings.syncParityAttachmentCloud(
+        strings.syncParityProviderMicrosoft,
+      ),
+      _AttachmentSyncState.oneNote => strings.syncParityAttachmentCloud(
+        'OneNote',
+      ),
+      _AttachmentSyncState.error => strings.syncParityAttachmentSyncError,
+      _AttachmentSyncState.unknown => strings.syncParityAttachmentSyncUnknown,
+    };
+    return Text(
+      label,
+      key: ValueKey('attachment-sync-$attachmentId'),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.bodySmall,
     );
   }
 }

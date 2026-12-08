@@ -50,7 +50,26 @@ enum BackgroundSyncSurface {
   unknown,
 }
 
-/// Pure routing used by the dispatcher and by tests; no platform side effects.
+const _minIntervalMin = 15;
+
+const _scheduledSurfaces = <BackgroundSyncSurface>[
+  BackgroundSyncSurface.calendarTasks,
+  BackgroundSyncSurface.contacts,
+  BackgroundSyncSurface.oneNote,
+  BackgroundSyncSurface.cloudBackup,
+];
+
+/// Pure routing used by the dispatcher, scheduler and tests; no platform
+/// side effects. An unknown surface has no task name.
+String taskNameForBackgroundSurface(BackgroundSyncSurface surface) =>
+    switch (surface) {
+      BackgroundSyncSurface.calendarTasks => _taskName,
+      BackgroundSyncSurface.contacts => _contactsTaskName,
+      BackgroundSyncSurface.oneNote => _oneNoteTaskName,
+      BackgroundSyncSurface.cloudBackup => _cloudBackupTaskName,
+      BackgroundSyncSurface.unknown => '',
+    };
+
 BackgroundSyncSurface surfaceForBackgroundTask(String task) => switch (task) {
   _taskName => BackgroundSyncSurface.calendarTasks,
   _contactsTaskName => BackgroundSyncSurface.contacts,
@@ -58,6 +77,71 @@ BackgroundSyncSurface surfaceForBackgroundTask(String task) => switch (task) {
   _cloudBackupTaskName => BackgroundSyncSurface.cloudBackup,
   _ => BackgroundSyncSurface.unknown,
 };
+
+/// One interval per headless surface. Zero disables only that surface.
+class BackgroundSyncIntervals {
+  const BackgroundSyncIntervals({
+    required this.calendarTasks,
+    required this.contacts,
+    required this.oneNote,
+    required this.cloudBackup,
+  });
+
+  final int calendarTasks;
+  final int contacts;
+  final int oneNote;
+  final int cloudBackup;
+
+  int forSurface(BackgroundSyncSurface surface) => switch (surface) {
+    BackgroundSyncSurface.calendarTasks => calendarTasks,
+    BackgroundSyncSurface.contacts => contacts,
+    BackgroundSyncSurface.oneNote => oneNote,
+    BackgroundSyncSurface.cloudBackup => cloudBackup,
+    BackgroundSyncSurface.unknown => 0,
+  };
+}
+
+int _sharedIntervalMin(int first, int second) {
+  if (first <= 0) return second > 0 ? second : 0;
+  if (second <= 0) return first;
+  return first < second ? first : second;
+}
+
+/// Google and backend share the calendar/tasks runner, so that runner stays
+/// alive while either provider is enabled. Contacts, OneNote and cloud backup
+/// have independent schedules: one provider going manual never cancels them.
+BackgroundSyncIntervals resolveBackgroundSyncIntervals({
+  required int googleIntervalMin,
+  required int backendIntervalMin,
+}) {
+  final base = AppConfig.syncIntervalMin > 0
+      ? AppConfig.syncIntervalMin
+      : _minIntervalMin;
+  return BackgroundSyncIntervals(
+    calendarTasks: _sharedIntervalMin(googleIntervalMin, backendIntervalMin),
+    contacts: base,
+    oneNote: base,
+    cloudBackup: base,
+  );
+}
+
+typedef BackgroundSyncTaskPlan = ({
+  BackgroundSyncSurface surface,
+  String task,
+  int intervalMin,
+});
+
+/// Pure per-surface plan consumed by [BackgroundSync.reschedule] and tests.
+List<BackgroundSyncTaskPlan> backgroundSyncPlan(
+  BackgroundSyncIntervals intervals,
+) => [
+  for (final surface in _scheduledSurfaces)
+    (
+      surface: surface,
+      task: taskNameForBackgroundSurface(surface),
+      intervalMin: intervals.forSurface(surface),
+    ),
+];
 
 @pragma('vm:entry-point')
 void backgroundSyncDispatcher() {
@@ -276,29 +360,29 @@ Future<void> _uploadCloudBackupHeadless(AppDatabase db) async {
 }
 
 class BackgroundSync {
-  /// Registers or replaces the periodic task. intervalMin is clamped to the
-  /// WorkManager 15-minute minimum; 0 cancels the task. Android and iOS
-  /// only; other platforms are no-ops.
-  static Future<void> reschedule(int intervalMin) async {
+  /// Registers, replaces or cancels each surface independently. Intervals are
+  /// clamped to the WorkManager 15-minute minimum; zero cancels only that
+  /// surface's task. Android and iOS only; other platforms are no-ops.
+  static Future<void> reschedule(BackgroundSyncIntervals intervals) async {
     if (defaultTargetPlatform != TargetPlatform.android &&
         defaultTargetPlatform != TargetPlatform.iOS) {
       return;
     }
     try {
       await Workmanager().initialize(backgroundSyncDispatcher);
-      if (intervalMin <= 0) {
-        for (final name in backgroundSyncTaskNames) {
-          await Workmanager().cancelByUniqueName(name);
+      for (final entry in backgroundSyncPlan(intervals)) {
+        if (entry.intervalMin <= 0) {
+          await Workmanager().cancelByUniqueName(entry.task);
+          continue;
         }
-        return;
-      }
-      final minutes = intervalMin < 15 ? 15 : intervalMin;
-      // One constrained periodic task per surface. replace keeps a single
-      // live schedule per name without stacking duplicates on reschedule.
-      for (final name in backgroundSyncTaskNames) {
+        final minutes = entry.intervalMin < _minIntervalMin
+            ? _minIntervalMin
+            : entry.intervalMin;
+        // replace keeps one live schedule per surface without stacking
+        // duplicates when another provider reschedules.
         await Workmanager().registerPeriodicTask(
-          name,
-          name,
+          entry.task,
+          entry.task,
           frequency: Duration(minutes: minutes),
           constraints: Constraints(
             networkType: NetworkType.connected,

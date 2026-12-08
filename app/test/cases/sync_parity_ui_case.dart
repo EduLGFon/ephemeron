@@ -1,13 +1,14 @@
 // UI parity worker tests: D9 startup wiring, background task registration,
 // event categories/contacts and task checklist parity. No network, no disk,
 // no secrets; all fakes are injected through the real providers/functions.
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
-import 'package:ephemeron/data/repositories/contacts_repository.dart';
-import 'package:ephemeron/data/repositories/event_repository.dart';
-import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/calendar/presentation/event_editor_sheet.dart';
+import 'package:ephemeron/features/notes/application/notes_providers.dart';
+import 'package:ephemeron/features/notes/presentation/note_editor_screen.dart';
+import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
 import 'package:ephemeron/features/settings/data/backup_service.dart';
 import 'package:ephemeron/features/settings/data/backup_service/backup_file_store.dart';
@@ -17,7 +18,6 @@ import 'package:ephemeron/features/sync/application/sync_providers/cloud_startup
 import 'package:ephemeron/features/sync/data/background_sync.dart';
 import 'package:ephemeron/features/sync/data/cloud_storage_sync.dart';
 import 'package:ephemeron/features/tasks/presentation/task_editor_sheet.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -203,6 +203,46 @@ void main() {
     },
   );
 
+  test('one disabled surface does not cancel other background tasks', () {
+    final intervals = resolveBackgroundSyncIntervals(
+      googleIntervalMin: 0,
+      backendIntervalMin: 0,
+    );
+    final plan = backgroundSyncPlan(intervals);
+    expect(plan, hasLength(4));
+    expect(
+      plan.where((e) => e.intervalMin <= 0).map((e) => e.surface).toList(),
+      [BackgroundSyncSurface.calendarTasks],
+    );
+    expect(
+      taskNameForBackgroundSurface(BackgroundSyncSurface.calendarTasks),
+      'ephemeron-periodic-sync',
+    );
+    expect(
+      taskNameForBackgroundSurface(BackgroundSyncSurface.contacts),
+      'ephemeron-contacts-sync',
+    );
+    expect(
+      taskNameForBackgroundSurface(BackgroundSyncSurface.oneNote),
+      'ephemeron-onenote-sync',
+    );
+    expect(
+      taskNameForBackgroundSurface(BackgroundSyncSurface.cloudBackup),
+      'ephemeron-cloud-backup',
+    );
+
+    // A manual Google timer alone must not stop the backend headless task.
+    final backendOnly = resolveBackgroundSyncIntervals(
+      googleIntervalMin: 0,
+      backendIntervalMin: 30,
+    );
+    expect(backendOnly.calendarTasks, 30);
+    expect(
+      backgroundSyncPlan(backendOnly).where((e) => e.intervalMin <= 0),
+      isEmpty,
+    );
+  });
+
   testWidgets('event editor shows parity fields', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final prefs = await SharedPreferences.getInstance();
@@ -237,6 +277,78 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('note attachment shows local, uploaded and failed sync state', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = NoteRepository(db);
+    final noteId = await repo.createNote(title: 'Attachment sync states');
+    const attachmentId = 'sync-attachment-1';
+    await db
+        .into(db.attachments)
+        .insert(
+          AttachmentsCompanion.insert(
+            id: attachmentId,
+            ownerType: 'note',
+            ownerId: noteId,
+            path: 'memory/note.txt',
+            mime: const Value('text/plain'),
+            size: const Value(12),
+            createdAt: DateTime.now().millisecondsSinceEpoch,
+          ),
+        );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsRepositoryProvider.overrideWith(
+            (ref) async => SettingsRepository(prefs),
+          ),
+          attachmentStoreProvider.overrideWithValue(AsyncValue.data('memory')),
+        ],
+        child: MaterialApp(home: NoteEditorScreen(noteId: noteId)),
+      ),
+    );
+    await settle(tester);
+    expect(
+      find.byKey(const ValueKey('attachment-sync-sync-attachment-1')),
+      findsOneWidget,
+    );
+    expect(find.text('Local only'), findsOneWidget);
+
+    await db
+        .into(db.cloudAttachments)
+        .insert(
+          CloudAttachmentsCompanion.insert(
+            attachmentId: attachmentId,
+            provider: 'google',
+            remoteId: const Value('remote-attachment-1'),
+          ),
+        );
+    await settle(tester);
+    expect(find.text('On Google Drive'), findsOneWidget);
+    expect(find.text('Local only'), findsNothing);
+
+    await db
+        .into(db.outbox)
+        .insert(
+          OutboxCompanion.insert(
+            id: 'outbox-attachment-1',
+            entity: 'attachment',
+            entityId: attachmentId,
+            op: 'upload',
+            lastError: const Value('auth 401'),
+            createdAt: DateTime.now().millisecondsSinceEpoch,
+          ),
+        );
+    await settle(tester);
+    expect(find.text('Sync failed. File is still local.'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await settle(tester);
   });
 
   testWidgets('task checklist shows stored parity rows', (tester) async {

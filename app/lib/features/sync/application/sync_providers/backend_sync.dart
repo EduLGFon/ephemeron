@@ -88,7 +88,11 @@ class BackendAutoSyncService {
     }
     _timer?.cancel();
     _timer = null;
-    unawaited(BackgroundSync.reschedule(intervalMin));
+    // Backend uses the shared calendar/tasks runner; a manual backend mode
+    // never cancels the other headless surfaces.
+    _ref
+        .read(backgroundSyncSchedulerProvider.notifier)
+        .setBackendIntervalMin(intervalMin);
     if (intervalMin <= 0) return;
     _timer = Timer.periodic(Duration(minutes: intervalMin), (_) => _tick());
   }

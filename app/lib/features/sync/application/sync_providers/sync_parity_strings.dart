@@ -35,6 +35,15 @@ class SyncParityStrings {
       _intl?.syncParityNoReminders ?? 'No reminders';
   String get syncParityAttachments =>
       _intl?.syncParityAttachments ?? 'Attachments';
+  String get syncParityAttachmentLocal =>
+      _intl?.syncParityAttachmentLocal ?? 'Local only';
+  String syncParityAttachmentCloud(String provider) =>
+      _intl?.syncParityAttachmentCloud(provider) ?? 'On $provider';
+  String get syncParityAttachmentSyncUnknown =>
+      _intl?.syncParityAttachmentSyncUnknown ?? 'Sync state unknown';
+  String get syncParityAttachmentSyncError =>
+      _intl?.syncParityAttachmentSyncError ??
+      'Sync failed. File is still local.';
   String get syncParityNoAttachments =>
       _intl?.syncParityNoAttachments ?? 'No attachments';
   String get syncParityOpenFailed =>

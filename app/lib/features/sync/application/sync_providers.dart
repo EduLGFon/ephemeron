@@ -69,6 +69,42 @@ final syncStateIssuesProvider = StreamProvider((ref) {
   return ref.watch(syncEngineProvider).watchSyncStateIssues();
 });
 
+/// Shared background schedule. Foreground providers contribute their own
+/// interval; one provider going manual never cancels another surface's task.
+final backgroundSyncSchedulerProvider =
+    NotifierProvider<BackgroundSyncScheduler, BackgroundSyncIntervals>(
+      BackgroundSyncScheduler.new,
+    );
+
+class BackgroundSyncScheduler extends Notifier<BackgroundSyncIntervals> {
+  int _googleIntervalMin = AppConfig.syncIntervalMin;
+  int _backendIntervalMin = 0;
+
+  @override
+  BackgroundSyncIntervals build() => resolveBackgroundSyncIntervals(
+    googleIntervalMin: _googleIntervalMin,
+    backendIntervalMin: _backendIntervalMin,
+  );
+
+  void setGoogleIntervalMin(int minutes) {
+    _googleIntervalMin = minutes;
+    _publish();
+  }
+
+  void setBackendIntervalMin(int minutes) {
+    _backendIntervalMin = minutes;
+    _publish();
+  }
+
+  void _publish() {
+    state = resolveBackgroundSyncIntervals(
+      googleIntervalMin: _googleIntervalMin,
+      backendIntervalMin: _backendIntervalMin,
+    );
+    unawaited(BackgroundSync.reschedule(state));
+  }
+}
+
 /// Combined status across Google/Microsoft (`syncStatusProvider`) and backend
 /// (`backendSyncStatusProvider`) syncs. Syncing/error take precedence; a synced
 /// side wins over an offline side so a signed-out backend does not make the
