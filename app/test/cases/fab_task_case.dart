@@ -440,7 +440,8 @@ void main() {
     await container
         .read(quickAddControllerProvider.notifier)
         .open(QuickCreateRequest(kind: QuickAddKind.task, entityId: id, mode: QuickCreateMode.edit));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.textContaining('Subtasks'), findsOneWidget);
     expect(find.textContaining('Checklist'), findsOneWidget);
   });
