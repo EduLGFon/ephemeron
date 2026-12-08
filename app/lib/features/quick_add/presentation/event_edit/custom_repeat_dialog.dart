@@ -6,6 +6,7 @@
 import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:ephemeron/core/time/picker_memory.dart';
 import 'package:ephemeron/domain/recurrence/recurrence_rule.dart';
+import 'package:ephemeron/features/quick_add/presentation/event_edit/rrule_validate.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,8 +14,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// Shows the custom repeat builder for [rrule].
 ///
-/// Returns the composed RRULE, a free-form RRULE typed into the raw field,
-/// an empty string to clear the rule, or null on cancel.
+/// Returns the composed RRULE or a validated free-form RRULE typed into
+/// the raw field, or null on cancel. Invalid input shows an inline error
+/// and keeps the dialog open; clearing a rule uses the None repeat option.
 Future<String?> showEventCustomRepeatDialog(
   BuildContext context,
   WidgetRef ref,
@@ -53,6 +55,8 @@ Future<String?> showEventCustomRepeatDialog(
   }
   final rawController = TextEditingController(text: rrule ?? '');
   var rawEdited = false;
+  String? rawError;
+  String? formError;
   return showDialog<String>(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -141,6 +145,7 @@ Future<String?> showEventCustomRepeatDialog(
                     SizedBox(
                       width: 60,
                       child: TextField(
+                        key: const ValueKey<String>('event-custom-monthday'),
                         controller: TextEditingController(
                           text: (monthDay ?? 1).toString(),
                         ),
@@ -176,6 +181,7 @@ Future<String?> showEventCustomRepeatDialog(
                     SizedBox(
                       width: 60,
                       child: TextField(
+                        key: const ValueKey<String>('event-custom-count'),
                         controller: TextEditingController(
                           text: count.toString(),
                         ),
@@ -233,13 +239,22 @@ Future<String?> showEventCustomRepeatDialog(
               TextField(
                 key: const ValueKey<String>('event-custom-rrule-raw'),
                 controller: rawController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'RRULE (free-form)',
                   hintText: 'FREQ=WEEKLY;BYDAY=MO,WE',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  errorText: rawError,
                 ),
                 onChanged: (_) => rawEdited = true,
               ),
+              if (formError != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  formError!,
+                  key: const ValueKey<String>('event-custom-repeat-error'),
+                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+                ),
+              ],
             ],
           ),
         ),
@@ -254,7 +269,30 @@ Future<String?> showEventCustomRepeatDialog(
               // focused field trips focus-scope deactivation assertions.
               FocusManager.instance.primaryFocus?.unfocus();
               if (rawEdited) {
-                Navigator.of(ctx).pop(rawController.text.trim());
+                final text = rawController.text.trim();
+                final problem = validateEventRrule(text);
+                if (problem != null) {
+                  setSt(() {
+                    rawError = problem;
+                    formError = null;
+                  });
+                  return;
+                }
+                Navigator.of(ctx).pop(text);
+                return;
+              }
+              if (endMode == 'count' && count < 1) {
+                setSt(() {
+                  formError = 'Repeat count must be 1 or more';
+                  rawError = null;
+                });
+                return;
+              }
+              if (freq == 'MONTHLY' && monthDay != null && monthDay == 0) {
+                setSt(() {
+                  formError = 'Month day must be 1-31 (not 0)';
+                  rawError = null;
+                });
                 return;
               }
               final parts = <String>['FREQ=$freq'];
@@ -274,7 +312,16 @@ Future<String?> showEventCustomRepeatDialog(
                   'UNTIL=${until!.toUtc().toIso8601String().replaceAll(RegExp(r'[-:]'), '').split('.').first}Z',
                 );
               }
-              Navigator.of(ctx).pop(parts.join(';'));
+              final composed = parts.join(';');
+              final problem = validateEventRrule(composed);
+              if (problem != null) {
+                setSt(() {
+                  formError = problem;
+                  rawError = null;
+                });
+                return;
+              }
+              Navigator.of(ctx).pop(composed);
             },
             child: const Text('OK'),
           ),

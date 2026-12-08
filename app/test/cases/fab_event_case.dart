@@ -630,4 +630,141 @@ void main() {
     expect(find.byKey(const ValueKey('event-scope-single')), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('custom repeat rejects invalid raw rrule', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    container
+        .read(quickAddControllerProvider.notifier)
+        .updateDraft((d) => (d as EventDraft).copyWith(rrule: 'FREQ=DAILY'));
+    await tester.pump();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('event-custom-repeat')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('event-custom-repeat')));
+    await tester.pumpAndSettle();
+    final rawField = find.byKey(const ValueKey('event-custom-rrule-raw'));
+    await tester.enterText(rawField, 'nonsense');
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    // Rejected: the dialog stays open and the draft is unchanged.
+    expect(
+      find.byKey(const ValueKey('event-custom-repeat-dialog')),
+      findsOneWidget,
+    );
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      'FREQ=DAILY',
+    );
+    expect(tester.widget<TextField>(rawField).decoration?.errorText, isNotNull);
+    // A valid rule recovers and is accepted.
+    await tester.enterText(rawField, 'FREQ=WEEKLY');
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      'FREQ=WEEKLY',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('custom repeat rejects zero monthday and count', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    Future<void> openDialog() async {
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('event-custom-repeat')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('event-custom-repeat')));
+      await tester.pumpAndSettle();
+    }
+
+    Finder inDialog(String text) => find.descendant(
+      of: find.byKey(const ValueKey('event-custom-repeat-dialog')),
+      matching: find.text(text),
+    );
+    await openDialog();
+    // Structured BYMONTHDAY=0 is rejected.
+    await tester.tap(inDialog('Weekly'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Monthly').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('event-custom-monthday')),
+      '0',
+    );
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('event-custom-repeat-dialog')),
+      findsOneWidget,
+    );
+    expect(find.text('Month day must be 1-31 (not 0)'), findsOneWidget);
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      isNull,
+    );
+    // A valid month day is accepted.
+    await tester.enterText(
+      find.byKey(const ValueKey('event-custom-monthday')),
+      '15',
+    );
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      'FREQ=MONTHLY;BYMONTHDAY=15',
+    );
+    // Structured COUNT=0 is rejected.
+    await openDialog();
+    await tester.tap(inDialog('Never'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('After N times').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('event-custom-count')),
+      '0',
+    );
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('event-custom-repeat-dialog')),
+      findsOneWidget,
+    );
+    expect(find.text('Repeat count must be 1 or more'), findsOneWidget);
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      'FREQ=MONTHLY;BYMONTHDAY=15',
+    );
+    // A valid count is accepted.
+    await tester.enterText(
+      find.byKey(const ValueKey('event-custom-count')),
+      '3',
+    );
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      'FREQ=MONTHLY;BYMONTHDAY=15;COUNT=3',
+    );
+    expect(tester.takeException(), isNull);
+  });
 }
