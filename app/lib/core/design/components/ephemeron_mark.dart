@@ -4,12 +4,22 @@ import 'package:material_ui/material_ui.dart';
 
 /// Ephemeron's ember accretion mark. Used by the boot gate, the app title
 /// sync button, and the launcher artwork. The controller runs only while
-/// [animating] and motion is allowed; otherwise the mark is static at t=0.
+/// [animating] and motion is allowed; otherwise the mark settles to
+/// [EphemeronMarkPainter.restPhase].
 class EphemeronMark extends StatefulWidget {
-  const EphemeronMark({super.key, this.size = 40, this.animating = true});
+  const EphemeronMark({
+    super.key,
+    this.size = 40,
+    this.animating = true,
+    this.intro = false,
+  });
 
   final double size;
   final bool animating;
+
+  /// Shorter loop period for the boot/intro mark so motion is visible inside
+  /// the boot window. The compact brand mark keeps the default 2600ms loop.
+  final bool intro;
 
   @override
   State<EphemeronMark> createState() => _EphemeronMarkState();
@@ -35,15 +45,39 @@ class _EphemeronMarkState extends State<EphemeronMark>
   }
 
   void _syncController() {
+    _controller.duration = Duration(milliseconds: widget.intro ? 1600 : 2600);
     final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final shouldAnimate = widget.animating && !reduce;
     if (shouldAnimate) {
-      if (!_controller.isAnimating) _controller.repeat();
+      if (!_controller.isAnimating) {
+        // Start from the documented rest phase so a fresh sync does not
+        // visibly jump away from the idle frame.
+        _controller.value = EphemeronMarkPainter.restPhase;
+      }
+      // Unconditional repeat: if a sync starts while the previous settle
+      // animateTo is still running, this promotes it back to a loop instead
+      // of leaving it frozen at the rest phase.
+      _controller.repeat();
     } else {
+      final wasAnimating = _controller.isAnimating;
       _controller.stop();
-      // Freeze at the current phase so a finished sync does not snap back to
-      // the start. Reduced motion always shows the canonical first frame.
-      if (reduce) _controller.value = 0;
+      // Settle deterministically on the documented rest frame. A short
+      // animateTo avoids a hard snap when stopping mid-loop; an already-idle
+      // controller is set directly so it does not drift on first build.
+      if (reduce) {
+        _controller.value = EphemeronMarkPainter.restPhase;
+      } else if (wasAnimating) {
+        try {
+          _controller.animateTo(
+            EphemeronMarkPainter.restPhase,
+            duration: const Duration(milliseconds: 180),
+          );
+        } catch (_) {
+          _controller.value = EphemeronMarkPainter.restPhase;
+        }
+      } else {
+        _controller.value = EphemeronMarkPainter.restPhase;
+      }
     }
   }
 
@@ -61,7 +95,9 @@ class _EphemeronMarkState extends State<EphemeronMark>
         animation: _controller,
         builder: (context, _) => CustomPaint(
           size: Size.square(widget.size),
-          painter: EphemeronMarkPainter(t: reduce ? 0 : _controller.value),
+          painter: EphemeronMarkPainter(
+            t: reduce ? EphemeronMarkPainter.restPhase : _controller.value,
+          ),
         ),
       ),
     );
@@ -69,6 +105,10 @@ class _EphemeronMarkState extends State<EphemeronMark>
 }
 
 class EphemeronMarkPainter extends CustomPainter {
+  /// Deterministic rest frame used when the mark is not animating and under
+  /// reduced motion. Picked as the most balanced of the sampled phases.
+  static const double restPhase = 0.5;
+
   const EphemeronMarkPainter({required this.t});
 
   final double t;

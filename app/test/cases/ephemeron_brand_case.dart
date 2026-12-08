@@ -155,6 +155,94 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 16));
     expect(tester.takeException(), isNull);
+    expect(_blackHoleT(tester), EphemeronMarkPainter.restPhase);
+  });
+
+  testWidgets('black hole mark settles to the rest phase when stopped', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(child: BlackHoleMark(size: 32, animating: true)),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(child: BlackHoleMark(size: 32, animating: false)),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.takeException(), isNull);
+    expect(_blackHoleT(tester), closeTo(EphemeronMarkPainter.restPhase, 1e-6));
+  });
+
+  testWidgets('black hole mark rest phase is deterministic across cycles', (
+    tester,
+  ) async {
+    Widget mark(bool animating) => MaterialApp(
+      home: Scaffold(
+        body: Center(child: BlackHoleMark(size: 32, animating: animating)),
+      ),
+    );
+
+    await tester.pumpWidget(mark(false));
+    await tester.pump(const Duration(milliseconds: 200));
+    final first = _blackHoleT(tester);
+
+    await tester.pumpWidget(mark(true));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(mark(false));
+    await tester.pump(const Duration(milliseconds: 200));
+    final second = _blackHoleT(tester);
+
+    expect(first, closeTo(EphemeronMarkPainter.restPhase, 1e-6));
+    expect(second, closeTo(EphemeronMarkPainter.restPhase, 1e-6));
+    expect(first, closeTo(second, 1e-6));
+  });
+
+  testWidgets(
+    'black hole mark resumes looping when sync restarts during settle',
+    (tester) async {
+      Widget mark(bool animating) => MaterialApp(
+        home: Scaffold(
+          body: Center(child: BlackHoleMark(size: 32, animating: animating)),
+        ),
+      );
+
+      await tester.pumpWidget(mark(true));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(mark(false));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpWidget(mark(true));
+      await tester.pump(const Duration(milliseconds: 16));
+      final first = _blackHoleT(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      final second = _blackHoleT(tester);
+      expect(second, isNot(first));
+    },
+  );
+
+  testWidgets('black hole mark shows the rest frame under reduced motion', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: const Scaffold(
+            body: Center(child: BlackHoleMark(size: 32, animating: true)),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.takeException(), isNull);
+    expect(_blackHoleT(tester), EphemeronMarkPainter.restPhase);
   });
 
   testWidgets('compact page header shows mark unless leading is present', (
