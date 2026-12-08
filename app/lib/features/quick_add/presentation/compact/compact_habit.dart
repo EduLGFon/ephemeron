@@ -184,13 +184,13 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
           _update((d) => d.copyWith(goalType: picked));
         }
       case 2:
-        final value = await askHabitFreeAmount(
+        final result = await askHabitFreeAmount(
           context,
           initial: draft.goalAmount,
         );
         if (!mounted) return;
-        if (value != null || draft.goalAmount != null) {
-          _update((d) => d.copyWith(goalAmount: value));
+        if (result is HabitAmountChanged) {
+          _update((d) => d.copyWith(goalAmount: result.amount));
         }
       case 3:
       case 4:

@@ -601,6 +601,63 @@ void main() {
     expect(_habit(container).goalAmount, isNull);
   });
 
+  testWidgets('compact amount dialog cancel keeps amount, clear nulls it', (
+    tester,
+  ) async {
+    final (container, _) = await _pump(
+      tester,
+      configure: (controller) => controller.updateDraft(
+        (draft) => (draft as HabitDraft).copyWith(goalAmount: 5),
+      ),
+    );
+
+    await _tapWheelColumn(tester, 2);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(_habit(container).goalAmount, 5);
+
+    await _tapWheelColumn(tester, 2);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '',
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(_habit(container).goalAmount, isNull);
+  });
+
+  testWidgets('maximized amount dialog cancel keeps amount, clear nulls it', (
+    tester,
+  ) async {
+    final (container, _) = await _pump(
+      tester,
+      maximized: true,
+      configure: (controller) => controller.updateDraft(
+        (draft) => (draft as HabitDraft).copyWith(goalAmount: 5),
+      ),
+    );
+
+    await _tapTile(tester, kHabitMaxFreeAmount);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(_habit(container).goalAmount, 5);
+
+    await _tapTile(tester, kHabitMaxFreeAmount);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '',
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(_habit(container).goalAmount, isNull);
+  });
+
   testWidgets('section picker creates a new section and selects it', (
     tester,
   ) async {

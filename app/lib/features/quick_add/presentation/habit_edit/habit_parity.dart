@@ -69,17 +69,48 @@ Widget habitNewSectionChip({
   ),
 );
 
+/// Outcome of the free-form amount dialog. Cancellations (Cancel button,
+/// barrier dismiss or invalid text) must never mutate the draft; only an
+/// explicit [HabitAmountChanged] writes, including a null amount to clear.
+sealed class HabitAmountResult {
+  const HabitAmountResult._();
+
+  factory HabitAmountResult.cancelled() => const HabitAmountCancelled();
+
+  factory HabitAmountResult.changed(double? amount) =>
+      HabitAmountChanged(amount);
+}
+
+final class HabitAmountCancelled extends HabitAmountResult {
+  const HabitAmountCancelled() : super._();
+}
+
+final class HabitAmountChanged extends HabitAmountResult {
+  const HabitAmountChanged(this.amount) : super._();
+
+  final double? amount;
+}
+
 /// Decimal amount dialog used by the amount wheel alternative and the
 /// maximized amount setting. Empty input clears the amount.
-Future<double?> askHabitFreeAmount(
+Future<HabitAmountResult> askHabitFreeAmount(
   BuildContext context, {
   required double? initial,
-}) {
+}) async {
   final controller = TextEditingController(
     text: initial == null ? '' : '$initial',
   );
   final l10n = AppLocalizations.of(context);
-  return showDialog<double>(
+  HabitAmountResult resultFromText(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return HabitAmountResult.changed(null);
+    final amount = double.tryParse(trimmed);
+    return amount == null
+        ? HabitAmountResult.cancelled()
+        : HabitAmountResult.changed(amount);
+  }
+
+  final result = await showDialog<HabitAmountResult>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(l10n.fabAmount),
@@ -89,25 +120,25 @@ Future<double?> askHabitFreeAmount(
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(labelText: l10n.fabAmount),
         onSubmitted: (_) =>
-            Navigator.of(dialogContext)
-                .pop(double.tryParse(controller.text.trim())),
+            Navigator.of(dialogContext).pop(resultFromText(controller.text)),
       ),
       actions: <Widget>[
         TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
+          onPressed: () =>
+              Navigator.of(dialogContext).pop(HabitAmountResult.cancelled()),
           child: Text(
             MaterialLocalizations.of(dialogContext).cancelButtonLabel,
           ),
         ),
         FilledButton(
           onPressed: () =>
-              Navigator.of(dialogContext)
-                  .pop(double.tryParse(controller.text.trim())),
+              Navigator.of(dialogContext).pop(resultFromText(controller.text)),
           child: Text(MaterialLocalizations.of(dialogContext).okButtonLabel),
         ),
       ],
     ),
   );
+  return result ?? HabitAmountResult.cancelled();
 }
 
 /// Inline amount field beside the compact amount wheel. Writes arbitrary

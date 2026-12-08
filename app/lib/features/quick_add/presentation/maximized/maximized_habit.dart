@@ -7,7 +7,7 @@ import 'package:ephemeron/core/time/picker_memory.dart' show formatHhmm;
 import 'package:ephemeron/domain/alarms/alarm_preset.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/presentation/habit_edit/habit_parity.dart'
-    show askHabitFreeAmount;
+    show HabitAmountChanged, askHabitFreeAmount;
 import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/setting_tile.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/weekday_mask_row.dart';
@@ -393,14 +393,12 @@ class HabitMaximizedFields extends StatelessWidget {
         label: l10n.fabAmount,
         value: draft.goalAmount?.toString() ?? l10n.fabNone,
         onTap: () async {
-          final value = await askHabitFreeAmount(
+          final result = await askHabitFreeAmount(
             context,
             initial: draft.goalAmount,
           );
-          if (!context.mounted || (value == null && draft.goalAmount == null)) {
-            return;
-          }
-          update((d) => d.copyWith(goalAmount: value));
+          if (!context.mounted || result is! HabitAmountChanged) return;
+          update((d) => d.copyWith(goalAmount: result.amount));
         },
       ),
     );
