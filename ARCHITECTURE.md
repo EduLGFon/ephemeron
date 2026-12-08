@@ -48,14 +48,24 @@ Android (max), Linux and Web (medium), Windows (low); iOS and macOS supported. P
 
 ## 5. Security and privacy (summary)
 
-- Google tokens and Calendar/Tasks data never touch backend. Backend only habits/focus/notes/countdowns via auth REST contract.
+- Google tokens and Calendar/Tasks data never touch backend. Backend stores only habits, habit logs, and focus sessions via auth REST contract (see `app/lib/data/remote/backend_sync_api.dart`).
 - Tokens in flutter_secure_storage via SafeSecureStorage only. Never SharedPreferences, logs, code.
 - No analytics, crash-reporting, ads, telemetry SDKs.
 - No second local DB beyond Drift, SharedPreferences, flutter_secure_storage.
 - TLS only; never disable verification.
 - Soft-delete tasks (`isDeleted`); never hard-delete user data without reason.
 
-## 6. Status
+## 6. Sync layer
+
+- Provider clients: thin REST/Graph clients per provider (`google_api_client.dart`, `microsoft_graph_client.dart`, cloud storage clients). No provider data flows into the backend.
+- Sync engines: Google `SyncEngine` (calendar/tasks), `MicrosoftSyncEngine` (calendar/To Do), `MicrosoftNoteSync`/OneNote reconcile module (notes), `ContactsSyncEngine` (read-only contacts import), `CloudStorageSync` (Drive/OneDrive backup), `BackendSyncEngine` (habits/focus only).
+- Background/startup surfaces: calendar/tasks provider sync surfaces, contacts import, OneNote sync (default on, opt-out), cloud backup automatic at startup (throttled) plus manual trigger. Startup cloud backup uses real provider/token wiring in UI/startup path.
+- Reconciliation scopes: OneNote reconcile supports authoritative vs incremental scopes; deletion safety requires explicit authoritative scope plus a complete paginated listing. Folder/notebook cleanup is account-scoped.
+- Delta cursors: provider sync cursors/sync tokens are stored per account/scope and advanced only on complete successful pulls.
+- Merge/conflict: optimistic local write + outbox push; 3-way/LWW merge rules in engines; conflict copies/no-data-loss behavior for note/resource conflicts as defined by sync modules (dirty/local-wins safety on deletion conflicts).
+- Native tags module: note tags are derived from `#hashtags` in body (`NoteTags`) and mapped by the OneNote native-tag/well-formed-HTML contract; malformed markup is not rewritten destructively.
+
+## 7. Status
 
 See git history for phase status and `TODO.md` for open work.
 ARCHITECTURE.md is the design contract; changes here require owner approval when they touch security, privacy, persisted data/schema, or public API contracts.

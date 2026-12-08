@@ -57,3 +57,12 @@
 - [ ] Generated l10n header ignores deprecated_member_use; revisit when generator migrates.
 - [ ] Release build warns CupertinoIcons font absent; no app code uses it.
 - [ ] AGP/Gradle/Kotlin above Flutter 3.50 max-known but build-verified.
+
+### Sync parity deferred / accepted gaps
+- [ ] Calendar group pull not implemented (Google/Microsoft calendar group surfaces).
+- [ ] Event attendee type parsed but not persisted as first-class field.
+- [ ] OneNote ink editing deferred (ink remains read-only).
+- [ ] OneNote history/templates/password/sharing/search API surfaces deferred (API/product limits).
+- [ ] Microsoft To Do shared lists remain API-limited; no fake shared-list mutation parity.
+- [ ] Verify cloud backup startup provider/token wiring on real devices/accounts (data layer + startup wiring present; real-account validation pending).
+- [ ] Sync-parity UI affordance gaps: expose/confirm per-surface sync state and conflict affordances where still missing (review against real-device UX pass).

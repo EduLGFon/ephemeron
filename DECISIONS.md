@@ -186,3 +186,33 @@ Date: 2026-12-06
 Decision: OneNote notes sync is enabled by default after the owner granted the Azure app the Microsoft `Notes.ReadWrite` permission and asked for it to be on. It still requires a signed-in Microsoft account and consent; users who explicitly turned it off keep it off. Note tags are local-only and derived from `#hashtags` in the note body.
 Reason: make note portability work without a hidden opt-in while keeping provider consent and account gating explicit.
 Consequences: the default privacy posture changes from opt-in to opt-out for note content sent to Microsoft Graph; the live docs (README, PRIVACY, SYNC_SOURCES) describe the new default, and D45's opt-in wording is superseded for OneNote sync.
+
+## D58 - Google Calendar event types (mirrors D6)
+Date: 2026-12-08
+Decision: Support Google Calendar event types as read/write parity fields: working location, out of office, and focus time, including their provider-specific properties.
+Reason: Mirror accepted D6 from the sync-parity plan to keep event-type behavior explicit and portable across sync surfaces.
+Consequences: Google event mapping/sync must preserve these event types and properties; unsupported provider-specific fields remain documented limits rather than silent drops.
+
+## D59 - Microsoft online meetings (mirrors D7)
+Date: 2026-12-08
+Decision: Create Microsoft Teams online meetings by default where the Microsoft calendar flow creates online meetings, and preserve existing join URLs when syncing/updating events.
+Reason: Mirror accepted D7 from the sync-parity plan so meeting links are stable and users do not lose join information.
+Consequences: Microsoft event create/update paths must carry online-meeting metadata and must not overwrite an existing join URL with an empty/default value.
+
+## D60 - Contacts read-only import (mirrors D8)
+Date: 2026-12-08
+Decision: Contacts are a read-only import for both Google People and Microsoft Contacts; no write-back/sync-to-provider contact mutation path.
+Reason: Mirror accepted D8 from the sync-parity plan; contact write-back has higher risk/permission scope than needed for attendee picking.
+Consequences: UI/sync expose import/refresh only; local contact rows may be soft-deleted when absent from provider import, and no provider contact edits are issued.
+
+## D61 - Automatic cloud backup at startup (mirrors D9)
+Date: 2026-12-08
+Decision: Cloud backup runs automatically at app start (throttled) in addition to the existing manual backup trigger.
+Reason: Mirror accepted D9 from the sync-parity plan to reduce data-loss risk without requiring user action.
+Consequences: Startup path needs provider/token wiring and throttling; backup naming remains `ephemeron-backup*` and backup content/attachment names follow privacy rules.
+
+## D62 - Microsoft To Do shared lists API-limited (mirrors D10)
+Date: 2026-12-08
+Decision: Microsoft To Do shared lists are documented as API-limited; do not fake shared-list sync semantics that Microsoft Graph does not support reliably.
+Reason: Mirror accepted D10 from the sync-parity plan to avoid false parity claims and unsafe writes.
+Consequences: Sync/docs/UI must label shared-list behavior as limited; only supported operations are attempted, with no unsupported shared-list mutation guarantees.

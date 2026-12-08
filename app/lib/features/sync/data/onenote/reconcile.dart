@@ -838,9 +838,6 @@ class OneNoteReconcileModule {
     String sectionNotebookLocalId,
     _Scope scope,
   ) {
-    if (scope.sectionId != null && sectionRemoteId != scope.sectionId) {
-      // not the target section; only allow if no section scope? no.
-    }
     if (scope.sectionId != null) {
       return sectionRemoteId == scope.sectionId &&
           (scope.notebookLocalId == null ||
@@ -974,9 +971,14 @@ class OneNoteReconcileModule {
   }
 
   Future<void> _softDeleteByNotebook(String notebookRemoteId, int now) async {
-    final folders = await (db.select(
-      db.folders,
-    )..where((t) => t.onenoteNotebookId.equals(notebookRemoteId))).get();
+    final folders =
+        await (db.select(db.folders)..where(
+              (t) =>
+                  t.onenoteNotebookId.equals(notebookRemoteId) &
+                  (t.microsoftAccount.equals(account) |
+                      t.microsoftAccount.isNull()),
+            ))
+            .get();
     for (final f in folders) {
       await _softDeleteFolder(f.id, now);
     }

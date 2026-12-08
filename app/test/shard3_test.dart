@@ -44,6 +44,7 @@ import 'cases/sync_engine_task_lists_case.dart' as sync_engine_task_lists;
 import 'cases/sync_fix_case.dart' as sync_fix;
 import 'cases/sync_indicator_case.dart' as sync_indicator;
 import 'cases/sync_lease_case.dart' as sync_lease;
+import 'cases/sync_parity_case.dart' as sync_parity;
 import 'cases/sync_parity_ui_case.dart' as sync_parity_ui;
 import 'cases/sync_reliability_case.dart' as sync_reliability;
 import 'cases/sync_title_case.dart' as sync_title;
@@ -324,6 +325,7 @@ const _allCases = <String>{
   'sync_fix_case.dart',
   'sync_indicator_case.dart',
   'sync_lease_case.dart',
+  'sync_parity_case.dart',
   'sync_parity_ui_case.dart',
   'sync_reliability_case.dart',
   'sync_title_case.dart',
@@ -415,6 +417,7 @@ void main() {
   group('sync_fix', sync_fix.main);
   group('sync_indicator', sync_indicator.main);
   group('sync_lease', sync_lease.main);
+  group('sync_parity', sync_parity.main);
   group('sync_parity_ui', sync_parity_ui.main);
   group('sync_reliability', sync_reliability.main);
   group('sync_title', sync_title.main);

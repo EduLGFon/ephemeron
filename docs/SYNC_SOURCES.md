@@ -1,20 +1,36 @@
 # Sync Sources
 
-Source-of-truth matrix for Ephemeron sync, based on current code.
+Source-of-truth matrix for Ephemeron cloud-sync parity, based on current code.
 
-## Matrix
+## Parity matrix
 
-| Data | Backend | Google | Microsoft | Local only |
-| --- | --- | --- | --- | --- |
-| Habits | Yes | No | No | Stored locally; synced only by backend engine |
-| Habit logs | Yes | No | No | Stored locally; synced only by backend engine |
-| Focus sessions | Yes | No | No | Stored locally; synced only by backend engine |
-| Calendars / events | No | Yes (Calendar, two-way) | Yes (Calendar, two-way) | Local cache/edits; provider sync per account |
-| Shared primary calendars | No | Yes (manual import) | Yes (manual import) | Imported/shared calendars are read according to provider/source rules |
-| Task lists / tasks | No | Yes (Tasks, two-way) | Yes (To Do, two-way) | Local cache/edits; provider sync per account |
-| Task notes | N/A | Yes, string field (`notes`) | Yes, string/body field (`body`) | Task note is a task field, not a Note entity |
-| Notes (Note entities/folders/links) | No | No | Default on (OneNote, two-way) | Yes when OneNote sync is off |
-| Countdowns | No | No | No | Yes |
+| Surface | Support level | Provider notes | Units / code |
+| --- | --- | --- | --- |
+| Google Calendar (calendars/events) | full | Two-way pull/push via Google Calendar API. Shared calendars imported manually. Calendar group pull not implemented. Event attendee type is parsed but not persisted as a first-class field. Event types follow Google event type support (D58). | `app/lib/features/sync/data/google_account_sync.dart`, `sync_engine/*`, `data/mappers/google_mappers.dart` |
+| Microsoft Calendar (calendars/events) | full | Two-way pull/push via Microsoft Graph. Shared primary calendars imported manually. Calendar group pull not implemented. Teams meeting fields supported per D59; attendee type parsed not persisted. | `app/lib/features/sync/data/microsoft_sync_engine/*`, `microsoft_shared_calendar_import.dart` |
+| Google Tasks (lists/tasks) | full | Two-way. Task notes sync as Google Tasks `notes` string (task field, not a Note entity). | `sync_engine/*`, `data/mappers/google_mappers.dart` |
+| Microsoft To Do (lists/tasks) | API-limited | Two-way for owned lists/tasks. Shared To Do lists are API-limited by Microsoft Graph (D62): surface imported/handled where API allows; no unsupported shared-list mutation guarantees. Task notes sync as To Do body string. | `microsoft_sync_engine/tasks_reconcile.dart`, `deletions_reconcile.dart` |
+| OneNote (notebooks/sections/pages) | full (with fidelity limits) | Default on when Microsoft account has `Notes.ReadWrite`; can be turned off. Local folders map to sections; nested local folders flattened into section names. Markdown <-> OneNote HTML has fidelity limits. | `features/sync/data/microsoft_notes_sync.dart`, `onenote/reconcile.dart` |
+| OneNote native tags | full (contracted) | Tags are represented by `#hashtags` in note body and map to the OneNote/native tag contract only for well-formed HTML/body representations; malformed markup is not force-rewritten. | `onenote/*`, notes tag extraction in note model/repo |
+| OneNote resources/attachments | API-limited | Attachments/resources round-trip where Graph resource APIs expose them; binary/resource handling follows current OneNote sync module limits. | `microsoft_notes_sync.dart`, attachment sync paths |
+| OneNote ink | API-limited (read-only) | Ink is imported/read as remote content but not edited as ink in-app. Sync must not invent ink edits. | `microsoft_notes_sync.dart`, parity test |
+| Contacts (Google People / Microsoft Contacts) | API-limited (read-only import) | Import only after explicit provider sign-in/consent. No contact write-back. Provider-removed contacts soft-deleted locally on next import when absent from provider listing. | `features/sync/data/contacts_sync.dart`, `data/repositories/contacts_repository.dart` |
+| Drive/OneDrive backup | full (data layer) / startup+manual | Cloud backup data layer supports upload/download/list for Google Drive appData and OneDrive AppRoot. Startup automatic backup runs (throttled) plus manual backup; UI has real startup provider/token wiring for cloud backup. Backup names use `ephemeron-backup*`; attachment names sanitized. | `features/sync/data/cloud_storage_sync.dart`, `settings/data/backup_service/*`, startup wiring |
+| Backend (habits/focus) | full | Habits, habit logs, focus sessions only. No Google/Microsoft provider data, no contacts, no notes, no calendar/task payloads cross backend boundary. | `data/remote/backend_sync_api.dart`, `backend_sync_engine/*` |
+
+## Deferred / not implemented
+
+- Calendar group pull: not implemented.
+- Event attendee type: parsed where available, not persisted.
+- OneNote ink editing: deferred (read-only).
+- OneNote history/templates/password/sharing/search API surfaces: deferred (Graph/API limitations or product scope).
+- Microsoft shared To Do lists: API-limited (D62); no full parity guarantee beyond what Graph exposes.
+
+## Reconciliation safety (OneNote)
+
+- Deletion safety requires explicit authoritative scope **and** a complete paginated listing for that scope.
+- Non-authoritative/incremental/partial listing failures must not widen into deletions.
+- Folder/notebook cleanup is scoped to the account (cross-account rows with same remote notebook id are not deleted).
 
 ## Backend
 
@@ -46,10 +62,12 @@ Source-of-truth matrix for Ephemeron sync, based on current code.
 - OneNote sync is enabled by default (requires a signed-in Microsoft account with `Notes.ReadWrite`) and can be turned off from Notes. When active, Ephemeron syncs note titles/bodies and folder/section mapping through Microsoft Graph: [`app/lib/features/sync/data/microsoft_notes_sync.dart`](../app/lib/features/sync/data/microsoft_notes_sync.dart).
 - OneNote mapping is intentionally limited: local folders map to OneNote sections, nested local folders are flattened into section names, and Markdown is converted to/from OneNote HTML with fidelity limits (rich OneNote formatting may not round-trip exactly).
 - When OneNote sync is off, notes remain local-only.
-- Note tags are local-only: `#tag` in a note body populates `NoteTags` for local search and is not sent to OneNote.
+- Note tags are local-only in source form: `#tag` in a note body populates `NoteTags` for local search. Native tag mapping follows the well-formed-HTML contract (no malformed markup rewriting).
 
 ## Can notes or habits sync via Google/Microsoft?
 
 - **Habits:** No practical consumer habit API in Google or Microsoft. Keep habits on the Ephemeron backend.
 - **Notes:** Google Keep has no supported general consumer sync API for this use. Ephemeron enables OneNote notes sync by default through Microsoft Graph (turn it off from Notes); it requires the `Notes.ReadWrite` scope and has Markdown/HTML fidelity limits.
-- **Recommendation:** Keep habits on the backend. OneNote sync can be turned off; use it as an optional portability layer, not as a replacement for the local note model.
+- **Contacts:** Read-only import only (Google People / Microsoft Contacts). No write-back.
+- **Backup:** Cloud backup is data-layer supported for Drive/OneDrive with automatic startup (throttled) plus manual trigger.
+- **Recommendation:** Keep habits on the backend. Use OneNote sync as an optional portability layer, not as a replacement for the local note model.
