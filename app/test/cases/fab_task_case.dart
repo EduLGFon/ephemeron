@@ -1,10 +1,14 @@
 import 'package:ephemeron/core/design/theme.dart';
+import 'package:drift/native.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_task.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
+import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -405,4 +409,146 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('edit mode shows subtask and checklist sections', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = TaskRepository(db);
+    final id = await repo.createTask(title: 'Parent');
+    await tester.pumpWidget(
+      _host(
+        overrides: <Override>[
+          quickAddClockProvider.overrideWithValue(() => _now),
+          quickAddLocaleProvider.overrideWithValue('en'),
+          appDatabaseProvider.overrideWithValue(db),
+          taskListsProvider.overrideWith((ref) => Stream.value(const <TaskList>[])),
+          openTasksProvider.overrideWith(
+            (ref, arg) => Stream<List<Task>>.value(const <Task>[]),
+          ),
+        ],
+        child: Consumer(
+          builder: (context, ref, _) {
+            return const TaskQuickAddLayout(maximized: true);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TaskQuickAddLayout)),
+    );
+    await container
+        .read(quickAddControllerProvider.notifier)
+        .open(QuickCreateRequest(kind: QuickAddKind.task, entityId: id, mode: QuickCreateMode.edit));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Subtasks'), findsOneWidget);
+    expect(find.textContaining('Checklist'), findsOneWidget);
+  });
+
+  testWidgets('edit mode can add a subtask', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = TaskRepository(db);
+    final id = await repo.createTask(title: 'Parent');
+    await tester.pumpWidget(
+      _host(
+        overrides: <Override>[
+          quickAddClockProvider.overrideWithValue(() => _now),
+          quickAddLocaleProvider.overrideWithValue('en'),
+          appDatabaseProvider.overrideWithValue(db),
+          taskListsProvider.overrideWith((ref) => Stream.value(const <TaskList>[])),
+          openTasksProvider.overrideWith(
+            (ref, arg) => Stream<List<Task>>.value(const <Task>[]),
+          ),
+        ],
+        child: const TaskQuickAddLayout(maximized: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TaskQuickAddLayout)),
+    );
+    await container
+        .read(quickAddControllerProvider.notifier)
+        .open(QuickCreateRequest(kind: QuickAddKind.task, entityId: id, mode: QuickCreateMode.edit));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('add-subtask')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Child');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Child'), findsWidgets);
+  });
+
+  testWidgets('edit mode checklist add check remove', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = TaskRepository(db);
+    final id = await repo.createTask(title: 'Parent');
+    await tester.pumpWidget(
+      _host(
+        overrides: <Override>[
+          quickAddClockProvider.overrideWithValue(() => _now),
+          quickAddLocaleProvider.overrideWithValue('en'),
+          appDatabaseProvider.overrideWithValue(db),
+          taskListsProvider.overrideWith((ref) => Stream.value(const <TaskList>[])),
+          openTasksProvider.overrideWith(
+            (ref, arg) => Stream<List<Task>>.value(const <Task>[]),
+          ),
+        ],
+        child: const TaskQuickAddLayout(maximized: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TaskQuickAddLayout)),
+    );
+    await container
+        .read(quickAddControllerProvider.notifier)
+        .open(QuickCreateRequest(kind: QuickAddKind.task, entityId: id, mode: QuickCreateMode.edit));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Item1');
+    await tester.tap(find.byKey(const ValueKey<String>('add-checklist-item')));
+    await tester.pumpAndSettle();
+    expect(find.text('Item1'), findsOneWidget);
+    await tester.tap(find.byType(Checkbox).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('remove-checklist-${(await db.select(db.taskChecklistItems).get()).first.id}')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('validation hint shows for invalid planned end', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = TaskRepository(db);
+    final id = await repo.createTask(title: 'Parent');
+    await tester.pumpWidget(
+      _host(
+        overrides: <Override>[
+          quickAddClockProvider.overrideWithValue(() => _now),
+          quickAddLocaleProvider.overrideWithValue('en'),
+          appDatabaseProvider.overrideWithValue(db),
+          taskListsProvider.overrideWith((ref) => Stream.value(const <TaskList>[])),
+          openTasksProvider.overrideWith(
+            (ref, arg) => Stream<List<Task>>.value(const <Task>[]),
+          ),
+        ],
+        child: const TaskQuickAddLayout(maximized: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TaskQuickAddLayout)),
+    );
+    await container
+        .read(quickAddControllerProvider.notifier)
+        .open(QuickCreateRequest(kind: QuickAddKind.task, entityId: id, mode: QuickCreateMode.edit));
+    await tester.pumpAndSettle();
+    // set planned end <= start via draft
+    final notifier = container.read(quickAddControllerProvider.notifier);
+    notifier.updateDraft((d) => (d as TaskDraft).copyWith(plannedStartMinute: 600, plannedEndMinute: 500));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('validation-hint')), findsOneWidget);
+  });
+
 }

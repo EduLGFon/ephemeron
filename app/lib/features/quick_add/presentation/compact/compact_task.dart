@@ -2,6 +2,7 @@ import 'package:ephemeron/core/design/components/app_wheel.dart';
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:ephemeron/domain/tasks/eisenhower.dart';
+import 'package:ephemeron/domain/recurrence/recurrence_rule.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
@@ -10,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../maximized/maximized_task.dart';
+import '../task_edit/subtask_section.dart';
+import '../task_edit/remote_checklist_section.dart';
 import '../widgets/auto_grow_text_field.dart';
 import '../widgets/big_wheel_overlay.dart';
 import '../widgets/preset_row.dart';
@@ -113,6 +116,29 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
           labelOf: (p) => p.label(l10n),
         ),
         if (widget.maximized) TaskMaximizedSection(draft: draft),
+        if (ref.watch(
+          quickAddControllerProvider.select((s) => s.isEdit),
+        )) ...<Widget>[
+          const SizedBox(height: DsSpace.x12),
+          SubtaskSection(
+            taskId: ref.watch(quickAddControllerProvider).entityId!,
+          ),
+          const SizedBox(height: DsSpace.x12),
+          RemoteChecklistSection(
+            taskId: ref.watch(quickAddControllerProvider).entityId!,
+          ),
+          if (_plannedInvalid(draft) || _rruleInvalid(draft))
+            Padding(
+              padding: const EdgeInsets.only(top: DsSpace.x8),
+              child: Text(
+                _plannedInvalid(draft)
+                    ? AppLocalizations.of(context).fabInvalidPlannedEnd
+                    : AppLocalizations.of(context).fabInvalidRrule,
+                key: const ValueKey<String>('validation-hint'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -276,6 +302,35 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     _dueEntriesDay = today;
     _dueEntriesL10n = l10n;
     return out;
+  }
+
+  static bool _plannedInvalid(TaskDraft draft) {
+    final s = draft.plannedStartMinute;
+    final e = draft.plannedEndMinute;
+    return s != null && e != null && e <= s;
+  }
+
+  static bool _rruleInvalid(TaskDraft draft) {
+    final r = draft.rrule;
+    if (r == null || r.trim().isEmpty) return false;
+    final body = r.trim().toUpperCase().startsWith('RRULE:')
+        ? r.trim().substring(6)
+        : r.trim();
+    final freqPart = body
+        .split(';')
+        .where((p) => p.toUpperCase().startsWith('FREQ='))
+        .firstOrNull;
+    if (freqPart == null) return true;
+    final freq = freqPart.split('=').last.toUpperCase();
+    if (!const {'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'}.contains(freq)) {
+      return true;
+    }
+    try {
+      RecurrenceRule.parse(r);
+    } catch (_) {
+      return true;
+    }
+    return false;
   }
 
   static String _shortDateLabel(BuildContext context, DateTime d) {
