@@ -4,6 +4,7 @@ import 'package:ephemeron/domain/microsoft/microsoft_graph_models.dart';
 import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
 import 'package:ephemeron/features/sync/data/onenote/html_markdown.dart';
 import 'package:ephemeron/features/sync/data/onenote/native_tags.dart';
+import 'package:ephemeron/features/sync/data/onenote/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Minimal fake implementing the required request client surface.
@@ -292,5 +293,116 @@ void main() {
     expect(todos, hasLength(2));
     expect(todos[0].status, 'completed');
     expect(todos[1].status, 'unchecked');
+  });
+
+  test(
+    'adjacent carriers do not bleed checkbox state across elements',
+    () async {
+      const html =
+          '<html><body><ul>'
+          '<li data-tag="toDo:unchecked">a</li>'
+          '<li data-tag="toDo:checked"><input type="checkbox" checked="checked">b</li>'
+          '</ul></body></html>';
+
+      final tags = await module.parse(html, pageId: 'p13');
+      final todos = tags.where((t) => t.tag == 'to-do').toList();
+      expect(todos, hasLength(2));
+      expect(todos[0].status, 'unchecked');
+      expect(todos[1].status, 'completed');
+    },
+  );
+
+  test('mixed one:Tag and data-tag carriers keep positional mapping', () async {
+    const html =
+        '<html><body>'
+        '<one:Tag type="to-do" completed="true" />'
+        '<li data-tag="toDo:unchecked">open</li>'
+        '</body></html>';
+
+    final tags = await module.parse(html, pageId: 'p14');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos.map((t) => t.status).toList(), ['completed', 'unchecked']);
+
+    final emitted = await module.emit(html, tags);
+    expect(emitted, contains('toDo:unchecked'));
+    final reparsed = await module.parse(emitted, pageId: 'p14');
+    final reparsedTodos = reparsed.where((t) => t.tag == 'to-do').toList();
+    expect(reparsedTodos.map((t) => t.status).toList(), [
+      'completed',
+      'unchecked',
+    ]);
+  });
+
+  test('alias to-do types do not duplicate on emit', () async {
+    const html =
+        '<html><body>'
+        '<one:Tag index="0" type="todo" completed="false" />'
+        '<one:Tag index="1" type="task" completed="true" />'
+        '</body></html>';
+
+    final tags = await module.parse(html, pageId: 'p15');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos, hasLength(2));
+    expect(todos[0].status, 'unchecked');
+    expect(todos[1].status, 'completed');
+
+    final emitted = await module.emit(html, tags);
+    expect('<one:Tag'.allMatches(emitted).length, 2);
+    expect('</one:Tag>'.allMatches(emitted).length, 0);
+    final reparsed = await module.parse(emitted, pageId: 'p15');
+    final reparsedTodos = reparsed.where((t) => t.tag == 'to-do').toList();
+    expect(reparsedTodos, hasLength(2));
+    expect(reparsedTodos.map((t) => t.status).toList(), [
+      'unchecked',
+      'completed',
+    ]);
+  });
+
+  test('div data-tag carrier status flip is written', () async {
+    const html =
+        '<html><body><div data-tag="toDo:unchecked">task</div></body></html>';
+
+    final tags = await module.parse(html, pageId: 'p16');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos, hasLength(1));
+    expect(todos.first.status, 'unchecked');
+
+    final flipped = <OneNotePageTagModel>[
+      OneNotePageTagModel(
+        id: todos.first.id,
+        pageId: 'p16',
+        tag: 'to-do',
+        status: 'completed',
+        rawJson: todos.first.rawJson,
+      ),
+    ];
+    final emitted = await module.emit(html, flipped);
+    expect(emitted, contains('toDo:checked'));
+    final reparsed = await module.parse(emitted, pageId: 'p16');
+    final reparsedTodos = reparsed.where((t) => t.tag == 'to-do').toList();
+    expect(reparsedTodos, hasLength(1));
+    expect(reparsedTodos.first.status, 'completed');
+  });
+
+  test('entity-encoded attributes round-trip without drift', () async {
+    const html =
+        '<html><body>'
+        '<one:Tag index="0" type="to-do" completed="false" name="A&amp;B&quot;C" />'
+        '</body></html>';
+
+    final tags = await module.parse(html, pageId: 'p17');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos, hasLength(1));
+    expect(todos.first.label, 'A&B"C');
+
+    final emitted1 = await module.emit(html, tags);
+    expect(emitted1, contains('A&amp;B&quot;C'));
+    expect(emitted1, isNot(contains('&amp;amp;')));
+    expect(emitted1, isNot(contains('&amp;quot;')));
+
+    final reparsed = await module.parse(emitted1, pageId: 'p17');
+    final emitted2 = await module.emit(emitted1, reparsed);
+    expect(emitted2, contains('A&amp;B&quot;C'));
+    expect(emitted2, isNot(contains('&amp;amp;')));
   });
 }
