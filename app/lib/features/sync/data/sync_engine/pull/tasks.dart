@@ -34,7 +34,7 @@ extension on SyncEngine {
       var cursor = oldCursor;
       var fullFetch = false;
       try {
-        page = await client.tasksList(remoteId, updatedMin: cursor);
+        page = await _tasksListWithRetry(client, remoteId, updatedMin: cursor);
       } catch (e) {
         // A bad `updatedMin` (Google 400/410) is the only reason to discard
         // the cursor. Do exactly one full fetch, then store a fresh cursor.
@@ -43,7 +43,7 @@ extension on SyncEngine {
             _isInvalidTaskCursor(e.status)) {
           cursor = null; // ignore the bad cursor
           try {
-            page = await client.tasksList(remoteId);
+            page = await _tasksListWithRetry(client, remoteId);
             fullFetch = true;
             if (_verboseSyncLog) {
               debugPrint(
@@ -65,7 +65,7 @@ extension on SyncEngine {
       // page yielded nothing. Not done on every empty page.
       if (!fullFetch && oldCursor != null && page.items.isEmpty && localEmpty) {
         try {
-          page = await client.tasksList(remoteId);
+          page = await _tasksListWithRetry(client, remoteId);
           fullFetch = true;
           if (_verboseSyncLog) {
             debugPrint(
@@ -88,6 +88,24 @@ extension on SyncEngine {
       await _setSyncMeta('tasks:${list.id}', error: null);
     }
     return (lists: lists.length, tasks: total);
+  }
+
+  /// Pulls one task list, retrying a transport/parse failure once. Captive
+  /// portals and dropped keep-alive connections abort a request in milliseconds
+  /// while the next attempt succeeds; a Google API status is never retried here
+  /// because the caller has cursor-specific recovery for 400/410.
+  Future<TasksPage> _tasksListWithRetry(
+    GoogleApiClient client,
+    String remoteId, {
+    String? updatedMin,
+  }) async {
+    try {
+      return await client.tasksList(remoteId, updatedMin: updatedMin);
+    } catch (e) {
+      if (e is GoogleApiException) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      return client.tasksList(remoteId, updatedMin: updatedMin);
+    }
   }
 
   /// Whether [status] signals an unusable `updatedMin` cursor.

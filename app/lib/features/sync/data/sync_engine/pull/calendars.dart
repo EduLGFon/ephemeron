@@ -22,9 +22,11 @@ extension on SyncEngine {
         continue;
       }
       if (await _isCalendarGoneCooldownActive(cal.id)) {
-        await _setSyncMeta('cal:${cal.id}', error: 'Google 410');
+        // Respect the cooldown but do not stamp a fresh error: the previous
+        // failed resync already recorded one, and a recovered calendar should
+        // not look like it just failed on every sync.
         debugPrint(
-          '[sync] calendar pull failed status=410 kind=not_found cooldown=true',
+          '[sync] calendar pull skipped status=410 kind=not_found cooldown=true',
         );
         skipped++;
         continue;
@@ -87,6 +89,9 @@ extension on SyncEngine {
               events += await _fullCalendarResync(cal, client, keepDirty: true);
               full++;
               await _setSyncMeta('cal:${cal.id}', error: null);
+              // The fresh token replaces the stale one; end the cooldown so
+              // the next sync pulls instead of reporting "Google 410" again.
+              await _clearCalendarGoneAt(cal.id);
             } on Exception catch (retryError) {
               debugPrint(
                 '[sync] calendar resync failed${_syncErrorLogSuffix(retryError)}',

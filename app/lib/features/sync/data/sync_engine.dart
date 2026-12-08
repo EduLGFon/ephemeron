@@ -495,10 +495,20 @@ class SyncEngine {
   }
 
   /// Clears a recorded per-calendar/task-list error before retrying sync.
+  /// Retrying a calendar also drops its 410 cooldown so the user gets a fresh
+  /// attempt immediately instead of waiting out the throttle.
   Future<void> clearSyncStateError(String key) async {
     await (_db.update(_db.syncState)..where((s) => s.key.equals(key))).write(
       const SyncStateCompanion(lastError: Value(null)),
     );
+    if (key.startsWith('cal:') && key.endsWith(':meta')) {
+      final calendarId = key.substring(4, key.length - ':meta'.length);
+      if (calendarId.isNotEmpty) {
+        await (_db.delete(
+          _db.syncState,
+        )..where((s) => s.key.equals('cal:v2:$calendarId:goneAt'))).go();
+      }
+    }
   }
 
   Stream<List<OutboxData>> watchFailed() {

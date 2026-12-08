@@ -22,6 +22,7 @@ class FakeTasksGoogle implements GoogleApiClient {
   int taskInsertCalls = 0;
   int taskPatchCalls = 0;
   bool failTasksList410Once = false;
+  bool failTasksListTransientOnce = false;
   int failMoveTimes = 0;
   int failMoveStatus = 500;
 
@@ -89,6 +90,10 @@ class FakeTasksGoogle implements GoogleApiClient {
     if (failTasksList410Once) {
       failTasksList410Once = false;
       throw GoogleApiException(410, 'gone');
+    }
+    if (failTasksListTransientOnce) {
+      failTasksListTransientOnce = false;
+      throw Exception('socket closed');
     }
     final items = tasksByList[taskListId] ?? const [];
     return TasksPage(
@@ -290,6 +295,34 @@ void main() {
         expect(fake.updatedMinSeen.first, '2026-01-01T03:00:00.000Z');
       },
     );
+
+    test('transient tasks pull abort is retried once', () async {
+      final fake = FakeTasksGoogle()
+        ..taskListsResult = [
+          {'id': 'l1', 'title': 'Work'},
+        ]
+        ..tasksByList = {
+          'l1': [
+            {
+              'id': 't1',
+              'title': 'A',
+              'position': 'p1',
+              'status': 'needsAction',
+              'updated': '2026-01-01T00:00:00.000Z',
+            },
+          ],
+        }
+        ..failTasksListTransientOnce = true;
+
+      final engine = SyncEngine(db, clientFactory: () => fake);
+      await engine.syncNow();
+
+      expect(engine.status, SyncStatus.synced);
+      expect(engine.errorKind, SyncErrorKind.none);
+      expect(fake.tasksListCalls.where((id) => id == 'l1').length, 2);
+      final tasks = await db.select(db.tasks).get();
+      expect(tasks.map((t) => t.remoteId), contains('t1'));
+    });
 
     test('pull preserves local list order and metadata edits', () async {
       final now = DateTime.now().toUtc().millisecondsSinceEpoch;

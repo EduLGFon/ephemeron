@@ -373,43 +373,79 @@ void main() {
     expect(rows.map((e) => e.id), isNot(contains('synced')));
   });
 
-  test(
-    '410 cooldown persists across engine instances with zero API calls',
-    () async {
-      await _cal(db);
-      await _seedToken(db);
-      final fake = FakeGoogle()
-        ..fail410OnIncremental = 1
-        ..events = [
-          {
-            'id': 'g1',
-            'etag': 'a',
-            'summary': 'Meet',
-            'status': 'confirmed',
-            'start': {'dateTime': '2026-03-03T09:00:00Z'},
-            'end': {'dateTime': '2026-03-03T10:00:00Z'},
-          },
-        ];
-      final engineA = SyncEngine(db, clientFactory: () => fake);
+  test('410 successful resync ends the cooldown and pulls next run', () async {
+    await _cal(db);
+    await _seedToken(db);
+    final fake = FakeGoogle()
+      ..fail410OnIncremental = 1
+      ..events = [
+        {
+          'id': 'g1',
+          'etag': 'a',
+          'summary': 'Meet',
+          'status': 'confirmed',
+          'start': {'dateTime': '2026-03-03T09:00:00Z'},
+          'end': {'dateTime': '2026-03-03T10:00:00Z'},
+        },
+      ];
+    final engineA = SyncEngine(db, clientFactory: () => fake);
 
-      await engineA.syncNow();
-      expect(fake.fullFetchCount, 1);
-      final afterFirst = await db.select(db.events).get();
-      expect(afterFirst.where((e) => e.remoteId == 'g1'), hasLength(1));
+    await engineA.syncNow();
+    expect(fake.fullFetchCount, 1);
+    final afterFirst = await db.select(db.events).get();
+    expect(afterFirst.where((e) => e.remoteId == 'g1'), hasLength(1));
 
-      final callsAfterFirst = fake.eventsListCalls;
-      final engineB = SyncEngine(db, clientFactory: () => fake);
-      await engineB.syncNow();
-      expect(fake.fullFetchCount, 1);
-      expect(fake.eventsListCalls, callsAfterFirst);
-      final meta = await (db.select(
-        db.syncState,
-      )..where((s) => s.key.equals('cal:c1:meta'))).getSingle();
-      expect(meta.lastError, 'Google 410');
-      final afterSecond = await db.select(db.events).get();
-      expect(afterSecond.where((e) => e.remoteId == 'g1'), hasLength(1));
-    },
-  );
+    final callsAfterFirst = fake.eventsListCalls;
+    final engineB = SyncEngine(db, clientFactory: () => fake);
+    await engineB.syncNow();
+    // The fresh token from the successful resync is used immediately: the
+    // next run is an incremental pull, not another hour of 410 cooldown.
+    expect(fake.fullFetchCount, 1);
+    expect(fake.eventsListCalls, greaterThan(callsAfterFirst));
+    final gone = await (db.select(
+      db.syncState,
+    )..where((s) => s.key.equals('cal:v2:c1:goneAt'))).getSingleOrNull();
+    expect(gone, isNull);
+    final meta = await (db.select(
+      db.syncState,
+    )..where((s) => s.key.equals('cal:c1:meta'))).getSingle();
+    expect(meta.lastError, isNull);
+    final afterSecond = await db.select(db.events).get();
+    expect(afterSecond.where((e) => e.remoteId == 'g1'), hasLength(1));
+  });
+
+  test('clearing a calendar sync error also clears its 410 cooldown', () async {
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await db
+        .into(db.syncState)
+        .insertOnConflictUpdate(
+          SyncStateCompanion.insert(
+            key: 'cal:v2:c1:goneAt',
+            value: Value(now.toString()),
+          ),
+        );
+    await db
+        .into(db.syncState)
+        .insertOnConflictUpdate(
+          SyncStateCompanion.insert(
+            key: 'cal:c1:meta',
+            lastSyncAt: Value(now),
+            lastError: const Value('Google 410'),
+          ),
+        );
+    final engine = SyncEngine(db, clientFactory: () => FakeGoogle());
+
+    await engine.clearSyncStateError('cal:c1:meta');
+
+    final gone = await (db.select(
+      db.syncState,
+    )..where((s) => s.key.equals('cal:v2:c1:goneAt'))).getSingleOrNull();
+    expect(gone, isNull);
+    final meta = await (db.select(
+      db.syncState,
+    )..where((s) => s.key.equals('cal:c1:meta'))).getSingle();
+    expect(meta.lastError, isNull);
+  });
 
   test(
     '410 cooldown respects 59m/60m boundary from persisted goneAt',
