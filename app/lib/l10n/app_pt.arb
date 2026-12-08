@@ -337,6 +337,12 @@
   "fabClose": "Fechar",
   "fabSaveFailed": "Falha ao salvar",
   "fabNoCalendar": "Sem calendário",
+  "fabMoveFailed": "Não foi possível mover este item",
+  "fabReadOnly": "Este calendário é somente leitura",
+  "fabConflict": "Este evento conflita com outro evento",
+  "fabUnsupportedRestoredDraft": "Este rascunho não pode ser restaurado",
+  "fabInvalidPlannedEnd": "O fim planejado deve ser após o início",
+  "fabInvalidRrule": "Regra de recorrência inválida",
   "fabRemoveToken": "Remover {label}",
   "@fabRemoveToken": {
     "description": "Remove a parsed token chip",

@@ -12,6 +12,8 @@ import 'package:ephemeron/features/quick_add/presentation/compact/compact_habit.
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_note.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_task.dart';
 import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
+import 'package:ephemeron/features/quick_add/presentation/pill_shell.dart';
+import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/features/quick_add/presentation/summary.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/type_segmented_control.dart';
@@ -886,6 +888,69 @@ void main() {
         find.byKey(const ValueKey<String>('quick-create-pill')),
         findsOneWidget,
       );
+    });
+  });
+
+  group('fabErrorMessage', () {
+    test('maps known error codes to distinct messages', () async {
+      final l10n = await _l10n();
+      expect(fabErrorMessage(l10n, 'no_calendar'), l10n.fabNoCalendar);
+      expect(fabErrorMessage(l10n, 'move_failed'), l10n.fabMoveFailed);
+      expect(fabErrorMessage(l10n, 'read_only'), l10n.fabReadOnly);
+      expect(fabErrorMessage(l10n, 'conflict'), l10n.fabConflict);
+      expect(
+        fabErrorMessage(l10n, 'unsupported_restored_draft'),
+        l10n.fabUnsupportedRestoredDraft,
+      );
+      expect(
+        fabErrorMessage(l10n, 'invalid_planned_end'),
+        l10n.fabInvalidPlannedEnd,
+      );
+      expect(fabErrorMessage(l10n, 'invalid_rrule'), l10n.fabInvalidRrule);
+      expect(fabErrorMessage(l10n, 'save_failed'), l10n.fabSaveFailed);
+    });
+
+    test('falls back to save failed for unknown or null', () async {
+      final l10n = await _l10n();
+      expect(fabErrorMessage(l10n, null), l10n.fabSaveFailed);
+      expect(fabErrorMessage(l10n, 'something_else'), l10n.fabSaveFailed);
+    });
+
+    test('known codes do not fall back to generic save failed', () async {
+      final l10n = await _l10n();
+      final saveFailed = l10n.fabSaveFailed;
+      for (final code in const <String>[
+        'no_calendar',
+        'move_failed',
+        'read_only',
+        'conflict',
+        'unsupported_restored_draft',
+        'invalid_planned_end',
+        'invalid_rrule',
+      ]) {
+        expect(fabErrorMessage(l10n, code), isNot(saveFailed), reason: code);
+      }
+    });
+  });
+
+  group('QuickAddController.setScope', () {
+    test('updates state scope', () {
+      final container = ProviderContainer(
+        overrides: [quickAddClockProvider.overrideWithValue(() => _fixedNow)],
+      );
+      addTearDown(container.dispose);
+      final ctrl = container.read(quickAddControllerProvider.notifier);
+
+      expect(container.read(quickAddControllerProvider).scope, isNull);
+      ctrl.setScope(EditScope.single);
+      expect(
+        container.read(quickAddControllerProvider).scope,
+        EditScope.single,
+      );
+      ctrl.setScope(EditScope.all);
+      expect(container.read(quickAddControllerProvider).scope, EditScope.all);
+      ctrl.setScope(null);
+      expect(container.read(quickAddControllerProvider).scope, isNull);
     });
   });
 }
