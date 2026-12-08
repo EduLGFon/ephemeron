@@ -67,6 +67,7 @@
 - [ ] Owner: enable the Google Drive API for the OAuth client's Google Cloud project. Device RQCXA02094D returns `auth 403 SERVICE_DISABLED` on startup upload; `Validate cloud backup` now reports the provider-disabled state. After enabling, rerun the forced-due startup upload and confirm `Uploaded to Google Drive`. Off-switch/local-backup behavior is already verified.
 - [ ] Real-device cloud restore: after the Drive API is enabled, list and restore a cloud backup on RQCXA02094D; confirm habits, habit_logs and focus_sessions rows return and the pre-restore snapshot exists.
 - [ ] Real-device `Validate cloud backup` after the Drive API is enabled: expect `Ready: Google Drive connected`; with the API disabled, expect the new provider-disabled message.
+- [ ] Cloud restore error mapping: map `auth 403 SERVICE_DISABLED` in the restore listing to the provider-disabled message; it currently falls back to the generic reconnect message.
 - [ ] Contacts import fails for every connected account (`[bg-sync] contacts ... failed`); verify Google People/Microsoft Contacts scopes on real accounts and reconnect accounts whose consent predates them.
 - [ ] Sync-parity UI affordance gaps: expose/confirm per-surface sync state and conflict affordances where still missing (review against real-device UX pass).
 
