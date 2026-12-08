@@ -66,6 +66,7 @@ import 'cases/fab_prim_wheels_case.dart' as fab_prim_wheels;
 import 'cases/fab_shell_case.dart' as fab_shell;
 import 'cases/fab_state_case.dart' as fab_state;
 import 'cases/fab_task_case.dart' as fab_task;
+import 'cases/fab_title_width_case.dart' as fab_title_width;
 import 'cases/focus_breaks_metrics_case.dart' as focus_breaks_metrics;
 import 'cases/focus_goal_case.dart' as focus_goal;
 import 'cases/focus_overtime_case.dart' as focus_overtime;
@@ -129,6 +130,7 @@ const _allCases = <String>{
   'fab_shell_case.dart',
   'fab_state_case.dart',
   'fab_task_case.dart',
+  'fab_title_width_case.dart',
   'focus_breaks_metrics_case.dart',
   'focus_goal_case.dart',
   'focus_overtime_case.dart',
@@ -418,6 +420,7 @@ void main() {
   group('fab_shell', fab_shell.main);
   group('fab_state', fab_state.main);
   group('fab_task', fab_task.main);
+  group('fab_title_width', fab_title_width.main);
   group('focus_breaks_metrics', focus_breaks_metrics.main);
   group('focus_goal', focus_goal.main);
   group('focus_overtime', focus_overtime.main);

@@ -138,33 +138,41 @@ class _TokenizedTitleFieldState extends ConsumerState<TokenizedTitleField> {
         ),
     ];
 
-    return Wrap(
-      spacing: DsSpace.x8,
-      runSpacing: DsSpace.x8,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    final textField = TextField(
+      key: const ValueKey<String>('quick-create-input'),
+      controller: _controller,
+      focusNode: _focusNode,
+      autofocus: widget.autofocus,
+      minLines: 1,
+      maxLines: 1,
+      textInputAction: TextInputAction.done,
+      onSubmitted: _commit,
+      onChanged: _onChanged,
+      onEditingComplete: () => _commit(_controller.text),
+      decoration: InputDecoration(
+        hintText: widget.hintText,
+        border: InputBorder.none,
+        isDense: true,
+      ),
+      style: Theme.of(context).textTheme.bodyMedium,
+    );
+
+    if (chips.isEmpty) {
+      return textField;
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SizedBox(
-          width: 120,
-          child: TextField(
-            key: const ValueKey<String>('quick-create-input'),
-            controller: _controller,
-            focusNode: _focusNode,
-            autofocus: widget.autofocus,
-            minLines: 1,
-            maxLines: 1,
-            textInputAction: TextInputAction.done,
-            onSubmitted: _commit,
-            onChanged: _onChanged,
-            onEditingComplete: () => _commit(_controller.text),
-            decoration: InputDecoration(
-              hintText: widget.hintText,
-              border: InputBorder.none,
-              isDense: true,
-            ),
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
+        textField,
+        const SizedBox(height: DsSpace.x8),
+        Wrap(
+          spacing: DsSpace.x8,
+          runSpacing: DsSpace.x8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: chips,
         ),
-        ...chips,
       ],
     );
   }
