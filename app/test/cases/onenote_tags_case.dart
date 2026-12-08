@@ -612,4 +612,36 @@ void main() {
     final reparsed = await module.parse(emitted, pageId: 'p26');
     expect(reparsed.where((t) => t.tag == 'important'), hasLength(1));
   });
+
+  test('unterminated non-content regions are masked without phantom rows', () async {
+    const unclosedComment =
+        '<html><body><!-- <li data-tag="toDo:unchecked">hidden</li>';
+    final commentTags = await module.parse(unclosedComment, pageId: 'p27');
+    expect(commentTags, isEmpty);
+
+    const unclosedScript =
+        '<html><body><script>var x=1; <li data-tag="toDo:unchecked">x</li>';
+    final scriptTags = await module.parse(unclosedScript, pageId: 'p28');
+    expect(scriptTags, isEmpty);
+
+    const unclosedStyle =
+        '<html><body><style>.x{color:red} <li data-tag="toDo:unchecked">x</li>';
+    final styleTags = await module.parse(unclosedStyle, pageId: 'p29');
+    expect(styleTags, isEmpty);
+
+    const cdata =
+        '<html><body><![CDATA[<li data-tag="toDo:unchecked">x</li>]]><p>ok</p></body></html>';
+    final cdataTags = await module.parse(cdata, pageId: 'p30');
+    expect(cdataTags, isEmpty);
+
+    const unclosedCommentEof =
+        '<html><body><!-- unclosed\n'
+        '<li data-tag="toDo:unchecked">after</li>\n'
+        '</body></html>';
+    final eofTags = await module.parse(unclosedCommentEof, pageId: 'p31');
+    expect(eofTags, isEmpty);
+
+    final emitted = await module.emit(unclosedCommentEof, eofTags);
+    expect(emitted, unclosedCommentEof);
+  });
 }

@@ -11,6 +11,11 @@ import 'models.dart';
 /// not read/write the database, does not touch note body hashtags (NoteTags),
 /// and does not alter ink regions. The converter owns Markdown checkbox syntax;
 /// this module preserves the `data-tag` checkbox convention it uses.
+///
+/// Input contract: OneNote page HTML is assumed well-formed; malformed or
+/// unterminated constructs (comments/script/style/CDATA) are masked or ignored
+/// and must not crash or create phantom rows. Backslash-escaped quotes are not
+/// HTML escapes and are out of contract.
 class OneNoteNativeTagsModule {
   OneNoteNativeTagsModule(this.db, this.client, this.account);
 
@@ -801,7 +806,10 @@ class OneNoteNativeTagsModule {
   );
 
   static final RegExp _nonContentRe = RegExp(
-    r'''<!--[\s\S]*?-->|<script\b(?:"[^"]*"|'[^']*'|[^<>"'])*>[\s\S]*?</script\s*>|<style\b(?:"[^"]*"|'[^']*'|[^<>"'])*>[\s\S]*?</style\s*>''',
+    r'''<!--[\s\S]*?-->|<!--[\s\S]*$'''
+    r'''|<!\[CDATA\[[\s\S]*?\]\]>|<!\[CDATA\[[\s\S]*$'''
+    r'''|<script\b(?:"[^"]*"|'[^']*'|[^<>"'])*>[\s\S]*?</script\s*>|<script\b(?:"[^"]*"|'[^']*'|[^<>"'])*>[\s\S]*$'''
+    r'''|<style\b(?:"[^"]*"|'[^']*'|[^<>"'])*>[\s\S]*?</style\s*>|<style\b(?:"[^"]*"|'[^']*'|[^<>"'])*>[\s\S]*$''',
     caseSensitive: false,
   );
 
