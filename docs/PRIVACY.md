@@ -2,7 +2,7 @@
 
 Engineering draft. Not legal advice. Do not publish without review.
 
-Generic privacy baseline (data minimization, no production data in dev/test, secret handling): `~/.config/opencode/AGENTS.md` (Security and privacy). Project-specific rules below.
+Generic privacy baseline (data minimization, no production data in dev/test, secret handling): see root `AGENTS.md` (Security and privacy). Project-specific rules below.
 
 ## English
 

@@ -48,7 +48,7 @@ Android (max), Linux and Web (medium), Windows (low); iOS and macOS supported. P
 
 ## 5. Security and privacy (summary)
 
-- Google tokens and Calendar/Tasks data never touch backend. Backend only habits/focus/notes/countdowns via auth REST contract.
+- Google tokens and Calendar/Tasks data never touch backend. Backend stores only habits, habit logs, and focus sessions via auth REST contract (see `app/lib/data/remote/backend_sync_api.dart`).
 - Tokens in flutter_secure_storage via SafeSecureStorage only. Never SharedPreferences, logs, code.
 - No analytics, crash-reporting, ads, telemetry SDKs.
 - No second local DB beyond Drift, SharedPreferences, flutter_secure_storage.

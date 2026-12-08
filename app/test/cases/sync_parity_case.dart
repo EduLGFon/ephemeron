@@ -4,11 +4,12 @@ import 'dart:io';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
-import 'package:ephemeron/data/repositories/contacts_repository.dart';
+import 'package:ephemeron/data/mappers/google_mappers.dart';
+import 'package:ephemeron/data/remote/backend_api_client.dart';
 import 'package:ephemeron/data/remote/backend_sync_api.dart';
+import 'package:ephemeron/data/repositories/contacts_repository.dart';
 import 'package:ephemeron/domain/microsoft/microsoft_graph_models.dart';
 import 'package:ephemeron/features/auth/data/backend_auth.dart';
-import 'package:ephemeron/data/remote/backend_api_client.dart';
 import 'package:ephemeron/features/settings/data/backup_service.dart';
 import 'package:ephemeron/features/settings/data/backup_service/file_store_io.dart';
 import 'package:ephemeron/features/sync/data/backend_sync_engine.dart';
@@ -16,9 +17,16 @@ import 'package:ephemeron/features/sync/data/cloud_storage_sync.dart';
 import 'package:ephemeron/features/sync/data/contacts_sync.dart';
 import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
 import 'package:ephemeron/features/sync/data/microsoft_sync_engine.dart';
+import 'package:ephemeron/features/sync/data/onenote/html_markdown.dart';
+import 'package:ephemeron/features/sync/data/onenote/models.dart';
+import 'package:ephemeron/features/sync/data/onenote/native_tags.dart';
+import 'package:ephemeron/features/sync/data/onenote/pages.dart';
+import 'package:ephemeron/features/sync/data/sync_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/fake_google_server.dart';
+import '../support/fake_graph_server.dart';
 import '../support/test_fixtures.dart';
 
 AppDatabase _db() => AppDatabase.forTesting(NativeDatabase.memory());
@@ -254,87 +262,204 @@ class _MemoryTokenStore implements BackendTokenStore {
 
 void main() {
   group('sync parity matrix', () {
-    test(
-      'google calendar round-trips parity event fields (db mapping)',
-      () async {
-        final db = _db();
-        addTearDown(db.close);
-        final now = DateTime.utc(2026, 1, 1).millisecondsSinceEpoch;
-        await db
-            .into(db.calendars)
-            .insert(
-              CalendarsCompanion.insert(
-                id: 'gc1',
-                name: 'Work',
-                source: const Value('google'),
-                googleAccount: const Value('g@example.com'),
-                createdAt: now,
-                updatedAt: now,
-              ),
-            );
-        await db
-            .into(db.events)
-            .insert(
-              EventsCompanion.insert(
-                id: 'ge1',
-                calendarId: 'gc1',
-                title: const Value('Standup'),
-                notes: const Value('Daily'),
-                location: const Value('Room 1'),
-                startUtc: const Value(1767261600000),
-                endUtc: const Value(1767262500000),
-                remoteId: const Value('ev1'),
-                createdAt: now,
-                updatedAt: now,
-              ),
-            );
-        final e = (await db.select(db.events).get()).single;
-        expect(e.title, 'Standup');
-        expect(e.notes, 'Daily');
-        expect(e.location, 'Room 1');
-        expect(e.remoteId, 'ev1');
-        final c = (await db.select(db.calendars).get()).single;
-        expect(c.source, 'google');
-        expect(c.googleAccount, 'g@example.com');
-      },
-    );
-
-    test('google tasks round-trip parity task fields (db mapping)', () async {
+    test('google calendar event parity flows through mapper+sync engine (real path)', () async {
       final db = _db();
       addTearDown(db.close);
       final now = DateTime.utc(2026, 1, 1).millisecondsSinceEpoch;
+      // Seed local google calendar (engine pulls events for enabled google calendars).
       await db
-          .into(db.taskLists)
+          .into(db.calendars)
           .insert(
-            TaskListsCompanion.insert(
-              id: 'gtl1',
-              name: 'Inbox',
+            CalendarsCompanion.insert(
+              id: 'cal1',
+              name: 'Work',
+              source: const Value('google'),
               googleAccount: const Value('g@example.com'),
-              createdAt: now,
-              updatedAt: now,
-              remoteId: const Value('tl1'),
-            ),
-          );
-      await db
-          .into(db.tasks)
-          .insert(
-            TasksCompanion.insert(
-              id: 'gt1',
-              listId: const Value('gtl1'),
-              title: const Value('Buy milk'),
-              notes: const Value('2L'),
-              remoteId: const Value('t1'),
+              remoteId: const Value('cal1'),
               createdAt: now,
               updatedAt: now,
             ),
           );
-      final t = (await db.select(db.tasks).get()).single;
-      expect(t.title, 'Buy milk');
-      expect(t.notes, '2L');
-      expect(t.remoteId, 't1');
-      final l = (await db.select(db.taskLists).get()).single;
-      expect(l.googleAccount, 'g@example.com');
-      expect(l.googleAccount, 'g@example.com');
+
+      final server = FakeGoogleServer(
+        calendars: [
+          {
+            'id': 'cal1',
+            'summary': 'Work',
+            'accessRole': 'owner',
+            'backgroundColor': '#ff0000',
+          },
+        ],
+        events: [
+          {
+            'id': 'ev1',
+            'status': 'confirmed',
+            'summary': 'Focus block',
+            'description': 'Deep work',
+            'location': 'Desk',
+            'eventType': 'focusTime',
+            'start': {'dateTime': '2026-01-02T10:00:00Z'},
+            'end': {'dateTime': '2026-01-02T11:00:00Z'},
+            'created': '2026-01-01T00:00:00Z',
+            'updated': '2026-01-01T01:00:00Z',
+            'etag': '"e1"',
+            'recurrence': [
+              'RRULE:FREQ=WEEKLY;BYDAY=FR',
+              'EXDATE:20260109T100000Z',
+              'RDATE:20260116T100000Z',
+            ],
+            'reminders': {
+              'useDefault': false,
+              'overrides': [
+                {'method': 'popup', 'minutes': 10},
+                {'method': 'popup', 'minutes': 30},
+              ],
+            },
+            'extendedProperties': {
+              'private': {'ephemeron': '1'},
+            },
+            'focusTimeProperties': {
+              'autoDeclineMode': 'declineNone',
+              'chatStatus': 'available',
+            },
+            'organizer': {'email': 'owner@example.com', 'self': true},
+            'creator': {'email': 'owner@example.com'},
+            'source': {'title': 'Ephemeron', 'url': 'https://example.test'},
+            'conferenceData': {
+              'conferenceId': 'abc-defg-hij',
+              'entryPoints': [
+                {
+                  'entryPointType': 'video',
+                  'uri': 'https://meet.example.test/abc-defg-hij',
+                },
+              ],
+            },
+            'attachments': [
+              {
+                'fileId': 'file-1',
+                'title': 'Agenda',
+                'fileUrl': 'https://files.example.test/agenda',
+                'mimeType': 'application/pdf',
+              },
+            ],
+          },
+        ],
+      );
+
+      final engine = SyncEngine(
+        db,
+        clientFactory: () => server,
+        account: 'g@example.com',
+      );
+      await engine.syncNow();
+
+      final rows = await (db.select(
+        db.events,
+      )..where((t) => t.remoteId.equals('ev1'))).get();
+      expect(rows, hasLength(1));
+      final e = rows.single;
+      // Core fields mapped by real mapper/sync path.
+      expect(e.title, 'Focus block');
+      expect(e.notes, 'Deep work');
+      expect(e.location, 'Desk');
+      expect(e.eventType, 'focusTime');
+      expect(e.rrule, 'FREQ=WEEKLY;BYDAY=FR');
+      expect(e.remoteId, 'ev1');
+      expect(e.googleAccount, 'g@example.com');
+
+      // Reminders mapped.
+      final reminders = jsonDecode(e.reminders!) as List<dynamic>;
+      expect(reminders, containsAll([10, 30]));
+
+      // Extended properties preserve provider payload fields (incl. focusTimeProperties, recurrence list with EXDATE/RDATE).
+      final ext = jsonDecode(e.extendedPropertiesJson!) as Map<String, dynamic>;
+      expect((ext['private'] as Map<String, dynamic>)['ephemeron'], '1');
+      expect(
+        (ext['focusTimeProperties'] as Map<String, dynamic>)['chatStatus'],
+        'available',
+      );
+      final rec = (ext['recurrence'] as List).cast<String>();
+      expect(rec.any((r) => r.startsWith('EXDATE:')), isTrue);
+      expect(rec.any((r) => r.startsWith('RDATE:')), isTrue);
+      // Creator is preserved in extended properties payload.
+      expect(
+        (ext['creator'] as Map<String, dynamic>)['email'],
+        'owner@example.com',
+      );
+
+      // Organizer/source/conference/timestamps mapped.
+      final organizer = jsonDecode(e.organizerJson!) as Map<String, dynamic>;
+      expect(organizer['email'], 'owner@example.com');
+      final source = jsonDecode(e.sourceJson!) as Map<String, dynamic>;
+      expect(source['title'], 'Ephemeron');
+      final conf = jsonDecode(e.conferenceJson!) as Map<String, dynamic>;
+      expect(conf['conferenceId'], 'abc-defg-hij');
+      final entryPoints = (conf['entryPoints'] as List).cast<Map>();
+      expect(
+        entryPoints.first['uri'],
+        'https://meet.example.test/abc-defg-hij',
+      );
+      expect(
+        e.createdUtc,
+        DateTime.parse('2026-01-01T00:00:00Z').millisecondsSinceEpoch,
+      );
+      expect(
+        e.updatedUtc,
+        DateTime.parse('2026-01-01T01:00:00Z').millisecondsSinceEpoch,
+      );
+
+      // Attachments persisted by real merge path.
+      final atts = await (db.select(
+        db.eventAttachments,
+      )..where((t) => t.eventId.equals(e.id))).get();
+      expect(atts, hasLength(1));
+      expect(atts.single.name, 'Agenda');
+      expect(atts.single.url, 'https://files.example.test/agenda');
+      expect(atts.single.mime, 'application/pdf');
+    });
+
+    test('google tasks parity flows through real task mapper (narrowest real module)', () async {
+      // Real mapper owns due/notes/status/order mapping.
+      final mapped = taskFromGoogle(
+        {
+          'id': 'task-1',
+          'title': 'Buy milk',
+          'notes': '2L whole',
+          'status': 'needsAction',
+          'due': '2026-01-10T00:00:00.000Z',
+          'position': '00000000000000000042',
+          'updated': '2026-01-01T00:00:00Z',
+          'etag': '"t1"',
+        },
+        'list-local',
+        'local-1',
+      );
+      final c = mapped.companion;
+      expect(c.remoteId.value, 'task-1');
+      expect(c.title.value, 'Buy milk');
+      expect(c.notes.value, '2L whole');
+      expect(c.dueDate.value, '2026-01-10');
+      expect(c.orderPosition.value, '00000000000000000042');
+      expect(c.completedAt.present, isTrue);
+      expect(c.completedAt.value, isNull);
+      expect(mapped.remoteEtag, '"t1"');
+
+      // Completed status maps too (real mapper path).
+      final done = taskFromGoogle(
+        {
+          'id': 'task-2',
+          'title': 'Done',
+          'status': 'completed',
+          'completed': '2026-01-02T03:04:05Z',
+          'due': '2026-01-11T00:00:00.000Z',
+          'position': '00000000000000000099',
+        },
+        'list-local',
+        'local-2',
+      );
+      expect(done.companion.completedAt.value, isNotNull);
+      expect(done.companion.dueDate.value, '2026-01-11');
+      expect(done.companion.orderPosition.value, '00000000000000000099');
     });
 
     test('microsoft calendar round-trips parity event fields', () async {
@@ -497,19 +622,51 @@ void main() {
       },
     );
 
-    test('OneNote parity: notebooks/sections/pages and tags round-trip; ink read-only', () async {
+    test('OneNote parity: pages pull (real module) + native tags + ink preserved read-only', () async {
       final db = _db();
       addTearDown(db.close);
-      final now = DateTime.utc(2026, 1, 1).millisecondsSinceEpoch;
+      final client = FakeGraphServer();
+      // Real HTML with a native tag and an ink block (read-only).
+      client.remoteHtml = '''
+<html><head><title>Remote note</title></head>
+<body>
+<p data-id="p1">Hello world</p>
+<p data-id="p2" data-tag="to-do"><span data-tag="to-do" style="font-family:Segoe UI Symbol">&#x2610;</span> Ship it</p>
+<one:inkDrawing data-id="ink1"><one:inkStroke>stroke-data</one:inkStroke></one:inkDrawing>
+</body></html>''';
 
+      // Explicit routes for the real pages module paths (query-string aware).
+      client.on(
+        'GET',
+        '/me/onenote/sections/sec-remote/pages?\$select=id,title,level,order,createdDateTime,lastModifiedDateTime,contentUrl,parentPage,parentSection',
+        (req) => <String, dynamic>{
+          'value': [
+            {
+              'id': 'page-remote',
+              'title': 'Remote note',
+              '@odata.etag': 'etag-remote',
+              'level': 0,
+              'order': 0,
+            },
+          ],
+        },
+      );
+      client.on(
+        'GET',
+        '/me/onenote/pages/page-remote/content?includeIDs=true',
+        (req) => client.remoteHtml,
+      );
+
+      // Seed notebook/section rows so pages module can resolve section context.
+      final now = DateTime.utc(2026, 1, 1).millisecondsSinceEpoch;
       await db
           .into(db.oneNoteNotebooks)
           .insert(
             OneNoteNotebooksCompanion.insert(
               id: 'nb-local',
               account: 'acct@example.com',
-              remoteId: 'nb-1',
-              displayName: const Value('Work Notebook'),
+              remoteId: 'nb1',
+              displayName: const Value('Ephemeron'),
               lastSyncedUtc: Value(now),
             ),
           );
@@ -517,56 +674,56 @@ void main() {
           .into(db.oneNoteSections)
           .insert(
             OneNoteSectionsCompanion.insert(
-              id: 'sec-local',
+              id: 'sec-local-remote',
               account: 'acct@example.com',
-              remoteId: 'sec-1',
+              remoteId: 'sec-remote',
               notebookId: 'nb-local',
-              displayName: const Value('Section A'),
+              displayName: const Value('Imported'),
               lastSyncedUtc: Value(now),
             ),
           );
-      await db
-          .into(db.notes)
-          .insert(
-            NotesCompanion.insert(
-              id: 'n1',
-              title: const Value('Note 1'),
-              body: const Value('Hello #work #urgent'),
-              createdAt: now,
-              updatedAt: now,
-              microsoftAccount: const Value('acct@example.com'),
-              remoteId: const Value('page-1'),
-              onenoteSectionId: const Value('sec-1'),
-              onenoteNotebookId: const Value('nb-1'),
-              dirty: const Value(false),
-            ),
-          );
 
-      final nb = (await db.select(db.oneNoteNotebooks).get()).single;
-      final sec = (await db.select(db.oneNoteSections).get()).single;
-      final note = (await db.select(db.notes).get()).single;
+      // Real pages module pull (not DB-seeded notes).
+      final pages = OneNotePagesModule(db, client, 'acct@example.com');
+      final pulled = await pages.pull('sec-remote', notebookId: 'nb1');
+      expect(pulled, greaterThanOrEqualTo(1));
 
-      expect(nb.remoteId, 'nb-1');
-      expect(sec.remoteId, 'sec-1');
-      expect(sec.notebookId, 'nb-local');
-      expect(note.remoteId, 'page-1');
-      expect(note.onenoteSectionId, 'sec-1');
-      expect(note.onenoteNotebookId, 'nb-1');
-      // Native tags contract: tags are represented as #hashtags in body.
-      expect(note.body, contains('#work'));
-      expect(note.body, contains('#urgent'));
+      final noteRows = await db.select(db.notes).get();
+      expect(noteRows, isNotEmpty);
+      final note = noteRows.first;
+      expect(note.remoteId, isNotNull);
+      expect(note.onenoteSectionId, 'sec-remote');
 
-      // Ink is read-only: imported ink/resource markup is preserved as content.
-      const inkHtml =
-          '<p>Hello</p><img data-ink="1" src="ink://stroke" alt="ink" />';
-      await (db.update(db.notes)..where((t) => t.id.equals('n1'))).write(
-        const NotesCompanion(body: Value(inkHtml)),
+      // Real native tags parse/emit round-trip (real module).
+      final tagsModule = OneNoteNativeTagsModule(
+        db,
+        client,
+        'acct@example.com',
       );
-      final inkNote = await (db.select(
-        db.notes,
-      )..where((t) => t.id.equals('n1'))).getSingle();
-      expect(inkNote.body, contains('data-ink="1"'));
-      expect(inkNote.body, contains('ink://stroke'));
+      const baseHtml = '<p data-id="p1">Ship it</p>';
+      final emitted = await tagsModule.emit(baseHtml, const [
+        OneNotePageTagModel(
+          id: 't1',
+          pageId: 'page-remote',
+          tag: 'to-do',
+          status: 'open',
+        ),
+      ]);
+      expect(emitted.toLowerCase(), contains('to-do'));
+      final parsed = await tagsModule.parse(emitted, pageId: 'page-remote');
+      expect(parsed, isNotEmpty);
+      expect(parsed.any((t) => t.tag.toLowerCase().contains('to')), isTrue);
+
+      // Ink handling (real html_markdown module): ink is preserved verbatim/read-only.
+      final converted = htmlToMarkdownDetailed(client.remoteHtml);
+      expect(converted.preservedFragments, isNotEmpty);
+      expect(
+        converted.preservedFragments.any((f) => f.contains('one:inkDrawing')),
+        isTrue,
+      );
+      final roundTrip = markdownToHtml(converted.output);
+      expect(roundTrip, contains('one:inkDrawing'));
+      expect(roundTrip, contains('stroke-data'));
     });
 
     test(
