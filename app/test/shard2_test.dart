@@ -120,6 +120,7 @@ const _allCases = <String>{
   'fab_shell_case.dart',
   'fab_state_case.dart',
   'fab_task_case.dart',
+  'fab_title_width_case.dart',
   'focus_breaks_metrics_case.dart',
   'focus_goal_case.dart',
   'focus_overtime_case.dart',
