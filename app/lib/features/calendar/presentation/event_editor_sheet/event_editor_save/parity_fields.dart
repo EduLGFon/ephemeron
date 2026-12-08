@@ -18,23 +18,37 @@ List<String> eventCategoriesOf(Event? event) {
   }
 }
 
-/// Writes categories as an optimistic local update plus an outbox row, using
-/// the same local+outbox pattern as the event repository.
+/// Persists changed categories on the event row already queued by the
+/// repository save. No second outbox row is enqueued: the sync engine reads
+/// the current event row when it pushes the create/update, so this patch
+/// rides along with the single row the repository enqueued.
 extension on _EventEditorState {
   Future<void> _saveCategories(String eventId) async {
     final names = _categories.text
         .split(',')
         .map((s) => s.trim())
         .where((s) => s.isNotEmpty)
-        .toList();
+        .toList(growable: false);
     final db = ref.read(appDatabaseProvider);
     final existing = await (db.select(
       db.events,
     )..where((e) => e.id.equals(eventId))).getSingleOrNull();
+    if (existing == null) return;
+    final current = eventCategoriesOf(existing);
+    if (current.length == names.length) {
+      var unchanged = true;
+      for (var i = 0; i < names.length; i++) {
+        if (current[i] != names[i]) {
+          unchanged = false;
+          break;
+        }
+      }
+      if (unchanged) return;
+    }
     final ext = <String, dynamic>{};
-    if (existing?.extendedPropertiesJson != null) {
+    if (existing.extendedPropertiesJson != null) {
       try {
-        final decoded = jsonDecode(existing!.extendedPropertiesJson!);
+        final decoded = jsonDecode(existing.extendedPropertiesJson!);
         if (decoded is Map) {
           ext.addAll(Map<String, dynamic>.from(decoded));
         }
@@ -50,13 +64,13 @@ extension on _EventEditorState {
     } else {
       ms['categories'] = names;
     }
-    ext['ms'] = ms;
+    if (ms.isEmpty) {
+      ext.remove('ms');
+    } else {
+      ext['ms'] = ms;
+    }
     await (db.update(db.events)..where((e) => e.id.equals(eventId))).write(
-      EventsCompanion(
-        extendedPropertiesJson: Value(jsonEncode(ext)),
-        updatedAt: Value(nowMs()),
-      ),
+      EventsCompanion(extendedPropertiesJson: Value(jsonEncode(ext))),
     );
-    await enqueueOutbox(db, entity: 'event', entityId: eventId, op: 'update');
   }
 }

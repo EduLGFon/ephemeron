@@ -4,6 +4,8 @@
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/data/repositories/event_repository.dart';
+import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/calendar/presentation/event_editor_sheet.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
@@ -18,6 +20,7 @@ import 'package:ephemeron/features/sync/application/sync_providers/cloud_startup
 import 'package:ephemeron/features/sync/data/background_sync.dart';
 import 'package:ephemeron/features/sync/data/cloud_storage_sync.dart';
 import 'package:ephemeron/features/tasks/presentation/task_editor_sheet.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -67,6 +70,79 @@ ProviderContainer _startupContainer(
         startupCloudUploaderProvider.overrideWithValue(upload),
     ],
   );
+}
+
+/// Opens the real event editor for an existing event, optionally edits the
+/// categories field, and saves through the single repository save path.
+Future<void> _saveEventWithCategories(
+  WidgetTester tester,
+  Event event, {
+  String? categories,
+}) async {
+  const systemChannel = MethodChannel('ephemeron/system');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(
+    systemChannel,
+    (call) async => call.method == 'canPostNotifications' ? true : null,
+  );
+  addTearDown(() => messenger.setMockMethodCallHandler(systemChannel, null));
+  final prefs = await SharedPreferences.getInstance();
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        settingsRepositoryProvider.overrideWith(
+          (ref) async => SettingsRepository(prefs),
+        ),
+      ],
+      child: MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: ElevatedButton(
+                onPressed: () => showEventEditor(context, event: event),
+                child: const Text('Open event'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Open event'));
+  await settle(tester);
+  if (categories != null) {
+    final field = find.byKey(const ValueKey('event-categories'));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, categories);
+  }
+  final save = find.widgetWithText(FilledButton, 'Save');
+  await tester.ensureVisible(save);
+  await tester.tap(save);
+  await settle(tester);
+  await tester.pumpWidget(const SizedBox.shrink());
+  await settle(tester);
+}
+
+Future<Event> _eventWithCategories(String id, String calendarId) async {
+  final now = DateTime.now().millisecondsSinceEpoch;
+  await db
+      .into(db.events)
+      .insert(
+        EventsCompanion.insert(
+          id: id,
+          calendarId: calendarId,
+          title: const Value('Categories'),
+          startUtc: Value(DateTime.utc(2026, 3, 3, 9).millisecondsSinceEpoch),
+          endUtc: Value(DateTime.utc(2026, 3, 3, 9, 30).millisecondsSinceEpoch),
+          tzId: const Value('UTC'),
+          extendedPropertiesJson: const Value('{"ms":{"categories":["work"]}}'),
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+  return (await db.select(db.events).get()).firstWhere((e) => e.id == id);
 }
 
 late AppDatabase db;
@@ -241,6 +317,49 @@ void main() {
       backgroundSyncPlan(backendOnly).where((e) => e.intervalMin <= 0),
       isEmpty,
     );
+  });
+
+  testWidgets('unchanged categories save enqueues one event update', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final repo = EventRepository(db, OccurrenceRepository(db));
+    final calendarId = await repo.createCalendar('Categories calendar');
+    final event = await _eventWithCategories(
+      'event-categories-unchanged',
+      calendarId,
+    );
+    await db.delete(db.outbox).go();
+
+    await _saveEventWithCategories(tester, event);
+
+    final outbox = await db.select(db.outbox).get();
+    expect(outbox, hasLength(1));
+    expect(outbox.single.op, 'update');
+    expect(eventCategoriesOf((await repo.getEvent(event.id))!), ['work']);
+  });
+
+  testWidgets('changed categories save enqueues one event update', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final repo = EventRepository(db, OccurrenceRepository(db));
+    final calendarId = await repo.createCalendar('Categories calendar');
+    final event = await _eventWithCategories(
+      'event-categories-changed',
+      calendarId,
+    );
+    await db.delete(db.outbox).go();
+
+    await _saveEventWithCategories(tester, event, categories: 'home, urgent');
+
+    final outbox = await db.select(db.outbox).get();
+    expect(outbox, hasLength(1));
+    expect(outbox.single.op, 'update');
+    expect(eventCategoriesOf((await repo.getEvent(event.id))!), [
+      'home',
+      'urgent',
+    ]);
   });
 
   testWidgets('event editor shows parity fields', (tester) async {

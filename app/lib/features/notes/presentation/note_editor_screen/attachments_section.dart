@@ -183,7 +183,7 @@ class _AttachmentSyncLabel extends ConsumerWidget {
         strings.syncParityProviderMicrosoft,
       ),
       _AttachmentSyncState.oneNote => strings.syncParityAttachmentCloud(
-        'OneNote',
+        strings.syncParityProviderOneNote,
       ),
       _AttachmentSyncState.error => strings.syncParityAttachmentSyncError,
       _AttachmentSyncState.unknown => strings.syncParityAttachmentSyncUnknown,

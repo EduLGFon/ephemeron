@@ -77,6 +77,8 @@ class SyncParityStrings {
       _intl?.syncParityProviderGoogle ?? 'Google Drive';
   String get syncParityProviderMicrosoft =>
       _intl?.syncParityProviderMicrosoft ?? 'OneDrive';
+  String get syncParityProviderOneNote =>
+      _intl?.syncParityProviderOneNote ?? 'OneNote';
   String get syncParityConflictNotice =>
       _intl?.syncParityConflictNotice ?? 'Some changes need review.';
   String get syncParityConflictOpen =>

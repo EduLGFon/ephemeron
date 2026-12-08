@@ -421,5 +421,6 @@
   "syncParityConflictOpen": "Abrir problemas de sincronização",
   "syncParityProviderGoogle": "Google Drive",
   "syncParityProviderMicrosoft": "OneDrive",
+  "syncParityProviderOneNote": "OneNote",
   "syncParityOpenFailed": "Não foi possível abrir o anexo"
 }

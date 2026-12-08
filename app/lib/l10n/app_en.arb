@@ -509,5 +509,6 @@
   "syncParityConflictOpen": "Open sync issues",
   "syncParityProviderGoogle": "Google Drive",
   "syncParityProviderMicrosoft": "OneDrive",
+  "syncParityProviderOneNote": "OneNote",
   "syncParityOpenFailed": "Could not open attachment"
 }
