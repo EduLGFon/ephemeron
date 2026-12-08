@@ -6,9 +6,10 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 
 class SubtaskSection extends ConsumerWidget {
-  const SubtaskSection({super.key, required this.taskId});
+  const SubtaskSection({super.key, required this.taskId, this.onAdd});
 
   final String taskId;
+  final Future<void> Function()? onAdd;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -44,7 +45,13 @@ class SubtaskSection extends ConsumerWidget {
               ),
             TextButton.icon(
               key: const ValueKey('add-subtask'),
-              onPressed: () => _addSubtask(context, ref),
+              onPressed: () {
+                if (onAdd != null) {
+                  onAdd!();
+                } else {
+                  _addSubtask(context, ref);
+                }
+              },
               icon: const Icon(Icons.add),
               label: const Text('Add subtask'),
             ),
