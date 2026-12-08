@@ -29,6 +29,8 @@ List<Widget> _accountSyncSection(
           ),
         _LastSyncTile(strings: strings),
         const _CloudBackupStatusTile(),
+        const _CloudBackupConsentTile(),
+        const _CloudBackupValidateTile(),
         const _ConflictNoticeTile(),
         _SettingsRow(
           key: const ValueKey('settings-sync-issues'),
@@ -227,7 +229,8 @@ class _CloudBackupStatusTile extends ConsumerWidget {
     final base = date == null
         ? l10n.syncParityBackupNever
         : l10n.syncParityBackupAt(date);
-    final detail = _detail(status, l10n);
+    final consent = ref.watch(cloudBackupConsentProvider);
+    final detail = _detail(status, l10n, consentOff: consent.value == false);
     return _SettingsRow(
       key: const ValueKey('settings-cloud-backup'),
       icon: Icons.cloud_outlined,
@@ -236,7 +239,12 @@ class _CloudBackupStatusTile extends ConsumerWidget {
     );
   }
 
-  String? _detail(StartupCloudBackupStatus? status, SyncParityStrings l10n) {
+  String? _detail(
+    StartupCloudBackupStatus? status,
+    SyncParityStrings l10n, {
+    required bool consentOff,
+  }) {
+    if (consentOff) return l10n.syncParityBackupOff;
     if (status == null) return null;
     if (status.failed) return l10n.syncParityBackupFailed;
     final provider = status.provider == 'google'
@@ -245,6 +253,96 @@ class _CloudBackupStatusTile extends ConsumerWidget {
     if (status.uploaded) return l10n.syncParityBackupUploaded(provider);
     if (status.provider != null) return l10n.syncParityBackupSkipped;
     return null;
+  }
+}
+
+/// Cloud backup opt-in consent. Uploads (startup and background) never run
+/// without it, even when signed in. Local automatic backups are unaffected.
+class _CloudBackupConsentTile extends ConsumerWidget {
+  const _CloudBackupConsentTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = SyncParityStrings.of(context);
+    final consent = ref.watch(cloudBackupConsentProvider);
+    return _SettingsSwitchRow(
+      key: const ValueKey('settings-cloud-backup-consent'),
+      icon: Icons.cloud_upload_outlined,
+      title: l10n.syncParityBackupConsentTitle,
+      subtitle: l10n.syncParityBackupConsentSubtitle,
+      value: consent.value ?? false,
+      onChanged: (value) => _setConsent(ref, value),
+      switchKey: const ValueKey('cloud-backup-consent-switch'),
+    );
+  }
+
+  Future<void> _setConsent(WidgetRef ref, bool value) async {
+    AppFeedback.tap();
+    try {
+      final repo = await ref.read(settingsRepositoryProvider.future);
+      await repo.setCloudBackupEnabled(value);
+    } catch (_) {
+      // Storage unavailable: keep showing the last known value.
+    }
+    ref.invalidate(cloudBackupConsentProvider);
+  }
+}
+
+/// On-device validation of the startup provider/token wiring. Runs the
+/// consent -> account -> token chain without uploading anything, so the
+/// real-device check is one tap in Settings. Never logs secrets.
+class _CloudBackupValidateTile extends ConsumerWidget {
+  const _CloudBackupValidateTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = SyncParityStrings.of(context);
+    return _SettingsRow(
+      key: const ValueKey('settings-cloud-backup-validate'),
+      icon: Icons.verified_outlined,
+      title: l10n.syncParityBackupValidate,
+      onTap: () => _validate(context),
+    );
+  }
+
+  Future<void> _validate(BuildContext context) async {
+    AppFeedback.tap();
+    final container = ProviderScope.containerOf(context);
+    final result = await validateCloudBackupSetup(container);
+    if (!context.mounted) return;
+    final l10n = SyncParityStrings.of(context);
+    switch (result.validation) {
+      case CloudBackupValidation.disabled:
+        AppFeedback.warning();
+        showAppSnackBar(
+          context,
+          l10n.syncParityBackupNoConsent,
+          icon: Icons.cloud_off,
+        );
+      case CloudBackupValidation.noAccount:
+        AppFeedback.warning();
+        showAppSnackBar(
+          context,
+          l10n.syncParityBackupSkipped,
+          icon: Icons.cloud_off,
+        );
+      case CloudBackupValidation.noToken:
+        AppFeedback.error();
+        showErrorSnackBar(context, l10n.syncParityBackupNoToken);
+      case CloudBackupValidation.ready:
+        AppFeedback.success();
+        showAppSnackBar(
+          context,
+          l10n.syncParityBackupReady(_providerLabel(result.provider, l10n)),
+          icon: Icons.cloud_done,
+        );
+    }
+  }
+
+  String _providerLabel(CloudProvider? provider, SyncParityStrings l10n) {
+    return provider == CloudProvider.google
+        ? l10n.syncParityProviderGoogle
+        : l10n.syncParityProviderMicrosoft;
   }
 }
 

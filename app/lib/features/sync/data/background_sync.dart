@@ -303,6 +303,12 @@ Future<void> _syncOneNoteHeadless(AppDatabase db) async {
 
 Future<void> _uploadCloudBackupHeadless(AppDatabase db) async {
   final prefs = await SharedPreferences.getInstance();
+  try {
+    if (!SettingsRepository(prefs).cloudBackupEnabled) return;
+  } catch (_) {
+    // Prefs unavailable: stay conservative and skip optional cloud upload.
+    return;
+  }
   final service = BackupService(db, preferences: prefs);
   if (!await service.runAutomaticBackupIfNeeded()) return;
   CloudStorageClient client;

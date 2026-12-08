@@ -60,12 +60,14 @@ ProviderContainer _startupContainer(
   BackupService service, {
   StartupCloudAccount? account,
   Future<void> Function(CloudBackupSnapshot)? upload,
+  bool consent = true,
 }) {
   return ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
       backupServiceProvider.overrideWithValue(service),
       startupCloudAccountProvider.overrideWith((ref) async => account),
+      cloudBackupConsentProvider.overrideWith((ref) async => consent),
       if (upload != null)
         startupCloudUploaderProvider.overrideWithValue(upload),
     ],
@@ -216,6 +218,99 @@ void main() {
       expect(status.provider, 'microsoft');
       expect(status.failed, isFalse);
       expect(status.localBackupCreated, isTrue);
+    },
+  );
+
+  test(
+    'startup cloud backup stays local without consent and reads no token',
+    () async {
+      final prefs = await SharedPreferences.getInstance();
+      final store = _MemoryBackupStore();
+      final service = BackupService(db, preferences: prefs, fileStore: store);
+      var uploads = 0;
+      final container = _startupContainer(
+        db,
+        service,
+        consent: false,
+        // Any token read would throw: consent must short-circuit first.
+        account: StartupCloudAccount(
+          provider: CloudProvider.google,
+          account: 'test-account',
+          accessToken: () async =>
+              throw StateError('token must not be read without consent'),
+        ),
+        upload: (snapshot) async => uploads++,
+      );
+      addTearDown(container.dispose);
+
+      final status = await runStartupCloudBackup(container);
+
+      expect(status.localBackupCreated, isTrue);
+      expect(status.uploaded, isFalse);
+      expect(status.status, BackupServiceCloudBackup.cloudBackupOffStatus);
+      expect(uploads, 0);
+      expect(store.prefixes, ['ephemeron-auto']);
+    },
+  );
+
+  test(
+    'cloud backup validation reports consent, account and token state',
+    () async {
+      Future<ProviderContainer> containerFor({
+        bool consent = true,
+        StartupCloudAccount? account,
+      }) async {
+        final prefs = await SharedPreferences.getInstance();
+        final service = BackupService(
+          db,
+          preferences: prefs,
+          fileStore: _MemoryBackupStore(),
+        );
+        final container = _startupContainer(
+          db,
+          service,
+          consent: consent,
+          account: account,
+        );
+        addTearDown(container.dispose);
+        return container;
+      }
+
+      final disabled = await validateCloudBackupSetup(
+        await containerFor(consent: false),
+      );
+      expect(disabled.validation, CloudBackupValidation.disabled);
+      expect(disabled.ok, isFalse);
+
+      final noAccount = await validateCloudBackupSetup(await containerFor());
+      expect(noAccount.validation, CloudBackupValidation.noAccount);
+      expect(noAccount.ok, isFalse);
+
+      final noToken = await validateCloudBackupSetup(
+        await containerFor(
+          account: StartupCloudAccount(
+            provider: CloudProvider.microsoft,
+            account: 'test-account',
+            accessToken: () async => null,
+          ),
+        ),
+      );
+      expect(noToken.validation, CloudBackupValidation.noToken);
+      expect(noToken.provider, CloudProvider.microsoft);
+      expect(noToken.ok, isFalse);
+
+      final ready = await validateCloudBackupSetup(
+        await containerFor(
+          account: StartupCloudAccount(
+            provider: CloudProvider.google,
+            account: 'test-account',
+            accessToken: () async => 'token',
+          ),
+        ),
+      );
+      expect(ready.validation, CloudBackupValidation.ready);
+      expect(ready.provider, CloudProvider.google);
+      expect(ready.ok, isTrue);
     },
   );
 

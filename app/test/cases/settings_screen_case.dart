@@ -808,9 +808,18 @@ void main() {
     await _pumpSettings(tester, reduceMotion: true);
 
     final enter = find.byType(MotionEnter).first;
-    final opacity = find.descendant(of: enter, matching: find.byType(Opacity));
-    expect(opacity, findsOneWidget);
-    expect(tester.widget<Opacity>(opacity).opacity, 1);
+    // Every opacity under the section entrance (entrance fade plus static
+    // control opacities such as Switch) must be settled at fully opaque
+    // with reduced motion.
+    final opacities = find.descendant(
+      of: enter,
+      matching: find.byType(Opacity),
+    );
+    final settled = opacities.evaluate();
+    expect(settled, isNotEmpty);
+    for (var i = 0; i < settled.length; i++) {
+      expect(tester.widget<Opacity>(opacities.at(i)).opacity, 1);
+    }
     expect(tester.binding.transientCallbackCount, 0);
 
     // Different override sets need a fresh ProviderScope subtree.

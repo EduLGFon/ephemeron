@@ -73,6 +73,22 @@ class SyncParityStrings {
       _intl?.syncParityBackupUploaded(provider) ?? 'Uploaded to $provider';
   String get syncParityBackupSkipped =>
       _intl?.syncParityBackupSkipped ?? 'No signed-in cloud provider';
+  String get syncParityBackupOff =>
+      _intl?.syncParityBackupOff ?? 'Cloud backup off';
+  String get syncParityBackupConsentTitle =>
+      _intl?.syncParityBackupConsentTitle ?? 'Back up to cloud';
+  String get syncParityBackupConsentSubtitle =>
+      _intl?.syncParityBackupConsentSubtitle ??
+      'Automatically upload backups to your signed-in Drive or OneDrive';
+  String get syncParityBackupValidate =>
+      _intl?.syncParityBackupValidate ?? 'Validate cloud backup';
+  String syncParityBackupReady(String provider) =>
+      _intl?.syncParityBackupReady(provider) ?? 'Ready: $provider connected';
+  String get syncParityBackupNoConsent =>
+      _intl?.syncParityBackupNoConsent ?? 'Enable cloud backup first';
+  String get syncParityBackupNoToken =>
+      _intl?.syncParityBackupNoToken ??
+      'Signed in, but no token. Reconnect your account.';
   String get syncParityProviderGoogle =>
       _intl?.syncParityProviderGoogle ?? 'Google Drive';
   String get syncParityProviderMicrosoft =>

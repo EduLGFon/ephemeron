@@ -25,6 +25,7 @@ class SettingsRepository {
   static const _kNavOrderV2 = 'settings.navOrderV2';
   static const _kStreamEnabled = 'settings.streamEnabled';
   static const _kOnenoteSyncEnabled = 'settings.onenoteSyncEnabled';
+  static const _kCloudBackupEnabled = 'settings.cloudBackupEnabled';
   static const _kDynamicColor = 'settings.dynamicColor';
   static const _kUiDensity = 'settings.uiDensity';
   static const _kTime24h = 'settings.time24h';
@@ -90,6 +91,13 @@ class SettingsRepository {
   bool get onenoteSyncEnabled => _prefs.getBool(_kOnenoteSyncEnabled) ?? true;
   Future<void> setOnenoteSyncEnabled(bool v) =>
       _prefs.setBool(_kOnenoteSyncEnabled, v);
+
+  /// Cloud backup upload (Drive/OneDrive). Opt-in: automatic and background
+  /// uploads never run without explicit consent, even when signed in.
+  /// Local automatic backups are unaffected by this switch.
+  bool get cloudBackupEnabled => _prefs.getBool(_kCloudBackupEnabled) ?? false;
+  Future<void> setCloudBackupEnabled(bool v) =>
+      _prefs.setBool(_kCloudBackupEnabled, v);
 
   /// Follow the Android system accent when available.
   bool get dynamicColor => _prefs.getBool(_kDynamicColor) ?? false;

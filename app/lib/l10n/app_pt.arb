@@ -417,6 +417,20 @@
   },
   "syncParityBackupFailed": "Falha no backup na nuvem. Seus dados locais estão seguros.",
   "syncParityBackupSkipped": "Sem provedor de nuvem conectado",
+  "syncParityBackupOff": "Backup na nuvem desativado",
+  "syncParityBackupConsentTitle": "Backup na nuvem",
+  "syncParityBackupConsentSubtitle": "Enviar backups automaticamente para seu Drive ou OneDrive conectado",
+  "syncParityBackupValidate": "Validar backup na nuvem",
+  "syncParityBackupReady": "Pronto: {provider} conectado",
+  "@syncParityBackupReady": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "syncParityBackupNoConsent": "Ative o backup na nuvem primeiro",
+  "syncParityBackupNoToken": "Conectado, mas sem token. Reconecte sua conta.",
   "syncParityConflictNotice": "Algumas alterações precisam de revisão.",
   "syncParityConflictOpen": "Abrir problemas de sincronização",
   "syncParityProviderGoogle": "Google Drive",

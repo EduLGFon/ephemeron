@@ -65,9 +65,15 @@ extension BackupServiceCloudBackup on BackupService {
   /// backup first; after a successful local backup, push to the configured
   /// cloud provider when signed in. Failures are non-fatal and surfaced as
   /// status, never blocking startup.
+  /// Cloud upload additionally requires explicit user consent via
+  /// [isCloudBackupEnabled]. When consent is off, the local automatic
+  /// backup still runs, but nothing is uploaded and no token is read.
+  static const cloudBackupOffStatus = 'Cloud backup is off';
+
   Future<CloudBackupStartupResult> runAutomaticBackupAtStartupWithCloud({
     required Future<bool> Function() isSignedIn,
     required Future<void> Function(CloudBackupSnapshot snapshot) upload,
+    required Future<bool> Function() isCloudBackupEnabled,
   }) async {
     var localBackupCreated = false;
     try {
@@ -76,6 +82,13 @@ extension BackupServiceCloudBackup on BackupService {
         return const CloudBackupStartupResult.skipped(
           'Local automatic backup not due',
           localBackupCreated: false,
+        );
+      }
+      final consent = await isCloudBackupEnabled();
+      if (!consent) {
+        return const CloudBackupStartupResult.skipped(
+          cloudBackupOffStatus,
+          localBackupCreated: true,
         );
       }
       final signedIn = await isSignedIn();

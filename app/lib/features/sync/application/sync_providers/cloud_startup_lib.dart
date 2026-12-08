@@ -62,6 +62,80 @@ final startupCloudAccountProvider = FutureProvider<StartupCloudAccount?>((
   return null;
 });
 
+/// Explicit user consent for cloud backup upload (Settings). Opt-in:
+/// automatic and background uploads never run without it, even when
+/// signed in. Local automatic backups are unaffected.
+final cloudBackupConsentProvider = FutureProvider<bool>((ref) async {
+  try {
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    return repo.cloudBackupEnabled;
+  } catch (_) {
+    // Preferences unavailable: stay conservative and treat as no consent.
+    return false;
+  }
+});
+
+/// Typed outcome of [validateCloudBackupSetup]. No account, token, payload
+/// or raw error text is ever exposed; only the classification.
+enum CloudBackupValidation {
+  /// Consent switch is off.
+  disabled,
+
+  /// No signed-in Google/Microsoft account.
+  noAccount,
+
+  /// Account selected but no usable access token (reconnect needed).
+  noToken,
+
+  /// Consent on, account selected, token available.
+  ready,
+}
+
+class CloudBackupValidationResult {
+  const CloudBackupValidationResult(this.validation, {this.provider});
+  final CloudBackupValidation validation;
+  final CloudProvider? provider;
+
+  bool get ok => validation == CloudBackupValidation.ready;
+}
+
+/// Validates the startup provider/token wiring without uploading anything:
+/// consent -> signed-in account -> usable access token. Never throws and
+/// never logs secrets. This is the check to run on a real device after
+/// sign-in and after granting/revoking consent.
+Future<CloudBackupValidationResult> validateCloudBackupSetup(
+  ProviderContainer container,
+) async {
+  try {
+    final consent = await container.read(cloudBackupConsentProvider.future);
+    if (!consent) {
+      return const CloudBackupValidationResult(CloudBackupValidation.disabled);
+    }
+    final selected = await container.read(startupCloudAccountProvider.future);
+    if (selected == null) {
+      return const CloudBackupValidationResult(CloudBackupValidation.noAccount);
+    }
+    String? token;
+    try {
+      token = await selected.accessToken();
+    } catch (_) {
+      token = null;
+    }
+    if (token == null || token.isEmpty) {
+      return CloudBackupValidationResult(
+        CloudBackupValidation.noToken,
+        provider: selected.provider,
+      );
+    }
+    return CloudBackupValidationResult(
+      CloudBackupValidation.ready,
+      provider: selected.provider,
+    );
+  } catch (_) {
+    return const CloudBackupValidationResult(CloudBackupValidation.noAccount);
+  }
+}
+
 /// True when a real signed-in provider was selected for the startup backup.
 final startupCloudSignInProvider = FutureProvider<bool>((ref) async {
   final selected = await ref.read(startupCloudAccountProvider.future);
@@ -227,6 +301,8 @@ Future<StartupCloudBackupStatus> runStartupCloudBackup(
             isSignedIn: () => container.read(startupCloudSignInProvider.future),
             upload: (snapshot) =>
                 container.read(startupCloudUploaderProvider)(snapshot),
+            isCloudBackupEnabled: () =>
+                container.read(cloudBackupConsentProvider.future),
           );
       final selected = await container.read(startupCloudAccountProvider.future);
       status = StartupCloudBackupStatus(

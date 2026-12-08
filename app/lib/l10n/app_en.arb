@@ -505,6 +505,20 @@
   },
   "syncParityBackupFailed": "Cloud backup failed. Local data is safe.",
   "syncParityBackupSkipped": "No signed-in cloud provider",
+  "syncParityBackupOff": "Cloud backup off",
+  "syncParityBackupConsentTitle": "Back up to cloud",
+  "syncParityBackupConsentSubtitle": "Automatically upload backups to your signed-in Drive or OneDrive",
+  "syncParityBackupValidate": "Validate cloud backup",
+  "syncParityBackupReady": "Ready: {provider} connected",
+  "@syncParityBackupReady": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "syncParityBackupNoConsent": "Enable cloud backup first",
+  "syncParityBackupNoToken": "Signed in, but no token. Reconnect your account.",
   "syncParityConflictNotice": "Some changes need review.",
   "syncParityConflictOpen": "Open sync issues",
   "syncParityProviderGoogle": "Google Drive",

@@ -8,7 +8,12 @@ export 'sync_providers/cloud_startup_lib.dart'
     show
         runStartupCloudBackup,
         StartupCloudBackupStatus,
-        startupCloudBackupStatusProvider;
+        startupCloudBackupStatusProvider,
+        cloudBackupConsentProvider,
+        validateCloudBackupSetup,
+        CloudBackupValidation,
+        CloudBackupValidationResult;
+export '../data/cloud_storage_sync.dart' show CloudProvider;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

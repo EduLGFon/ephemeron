@@ -560,6 +560,7 @@ void main() {
     );
 
     final result = await backup.runAutomaticBackupAtStartupWithCloud(
+      isCloudBackupEnabled: () async => true,
       isSignedIn: () async => true,
       upload: (snapshot) async {
         await sync.client.uploadBackup(
@@ -575,6 +576,7 @@ void main() {
 
     // Second run: local backup not due -> no push.
     final second = await backup.runAutomaticBackupAtStartupWithCloud(
+      isCloudBackupEnabled: () async => true,
       isSignedIn: () async => true,
       upload: (snapshot) async {
         await sync.client.uploadBackup(
@@ -598,6 +600,7 @@ void main() {
       final backup = BackupService(db, fileStore: store, preferences: prefs);
 
       final result = await backup.runAutomaticBackupAtStartupWithCloud(
+        isCloudBackupEnabled: () async => true,
         isSignedIn: () async => true,
         upload: (_) async {
           throw StateError('network down with secret=abc');
@@ -620,6 +623,7 @@ void main() {
     var uploadCalls = 0;
 
     final result = await backup.runAutomaticBackupAtStartupWithCloud(
+      isCloudBackupEnabled: () async => true,
       isSignedIn: () async => false,
       upload: (_) async {
         uploadCalls++;
@@ -630,6 +634,38 @@ void main() {
     expect(result.status, contains('no signed-in'));
     expect(uploadCalls, 0);
   });
+
+  test(
+    'D9 startup integration skips upload without consent and reads no token',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(BackupService.lastBackupAtKey);
+      await _seedTask(db);
+      final store = NativeBackupFileStore(directory: await _tempDirectory());
+      final backup = BackupService(db, fileStore: store, preferences: prefs);
+      var uploadCalls = 0;
+      var signInCalls = 0;
+
+      final result = await backup.runAutomaticBackupAtStartupWithCloud(
+        isCloudBackupEnabled: () async => false,
+        isSignedIn: () async {
+          signInCalls++;
+          throw StateError('token must not be read without consent');
+        },
+        upload: (_) async {
+          uploadCalls++;
+        },
+      );
+
+      expect(result.uploaded, isFalse);
+      expect(result.status, BackupServiceCloudBackup.cloudBackupOffStatus);
+      // Local automatic backup still runs; only the cloud upload is gated.
+      expect(result.localBackupCreated, isTrue);
+      expect(uploadCalls, 0);
+      expect(signInCalls, 0);
+    },
+  );
 
   test(
     'Drive listBackups ignores attachments and keeps backup files only',
