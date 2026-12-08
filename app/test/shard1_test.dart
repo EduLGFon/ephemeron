@@ -7,6 +7,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/fab_title_width_case.dart' as fab_title_width;
+import 'cases/focus_breaks_metrics_case.dart' as focus_breaks_metrics;
+import 'cases/focus_goal_case.dart' as focus_goal;
 import 'cases/focus_goal_credit_case.dart' as focus_goal_credit;
 import 'cases/focus_overtime_case.dart' as focus_overtime;
 import 'cases/focus_screen_case.dart' as focus_screen;
@@ -92,8 +95,6 @@ import 'cases/shell_shortcut_order_case.dart' as shell_shortcut_order;
 import 'cases/smart_filter_case.dart' as smart_filter;
 import 'cases/source_label_case.dart' as source_label;
 import 'cases/source_move_case.dart' as source_move;
-import 'cases/source_picker_case.dart' as source_picker;
-import 'cases/stream_agenda_case.dart' as stream_agenda;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -143,6 +144,9 @@ const _allCases = <String>{
   'event_scope_case.dart',
   'event_source_case.dart',
   'fab_contracts_case.dart',
+  'fab_contracts_event_case.dart',
+  'fab_contracts_misc_case.dart',
+  'fab_contracts_task_case.dart',
   'fab_countdown_case.dart',
   'fab_event_case.dart',
   'fab_habit_case.dart',
@@ -391,6 +395,9 @@ void main() {
     );
   });
 
+  group('fab_title_width', fab_title_width.main);
+  group('focus_breaks_metrics', focus_breaks_metrics.main);
+  group('focus_goal', focus_goal.main);
   group('focus_goal_credit', focus_goal_credit.main);
   group('focus_overtime', focus_overtime.main);
   group('focus_screen', focus_screen.main);
@@ -473,8 +480,6 @@ void main() {
   group('smart_filter', smart_filter.main);
   group('source_label', source_label.main);
   group('source_move', source_move.main);
-  group('source_picker', source_picker.main);
-  group('stream_agenda', stream_agenda.main);
 }
 
 Set<String> _caseFilesOnDisk() {

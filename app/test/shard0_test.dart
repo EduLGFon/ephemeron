@@ -56,6 +56,9 @@ import 'cases/event_rsvp_case.dart' as event_rsvp;
 import 'cases/event_scope_case.dart' as event_scope;
 import 'cases/event_source_case.dart' as event_source;
 import 'cases/fab_contracts_case.dart' as fab_contracts;
+import 'cases/fab_contracts_event_case.dart' as fab_contracts_event;
+import 'cases/fab_contracts_misc_case.dart' as fab_contracts_misc;
+import 'cases/fab_contracts_task_case.dart' as fab_contracts_task;
 import 'cases/fab_countdown_case.dart' as fab_countdown;
 import 'cases/fab_event_case.dart' as fab_event;
 import 'cases/fab_habit_case.dart' as fab_habit;
@@ -70,9 +73,6 @@ import 'cases/fab_prim_wheels_case.dart' as fab_prim_wheels;
 import 'cases/fab_shell_case.dart' as fab_shell;
 import 'cases/fab_state_case.dart' as fab_state;
 import 'cases/fab_task_case.dart' as fab_task;
-import 'cases/fab_title_width_case.dart' as fab_title_width;
-import 'cases/focus_breaks_metrics_case.dart' as focus_breaks_metrics;
-import 'cases/focus_goal_case.dart' as focus_goal;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -122,6 +122,9 @@ const _allCases = <String>{
   'event_scope_case.dart',
   'event_source_case.dart',
   'fab_contracts_case.dart',
+  'fab_contracts_event_case.dart',
+  'fab_contracts_misc_case.dart',
+  'fab_contracts_task_case.dart',
   'fab_countdown_case.dart',
   'fab_event_case.dart',
   'fab_habit_case.dart',
@@ -417,6 +420,9 @@ void main() {
   group('event_scope', event_scope.main);
   group('event_source', event_source.main);
   group('fab_contracts', fab_contracts.main);
+  group('fab_contracts_event', fab_contracts_event.main);
+  group('fab_contracts_misc', fab_contracts_misc.main);
+  group('fab_contracts_task', fab_contracts_task.main);
   group('fab_countdown', fab_countdown.main);
   group('fab_event', fab_event.main);
   group('fab_habit', fab_habit.main);
@@ -431,9 +437,6 @@ void main() {
   group('fab_shell', fab_shell.main);
   group('fab_state', fab_state.main);
   group('fab_task', fab_task.main);
-  group('fab_title_width', fab_title_width.main);
-  group('focus_breaks_metrics', focus_breaks_metrics.main);
-  group('focus_goal', focus_goal.main);
 }
 
 Set<String> _caseFilesOnDisk() {

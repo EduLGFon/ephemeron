@@ -60,6 +60,12 @@ class QuickAddController extends Notifier<QuickAddState> {
     final resetDraft = request?.entityId == null
         ? QuickAddDraft.defaults(kind, _now())
         : state.draft;
+    // entityId means edit unless the caller explicitly asked for detail.
+    // QuickCreateRequest.mode defaults to create even when omitted.
+    final mode =
+        request?.entityId != null && request!.mode == QuickCreateMode.create
+        ? QuickCreateMode.edit
+        : request?.mode ?? QuickCreateMode.create;
     state = state.copyWith(
       kind: kind,
       draft: resetDraft,
@@ -67,12 +73,8 @@ class QuickAddController extends Notifier<QuickAddState> {
       error: null,
       entityId: request?.entityId,
       occurrenceStartMs: request?.occurrenceStartMs,
-      mode:
-          request?.mode ??
-          (request?.entityId != null
-              ? QuickCreateMode.edit
-              : QuickCreateMode.create),
-      isEdit: request?.mode == QuickCreateMode.edit,
+      mode: mode,
+      isEdit: mode == QuickCreateMode.edit,
       scope: request?.scope,
     );
     if (request?.entityId != null) {

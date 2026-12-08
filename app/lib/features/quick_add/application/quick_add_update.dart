@@ -6,6 +6,7 @@ import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 
 import '../../../data/repositories/event_repository.dart';
+import '../../../data/repositories/note_repository.dart';
 import '../../calendar/application/calendar_providers.dart';
 import '../../countdowns/application/countdowns_providers.dart';
 import '../../habits/application/habits_providers.dart';
@@ -93,12 +94,21 @@ Future<void> updateEventFromDraft(
   }
   final calendarId = draft.calendarId ?? event.calendarId;
   final args = buildEventArgs(draft, calendarId: calendarId);
-  final originalStart = occurrenceStartMs != null
+  final isException = event.recurringMasterId != null;
+  final master = isException
+      ? await repo.getEvent(event.recurringMasterId!)
+      : event;
+  final seriesId = master?.id ?? event.id;
+  // Exception rows carry no rule of their own; non-single scopes must keep
+  // the master's rule rather than write the exception's empty draft rule.
+  final effectiveRrule = isException ? master?.rrule : draft.rrule;
+  final originalStart = event.originalStart != null
+      ? DateTime.fromMillisecondsSinceEpoch(event.originalStart!, isUtc: true)
+      : occurrenceStartMs != null
       ? DateTime.fromMillisecondsSinceEpoch(occurrenceStartMs, isUtc: true)
       : (event.startUtc != null
             ? DateTime.fromMillisecondsSinceEpoch(event.startUtc!, isUtc: true)
             : DateTime.now());
-  final seriesId = event.recurringMasterId ?? event.id;
   if (!draft.isAllDay && args.startUtc != null && args.endUtc != null) {
     final overlaps = await repo.overlappingEvents(
       calendarId: calendarId,
@@ -111,14 +121,13 @@ Future<void> updateEventFromDraft(
       throw EventConflictException(filtered.length);
     }
   }
-  final isException = event.recurringMasterId != null;
   final singleOccurrence = scope == EditScope.single && isException;
   final datesChanged = event.isAllDay
       ? args.startDate != event.startDate || args.endDate != event.endDate
       : args.startUtc?.millisecondsSinceEpoch != event.startUtc ||
             args.endUtc?.millisecondsSinceEpoch != event.endUtc;
   await repo.editOccurrence(
-    id,
+    seriesId,
     originalStart,
     scope: scope,
     title: args.title,
@@ -127,11 +136,12 @@ Future<void> updateEventFromDraft(
     startDate: args.startDate,
     endDate: args.endDate,
     location: args.location,
-    notes: () => args.notes,
+    notes: () => NoteRepository.cappedEventNotes(draft.description),
     colorId: args.colorId,
     tzId: args.tzId,
     createMeet: args.createMeet,
-    rrule: scope == EditScope.single ? null : () => args.rrule,
+    rrule: scope == EditScope.single ? null : () => effectiveRrule,
+    resetExceptions: scope == EditScope.all && datesChanged,
     reminders: () => args.reminders,
     alarmPreset: () => args.alarmPreset,
     syncLinkedDate: datesChanged,
