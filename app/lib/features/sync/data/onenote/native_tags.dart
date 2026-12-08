@@ -21,11 +21,11 @@ class OneNoteNativeTagsModule {
   // Matches self-closing <one:Tag .../> or paired <one:Tag ...>...</one:Tag>.
   // Malformed/unterminated tags (no closing /> or no </one:Tag>) do not match.
   static final RegExp _oneTagRe = RegExp(
-    r'<one:Tag\b([^<>]*?)\s*/\s*>|<one:Tag\b([^<>]*?)\s*>([\s\S]*?)</one:Tag\s*>',
+    r'''<one:Tag\b((?:"[^"]*"|'[^']*'|[^<>"'])*?)\s*/\s*>|<one:Tag\b((?:"[^"]*"|'[^']*'|[^<>"'])*?)\s*>([\s\S]*?)</one:Tag\s*>''',
     caseSensitive: false,
   );
   static final RegExp _inputCheckboxRe = RegExp(
-    r'''<input\b[^>]*\btype\s*=\s*(?:"checkbox"|'checkbox'|checkbox)[^>]*>''',
+    r'''<input\b(?:"[^"]*"|'[^']*'|[^<>"'])*\btype\s*=\s*(?:"checkbox"|'checkbox'|checkbox)(?:"[^"]*"|'[^']*'|[^<>"'])*>''',
     caseSensitive: false,
   );
 
@@ -36,11 +36,12 @@ class OneNoteNativeTagsModule {
     String pageId = '',
   }) async {
     final out = <OneNotePageTagModel>[];
+    final scan = _maskNonContent(html);
 
-    final dataTagSpans = _scanDataTagCarrierSpans(html);
+    final dataTagSpans = _scanDataTagCarrierSpans(scan);
     final items = <_ParsedCarrier>[];
 
-    for (final m in _oneTagRe.allMatches(html)) {
+    for (final m in _oneTagRe.allMatches(scan)) {
       items.add(_ParsedCarrier.oneTag(m.start, m));
     }
     for (final span in dataTagSpans) {
@@ -49,10 +50,14 @@ class OneNoteNativeTagsModule {
     }
     items.sort((a, b) => a.start.compareTo(b.start));
 
-    final checkboxes = _inputCheckboxRe.allMatches(html).toList();
+    final checkboxes = _inputCheckboxRe.allMatches(scan).toList();
     final ownershipSpans = dataTagSpans
         .where((s) => s.dataTag != null && s.normalized != null)
         .toList();
+    final ownedCheckboxBySpanStart = _ownedCheckboxBySpanStart(
+      checkboxes,
+      ownershipSpans,
+    );
 
     for (final item in items) {
       if (item.oneTagMatch != null) {
@@ -74,7 +79,7 @@ class OneNoteNativeTagsModule {
 
       final span = item.dataTagSpan!;
       final rawElement = span.rawOpen;
-      final inputMatch = _findOwnedCheckbox(span, checkboxes, ownershipSpans);
+      final inputMatch = ownedCheckboxBySpanStart[span.start];
       out.add(
         _fromDataTag(
           dataTag: span.dataTag!,
@@ -235,8 +240,9 @@ class OneNoteNativeTagsModule {
   }
 
   String _emitTodoTags(String html, List<OneNotePageTagModel> tags) {
-    final dataTagSpans = _scanDataTagCarrierSpans(html);
-    final oneTagMatches = _oneTagRe.allMatches(html).toList();
+    final scan = _maskNonContent(html);
+    final dataTagSpans = _scanDataTagCarrierSpans(scan);
+    final oneTagMatches = _oneTagRe.allMatches(scan).toList();
     final carriers = <_TodoCarrier>[];
 
     for (final m in oneTagMatches) {
@@ -272,10 +278,14 @@ class OneNoteNativeTagsModule {
       return html;
     }
 
-    final checkboxes = _inputCheckboxRe.allMatches(html).toList();
+    final checkboxes = _inputCheckboxRe.allMatches(scan).toList();
     final ownershipSpans = dataTagSpans
         .where((s) => s.dataTag != null && s.normalized != null)
         .toList();
+    final ownedCheckboxBySpanStart = _ownedCheckboxBySpanStart(
+      checkboxes,
+      ownershipSpans,
+    );
 
     final replacements = <_Replacement>[];
     final claimedCheckboxes = <int>{};
@@ -301,7 +311,7 @@ class OneNoteNativeTagsModule {
         ),
       );
 
-      final cb = _findOwnedCheckbox(span, checkboxes, ownershipSpans);
+      final cb = ownedCheckboxBySpanStart[span.start];
       if (cb == null) continue;
       final cbStart = cb.start;
       if (!claimedCheckboxes.add(cbStart)) continue;
@@ -696,7 +706,7 @@ class OneNoteNativeTagsModule {
   static Map<String, String> _parseAttrs(String source) {
     final attrs = <String, String>{};
     final re = RegExp(
-      r'''([a-zA-Z_:\-][a-zA-Z0-9_:\-.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))''',
+      r'''([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))''',
     );
     for (final m in re.allMatches(source)) {
       final key = m.group(1)!.toLowerCase();
@@ -787,8 +797,29 @@ class OneNoteNativeTagsModule {
   }
 
   static final RegExp _tagTokenRe = RegExp(
-    r'<(/?)([a-zA-Z][\w:.-]*)(\b[^<>]*?)(/?)\s*>',
+    r'''<\s*(/?)\s*([A-Za-z][A-Za-z0-9:._-]*)((?:"[^"]*"|'[^']*'|[^<>"'])*)>''',
   );
+
+  static final RegExp _nonContentRe = RegExp(
+    r'''<!--[\s\S]*?-->|<script\b(?:"[^"]*"|'[^']*'|[^<>"'])*>[\s\S]*?</script\s*>|<style\b(?:"[^"]*"|'[^']*'|[^<>"'])*>[\s\S]*?</style\s*>''',
+    caseSensitive: false,
+  );
+
+  static String _maskNonContent(String html) {
+    return html.replaceAllMapped(_nonContentRe, (m) {
+      final s = m.group(0)!;
+      final buf = StringBuffer();
+      for (var i = 0; i < s.length; i++) {
+        final ch = s.codeUnitAt(i);
+        if (ch == 10 || ch == 13) {
+          buf.writeCharCode(ch);
+        } else {
+          buf.write(' ');
+        }
+      }
+      return buf.toString();
+    });
+  }
 
   static List<_CarrierSpan> _scanDataTagCarrierSpans(String html) {
     final spans = <_CarrierSpan>[];
@@ -825,8 +856,10 @@ class OneNoteNativeTagsModule {
       }
 
       final raw = m.group(0)!;
-      final selfClosing = (m.group(4) == '/') || raw.endsWith('/>');
-      final attrs = _parseAttrs(m.group(3) ?? '');
+      final attrsPart = m.group(3) ?? '';
+      final selfClosing =
+          attrsPart.trimRight().endsWith('/') || raw.endsWith('/>');
+      final attrs = _parseAttrs(attrsPart);
       final dataTag = (attrs['data-tag'] ?? '').trim();
       final normalized = dataTag.isEmpty ? null : _normalizeDataTag(dataTag);
       final isDataTagCarrier = dataTag.isNotEmpty && normalized != null;
@@ -867,33 +900,29 @@ class OneNoteNativeTagsModule {
     return spans;
   }
 
-  static RegExpMatch? _findOwnedCheckbox(
-    _CarrierSpan span,
+  static Map<int, RegExpMatch> _ownedCheckboxBySpanStart(
     List<RegExpMatch> checkboxes,
     List<_CarrierSpan> ownershipSpans,
   ) {
-    RegExpMatch? owned;
+    final result = <int, RegExpMatch>{};
+    if (checkboxes.isEmpty || ownershipSpans.isEmpty) return result;
+    final sortedOwners = [...ownershipSpans]
+      ..sort((a, b) => a.start.compareTo(b.start));
     for (final cb in checkboxes) {
       final pos = cb.start;
-      if (pos < span.openEnd || pos >= span.closeStart) continue;
-      final owner = _innermostOwner(pos, ownershipSpans);
-      if (owner != null && owner.start == span.start && owner.end == span.end) {
-        owned = cb;
-        break;
+      _CarrierSpan? best;
+      for (final span in sortedOwners) {
+        if (span.start > pos) break;
+        if (pos < span.openEnd || pos >= span.closeStart) continue;
+        if (best == null || (span.end - span.start) < (best.end - best.start)) {
+          best = span;
+        }
+      }
+      if (best != null) {
+        result.putIfAbsent(best.start, () => cb);
       }
     }
-    return owned;
-  }
-
-  static _CarrierSpan? _innermostOwner(int pos, List<_CarrierSpan> spans) {
-    _CarrierSpan? best;
-    for (final span in spans) {
-      if (pos < span.openEnd || pos >= span.closeStart) continue;
-      if (best == null || (span.end - span.start) < (best.end - best.start)) {
-        best = span;
-      }
-    }
-    return best;
+    return result;
   }
 }
 

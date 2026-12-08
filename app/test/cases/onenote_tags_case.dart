@@ -553,4 +553,63 @@ void main() {
     expect(reparsedTodos, hasLength(1));
     expect(reparsedTodos.first.status, 'completed');
   });
+
+  test('commented/script/style tag markup is ignored', () async {
+    const html =
+        '<html><body>'
+        '<!-- <li data-tag="toDo:unchecked">hidden</li> -->'
+        '<!-- <one:Tag index="0" type="to-do" completed="true" /> -->'
+        '<script>var x = "<li data-tag="toDo:unchecked">x</li>";</script>'
+        '<style>.x{content:"<one:Tag type=to-do completed=true />"}</style>'
+        '<p>real</p>'
+        '</body></html>';
+
+    final tags = await module.parse(html, pageId: 'p24');
+    expect(tags, isEmpty);
+
+    final emitted = await module.emit(html, tags);
+    expect(emitted, html);
+  });
+
+  test('quote-aware tokenization handles > and < in attributes', () async {
+    const html =
+        '<html><body><ul>'
+        '<li title="a>b" data-tag="toDo:checked">x</li>'
+        "<li title='c>d' data-tag='toDo:unchecked'>y</li>"
+        '<li data-note="a < b" data-tag="toDo:unchecked">z</li>'
+        '</ul></body></html>';
+
+    final tags = await module.parse(html, pageId: 'p25');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos, hasLength(3));
+    expect(todos.map((t) => t.status).toList(), [
+      'completed',
+      'unchecked',
+      'unchecked',
+    ]);
+
+    final emitted = await module.emit(html, tags);
+    expect(emitted, contains('title="a>b"'));
+    expect(emitted, contains("title='c>d'"));
+    expect(emitted, contains('data-note="a < b"'));
+    final reparsed = await module.parse(emitted, pageId: 'p25');
+    expect(
+      reparsed.where((t) => t.tag == 'to-do').map((t) => t.status).toList(),
+      ['completed', 'unchecked', 'unchecked'],
+    );
+  });
+
+  test('quote-aware attribute parsing keeps entity-valued data-tag', () async {
+    const html =
+        '<html><body>'
+        '<p data-tag="important" title="A &amp; B &gt; C">ok</p>'
+        '</body></html>';
+
+    final tags = await module.parse(html, pageId: 'p26');
+    expect(tags.where((t) => t.tag == 'important'), hasLength(1));
+
+    final emitted = await module.emit(html, tags);
+    final reparsed = await module.parse(emitted, pageId: 'p26');
+    expect(reparsed.where((t) => t.tag == 'important'), hasLength(1));
+  });
 }
