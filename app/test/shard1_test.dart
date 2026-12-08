@@ -7,6 +7,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/focus_goal_credit_case.dart' as focus_goal_credit;
+import 'cases/focus_overtime_case.dart' as focus_overtime;
+import 'cases/focus_screen_case.dart' as focus_screen;
 import 'cases/focus_stopwatch_case.dart' as focus_stopwatch;
 import 'cases/google_calendar_parity_case.dart' as google_calendar_parity;
 import 'cases/google_restore_case.dart' as google_restore;
@@ -90,9 +93,6 @@ import 'cases/smart_filter_case.dart' as smart_filter;
 import 'cases/source_label_case.dart' as source_label;
 import 'cases/source_move_case.dart' as source_move;
 import 'cases/source_picker_case.dart' as source_picker;
-import 'cases/stream_agenda_case.dart' as stream_agenda;
-import 'cases/stream_agenda_host_case.dart' as stream_agenda_host;
-import 'cases/stream_ambient_case.dart' as stream_ambient;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -121,6 +121,7 @@ const _allCases = <String>{
   'calendar_swipe_case.dart',
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
+  'cloud_backup_validate_case.dart',
   'cloud_restore_case.dart',
   'cloud_schema_case.dart',
   'cloud_storage_sync_case.dart',
@@ -388,6 +389,9 @@ void main() {
     );
   });
 
+  group('focus_goal_credit', focus_goal_credit.main);
+  group('focus_overtime', focus_overtime.main);
+  group('focus_screen', focus_screen.main);
   group('focus_stopwatch', focus_stopwatch.main);
   group('google_calendar_parity', google_calendar_parity.main);
   group('google_restore', google_restore.main);
@@ -468,9 +472,6 @@ void main() {
   group('source_label', source_label.main);
   group('source_move', source_move.main);
   group('source_picker', source_picker.main);
-  group('stream_agenda', stream_agenda.main);
-  group('stream_agenda_host', stream_agenda_host.main);
-  group('stream_ambient', stream_ambient.main);
 }
 
 Set<String> _caseFilesOnDisk() {

@@ -2,6 +2,7 @@
 // startup flow without loading unrelated sync engines.
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/db/db_provider.dart';
@@ -171,6 +172,15 @@ enum CloudBackupValidation {
   /// Account selected but no usable access token (reconnect needed).
   noToken,
 
+  /// Provider API disabled in the OAuth project (for example Drive API).
+  providerDisabled,
+
+  /// Provider denied access (reconnect/consent needed).
+  providerDenied,
+
+  /// Provider unreachable (network or server failure).
+  unreachable,
+
   /// Consent on, account selected, token available.
   ready,
 }
@@ -181,6 +191,37 @@ class CloudBackupValidationResult {
   final CloudProvider? provider;
 
   bool get ok => validation == CloudBackupValidation.ready;
+}
+
+/// Read-only probe used by [validateCloudBackupSetup]: calls `listBackups()`
+/// and maps any failure to a sanitized [CloudBackupValidation]. Never throws.
+/// Exposed for testing with fake clients.
+@visibleForTesting
+Future<CloudBackupValidation> probeCloudBackup(
+  CloudStorageClient client,
+) async {
+  try {
+    await client.listBackups();
+    return CloudBackupValidation.ready;
+  } on CloudStorageException catch (e) {
+    if (e.kind == CloudStorageErrorKind.auth &&
+        e.statusCode == 403 &&
+        e.reason == 'SERVICE_DISABLED') {
+      return CloudBackupValidation.providerDisabled;
+    }
+    if (e.kind == CloudStorageErrorKind.auth &&
+        (e.statusCode == 401 || e.statusCode == 403)) {
+      return CloudBackupValidation.providerDenied;
+    }
+    if (e.kind == CloudStorageErrorKind.network ||
+        e.kind == CloudStorageErrorKind.server) {
+      return CloudBackupValidation.unreachable;
+    }
+    // Safe default for any other typed failure.
+    return CloudBackupValidation.providerDenied;
+  } catch (_) {
+    return CloudBackupValidation.unreachable;
+  }
 }
 
 /// Validates the startup provider/token wiring without uploading anything:
@@ -211,10 +252,33 @@ Future<CloudBackupValidationResult> validateCloudBackupSetup(
         provider: selected.provider,
       );
     }
-    return CloudBackupValidationResult(
-      CloudBackupValidation.ready,
-      provider: selected.provider,
-    );
+
+    // Real read-only probe: list backups without uploading. Mirrors the
+    // StartupCloudUploader client construction exactly.
+    Future<CloudResponse> request(
+      String method,
+      Uri uri, {
+      Map<String, String>? headers,
+      Object? body,
+      int? maxResponseBytes,
+    }) {
+      final transport = HttpCloudRequestClient(
+        accessToken: selected.accessToken,
+      );
+      return transport.call(
+        method,
+        uri,
+        headers: headers,
+        body: body,
+        maxResponseBytes: maxResponseBytes,
+      );
+    }
+
+    final client = selected.provider == CloudProvider.google
+        ? GoogleDriveAppDataClient(request: request)
+        : OneDriveAppFolderClient(request: request);
+    final validation = await probeCloudBackup(client);
+    return CloudBackupValidationResult(validation, provider: selected.provider);
   } catch (_) {
     return const CloudBackupValidationResult(CloudBackupValidation.noAccount);
   }
@@ -226,8 +290,42 @@ final startupCloudSignInProvider = FutureProvider<bool>((ref) {
   return ref.watch(cloudBackupAccountConnectedProvider.future);
 });
 
+/// Sanitized classification of the last failed cloud upload: a
+/// [CloudStorageErrorKind] name with an optional HTTP status, or the runtime
+/// type of any other exception. Never a message, response body, token,
+/// account id or prefs value.
+final startupCloudFailureDetailProvider = StateProvider<String?>((ref) => null);
+
+@visibleForTesting
+String cloudFailureDetail(Object error) {
+  if (error is CloudStorageException) {
+    final parts = <String>[error.kind.name];
+    if (error.statusCode != null) parts.add('${error.statusCode}');
+    if (error.reason != null) parts.add(error.reason!);
+    if (parts.length == 1) return parts.first;
+    return '${parts.first}(${parts.skip(1).join(',')})';
+  }
+  return error.runtimeType.toString();
+}
+
+/// Logs only the failure class: kind/status for a [CloudStorageException],
+/// runtime type otherwise. Messages, tokens, account ids and response bodies
+/// are never logged.
+@visibleForTesting
+void logCloudUploadFailure(Object error) {
+  if (error is CloudStorageException) {
+    debugPrint(
+      '[cloud-backup] upload failed kind=${error.kind.name}'
+      ' status=${error.statusCode} reason=${error.reason}',
+    );
+    return;
+  }
+  debugPrint('[cloud-backup] upload failed type=${error.runtimeType}');
+}
+
 /// Status of the single startup attempt. Contains no account, token, path,
-/// payload or raw error text.
+/// payload or raw error text. [failureDetail] is a sanitized failure class
+/// (for example `auth(403)`) used for diagnostics only.
 class StartupCloudBackupStatus {
   const StartupCloudBackupStatus({
     required this.status,
@@ -235,6 +333,7 @@ class StartupCloudBackupStatus {
     required this.provider,
     required this.uploaded,
     required this.localBackupCreated,
+    this.failureDetail,
   });
 
   final String status;
@@ -242,6 +341,7 @@ class StartupCloudBackupStatus {
   final String? provider;
   final bool uploaded;
   final bool localBackupCreated;
+  final String? failureDetail;
 
   bool get failed => outcome == CloudBackupStartupOutcome.failed;
   bool get skipped => !uploaded && !failed;
@@ -355,7 +455,17 @@ class StartupCloudUploader {
       client: _StartupBackupClient(real, snapshot),
       db: _ref.read(appDatabaseProvider),
     );
-    await sync.uploadLatestBackup();
+    _ref.read(startupCloudFailureDetailProvider.notifier).state = null;
+    try {
+      await sync.uploadLatestBackup();
+    } catch (error) {
+      // Classify before the caller's generic catch swallows the error. Only
+      // the sanitized class is kept and logged, never the raw message.
+      _ref.read(startupCloudFailureDetailProvider.notifier).state =
+          cloudFailureDetail(error);
+      logCloudUploadFailure(error);
+      rethrow;
+    }
   }
 }
 
@@ -403,15 +513,23 @@ Future<StartupCloudBackupStatus> runStartupCloudBackup(
         provider: selected?.provider.wireName,
         uploaded: result.uploaded,
         localBackupCreated: result.localBackupCreated,
+        // Diagnostics only; sanitized class from the uploader, never text.
+        failureDetail: result.outcome == CloudBackupStartupOutcome.failed
+            ? container.read(startupCloudFailureDetailProvider)
+            : null,
       );
     }
-  } catch (_) {
-    status = const StartupCloudBackupStatus(
+  } catch (error) {
+    // Failure outside the uploader seam (for example account selection).
+    // Same sanitized classification, no raw message.
+    logCloudUploadFailure(error);
+    status = StartupCloudBackupStatus(
       status: 'Cloud backup failed',
       outcome: CloudBackupStartupOutcome.failed,
       provider: null,
       uploaded: false,
       localBackupCreated: false,
+      failureDetail: cloudFailureDetail(error),
     );
   }
   container.read(startupCloudBackupStatusProvider.notifier).set(status);

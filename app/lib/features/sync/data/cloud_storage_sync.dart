@@ -71,11 +71,21 @@ enum CloudStorageErrorKind {
 }
 
 class CloudStorageException implements Exception {
-  const CloudStorageException(this.kind, this.message, {this.statusCode});
+  const CloudStorageException(
+    this.kind,
+    this.message, {
+    this.statusCode,
+    this.reason,
+  });
 
   final CloudStorageErrorKind kind;
   final String message;
   final int? statusCode;
+
+  /// Sanitized provider reason token parsed from the error body (for example
+  /// `SERVICE_DISABLED` or `insufficientPermissions`). Never a message,
+  /// URL, token, email or full body.
+  final String? reason;
 
   bool get isRetryable =>
       kind == CloudStorageErrorKind.network ||
@@ -662,14 +672,53 @@ void _ensureSafeId(String remoteId) {
   }
 }
 
+final _sanitizedReasonPattern = RegExp(r'^[A-Za-z0-9_.-]{1,64}$');
+
+/// Extracts only a short, safe reason token from a provider error body:
+/// `error.details[0].reason`, `error.errors[0].reason` or `error.status`.
+/// Messages, URLs, tokens, emails and the rest of the body are never read
+/// into the exception.
+String? _providerReason(CloudResponse res) {
+  try {
+    final decoded = jsonDecode(res.bodyText);
+    if (decoded is! Map) return null;
+    final error = decoded['error'];
+    if (error is! Map) return null;
+    for (final candidate in _reasonCandidates(error)) {
+      if (candidate is String && _sanitizedReasonPattern.hasMatch(candidate)) {
+        return candidate;
+      }
+    }
+  } catch (_) {
+    // Malformed or non-JSON body: no reason.
+  }
+  return null;
+}
+
+Iterable<Object?> _reasonCandidates(Map<dynamic, dynamic> error) sync* {
+  final details = error['details'];
+  if (details is List && details.isNotEmpty) {
+    final first = details.first;
+    if (first is Map) yield first['reason'];
+  }
+  final errors = error['errors'];
+  if (errors is List && errors.isNotEmpty) {
+    final first = errors.first;
+    if (first is Map) yield first['reason'];
+  }
+  yield error['status'];
+}
+
 void _ensureOk(CloudResponse res, String genericMessage) {
   final code = res.statusCode;
   if (code >= 200 && code < 300) return;
+  final reason = _providerReason(res);
   if (code == 401 || code == 403) {
     throw CloudStorageException(
       CloudStorageErrorKind.auth,
       genericMessage,
       statusCode: code,
+      reason: reason,
     );
   }
   if (code == 404) {
@@ -677,6 +726,7 @@ void _ensureOk(CloudResponse res, String genericMessage) {
       CloudStorageErrorKind.notFound,
       genericMessage,
       statusCode: code,
+      reason: reason,
     );
   }
   if (code == 429 || code >= 500) {
@@ -684,12 +734,14 @@ void _ensureOk(CloudResponse res, String genericMessage) {
       CloudStorageErrorKind.server,
       genericMessage,
       statusCode: code,
+      reason: reason,
     );
   }
   throw CloudStorageException(
     CloudStorageErrorKind.invalidResponse,
     genericMessage,
     statusCode: code,
+    reason: reason,
   );
 }
 
