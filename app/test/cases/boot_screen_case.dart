@@ -1,4 +1,5 @@
 import 'package:ephemeron/app/boot/boot_gate.dart';
+import 'package:ephemeron/core/design/components/ephemeron_mark.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,7 +27,7 @@ void main() {
     await tester.pumpWidget(_app(ready: false));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Ephemeron'), findsOneWidget);
-    expect(find.text('LOCAL-FIRST'), findsOneWidget);
+    expect(find.text('LOCAL-FIRST'), findsNothing);
 
     await tester.pumpWidget(_app(ready: true));
     await tester.pump(const Duration(milliseconds: 500));
@@ -59,6 +60,20 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('boot mark visibly animates within the minimum window', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(ready: false));
+    await tester.pump(const Duration(milliseconds: 120));
+    final first = _bootMarkT(tester);
+    await tester.pump(const Duration(milliseconds: 200));
+    final second = _bootMarkT(tester);
+    expect(second, isNot(first));
+
+    await tester.pumpWidget(Container());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('boot gate always releases after the maximum wait', (
     tester,
   ) async {
@@ -70,4 +85,14 @@ void main() {
     await tester.pumpWidget(Container());
     await tester.pump(const Duration(seconds: 1));
   });
+}
+
+double _bootMarkT(WidgetTester tester) {
+  final paint = tester.widget<CustomPaint>(
+    find.descendant(
+      of: find.byType(EphemeronMark),
+      matching: find.byType(CustomPaint),
+    ),
+  );
+  return (paint.painter! as EphemeronMarkPainter).t;
 }

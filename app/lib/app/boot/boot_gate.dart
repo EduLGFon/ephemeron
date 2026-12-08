@@ -212,7 +212,11 @@ class _BootScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  EphemeronMark(size: 132, animating: !reduceMotion),
+                  EphemeronMark(
+                    size: 132,
+                    animating: !reduceMotion,
+                    intro: true,
+                  ),
                   const SizedBox(height: 28),
                   const Text(
                     'Ephemeron',
@@ -222,17 +226,6 @@ class _BootScreen extends StatelessWidget {
                       height: 1,
                       letterSpacing: 0.4,
                       color: Color(0xFFF6E9DC),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'LOCAL-FIRST',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 9,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 3.4,
-                      color: Color(0xFFB99C86),
                     ),
                   ),
                 ],
