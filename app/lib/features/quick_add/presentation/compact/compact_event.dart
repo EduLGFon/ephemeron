@@ -1,17 +1,24 @@
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/core/time/device_date_format.dart';
+import 'package:ephemeron/data/repositories/event_repository.dart'
+    show EditScope;
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/calendar/presentation/google_calendar_colors.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/domain/alarms/alarm_preset.dart';
 import 'package:ephemeron/domain/alarms/reminder.dart';
+import 'package:ephemeron/features/quick_add/presentation/event_edit/categories_field.dart';
+import 'package:ephemeron/features/quick_add/presentation/event_edit/contacts_picker.dart';
+import 'package:ephemeron/features/quick_add/presentation/event_edit/custom_repeat_dialog.dart';
+import 'package:ephemeron/features/quick_add/presentation/event_edit/scope_selector.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/auto_grow_text_field.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/color_dots_row.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/preset_row.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/setting_tile.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/token_chips_input.dart';
+import 'package:ephemeron/features/sync/application/sync_providers/sync_parity_strings.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/toggle_tile.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/tokenized_title_field.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/wheel_items.dart';
@@ -348,7 +355,19 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
       return const SizedBox.shrink();
     }
     _syncControllers(draft);
+    // Edit affordance: occurrence scope + entity context. The shell already
+    // surfaces conflict/read-only errors; this pane must not duplicate them.
+    final editContext = ref.watch(
+      quickAddControllerProvider.select(
+        (state) => (
+          isEdit: state.isEdit,
+          occurrenceStartMs: state.occurrenceStartMs,
+          scope: state.scope,
+        ),
+      ),
+    );
     final l10n = AppLocalizations.of(context);
+    final strings = SyncParityStrings.of(context);
     final controller = ref.read(quickAddControllerProvider.notifier);
     final now = ref.read(quickAddClockProvider)();
     final calendars = (ref.watch(calendarsProvider).value ?? const <Calendar>[])
@@ -526,7 +545,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
             ),
           ];
 
-    Future<void> openColumnAlternative(int index) async {
+    Future<void> pickRepeat() async {
       final repeatOptions = <String, String>{
         l10n.fabNone: '',
         l10n.fabDailyPreset: 'FREQ=DAILY',
@@ -534,7 +553,49 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
         l10n.fabWeekly: 'FREQ=WEEKLY',
         l10n.fabMonthly: 'FREQ=MONTHLY',
         l10n.fabYearly: 'FREQ=YEARLY',
+        l10n.fabCustom: '__custom__',
       };
+      final current =
+          (ref.read(quickAddControllerProvider).draft as EventDraft).rrule;
+      final rrule = await showRepeatInput(
+        context,
+        rrule: current,
+        title: l10n.fabRepeat,
+        options: repeatOptions,
+      );
+      if (!context.mounted) return;
+      if (rrule == '__custom__') {
+        final custom = await showEventCustomRepeatDialog(context, ref, current);
+        if (!mounted || custom == null) return;
+        controller.updateDraft(
+          (d) =>
+              (d as EventDraft).copyWith(rrule: custom.isEmpty ? null : custom),
+          userField: FabField.repeat,
+        );
+        return;
+      }
+      if (rrule != null) {
+        controller.updateDraft(
+          (d) =>
+              (d as EventDraft).copyWith(rrule: rrule.isEmpty ? null : rrule),
+          userField: FabField.repeat,
+        );
+      }
+    }
+
+    Future<void> openCustomRepeat() async {
+      final current =
+          (ref.read(quickAddControllerProvider).draft as EventDraft).rrule;
+      final custom = await showEventCustomRepeatDialog(context, ref, current);
+      if (!mounted || custom == null) return;
+      controller.updateDraft(
+        (d) =>
+            (d as EventDraft).copyWith(rrule: custom.isEmpty ? null : custom),
+        userField: FabField.repeat,
+      );
+    }
+
+    Future<void> openColumnAlternative(int index) async {
       if (draft.isAllDay) {
         if (index == 0) {
           final picked = await showDateInput(context, initial: draft.date);
@@ -561,21 +622,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
             );
           }
         } else {
-          final rrule = await showRepeatInput(
-            context,
-            rrule: draft.rrule,
-            title: l10n.fabRepeat,
-            options: repeatOptions,
-          );
-          if (!mounted) return;
-          if (rrule != null) {
-            controller.updateDraft(
-              (d) => (d as EventDraft).copyWith(
-                rrule: rrule.isEmpty ? null : rrule,
-              ),
-              userField: FabField.repeat,
-            );
-          }
+          await pickRepeat();
         }
         return;
       }
@@ -620,20 +667,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
           );
         }
       } else {
-        final rrule = await showRepeatInput(
-          context,
-          rrule: draft.rrule,
-          title: l10n.fabRepeat,
-          options: repeatOptions,
-        );
-        if (!mounted) return;
-        if (rrule != null) {
-          controller.updateDraft(
-            (d) =>
-                (d as EventDraft).copyWith(rrule: rrule.isEmpty ? null : rrule),
-            userField: FabField.repeat,
-          );
-        }
+        await pickRepeat();
       }
     }
 
@@ -693,6 +727,26 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
         labelOf: (p) => p.label(l10n),
       ),
     ];
+
+    // Occurrence scope is only meaningful when editing a recurring series
+    // or one of its occurrences. Defaults match the submit contract: a
+    // loaded occurrence edits a single instance, a series edits everything.
+    final showScope =
+        editContext.isEdit &&
+        (editContext.occurrenceStartMs != null ||
+            (draft.rrule?.isNotEmpty ?? false));
+    if (showScope) {
+      children.addAll(<Widget>[
+        const SizedBox(height: DsSpace.x8),
+        EventScopeSelector(
+          current:
+              editContext.scope ??
+              (editContext.occurrenceStartMs != null
+                  ? EditScope.single
+                  : EditScope.all),
+        ),
+      ]);
+    }
 
     if (widget.maximized) {
       children.addAll(<Widget>[
@@ -765,6 +819,57 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
             final ok = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(c);
             return ok ? null : l10n.fabInvalidEmail;
           },
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey<String>('event-pick-contacts'),
+            onPressed: () async {
+              final email = await showEventContactsPicker(context);
+              if (!mounted || email == null || email.isEmpty) return;
+              final current =
+                  (ref.read(quickAddControllerProvider).draft as EventDraft)
+                      .guests;
+              if (current.contains(email)) return;
+              controller.updateDraft(
+                (d) => (d as EventDraft).copyWith(
+                  guests: <String>[...current, email],
+                ),
+              );
+            },
+            icon: const Icon(Icons.contacts_outlined),
+            label: Text(strings.syncParityPickContacts),
+          ),
+        ),
+        Text(
+          strings.syncParityCategories,
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+        EventCategoriesField(
+          values: draft.categories,
+          hintText: strings.syncParityCategoriesHint,
+          onChanged: (v) => controller.updateDraft(
+            (d) => (d as EventDraft).copyWith(categories: v),
+          ),
+        ),
+        SettingTile(
+          key: const ValueKey<String>('event-custom-repeat'),
+          label: l10n.fabRepeat,
+          // Raw RRULE strings can be long; cap the trailing width so the
+          // tile never overflows at 320dp (SettingTile trails are
+          // unbounded, so the ellipsis alone cannot shrink them).
+          value: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 140),
+            child: Text(
+              draft.rrule == null || draft.rrule!.isEmpty
+                  ? l10n.fabCustom
+                  : draft.rrule!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+            ),
+          ),
+          onTap: openCustomRepeat,
         ),
         SettingTile(
           label: l10n.fabReminders,
