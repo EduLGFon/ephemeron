@@ -11,11 +11,39 @@ import '../domain/focus_goal.dart';
 import 'focus_goal_editor.dart';
 import 'focus_strings.dart';
 
-class FocusGoalCard extends ConsumerWidget {
+class FocusGoalCard extends ConsumerStatefulWidget {
   const FocusGoalCard({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FocusGoalCard> createState() => _FocusGoalCardState();
+}
+
+class _FocusGoalCardState extends ConsumerState<FocusGoalCard>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // A suspend can span local midnight: restart the day boundary so goal
+    // windows roll over on resume (the midnight timer self-fires as well).
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(focusGoalDayProvider);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = this.ref;
     final strings = FocusStrings.of(context);
     final goalsAsync = ref.watch(focusGoalsProvider);
     final todayAsync = ref.watch(focusGoalTodayMinutesProvider);

@@ -328,4 +328,34 @@ void main() {
       await _unmount(tester);
     }
   });
+
+  testWidgets('skipped time habit contributes no goal credit', (
+    WidgetTester tester,
+  ) async {
+    try {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        FocusGoalStore.dailyKey: 40,
+        FocusGoalStore.weeklyKey: 200,
+      });
+      final habits = HabitRepository(db);
+      final habitId = await habits.createHabit(
+        name: 'Meditate',
+        goalAmount: 25,
+        unit: 'minutes',
+      );
+      final today = habitDateKey(DateTime.now());
+      await habits.logDone(habitId, today);
+      await habits.setSkipped(habitId, today, true);
+      // Skipping preserves the done row but must still credit zero.
+      final log = await habits.logFor(habitId, today);
+      expect(log?.done, isTrue);
+      expect(log?.amount, 25);
+
+      await _pumpFocus(tester, todayMinutes: 10, weekMinutes: 10);
+      expect(find.text('10 / 40 min'), findsOneWidget);
+      expect(find.text('10 / 200 min'), findsOneWidget);
+    } finally {
+      await _unmount(tester);
+    }
+  });
 }
