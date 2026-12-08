@@ -1,11 +1,15 @@
 // Compact/maximized quick-add layout for countdowns.
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/core/time/device_date_format.dart';
+import 'package:ephemeron/data/drift/app_database.dart'
+    show OccurrenceCacheData;
 import 'package:ephemeron/features/alarms/presentation/alarm_preset_picker.dart';
 import 'package:ephemeron/features/habits/application/habits_providers.dart';
 import 'package:ephemeron/domain/alarms/alarm_preset.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/presentation/countdown_edit/countdown_link_options.dart'
+    show countdownEventLabel, countdownLinkEventsProvider, countdownLinkLabel;
 import 'package:ephemeron/features/quick_add/presentation/widgets/auto_grow_text_field.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/preset_row.dart';
@@ -309,6 +313,9 @@ class _CountdownQuickAddLayoutState
                 ref.watch(openTasksProvider(null)).value ?? const <dynamic>[];
             final habits =
                 ref.watch(habitsProvider(false)).value ?? const <dynamic>[];
+            final events =
+                ref.watch(countdownLinkEventsProvider).value ??
+                const <OccurrenceCacheData>[];
             return AlertDialog(
               title: Text(l10n.fabLinkedTo),
               content: SizedBox(
@@ -317,28 +324,24 @@ class _CountdownQuickAddLayoutState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    SegmentedButton<String?>(
-                      segments: <ButtonSegment<String?>>[
-                        ButtonSegment<String?>(
-                          value: null,
-                          label: Text(l10n.fabNone),
-                        ),
-                        ButtonSegment<String?>(
-                          value: 'task',
-                          label: Text(l10n.fabTypeTask),
-                        ),
-                        ButtonSegment<String?>(
-                          value: 'habit',
-                          label: Text(l10n.fabTypeHabit),
-                        ),
+                    Wrap(
+                      spacing: DsSpace.x4,
+                      children: <Widget>[
+                        for (final option in <({String? type, String label})>[
+                          (type: null, label: l10n.fabNone),
+                          (type: 'task', label: l10n.fabTypeTask),
+                          (type: 'habit', label: l10n.fabTypeHabit),
+                          (type: 'event', label: l10n.fabTypeEvent),
+                        ])
+                          FilterChip(
+                            label: Text(option.label),
+                            selected: type == option.type,
+                            onSelected: (_) => setLocal(() {
+                              type = option.type;
+                              linkedId = null;
+                            }),
+                          ),
                       ],
-                      selected: <String?>{type},
-                      onSelectionChanged: (selection) {
-                        setLocal(() {
-                          type = selection.first;
-                          linkedId = null;
-                        });
-                      },
                     ),
                     const SizedBox(height: DsSpace.x8),
                     Expanded(
@@ -364,6 +367,17 @@ class _CountdownQuickAddLayoutState
                                   setLocal(() {
                                     type = 'habit';
                                     linkedId = habit.id as String?;
+                                  });
+                                },
+                              ),
+                          if (type == 'event')
+                            for (final occurrence in events)
+                              ListTile(
+                                title: Text(countdownEventLabel(occurrence)),
+                                onTap: () {
+                                  setLocal(() {
+                                    type = 'event';
+                                    linkedId = occurrence.eventId;
                                   });
                                 },
                               ),
@@ -401,6 +415,8 @@ class _CountdownQuickAddLayoutState
   Widget build(BuildContext context) {
     final state = ref.watch(quickAddControllerProvider);
     final rawDraft = state.draft;
+    // Edit mode exposes the full field set even on the compact surface; the
+    // legacy countdown editor showed every field in one place.
     if (rawDraft is! CountdownDraft) {
       return const SizedBox.shrink();
     }
@@ -504,7 +520,7 @@ class _CountdownQuickAddLayoutState
           onSelected: _applyPreset,
           labelOf: (p) => p.label(l10n),
         ),
-        if (widget.maximized) ...<Widget>[
+        if (widget.maximized || state.isEdit) ...<Widget>[
           const SizedBox(height: DsSpace.x8),
           ToggleTile(
             label: l10n.fabRepeatYearly,
@@ -534,7 +550,7 @@ class _CountdownQuickAddLayoutState
           ),
           SettingTile(
             label: l10n.fabLinkedTo,
-            value: draft.linkedType ?? l10n.fabNone,
+            value: countdownLinkLabel(l10n, draft.linkedType),
             onTap: () => _showLinkedTo(context),
           ),
         ],

@@ -1,10 +1,19 @@
+import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/design/theme.dart';
-import 'package:ephemeron/data/drift/app_database.dart' show HabitSection;
+import 'package:ephemeron/data/drift/app_database.dart'
+    show AppDatabase, HabitSection;
+import 'package:ephemeron/data/repositories/habit_repository.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart'
+    show QuickCreateMode, QuickCreateRequest;
 import 'package:ephemeron/features/habits/application/habits_providers.dart'
     show habitSectionsProvider;
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_habit.dart';
+import 'package:ephemeron/features/quick_add/presentation/habit_edit/habit_delete.dart'
+    show kHabitDeleteKey;
+import 'package:ephemeron/features/quick_add/presentation/habit_edit/habit_parity.dart'
+    show kHabitFreeAmountKey, kHabitNewSectionKey;
 import 'package:ephemeron/features/quick_add/presentation/maximized/maximized_habit.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
@@ -14,6 +23,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../support/test_fixtures.dart';
 
 final DateTime _fixedNow = DateTime(2026, 3, 4, 9, 20);
 
@@ -37,11 +48,12 @@ const List<HabitSection> _sections = <HabitSection>[
 ThemeData _theme() =>
     EphemeronTheme.build(mode: 'light', platformBrightness: Brightness.light);
 
-ProviderContainer _container() {
+ProviderContainer _container({List<Override> overrides = const <Override>[]}) {
   final container = ProviderContainer(
     overrides: <Override>[
       quickAddClockProvider.overrideWithValue(() => _fixedNow),
       habitSectionsProvider.overrideWith((ref) => Stream.value(_sections)),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);
@@ -56,13 +68,14 @@ Future<(ProviderContainer, AppLocalizations)> _pump(
   bool maximized = false,
   Size? size,
   void Function(QuickAddController controller)? configure,
+  List<Override> overrides = const <Override>[],
 }) async {
   if (size != null) {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
   }
-  final container = _container();
+  final container = _container(overrides: overrides);
   if (configure != null) {
     configure(container.read(quickAddControllerProvider.notifier));
   }
@@ -504,5 +517,192 @@ void main() {
     expect(draft.intervalDays, 2);
     expect(draft.weeklyTarget, isNull);
     expect(draft.weekdaysMask, 0);
+  });
+
+  testWidgets('edit mode delete confirms and schedules an undoable delete', (
+    tester,
+  ) async {
+    final AppDatabase db = newTestDb();
+    addTearDown(db.close);
+    final repo = HabitRepository(db);
+    final id = await repo.createHabit(
+      name: 'Read',
+      frequency: 'daily',
+      startDate: '2026-03-01',
+    );
+    final container = _container(
+      overrides: <Override>[appDatabaseProvider.overrideWithValue(db)],
+    );
+    await container
+        .read(quickAddControllerProvider.notifier)
+        .open(
+          QuickCreateRequest(
+            kind: QuickAddKind.habit,
+            entityId: id,
+            mode: QuickCreateMode.edit,
+          ),
+        );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: _theme(),
+          locale: const Locale('en'),
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(
+            body: SingleChildScrollView(
+              child: HabitQuickAddLayout(maximized: false),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(kHabitDeleteKey), findsOneWidget);
+
+    await tester.tap(find.byKey(kHabitDeleteKey));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete habit?'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Habit deleted.'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+
+    final pending = await db.select(db.pendingOperations).get();
+    expect(
+      pending.any(
+        (op) => op.entity == 'habit' && op.entityId == id && op.op == 'delete',
+      ),
+      isTrue,
+    );
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    final afterUndo = await db.select(db.pendingOperations).get();
+    expect(afterUndo, isEmpty);
+    // Drain the undo-window timer owned by PendingOperations.
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('free amount field writes decimals outside the wheel', (
+    tester,
+  ) async {
+    final (container, _) = await _pump(tester);
+    await tester.enterText(find.byKey(kHabitFreeAmountKey), '12.5');
+    await tester.pumpAndSettle();
+    expect(_habit(container).goalAmount, 12.5);
+
+    await tester.enterText(find.byKey(kHabitFreeAmountKey), '');
+    await tester.pumpAndSettle();
+    expect(_habit(container).goalAmount, isNull);
+  });
+
+  testWidgets('compact amount dialog cancel keeps amount, clear nulls it', (
+    tester,
+  ) async {
+    final (container, _) = await _pump(
+      tester,
+      configure: (controller) => controller.updateDraft(
+        (draft) => (draft as HabitDraft).copyWith(goalAmount: 5),
+      ),
+    );
+
+    await _tapWheelColumn(tester, 2);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(_habit(container).goalAmount, 5);
+
+    await _tapWheelColumn(tester, 2);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '',
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(_habit(container).goalAmount, isNull);
+  });
+
+  testWidgets('maximized amount dialog cancel keeps amount, clear nulls it', (
+    tester,
+  ) async {
+    final (container, _) = await _pump(
+      tester,
+      maximized: true,
+      configure: (controller) => controller.updateDraft(
+        (draft) => (draft as HabitDraft).copyWith(goalAmount: 5),
+      ),
+    );
+
+    await _tapTile(tester, kHabitMaxFreeAmount);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(_habit(container).goalAmount, 5);
+
+    await _tapTile(tester, kHabitMaxFreeAmount);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '',
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(_habit(container).goalAmount, isNull);
+  });
+
+  testWidgets('section picker creates a new section and selects it', (
+    tester,
+  ) async {
+    final AppDatabase db = newTestDb();
+    addTearDown(db.close);
+    final (container, _) = await _pump(
+      tester,
+      overrides: <Override>[appDatabaseProvider.overrideWithValue(db)],
+    );
+    await tester.tap(find.byKey(kHabitSectionChipKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(kHabitNewSectionKey));
+    await tester.pumpAndSettle();
+    expect(find.text('New section'), findsOneWidget);
+
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Creativity',
+    );
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+
+    final sections = await db.select(db.habitSections).get();
+    final created = sections.firstWhere(
+      (section) => section.name == 'Creativity',
+    );
+    expect(_habit(container).sectionId, created.id);
+  });
+
+  testWidgets('compact habit fits 320dp at 2x text with free amount', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await _pump(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(kHabitFreeAmountKey), findsOneWidget);
+    expect(find.byKey(kHabitSectionChipKey), findsOneWidget);
   });
 }
