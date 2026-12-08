@@ -507,7 +507,7 @@
   "syncParityBackupSkipped": "No signed-in cloud provider",
   "syncParityBackupOff": "Cloud backup off",
   "syncParityBackupConsentTitle": "Back up to cloud",
-  "syncParityBackupConsentSubtitle": "Automatically upload backups to your signed-in Drive or OneDrive",
+  "syncParityBackupConsentSubtitle": "Upload backups automatically while a Drive or OneDrive account is connected",
   "syncParityBackupValidate": "Validate cloud backup",
   "syncParityBackupReady": "Ready: {provider} connected",
   "@syncParityBackupReady": {

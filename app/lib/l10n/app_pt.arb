@@ -419,7 +419,7 @@
   "syncParityBackupSkipped": "Sem provedor de nuvem conectado",
   "syncParityBackupOff": "Backup na nuvem desativado",
   "syncParityBackupConsentTitle": "Backup na nuvem",
-  "syncParityBackupConsentSubtitle": "Enviar backups automaticamente para seu Drive ou OneDrive conectado",
+  "syncParityBackupConsentSubtitle": "Enviar backups automaticamente enquanto uma conta Drive ou OneDrive estiver conectada",
   "syncParityBackupValidate": "Validar backup na nuvem",
   "syncParityBackupReady": "Pronto: {provider} conectado",
   "@syncParityBackupReady": {

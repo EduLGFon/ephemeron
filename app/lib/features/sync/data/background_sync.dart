@@ -304,7 +304,9 @@ Future<void> _syncOneNoteHeadless(AppDatabase db) async {
 Future<void> _uploadCloudBackupHeadless(AppDatabase db) async {
   final prefs = await SharedPreferences.getInstance();
   try {
-    if (!SettingsRepository(prefs).cloudBackupEnabled) return;
+    // Auto-on-connect: only an explicit off preference skips the task. The
+    // upload path still requires a signed-in account and a usable token.
+    if (SettingsRepository(prefs).cloudBackupPreference == false) return;
   } catch (_) {
     // Prefs unavailable: stay conservative and skip optional cloud upload.
     return;

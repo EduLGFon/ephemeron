@@ -62,17 +62,25 @@ final startupCloudAccountProvider = FutureProvider<StartupCloudAccount?>((
   return null;
 });
 
-/// Explicit user consent for cloud backup upload (Settings). Opt-in:
-/// automatic and background uploads never run without it, even when
-/// signed in. Local automatic backups are unaffected.
+/// Effective cloud backup consent. Auto-enabled when an account is
+/// connected (owner decision D63): an unset preference follows the connected
+/// account, an explicit false always wins, and an explicit true stays on.
+/// Local automatic backups are unaffected by this value.
 final cloudBackupConsentProvider = FutureProvider<bool>((ref) async {
+  // Recompute when the signed-in account lists change (restore/sign-in/out).
+  ref.watch(googleAccountsProvider);
+  ref.watch(microsoftAccountsProvider);
+  bool? preference;
   try {
     final repo = await ref.read(settingsRepositoryProvider.future);
-    return repo.cloudBackupEnabled;
+    preference = repo.cloudBackupPreference;
   } catch (_) {
     // Preferences unavailable: stay conservative and treat as no consent.
     return false;
   }
+  if (preference != null) return preference;
+  final selected = await ref.read(startupCloudAccountProvider.future);
+  return selected != null;
 });
 
 /// Typed outcome of [validateCloudBackupSetup]. No account, token, payload
@@ -107,8 +115,8 @@ Future<CloudBackupValidationResult> validateCloudBackupSetup(
   ProviderContainer container,
 ) async {
   try {
-    final consent = await container.read(cloudBackupConsentProvider.future);
-    if (!consent) {
+    final repo = await container.read(settingsRepositoryProvider.future);
+    if (repo.cloudBackupPreference == false) {
       return const CloudBackupValidationResult(CloudBackupValidation.disabled);
     }
     final selected = await container.read(startupCloudAccountProvider.future);

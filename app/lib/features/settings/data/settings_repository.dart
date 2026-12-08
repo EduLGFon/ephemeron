@@ -92,10 +92,11 @@ class SettingsRepository {
   Future<void> setOnenoteSyncEnabled(bool v) =>
       _prefs.setBool(_kOnenoteSyncEnabled, v);
 
-  /// Cloud backup upload (Drive/OneDrive). Opt-in: automatic and background
-  /// uploads never run without explicit consent, even when signed in.
-  /// Local automatic backups are unaffected by this switch.
-  bool get cloudBackupEnabled => _prefs.getBool(_kCloudBackupEnabled) ?? false;
+  /// Cloud backup upload (Drive/OneDrive). Auto-enabled when an account is
+  /// connected: an unset preference follows account connection, while an
+  /// explicit false always wins (the user turned it off) and an explicit true
+  /// stays on even if no account is currently connected.
+  bool? get cloudBackupPreference => _prefs.getBool(_kCloudBackupEnabled);
   Future<void> setCloudBackupEnabled(bool v) =>
       _prefs.setBool(_kCloudBackupEnabled, v);
 

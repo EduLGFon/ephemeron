@@ -79,7 +79,7 @@ class SyncParityStrings {
       _intl?.syncParityBackupConsentTitle ?? 'Back up to cloud';
   String get syncParityBackupConsentSubtitle =>
       _intl?.syncParityBackupConsentSubtitle ??
-      'Automatically upload backups to your signed-in Drive or OneDrive';
+      'Upload backups automatically while a Drive or OneDrive account is connected';
   String get syncParityBackupValidate =>
       _intl?.syncParityBackupValidate ?? 'Validate cloud backup';
   String syncParityBackupReady(String provider) =>

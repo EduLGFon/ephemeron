@@ -60,14 +60,15 @@ ProviderContainer _startupContainer(
   BackupService service, {
   StartupCloudAccount? account,
   Future<void> Function(CloudBackupSnapshot)? upload,
-  bool consent = true,
+  bool? consent = true,
 }) {
   return ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
       backupServiceProvider.overrideWithValue(service),
       startupCloudAccountProvider.overrideWith((ref) async => account),
-      cloudBackupConsentProvider.overrideWith((ref) async => consent),
+      if (consent != null)
+        cloudBackupConsentProvider.overrideWith((ref) async => consent),
       if (upload != null)
         startupCloudUploaderProvider.overrideWithValue(upload),
     ],
@@ -254,12 +255,17 @@ void main() {
   );
 
   test(
-    'cloud backup validation reports consent, account and token state',
+    'cloud backup consent follows account connection unless explicitly off',
     () async {
-      Future<ProviderContainer> containerFor({
-        bool consent = true,
-        StartupCloudAccount? account,
+      Future<bool> consentWith({
+        required bool? preference,
+        required StartupCloudAccount? account,
       }) async {
+        final initialPrefs = <String, Object>{};
+        if (preference != null) {
+          initialPrefs['settings.cloudBackupEnabled'] = preference;
+        }
+        SharedPreferences.setMockInitialValues(initialPrefs);
         final prefs = await SharedPreferences.getInstance();
         final service = BackupService(
           db,
@@ -269,7 +275,52 @@ void main() {
         final container = _startupContainer(
           db,
           service,
-          consent: consent,
+          consent: null,
+          account: account,
+        );
+        addTearDown(container.dispose);
+        return container.read(cloudBackupConsentProvider.future);
+      }
+
+      final account = StartupCloudAccount(
+        provider: CloudProvider.google,
+        account: 'test-account',
+        accessToken: () async => 'token',
+      );
+
+      // Unset preference + connected account: auto-enabled.
+      expect(await consentWith(preference: null, account: account), isTrue);
+      // Explicit off always wins, even when connected.
+      expect(await consentWith(preference: false, account: account), isFalse);
+      // Unset preference + no account: nothing to upload.
+      expect(await consentWith(preference: null, account: null), isFalse);
+      // Explicit on survives with no current account.
+      expect(await consentWith(preference: true, account: null), isTrue);
+    },
+  );
+
+  test(
+    'cloud backup validation reports consent, account and token state',
+    () async {
+      Future<ProviderContainer> containerFor({
+        bool? preference,
+        StartupCloudAccount? account,
+      }) async {
+        final initialPrefs = <String, Object>{};
+        if (preference != null) {
+          initialPrefs['settings.cloudBackupEnabled'] = preference;
+        }
+        SharedPreferences.setMockInitialValues(initialPrefs);
+        final prefs = await SharedPreferences.getInstance();
+        final service = BackupService(
+          db,
+          preferences: prefs,
+          fileStore: _MemoryBackupStore(),
+        );
+        final container = _startupContainer(
+          db,
+          service,
+          consent: null,
           account: account,
         );
         addTearDown(container.dispose);
@@ -277,7 +328,7 @@ void main() {
       }
 
       final disabled = await validateCloudBackupSetup(
-        await containerFor(consent: false),
+        await containerFor(preference: false),
       );
       expect(disabled.validation, CloudBackupValidation.disabled);
       expect(disabled.ok, isFalse);
@@ -299,8 +350,10 @@ void main() {
       expect(noToken.provider, CloudProvider.microsoft);
       expect(noToken.ok, isFalse);
 
+      // Explicitly enabled (or unset) with a connected account and token.
       final ready = await validateCloudBackupSetup(
         await containerFor(
+          preference: true,
           account: StartupCloudAccount(
             provider: CloudProvider.google,
             account: 'test-account',

@@ -216,3 +216,9 @@ Date: 2026-12-08
 Decision: Microsoft To Do shared lists are documented as API-limited; do not fake shared-list sync semantics that Microsoft Graph does not support reliably.
 Reason: Mirror accepted D10 from the sync-parity plan to avoid false parity claims and unsafe writes.
 Consequences: Sync/docs/UI must label shared-list behavior as limited; only supported operations are attempted, with no unsupported shared-list mutation guarantees.
+
+## D63 - Cloud backup auto-enabled on account connection
+Date: 2026-12-08
+Decision: Cloud backup upload auto-enables when a Google or Microsoft account is connected. An unset preference follows the connected account; an explicit user off always wins and survives sign-out/sign-in; local automatic backups are unaffected.
+Reason: Owner request: connecting an account should not require a second manual step to start backups.
+Consequences: Uploads may begin automatically after sign-in; Settings must show the effective state and let the user turn it off; privacy docs and SYNC_SOURCES must state auto-on-connect rather than explicit opt-in; `Validate cloud backup` reports consent/account/token without uploading.
