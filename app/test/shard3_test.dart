@@ -209,6 +209,7 @@ const _allCases = <String>{
   'onenote_merge_case.dart',
   'onenote_pages_case.dart',
   'onenote_resources_case.dart',
+  'onenote_tags_case.dart',
   'parser_case.dart',
   'picker_memory_case.dart',
   'power_saving_case.dart',

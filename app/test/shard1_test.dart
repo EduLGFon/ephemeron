@@ -7,7 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/focus_screen_case.dart' as focus_screen;
 import 'cases/focus_stopwatch_case.dart' as focus_stopwatch;
 import 'cases/google_calendar_parity_case.dart' as google_calendar_parity;
 import 'cases/google_restore_case.dart' as google_restore;
@@ -68,6 +67,7 @@ import 'cases/onenote_hierarchy_case.dart' as onenote_hierarchy;
 import 'cases/onenote_merge_case.dart' as onenote_merge;
 import 'cases/onenote_pages_case.dart' as onenote_pages;
 import 'cases/onenote_resources_case.dart' as onenote_resources;
+import 'cases/onenote_tags_case.dart' as onenote_tags;
 import 'cases/parser_case.dart' as parser;
 import 'cases/picker_memory_case.dart' as picker_memory;
 import 'cases/power_saving_case.dart' as power_saving;
@@ -92,6 +92,8 @@ import 'cases/source_picker_case.dart' as source_picker;
 import 'cases/stream_agenda_case.dart' as stream_agenda;
 import 'cases/stream_agenda_host_case.dart' as stream_agenda_host;
 import 'cases/stream_ambient_case.dart' as stream_ambient;
+import 'cases/stream_ambient_mount_case.dart' as stream_ambient_mount;
+import 'cases/stream_capture_actions_case.dart' as stream_capture_actions;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -212,6 +214,7 @@ const _allCases = <String>{
   'onenote_merge_case.dart',
   'onenote_pages_case.dart',
   'onenote_resources_case.dart',
+  'onenote_tags_case.dart',
   'parser_case.dart',
   'picker_memory_case.dart',
   'power_saving_case.dart',
@@ -379,7 +382,6 @@ void main() {
     );
   });
 
-  group('focus_screen', focus_screen.main);
   group('focus_stopwatch', focus_stopwatch.main);
   group('google_calendar_parity', google_calendar_parity.main);
   group('google_restore', google_restore.main);
@@ -437,6 +439,7 @@ void main() {
   group('onenote_merge', onenote_merge.main);
   group('onenote_pages', onenote_pages.main);
   group('onenote_resources', onenote_resources.main);
+  group('onenote_tags', onenote_tags.main);
   group('parser', parser.main);
   group('picker_memory', picker_memory.main);
   group('power_saving', power_saving.main);
@@ -461,6 +464,8 @@ void main() {
   group('stream_agenda', stream_agenda.main);
   group('stream_agenda_host', stream_agenda_host.main);
   group('stream_ambient', stream_ambient.main);
+  group('stream_ambient_mount', stream_ambient_mount.main);
+  group('stream_capture_actions', stream_capture_actions.main);
 }
 
 Set<String> _caseFilesOnDisk() {

@@ -69,6 +69,7 @@ import 'cases/fab_task_case.dart' as fab_task;
 import 'cases/focus_breaks_metrics_case.dart' as focus_breaks_metrics;
 import 'cases/focus_goal_case.dart' as focus_goal;
 import 'cases/focus_overtime_case.dart' as focus_overtime;
+import 'cases/focus_screen_case.dart' as focus_screen;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -189,6 +190,7 @@ const _allCases = <String>{
   'onenote_merge_case.dart',
   'onenote_pages_case.dart',
   'onenote_resources_case.dart',
+  'onenote_tags_case.dart',
   'parser_case.dart',
   'picker_memory_case.dart',
   'power_saving_case.dart',
@@ -416,6 +418,7 @@ void main() {
   group('focus_breaks_metrics', focus_breaks_metrics.main);
   group('focus_goal', focus_goal.main);
   group('focus_overtime', focus_overtime.main);
+  group('focus_screen', focus_screen.main);
 }
 
 Set<String> _caseFilesOnDisk() {
