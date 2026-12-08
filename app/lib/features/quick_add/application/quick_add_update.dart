@@ -96,6 +96,12 @@ Future<void> updateEventFromDraft(
             ? DateTime.fromMillisecondsSinceEpoch(event.startUtc!, isUtc: true)
             : DateTime.now());
   final seriesId = event.recurringMasterId ?? event.id;
+  final isException = event.recurringMasterId != null;
+  final singleOccurrence = scope == EditScope.single && isException;
+  final datesChanged = event.isAllDay
+      ? args.startDate != event.startDate || args.endDate != event.endDate
+      : args.startUtc?.millisecondsSinceEpoch != event.startUtc ||
+            args.endUtc?.millisecondsSinceEpoch != event.endUtc;
   await repo.editOccurrence(
     id,
     originalStart,
@@ -110,24 +116,26 @@ Future<void> updateEventFromDraft(
     colorId: args.colorId,
     tzId: args.tzId,
     createMeet: args.createMeet,
-    rrule: () => args.rrule,
+    rrule: scope == EditScope.single ? null : () => args.rrule,
     reminders: () => args.reminders,
     alarmPreset: () => args.alarmPreset,
+    syncLinkedDate: datesChanged,
   );
-  if (args.guests.isNotEmpty) await repo.setAttendees(seriesId, args.guests);
   if (calendarId != event.calendarId) {
     await repo.moveEventToCalendar(seriesId, calendarId);
   }
-  // Linked description note sync.
   await ref
       .read(noteRepositoryProvider)
       .ensureDescriptionNote(
-        seriesId,
+        singleOccurrence ? id : seriesId,
         draft.description,
         mirrorEventNotes: false,
       );
-  // Categories persistence (reuse parity_fields behavior).
-  await _saveEventCategories(ref, seriesId, draft.categories);
+  final updateSeriesFields = !(scope == EditScope.single && isException);
+  if (updateSeriesFields) {
+    if (args.guests.isNotEmpty) await repo.setAttendees(seriesId, args.guests);
+    await _saveEventCategories(ref, seriesId, draft.categories);
+  }
 }
 
 Future<void> _saveEventCategories(

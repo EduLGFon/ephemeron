@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/picker_memory.dart';
 import '../../../domain/alarms/alarm_preset.dart';
+import '../../../domain/sources/source_move.dart';
 import '../domain/quick_add_parser.dart';
 import '../../calendar/application/calendar_providers.dart';
 import '../../../data/repositories/event_repository.dart' show EditScope;
@@ -70,9 +71,8 @@ class QuickAddController extends Notifier<QuickAddState> {
           (request?.entityId != null
               ? QuickCreateMode.edit
               : QuickCreateMode.create),
-      isEdit:
-          request?.mode == QuickCreateMode.edit || request?.entityId != null,
-      scope: null,
+      isEdit: request?.mode == QuickCreateMode.edit,
+      scope: request?.scope,
     );
     if (request?.entityId != null) {
       await _loadEntity(kind, request!.entityId!);
@@ -135,6 +135,9 @@ class QuickAddController extends Notifier<QuickAddState> {
   }
 
   void _applyInitial(QuickCreateRequest request) {
+    if (request.restoredDraft != null) {
+      throw const RestoredDraftUnsupported();
+    }
     if (request.initialTitle != null) {
       state = state.copyWith(
         draft: state.draft.copyWithTitle(request.initialTitle!),
@@ -233,6 +236,10 @@ class QuickAddController extends Notifier<QuickAddState> {
         case HabitDraft():
           break;
       }
+    }
+    // parentId for tasks
+    if (draft is TaskDraft && request.parentId != null) {
+      draft = draft.copyWith(parentId: request.parentId);
     }
     // linkedType/linkedId for countdown
     if (draft is CountdownDraft) {
@@ -448,6 +455,7 @@ class QuickAddController extends Notifier<QuickAddState> {
   }
 
   Future<bool> submit() async {
+    if (state.mode == QuickCreateMode.detail) return false;
     if (state.busy || !canSubmit) return false;
     final draft = state.draft;
     final entityId = state.entityId;
@@ -496,6 +504,9 @@ class QuickAddController extends Notifier<QuickAddState> {
         isEdit: false,
       );
       return true;
+    } on SourceMoveException {
+      state = state.copyWith(busy: false, error: 'move_failed');
+      return false;
     } on NoWritableCalendar {
       state = state.copyWith(busy: false, error: 'no_calendar');
       return false;
@@ -950,4 +961,8 @@ bool _userFieldSurvived(
           _containerOf(old) != null &&
           _containerOf(old) == _containerOf(next),
   };
+}
+
+class RestoredDraftUnsupported implements Exception {
+  const RestoredDraftUnsupported();
 }

@@ -1,5 +1,6 @@
 // Typed open request for the FAB quick-add pill.
 import 'quick_add_draft.dart';
+import '../../../data/repositories/event_repository.dart' show EditScope;
 
 enum QuickCreateMode { create, edit, detail }
 
@@ -20,6 +21,7 @@ class QuickCreateRequest {
     this.initialText,
     this.restoredDraft,
     this.mode = QuickCreateMode.create,
+    this.scope,
   });
 
   final QuickAddKind? kind;
@@ -37,4 +39,5 @@ class QuickCreateRequest {
   final String? initialText;
   final Object? restoredDraft;
   final QuickCreateMode mode;
+  final EditScope? scope;
 }

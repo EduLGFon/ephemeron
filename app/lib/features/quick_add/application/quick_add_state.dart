@@ -45,9 +45,6 @@ class QuickAddState {
   final QuickCreateMode mode;
   final EditScope? scope;
 
-  EditScope? get occurrenceScope => scope;
-  EditScope? get editScope => scope;
-
   QuickAddState copyWith({
     QuickAddKind? kind,
     QuickAddDraft? draft,

@@ -12,9 +12,17 @@ import '../../calendar/application/calendar_providers.dart';
 import '../../countdowns/application/countdowns_providers.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../notes/application/notes_providers.dart';
+import '../../../data/repositories/note_repository.dart';
 import '../../settings/application/settings_providers.dart';
 import '../../tasks/application/tasks_providers.dart';
+
+import 'package:drift/drift.dart';
+
 import 'quick_add_draft.dart';
+
+import 'dart:convert';
+
+import 'package:ephemeron/core/db/db_provider.dart';
 import '../../../domain/recurrence/recurrence_rule.dart';
 
 class EventCreateArgs {
@@ -338,6 +346,7 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
   }
   calendar ??= writable.first;
   final args = buildEventArgs(draft, calendarId: calendar.id);
+  final storedNotes = NoteRepository.cappedEventNotes(draft.description);
   final repo = ref.read(eventRepositoryProvider);
   final eventId = await repo.createEvent(
     calendarId: args.calendarId,
@@ -350,7 +359,7 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
     tzId: args.tzId,
     rrule: args.rrule,
     location: args.location,
-    notes: args.notes,
+    notes: storedNotes,
     colorId: args.colorId,
     createMeet: args.createMeet,
     reminders: args.reminders,
@@ -359,6 +368,14 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
   if (args.guests.isNotEmpty) {
     await repo.setAttendees(eventId, args.guests);
   }
+  await ref
+      .read(noteRepositoryProvider)
+      .ensureDescriptionNote(
+        eventId,
+        draft.description,
+        mirrorEventNotes: false,
+      );
+  await _saveEventCategories(ref, eventId, draft.categories);
 }
 
 Future<void> createTaskFromDraft(Ref ref, TaskDraft draft) async {
@@ -543,4 +560,39 @@ bool _isValidRrule(String value) {
   } catch (_) {
     return false;
   }
+}
+
+Future<void> _saveEventCategories(
+  Ref ref,
+  String eventId,
+  List<String> names,
+) async {
+  final db = ref.read(appDatabaseProvider);
+  final existing = await (db.select(
+    db.events,
+  )..where((e) => e.id.equals(eventId))).getSingleOrNull();
+  if (existing == null) return;
+  final ext = <String, dynamic>{};
+  if (existing.extendedPropertiesJson != null) {
+    try {
+      final decoded = jsonDecode(existing.extendedPropertiesJson!);
+      if (decoded is Map) ext.addAll(Map<String, dynamic>.from(decoded));
+    } catch (_) {}
+  }
+  final ms = ext['ms'] is Map
+      ? Map<String, dynamic>.from(ext['ms'] as Map)
+      : <String, dynamic>{};
+  if (names.isEmpty) {
+    ms.remove('categories');
+  } else {
+    ms['categories'] = names;
+  }
+  if (ms.isEmpty) {
+    ext.remove('ms');
+  } else {
+    ext['ms'] = ms;
+  }
+  await (db.update(db.events)..where((e) => e.id.equals(eventId))).write(
+    EventsCompanion(extendedPropertiesJson: Value(jsonEncode(ext))),
+  );
 }
