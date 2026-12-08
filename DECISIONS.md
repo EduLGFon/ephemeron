@@ -240,3 +240,39 @@ Date: 2026-12-08
 Decision: Settings and the Accounts screen show a per-account health dot. An account is healthy when it is not marked for reconnection and a bounded (5 s) token probe succeeds; otherwise it is stale and the row offers a Reconnect action. Green/red/grey is paired with a semantics label and a text state ("Reconnect required"), so color is never the only signal.
 Reason: Owner request: connected accounts that cannot produce a token were invisible and only surfaced later as a generic validation failure.
 Consequences: Opening Settings or Accounts may silently refresh provider tokens; a slow, offline or transient probe shows stale until it succeeds; no token value or probe error is logged.
+
+## D67 - Cloud backup restore from Drive/OneDrive
+Date: 2026-12-08
+Decision: Settings > Backup and restore lists the latest cloud backup and restores it only after a preview and explicit confirmation. Restore downloads the versioned JSON snapshot through CloudStorageSync, validates it, writes a pre-restore local snapshot, then replaces rows through BackupService.restoreWithSnapshot. Habits, habit_logs and focus_sessions are part of the snapshot. Only the latest remote backup is offered. Local export/restore and cloud restore share one busy gate.
+Reason: close the missing restore half of full sync so habits and focus data can return from the user's Drive/OneDrive without the backend.
+Consequences: restore is destructive but reversible through the pre-restore snapshot; upload consent is not required for a read/restore; no backend involvement; older remote backups are not selectable yet; web keeps the existing file import/export surface.
+
+## D68 - Time habit credit toward focus goals
+Date: 2026-12-08
+Decision: a completed minute-unit habit log contributes its logged minutes to the daily and weekly focus goal progress, minus qualifying focus minutes already counted for the same linked habit and day (clamped at zero). Skipped, undone and non-minute habits contribute nothing. Goal windows use local day keys and roll at local midnight; the focus history metrics keep their existing source and semantics.
+Reason: owner report that marking a time habit done did not count toward either focus goal.
+Consequences: derived read model, no schema migration and no writes from the UI; linked focus sessions cannot be double counted; a running linked session uses the same window-end reference as the focus totals.
+
+## D69 - FAB Phase 0 typed edit foundation
+Date: 2026-12-08
+Decision: add a typed QuickCreateRequest, edit state and entity-to-draft loaders for task, event, habit, countdown and note, plus update/delete dispatch and alarm prerequisites. Keep the legacy int request and all old surfaces for now; no production caller opens edit mode yet.
+Reason: foundation for replacing the old entity editors with the FAB sheet without losing capabilities in one risky step.
+Consequences: Phases 1-6 in TODO still own parity and old-surface removal; event edit currently uses a temporary all-scope placeholder and an entity load failure falls back silently.
+
+## D70 - Boot gate and deterministic mark frame
+Date: 2026-12-08
+Decision: remove the hard-coded LOCAL-FIRST subtitle. The boot mark uses a shorter 1600ms intro loop while the compact brand mark keeps 2600ms. When animation stops, the mark settles deterministically on EphemeronMarkPainter.restPhase 0.5, including reduced motion, and a new sync starting during the settle resumes the loop.
+Reason: owner report that the boot mark did not animate and the sync mark stopped at arbitrary frames.
+Consequences: one documented idle frame; device boot recording shows the mark moving; rest/settle/restart are covered by tests; no new assets or dependencies.
+
+## D71 - Cloud backup validation probes the provider
+Date: 2026-12-08
+Decision: Validate cloud backup now performs a read-only provider appdata list probe after consent/account/token. 403 SERVICE_DISABLED reports provider-disabled, other 401/403 reports reconnect/denied, network/server reports unreachable, and ready is reported only on a successful probe. Failure logs carry only a sanitized kind/status/reason. A test-only client provider injects the probe.
+Reason: device diagnosis showed Validate reporting Ready while the real startup upload failed with the Drive API disabled.
+Consequences: validation needs a network round trip; offline validation reports unreachable; the Settings message now tells the owner to enable the provider API.
+
+## D72 - Google Drive API disabled on the OAuth project
+Date: 2026-12-08
+Decision: record the device root cause as an owner/project action: startup upload returns auth 403 SERVICE_DISABLED, which means the Google Drive API is disabled in the Google Cloud project behind the OAuth client. No app code change can enable it; the app now surfaces the provider-disabled state.
+Reason: the real-device forced-due upload failed twice while Validate was green; the sanitized reason was captured on a profile build.
+Consequences: Google Drive upload and restore real-device verification remain blocked until the owner enables the Drive API; the off switch, local backup and the provider-disabled message are verified.
