@@ -89,6 +89,12 @@ class SyncParityStrings {
   String get syncParityBackupNoToken =>
       _intl?.syncParityBackupNoToken ??
       'Signed in, but no token. Reconnect your account.';
+  String syncParityBackupProviderDisabled(String provider) =>
+      '$provider is disabled for this app. Enable its API in the cloud project, then try again.';
+  String syncParityBackupProviderDenied(String provider) =>
+      'Access denied for $provider. Reconnect your account and grant consent.';
+  String get syncParityBackupUnreachable =>
+      'Cloud provider unreachable. Try again later.';
   String get syncParityProviderGoogle =>
       _intl?.syncParityProviderGoogle ?? 'Google Drive';
   String get syncParityProviderMicrosoft =>

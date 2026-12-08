@@ -371,6 +371,29 @@ class _CloudBackupValidateTile extends ConsumerWidget {
       case CloudBackupValidation.noToken:
         AppFeedback.error();
         showErrorSnackBar(context, l10n.syncParityBackupNoToken);
+      case CloudBackupValidation.providerDisabled:
+        AppFeedback.error();
+        showErrorSnackBar(
+          context,
+          l10n.syncParityBackupProviderDisabled(
+            _providerLabel(result.provider, l10n),
+          ),
+        );
+      case CloudBackupValidation.providerDenied:
+        AppFeedback.error();
+        showErrorSnackBar(
+          context,
+          l10n.syncParityBackupProviderDenied(
+            _providerLabel(result.provider, l10n),
+          ),
+        );
+      case CloudBackupValidation.unreachable:
+        AppFeedback.warning();
+        showAppSnackBar(
+          context,
+          l10n.syncParityBackupUnreachable,
+          icon: Icons.cloud_off,
+        );
       case CloudBackupValidation.ready:
         AppFeedback.success();
         showAppSnackBar(

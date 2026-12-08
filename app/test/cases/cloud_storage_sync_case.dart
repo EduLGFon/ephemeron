@@ -545,6 +545,56 @@ void main() {
     }
   });
 
+  test('cloud error reason is a sanitized provider token only', () async {
+    Future<CloudStorageException> failureFor(String body) async {
+      final httpClient = HttpCloudRequestClient(
+        accessToken: () async => 'token-value',
+        maxRetries: 0,
+        retryDelay: (_) => Duration.zero,
+        httpClient: _FakeHttpClient(
+          (request) async => _fakeStreamedResponse(403, body),
+        ),
+      );
+      final client = GoogleDriveAppDataClient(request: httpClient.call);
+      try {
+        await client.listBackups();
+      } on CloudStorageException catch (e) {
+        return e;
+      }
+      fail('expected CloudStorageException');
+    }
+
+    // Google ErrorInfo details win over the generic status.
+    final disabled = await failureFor(
+      '{"error":{"code":403,"status":"PERMISSION_DENIED",'
+      '"message":"Drive API unavailable for project-secret-123",'
+      '"errors":[{"reason":"accessNotConfigured"}],'
+      '"details":[{"reason":"SERVICE_DISABLED"}]}}',
+    );
+    expect(disabled.kind, CloudStorageErrorKind.auth);
+    expect(disabled.statusCode, 403);
+    expect(disabled.reason, 'SERVICE_DISABLED');
+
+    final missingScope = await failureFor(
+      '{"error":{"status":"PERMISSION_DENIED",'
+      '"errors":[{"reason":"insufficientPermissions"}]}}',
+    );
+    expect(missingScope.reason, 'insufficientPermissions');
+
+    final statusOnly = await failureFor('{"error":{"status":"access_denied"}}');
+    expect(statusOnly.reason, 'access_denied');
+
+    // Unsafe or message-like values are dropped, never stored.
+    final unsafe = await failureFor(
+      '{"error":{"status":"person@example.com has no access"}}',
+    );
+    expect(unsafe.reason, isNull);
+
+    final text = disabled.toString();
+    expect(text, isNot(contains('project-secret-123')));
+    expect(text, isNot(contains('person@example.com')));
+  });
+
   test('D9 startup integration pushes after successful local backup and is non-fatal', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final prefs = await SharedPreferences.getInstance();

@@ -7,6 +7,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_agenda_case.dart' as stream_agenda;
+import 'cases/stream_agenda_host_case.dart' as stream_agenda_host;
+import 'cases/stream_ambient_case.dart' as stream_ambient;
 import 'cases/stream_ambient_mount_case.dart' as stream_ambient_mount;
 import 'cases/stream_capture_actions_case.dart' as stream_capture_actions;
 import 'cases/stream_capture_bar_case.dart' as stream_capture_bar;
@@ -89,6 +92,7 @@ const _allCases = <String>{
   'calendar_swipe_case.dart',
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
+  'cloud_backup_validate_case.dart',
   'cloud_restore_case.dart',
   'cloud_schema_case.dart',
   'cloud_storage_sync_case.dart',
@@ -356,6 +360,9 @@ void main() {
     );
   });
 
+  group('stream_agenda', stream_agenda.main);
+  group('stream_agenda_host', stream_agenda_host.main);
+  group('stream_ambient', stream_ambient.main);
   group('stream_ambient_mount', stream_ambient_mount.main);
   group('stream_capture_actions', stream_capture_actions.main);
   group('stream_capture_bar', stream_capture_bar.main);
