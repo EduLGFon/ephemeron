@@ -1,8 +1,15 @@
-import 'package:ephemeron/data/drift/app_database.dart' show Calendar;
+import 'package:drift/native.dart';
+import 'package:ephemeron/core/db/db_provider.dart';
+import 'package:ephemeron/data/drift/app_database.dart'
+    show AppDatabase, Calendar, CalendarsCompanion, Contact;
+import 'package:ephemeron/data/repositories/event_repository.dart';
+import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/domain/alarms/alarm_preset.dart';
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
+import 'package:ephemeron/features/contacts/application/contacts_providers.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_event.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/token_chips_input.dart';
@@ -19,11 +26,16 @@ void main() {
   Widget wrap({
     bool maximized = false,
     List<Calendar> calendars = const <Calendar>[],
+    List<Contact>? contacts,
+    AppDatabase? db,
   }) {
     return ProviderScope(
       overrides: [
         quickAddClockProvider.overrideWithValue(() => fixed),
         calendarsProvider.overrideWith((ref) => Stream.value(calendars)),
+        if (contacts != null)
+          contactsProvider.overrideWith((ref) => Stream.value(contacts)),
+        if (db != null) appDatabaseProvider.overrideWithValue(db),
       ],
       child: MaterialApp(
         localizationsDelegates: const [AppLocalizations.delegate],
@@ -359,5 +371,400 @@ void main() {
     final draft =
         container.read(quickAddControllerProvider).draft as EventDraft;
     expect(draft.calendarId, 'cal-personal');
+  });
+
+  testWidgets('categories chips round-trip to draft', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    final field = find.byKey(const ValueKey('event-categories-field'));
+    expect(field, findsOneWidget);
+    await tester.enterText(field, 'Work,');
+    await tester.pump();
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft)
+          .categories,
+      contains('Work'),
+    );
+    expect(
+      find.byKey(const ValueKey('event-category-chip-Work')),
+      findsOneWidget,
+    );
+    // Preloaded categories render as chips.
+    container
+        .read(quickAddControllerProvider.notifier)
+        .updateDraft(
+          (d) => (d as EventDraft).copyWith(categories: const ['Home']),
+        );
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('event-category-chip-Home')),
+      findsOneWidget,
+    );
+    // Removing a chip updates the draft.
+    final chipDelete = find.descendant(
+      of: find.byKey(const ValueKey('event-category-chip-Home')),
+      matching: find.byIcon(Icons.cancel),
+    );
+    await tester.ensureVisible(chipDelete);
+    await tester.pumpAndSettle();
+    await tester.tap(chipDelete);
+    await tester.pumpAndSettle();
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft)
+          .categories,
+      isNot(contains('Home')),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('contacts picker adds guest', (tester) async {
+    await initializeDateFormatting();
+    const contact = Contact(
+      id: 'c1',
+      account: 'a',
+      source: 'google',
+      remoteId: 'r1',
+      name: 'Ada',
+      email: 'ada@example.com',
+    );
+    await tester.pumpWidget(wrap(maximized: true, contacts: const [contact]));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(EventQuickAddLayout)),
+    );
+    container
+        .read(quickAddControllerProvider.notifier)
+        .setKind(QuickAddKind.event);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('event-pick-contacts')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('event-pick-contacts')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('event-contacts-dialog')), findsOneWidget);
+    // Search narrows to the matching contact.
+    await tester.enterText(
+      find.byKey(const ValueKey('event-contacts-search')),
+      'ada',
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('contact-c1')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('contact-c1')));
+    await tester.pumpAndSettle();
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).guests,
+      contains('ada@example.com'),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('custom repeat dialog composes structured rrule', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('event-custom-repeat')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('event-custom-repeat')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('event-custom-repeat-dialog')),
+      findsOneWidget,
+    );
+    // Weekday chip refines the weekly rule.
+    await tester.tap(find.text('MO'));
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      'FREQ=WEEKLY;BYDAY=MO',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('custom repeat dialog keeps free-form rrule', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    container
+        .read(quickAddControllerProvider.notifier)
+        .updateDraft((d) => (d as EventDraft).copyWith(rrule: 'FREQ=DAILY'));
+    await tester.pump();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('event-custom-repeat')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('event-custom-repeat')));
+    await tester.pumpAndSettle();
+    // Raw field is prefilled with the current rule.
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const ValueKey('event-custom-rrule-raw')),
+          )
+          .controller
+          ?.text,
+      'FREQ=DAILY',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('event-custom-rrule-raw')),
+      'FREQ=DAILY;COUNT=3',
+    );
+    await tester.pump();
+    // Blur before popping: removing a route that owns the focused field
+    // trips focus-scope deactivation assertions in the same frame.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      'FREQ=DAILY;COUNT=3',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('scope selector setScope on recurring occurrence', (
+    tester,
+  ) async {
+    await initializeDateFormatting();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await db
+        .into(db.calendars)
+        .insert(
+          CalendarsCompanion.insert(
+            id: 'cal',
+            name: 'c',
+            createdAt: nowMs,
+            updatedAt: nowMs,
+          ),
+        );
+    final repo = EventRepository(db, OccurrenceRepository(db));
+    final master = await repo.createEvent(
+      calendarId: 'cal',
+      title: 'Series',
+      startUtc: DateTime.utc(2026, 3, 2, 9),
+      endUtc: DateTime.utc(2026, 3, 2, 9, 30),
+      tzId: 'UTC',
+      rrule: 'FREQ=DAILY;COUNT=5',
+    );
+    await tester.pumpWidget(wrap(maximized: true, db: db));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(EventQuickAddLayout)),
+    );
+    await container
+        .read(quickAddControllerProvider.notifier)
+        .open(
+          QuickCreateRequest(
+            kind: QuickAddKind.event,
+            entityId: master,
+            occurrenceStartMs: DateTime.utc(
+              2026,
+              3,
+              3,
+              9,
+            ).millisecondsSinceEpoch,
+            mode: QuickCreateMode.edit,
+          ),
+        );
+    await tester.pumpAndSettle();
+    // An occurrence edit shows the scope selector.
+    expect(find.byKey(const ValueKey('event-scope-single')), findsOneWidget);
+    expect(find.byKey(const ValueKey('event-scope-following')), findsOneWidget);
+    expect(find.byKey(const ValueKey('event-scope-all')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('event-scope-following')));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(quickAddControllerProvider).scope,
+      EditScope.following,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('edit mode loads entity fields', (tester) async {
+    await initializeDateFormatting();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await db
+        .into(db.calendars)
+        .insert(
+          CalendarsCompanion.insert(
+            id: 'cal',
+            name: 'c',
+            createdAt: nowMs,
+            updatedAt: nowMs,
+          ),
+        );
+    final repo = EventRepository(db, OccurrenceRepository(db));
+    final id = await repo.createEvent(
+      calendarId: 'cal',
+      title: 'Party',
+      startUtc: DateTime.utc(2026, 3, 5, 18),
+      endUtc: DateTime.utc(2026, 3, 5, 20),
+      tzId: 'UTC',
+      location: 'Hall',
+      notes: 'Bring cake',
+    );
+    await tester.pumpWidget(wrap(maximized: true, db: db));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(EventQuickAddLayout)),
+    );
+    await container
+        .read(quickAddControllerProvider.notifier)
+        .open(
+          QuickCreateRequest(
+            kind: QuickAddKind.event,
+            entityId: id,
+            mode: QuickCreateMode.edit,
+          ),
+        );
+    await tester.pumpAndSettle();
+    final state = container.read(quickAddControllerProvider);
+    expect(state.isEdit, isTrue);
+    final draft = state.draft as EventDraft;
+    expect(draft.title, 'Party');
+    expect(draft.location, 'Hall');
+    expect(draft.description, 'Bring cake');
+    expect(draft.calendarId, 'cal');
+    // A plain series edit hides the scope selector.
+    expect(find.byKey(const ValueKey('event-scope-single')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('custom repeat rejects invalid raw rrule', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    container
+        .read(quickAddControllerProvider.notifier)
+        .updateDraft((d) => (d as EventDraft).copyWith(rrule: 'FREQ=DAILY'));
+    await tester.pump();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('event-custom-repeat')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('event-custom-repeat')));
+    await tester.pumpAndSettle();
+    final rawField = find.byKey(const ValueKey('event-custom-rrule-raw'));
+    await tester.enterText(rawField, 'nonsense');
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    // Rejected: the dialog stays open and the draft is unchanged.
+    expect(
+      find.byKey(const ValueKey('event-custom-repeat-dialog')),
+      findsOneWidget,
+    );
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      'FREQ=DAILY',
+    );
+    expect(tester.widget<TextField>(rawField).decoration?.errorText, isNotNull);
+    // A valid rule recovers and is accepted.
+    await tester.enterText(rawField, 'FREQ=WEEKLY');
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      'FREQ=WEEKLY',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('custom repeat rejects zero monthday and count', (tester) async {
+    final container = await pumpLayout(tester, maximized: true);
+    Future<void> openDialog() async {
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('event-custom-repeat')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('event-custom-repeat')));
+      await tester.pumpAndSettle();
+    }
+
+    Finder inDialog(String text) => find.descendant(
+      of: find.byKey(const ValueKey('event-custom-repeat-dialog')),
+      matching: find.text(text),
+    );
+    await openDialog();
+    // Structured BYMONTHDAY=0 is rejected.
+    await tester.tap(inDialog('Weekly'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Monthly').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('event-custom-monthday')),
+      '0',
+    );
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('event-custom-repeat-dialog')),
+      findsOneWidget,
+    );
+    expect(find.text('Month day must be 1-31 (not 0)'), findsOneWidget);
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      isNull,
+    );
+    // A valid month day is accepted.
+    await tester.enterText(
+      find.byKey(const ValueKey('event-custom-monthday')),
+      '15',
+    );
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      'FREQ=MONTHLY;BYMONTHDAY=15',
+    );
+    // Structured COUNT=0 is rejected.
+    await openDialog();
+    await tester.tap(inDialog('Never'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('After N times').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('event-custom-count')),
+      '0',
+    );
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('event-custom-repeat-dialog')),
+      findsOneWidget,
+    );
+    expect(find.text('Repeat count must be 1 or more'), findsOneWidget);
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      'FREQ=MONTHLY;BYMONTHDAY=15',
+    );
+    // A valid count is accepted.
+    await tester.enterText(
+      find.byKey(const ValueKey('event-custom-count')),
+      '3',
+    );
+    await tester.pump();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(
+      (container.read(quickAddControllerProvider).draft as EventDraft).rrule,
+      'FREQ=MONTHLY;BYMONTHDAY=15;COUNT=3',
+    );
+    expect(tester.takeException(), isNull);
   });
 }
