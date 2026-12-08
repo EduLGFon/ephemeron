@@ -24,10 +24,6 @@ class OneNoteNativeTagsModule {
     r'<one:Tag\b([^<>]*?)\s*/\s*>|<one:Tag\b([^<>]*?)\s*>([\s\S]*?)</one:Tag\s*>',
     caseSensitive: false,
   );
-  static final RegExp _dataTagElementRe = RegExp(
-    r'''<([a-zA-Z][\w:.-]*)\b([^<>]*\bdata-tag\s*=\s*(?:"[^"]*"|'[^']*'|[^\s<>]+)[^<>]*)>''',
-    caseSensitive: false,
-  );
   static final RegExp _inputCheckboxRe = RegExp(
     r'''<input\b[^>]*\btype\s*=\s*(?:"checkbox"|'checkbox'|checkbox)[^>]*>''',
     caseSensitive: false,
@@ -41,33 +37,22 @@ class OneNoteNativeTagsModule {
   }) async {
     final out = <OneNotePageTagModel>[];
 
-    // Collect one:Tag elements and data-tag carriers, then emit rows in
-    // document order so mixed-carrier pages round-trip deterministically.
+    final dataTagSpans = _scanDataTagCarrierSpans(html);
     final items = <_ParsedCarrier>[];
+
     for (final m in _oneTagRe.allMatches(html)) {
       items.add(_ParsedCarrier.oneTag(m.start, m));
     }
-    for (final m in _dataTagElementRe.allMatches(html)) {
-      final tagName = m.group(1)!.toLowerCase();
-      final attrSource = m.group(2) ?? '';
-      final attrs = _parseAttrs(attrSource);
-      final dataTag = (attrs['data-tag'] ?? '').trim();
-      if (dataTag.isEmpty) continue;
-      final normalized = _normalizeDataTag(dataTag);
-      if (normalized == null) continue;
-      if (!_isTagCarrier(tagName)) continue;
-      items.add(
-        _ParsedCarrier.dataTag(
-          m.start,
-          m,
-          tagName: tagName,
-          attrs: attrs,
-          dataTag: dataTag,
-          normalized: normalized,
-        ),
-      );
+    for (final span in dataTagSpans) {
+      if (span.dataTag == null || span.normalized == null) continue;
+      items.add(_ParsedCarrier.dataTagSpan(span.start, span));
     }
     items.sort((a, b) => a.start.compareTo(b.start));
+
+    final checkboxes = _inputCheckboxRe.allMatches(html).toList();
+    final ownershipSpans = dataTagSpans
+        .where((s) => s.dataTag != null && s.normalized != null)
+        .toList();
 
     for (final item in items) {
       if (item.oneTagMatch != null) {
@@ -87,23 +72,14 @@ class OneNoteNativeTagsModule {
         continue;
       }
 
-      final m = item.dataTagMatch!;
-      final tagName = item.tagName!;
-      final rawElement = m.group(0)!;
-      final selfClosing = rawElement.endsWith('/>');
-      final contentEnd = selfClosing
-          ? m.end
-          : _findElementContentEnd(html, tagName, m.end);
-      final contentSlice = html.substring(
-        m.end,
-        contentEnd.clamp(m.end, html.length),
-      );
-      final inputMatch = _inputCheckboxRe.firstMatch(contentSlice);
+      final span = item.dataTagSpan!;
+      final rawElement = span.rawOpen;
+      final inputMatch = _findOwnedCheckbox(span, checkboxes, ownershipSpans);
       out.add(
         _fromDataTag(
-          dataTag: item.dataTag!,
-          normalized: item.normalized!,
-          attrs: item.attrs!,
+          dataTag: span.dataTag!,
+          normalized: span.normalized!,
+          attrs: span.attrs,
           pageId: pageId,
           ordinal: out.length,
           rawElement: rawElement,
@@ -259,9 +235,11 @@ class OneNoteNativeTagsModule {
   }
 
   String _emitTodoTags(String html, List<OneNotePageTagModel> tags) {
+    final dataTagSpans = _scanDataTagCarrierSpans(html);
+    final oneTagMatches = _oneTagRe.allMatches(html).toList();
     final carriers = <_TodoCarrier>[];
 
-    for (final m in _oneTagRe.allMatches(html)) {
+    for (final m in oneTagMatches) {
       final attrs = _parseAttrs(m.group(1) ?? m.group(2) ?? '');
       final type = (attrs['type'] ?? attrs['symbol'] ?? attrs['name'] ?? '')
           .trim();
@@ -275,23 +253,12 @@ class OneNoteNativeTagsModule {
       }
     }
 
-    for (final m in _dataTagElementRe.allMatches(html)) {
-      final tagName = m.group(1)!.toLowerCase();
-      final attrSource = m.group(2) ?? '';
-      final attrs = _parseAttrs(attrSource);
-      final dataTag = (attrs['data-tag'] ?? '').trim();
-      if (dataTag.isEmpty) continue;
-      final normalized = _normalizeDataTag(dataTag);
+    for (final span in dataTagSpans) {
+      final normalized = span.normalized;
       if (normalized == null) continue;
-      if (!_isTagCarrier(tagName)) continue;
       if (!_isTodoTag(normalized)) continue;
       carriers.add(
-        _TodoCarrier.dataTag(
-          start: m.start,
-          end: m.end,
-          match: m,
-          tagName: tagName,
-        ),
+        _TodoCarrier.dataTag(start: span.start, end: span.end, span: span),
       );
     }
 
@@ -305,6 +272,11 @@ class OneNoteNativeTagsModule {
       return html;
     }
 
+    final checkboxes = _inputCheckboxRe.allMatches(html).toList();
+    final ownershipSpans = dataTagSpans
+        .where((s) => s.dataTag != null && s.normalized != null)
+        .toList();
+
     final replacements = <_Replacement>[];
     final claimedCheckboxes = <int>{};
     var tagIndex = 0;
@@ -312,35 +284,31 @@ class OneNoteNativeTagsModule {
       if (tagIndex >= tags.length) break;
       final tag = tags[tagIndex++];
       if (c.kind == _CarrierKind.oneTag) {
-        final raw = c.match.group(0)!;
+        final raw = c.match!.group(0)!;
         replacements.add(
           _Replacement(c.start, c.end, _renderOneTag(tag, fallbackRaw: raw)),
         );
         continue;
       }
 
-      final m = c.match;
+      final span = c.span!;
       final desired = _isCompleted(tag) ? 'toDo:checked' : 'toDo:unchecked';
       replacements.add(
-        _Replacement(c.start, c.end, _replaceDataTagOpen(m.group(0)!, desired)),
+        _Replacement(
+          span.start,
+          span.openEnd,
+          _replaceDataTagOpen(span.rawOpen, desired),
+        ),
       );
 
-      final selfClosing = m.group(0)!.endsWith('/>');
-      if (selfClosing) continue;
-      final contentEnd = _findElementContentEnd(html, c.tagName!, c.end);
-      final contentSlice = html.substring(
-        c.end,
-        contentEnd.clamp(c.end, html.length),
-      );
-      final cb = _inputCheckboxRe.firstMatch(contentSlice);
+      final cb = _findOwnedCheckbox(span, checkboxes, ownershipSpans);
       if (cb == null) continue;
-      final cbStart = c.end + cb.start;
+      final cbStart = cb.start;
       if (!claimedCheckboxes.add(cbStart)) continue;
-      final cbEnd = c.end + cb.end;
       replacements.add(
         _Replacement(
           cbStart,
-          cbEnd,
+          cb.end,
           _replaceCheckboxRaw(cb.group(0)!, _isCompleted(tag)),
         ),
       );
@@ -354,6 +322,13 @@ class OneNoteNativeTagsModule {
       out = out.substring(0, r.start) + r.text + out.substring(r.end);
       lastStart = r.start;
     }
+
+    // Partial-carrier fallback: inject markers for rows with no carrier.
+    if (tagIndex < tags.length) {
+      final remaining = tags.sublist(tagIndex).map(_markerForTag).join();
+      out = _injectMarkersAtEnd(out, remaining);
+    }
+
     return out;
   }
 
@@ -518,6 +493,19 @@ class OneNoteNativeTagsModule {
     return '$markers$html';
   }
 
+  String _injectMarkersAtEnd(String html, String markers) {
+    if (markers.isEmpty) return html;
+    final bodyClose = RegExp(
+      r'</body\s*>',
+      caseSensitive: false,
+    ).firstMatch(html);
+    if (bodyClose != null) {
+      final insertAt = bodyClose.start;
+      return '${html.substring(0, insertAt)}$markers${html.substring(insertAt)}';
+    }
+    return '$html$markers';
+  }
+
   static bool _isTodo(OneNotePageTagModel tag) => _isTodoTag(tag.tag);
 
   static bool _isTodoTag(String tag) {
@@ -598,8 +586,10 @@ class OneNoteNativeTagsModule {
     if (t.isEmpty) return null;
     if (t == 'to-do' ||
         t == 'todo' ||
+        t == 'task' ||
         t.startsWith('to-do:') ||
-        t.startsWith('todo:')) {
+        t.startsWith('todo:') ||
+        t.startsWith('task:')) {
       return 'to-do';
     }
     if (t == 'important' || t == 'critical') return 'important';
@@ -717,20 +707,37 @@ class OneNoteNativeTagsModule {
   }
 
   static String _unescapeAttr(String value) {
-    return value.replaceAllMapped(RegExp(r'&(amp|quot|lt|gt);'), (m) {
-      switch (m.group(1)) {
-        case 'amp':
-          return '&';
-        case 'quot':
-          return '"';
-        case 'lt':
-          return '<';
-        case 'gt':
-          return '>';
-        default:
-          return m.group(0)!;
-      }
-    });
+    return value.replaceAllMapped(
+      RegExp(r'&(amp|quot|lt|gt|apos|#x([0-9a-fA-F]+)|#([0-9]+));'),
+      (m) {
+        final hex = m.group(2);
+        final dec = m.group(3);
+        if (hex != null) {
+          final cp = int.tryParse(hex, radix: 16);
+          if (cp == null) return m.group(0)!;
+          return String.fromCharCode(cp);
+        }
+        if (dec != null) {
+          final cp = int.tryParse(dec);
+          if (cp == null) return m.group(0)!;
+          return String.fromCharCode(cp);
+        }
+        switch (m.group(1)) {
+          case 'amp':
+            return '&';
+          case 'quot':
+            return '"';
+          case 'lt':
+            return '<';
+          case 'gt':
+            return '>';
+          case 'apos':
+            return "'";
+          default:
+            return m.group(0)!;
+        }
+      },
+    );
   }
 
   static String _escapeAttr(String value) {
@@ -743,7 +750,7 @@ class OneNoteNativeTagsModule {
 
   static String _replaceDataTagOpen(String openTag, String desired) {
     final re = RegExp(
-      r'''(\bdata-tag\s*=\s*)(")(to-?do(?::[^"]*)?)(")|(\bdata-tag\s*=\s*)(')(to-?do(?::[^']*)?)(')|(\bdata-tag\s*=\s*)(to-?do(?::[^\s<>]*))''',
+      r'''(\bdata-tag\s*=\s*)(")((?:to-?do|task)(?::[^"]*)?)(")|(\bdata-tag\s*=\s*)(')((?:to-?do|task)(?::[^']*)?)(')|(\bdata-tag\s*=\s*)((?:to-?do|task)(?::[^\s<>]*))''',
       caseSensitive: false,
     );
     return openTag.replaceFirstMapped(re, (m) {
@@ -779,67 +786,125 @@ class OneNoteNativeTagsModule {
     );
   }
 
-  static int _findElementContentEnd(
-    String html,
-    String tagName,
-    int contentStart,
+  static final RegExp _tagTokenRe = RegExp(
+    r'<(/?)([a-zA-Z][\w:.-]*)(\b[^<>]*?)(/?)\s*>',
+  );
+
+  static List<_CarrierSpan> _scanDataTagCarrierSpans(String html) {
+    final spans = <_CarrierSpan>[];
+    final stack = <_OpenCarrier>[];
+    for (final m in _tagTokenRe.allMatches(html)) {
+      final isClose = m.group(1) == '/';
+      final name = (m.group(2) ?? '').toLowerCase();
+      if (!_isTagCarrier(name)) continue;
+
+      if (isClose) {
+        for (var i = stack.length - 1; i >= 0; i--) {
+          if (stack[i].tagName == name) {
+            final open = stack.removeAt(i);
+            stack.removeRange(i, stack.length);
+            if (open.isDataTagCarrier) {
+              spans.add(
+                _CarrierSpan(
+                  tagName: name,
+                  start: open.start,
+                  end: m.end,
+                  openEnd: open.openEnd,
+                  closeStart: m.start,
+                  dataTag: open.dataTag,
+                  normalized: open.normalized,
+                  attrs: open.attrs!,
+                  rawOpen: open.rawOpen!,
+                ),
+              );
+            }
+            break;
+          }
+        }
+        continue;
+      }
+
+      final raw = m.group(0)!;
+      final selfClosing = (m.group(4) == '/') || raw.endsWith('/>');
+      final attrs = _parseAttrs(m.group(3) ?? '');
+      final dataTag = (attrs['data-tag'] ?? '').trim();
+      final normalized = dataTag.isEmpty ? null : _normalizeDataTag(dataTag);
+      final isDataTagCarrier = dataTag.isNotEmpty && normalized != null;
+
+      if (selfClosing) {
+        if (isDataTagCarrier) {
+          spans.add(
+            _CarrierSpan(
+              tagName: name,
+              start: m.start,
+              end: m.end,
+              openEnd: m.end,
+              closeStart: m.end,
+              dataTag: dataTag,
+              normalized: normalized,
+              attrs: attrs,
+              rawOpen: raw,
+            ),
+          );
+        }
+        continue;
+      }
+
+      stack.add(
+        _OpenCarrier(
+          tagName: name,
+          start: m.start,
+          openEnd: m.end,
+          dataTag: isDataTagCarrier ? dataTag : null,
+          normalized: isDataTagCarrier ? normalized : null,
+          attrs: isDataTagCarrier ? attrs : null,
+          rawOpen: isDataTagCarrier ? raw : null,
+        ),
+      );
+    }
+
+    spans.sort((a, b) => a.start.compareTo(b.start));
+    return spans;
+  }
+
+  static RegExpMatch? _findOwnedCheckbox(
+    _CarrierSpan span,
+    List<RegExpMatch> checkboxes,
+    List<_CarrierSpan> ownershipSpans,
   ) {
-    final openRe = RegExp(
-      '<${RegExp.escape(tagName)}(?=[\\s/>])',
-      caseSensitive: false,
-    );
-    final closeRe = RegExp(
-      '</${RegExp.escape(tagName)}\\s*>',
-      caseSensitive: false,
-    );
-    final events = <_TagEvent>[];
-    for (final m in openRe.allMatches(html, contentStart)) {
-      final gt = html.indexOf('>', m.start);
-      final selfClosing = gt > m.start && html[gt - 1] == '/';
-      if (selfClosing) continue;
-      events.add(_TagEvent(m.start, isOpen: true));
-    }
-    for (final m in closeRe.allMatches(html, contentStart)) {
-      events.add(_TagEvent(m.start, isOpen: false));
-    }
-    events.sort((a, b) => a.pos.compareTo(b.pos));
-    var depth = 1;
-    for (final e in events) {
-      if (e.isOpen) {
-        depth++;
-      } else {
-        depth--;
-        if (depth == 0) return e.pos;
+    RegExpMatch? owned;
+    for (final cb in checkboxes) {
+      final pos = cb.start;
+      if (pos < span.openEnd || pos >= span.closeStart) continue;
+      final owner = _innermostOwner(pos, ownershipSpans);
+      if (owner != null && owner.start == span.start && owner.end == span.end) {
+        owned = cb;
+        break;
       }
     }
-    return html.length;
+    return owned;
+  }
+
+  static _CarrierSpan? _innermostOwner(int pos, List<_CarrierSpan> spans) {
+    _CarrierSpan? best;
+    for (final span in spans) {
+      if (pos < span.openEnd || pos >= span.closeStart) continue;
+      if (best == null || (span.end - span.start) < (best.end - best.start)) {
+        best = span;
+      }
+    }
+    return best;
   }
 }
 
 class _ParsedCarrier {
-  _ParsedCarrier.oneTag(this.start, this.oneTagMatch)
-    : dataTagMatch = null,
-      tagName = null,
-      attrs = null,
-      dataTag = null,
-      normalized = null;
+  _ParsedCarrier.oneTag(this.start, this.oneTagMatch) : dataTagSpan = null;
 
-  _ParsedCarrier.dataTag(
-    this.start,
-    this.dataTagMatch, {
-    required this.tagName,
-    required this.attrs,
-    required this.dataTag,
-    required this.normalized,
-  }) : oneTagMatch = null;
+  _ParsedCarrier.dataTagSpan(this.start, this.dataTagSpan) : oneTagMatch = null;
 
   final int start;
   final RegExpMatch? oneTagMatch;
-  final RegExpMatch? dataTagMatch;
-  final String? tagName;
-  final Map<String, String>? attrs;
-  final String? dataTag;
-  final String? normalized;
+  final _CarrierSpan? dataTagSpan;
 }
 
 enum _CarrierKind { oneTag, dataTag }
@@ -850,20 +915,20 @@ class _TodoCarrier {
     required this.end,
     required this.match,
   }) : kind = _CarrierKind.oneTag,
-       tagName = null;
+       span = null;
 
   _TodoCarrier.dataTag({
     required this.start,
     required this.end,
-    required this.match,
-    required this.tagName,
-  }) : kind = _CarrierKind.dataTag;
+    required this.span,
+  }) : kind = _CarrierKind.dataTag,
+       match = null;
 
   final int start;
   final int end;
   final _CarrierKind kind;
-  final RegExpMatch match;
-  final String? tagName;
+  final RegExpMatch? match;
+  final _CarrierSpan? span;
 }
 
 class _Replacement {
@@ -874,9 +939,47 @@ class _Replacement {
   final String text;
 }
 
-class _TagEvent {
-  const _TagEvent(this.pos, {required this.isOpen});
+class _CarrierSpan {
+  const _CarrierSpan({
+    required this.tagName,
+    required this.start,
+    required this.end,
+    required this.openEnd,
+    required this.closeStart,
+    required this.dataTag,
+    required this.normalized,
+    required this.attrs,
+    required this.rawOpen,
+  });
 
-  final int pos;
-  final bool isOpen;
+  final String tagName;
+  final int start;
+  final int end;
+  final int openEnd;
+  final int closeStart;
+  final String? dataTag;
+  final String? normalized;
+  final Map<String, String> attrs;
+  final String rawOpen;
+}
+
+class _OpenCarrier {
+  _OpenCarrier({
+    required this.tagName,
+    required this.start,
+    required this.openEnd,
+    required this.dataTag,
+    required this.normalized,
+    required this.attrs,
+    required this.rawOpen,
+  }) : isDataTagCarrier = dataTag != null && normalized != null;
+
+  final String tagName;
+  final int start;
+  final int openEnd;
+  final String? dataTag;
+  final String? normalized;
+  final Map<String, String>? attrs;
+  final String? rawOpen;
+  final bool isDataTagCarrier;
 }

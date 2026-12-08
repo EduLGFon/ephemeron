@@ -405,4 +405,152 @@ void main() {
     expect(emitted2, contains('A&amp;B&quot;C'));
     expect(emitted2, isNot(contains('&amp;amp;')));
   });
+
+  test('nested ul/li carriers keep checkbox ownership per carrier', () async {
+    const html =
+        '<html><body><ul>'
+        '<li data-tag="toDo:unchecked">parent'
+        '<ul><li data-tag="toDo:checked"><input type="checkbox" checked="checked">child</li></ul>'
+        '</li></ul></body></html>';
+
+    final tags = await module.parse(html, pageId: 'p18');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos, hasLength(2));
+    expect(todos.map((t) => t.status).toList(), ['unchecked', 'completed']);
+
+    final emitted = await module.emit(html, tags);
+    final reparsed = await module.parse(emitted, pageId: 'p18');
+    final reparsedTodos = reparsed.where((t) => t.tag == 'to-do').toList();
+    expect(reparsedTodos.map((t) => t.status).toList(), [
+      'unchecked',
+      'completed',
+    ]);
+    expect(emitted, contains('checked="checked"'));
+  });
+
+  test('nested div/span carriers do not bleed checkbox state', () async {
+    const html =
+        '<html><body>'
+        '<div data-tag="toDo:unchecked">outer '
+        '<span data-tag="toDo:checked"><input type="checkbox" checked>inner</span>'
+        '</div></body></html>';
+
+    final tags = await module.parse(html, pageId: 'p19');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos.map((t) => t.status).toList(), ['unchecked', 'completed']);
+
+    final emitted = await module.emit(html, tags);
+    final reparsed = await module.parse(emitted, pageId: 'p19');
+    expect(
+      reparsed.where((t) => t.tag == 'to-do').map((t) => t.status).toList(),
+      ['unchecked', 'completed'],
+    );
+  });
+
+  test(
+    'nested one:Tag inside data-tag carrier does not claim outer input',
+    () async {
+      const html =
+          '<html><body>'
+          '<li data-tag="toDo:unchecked">'
+          '<one:Tag index="0" type="to-do" completed="true" />'
+          'text<input type="checkbox">'
+          '</li>'
+          '</body></html>';
+
+      final tags = await module.parse(html, pageId: 'p20');
+      final todos = tags.where((t) => t.tag == 'to-do').toList();
+      expect(todos, hasLength(2));
+      expect(todos.map((t) => t.status).toList(), ['unchecked', 'completed']);
+
+      final emitted = await module.emit(html, tags);
+      final reparsed = await module.parse(emitted, pageId: 'p20');
+      final reparsedTodos = reparsed.where((t) => t.tag == 'to-do').toList();
+      expect(reparsedTodos.map((t) => t.status).toList(), [
+        'unchecked',
+        'completed',
+      ]);
+    },
+  );
+
+  test('partial carriers inject fallback markers for remaining rows', () async {
+    const html =
+        '<html><body><li data-tag="toDo:unchecked">one</li></body></html>';
+    final tags = await module.parse(html, pageId: 'p21');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos, hasLength(1));
+
+    final three = <OneNotePageTagModel>[
+      OneNotePageTagModel(
+        id: 'a',
+        pageId: 'p21',
+        tag: 'to-do',
+        status: 'unchecked',
+        rawJson: todos.first.rawJson,
+      ),
+      OneNotePageTagModel(
+        id: 'b',
+        pageId: 'p21',
+        tag: 'to-do',
+        status: 'completed',
+        rawJson: todos.first.rawJson,
+      ),
+      OneNotePageTagModel(
+        id: 'c',
+        pageId: 'p21',
+        tag: 'to-do',
+        status: 'unchecked',
+        rawJson: todos.first.rawJson,
+      ),
+    ];
+
+    final emitted = await module.emit(html, three);
+    final reparsed = await module.parse(emitted, pageId: 'p21');
+    final reparsedTodos = reparsed.where((t) => t.tag == 'to-do').toList();
+    expect(reparsedTodos, hasLength(3));
+    expect(reparsedTodos.map((t) => t.status).toList(), [
+      'unchecked',
+      'completed',
+      'unchecked',
+    ]);
+  });
+
+  test('numeric and hex entities round-trip without drift', () async {
+    const html =
+        '<html><body>'
+        '<one:Tag index="0" type="to-do" completed="false" name="O&#39;Brien &#x27;ok&#x27;" />'
+        '</body></html>';
+
+    final tags = await module.parse(html, pageId: 'p22');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos, hasLength(1));
+    expect(todos.first.label, "O'Brien 'ok'");
+
+    final emitted1 = await module.emit(html, tags);
+    expect(emitted1, isNot(contains('&amp;#39;')));
+    expect(emitted1, isNot(contains('&amp;#x27;')));
+    expect(emitted1, contains("O'Brien"));
+
+    final reparsed = await module.parse(emitted1, pageId: 'p22');
+    expect(reparsed.first.label, "O'Brien 'ok'");
+    final emitted2 = await module.emit(emitted1, reparsed);
+    expect(emitted2, isNot(contains('&amp;#39;')));
+    expect(emitted2, isNot(contains('&amp;#x27;')));
+  });
+
+  test('task alias data-tag carrier round-trips', () async {
+    const html =
+        '<html><body><li data-tag="task:checked">done</li></body></html>';
+
+    final tags = await module.parse(html, pageId: 'p23');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos, hasLength(1));
+    expect(todos.first.status, 'completed');
+
+    final emitted = await module.emit(html, tags);
+    final reparsed = await module.parse(emitted, pageId: 'p23');
+    final reparsedTodos = reparsed.where((t) => t.tag == 'to-do').toList();
+    expect(reparsedTodos, hasLength(1));
+    expect(reparsedTodos.first.status, 'completed');
+  });
 }
