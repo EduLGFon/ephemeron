@@ -63,6 +63,7 @@ Android (max), Linux and Web (medium), Windows (low); iOS and macOS supported. P
 - Accounts surface: Settings and the Accounts screen show a health dot per connected account (healthy, needs reconnect, none) from reconnect marks plus a bounded token probe; stale rows expose a per-account Reconnect action and text state.
 - Reconciliation scopes: OneNote reconcile supports authoritative vs incremental scopes; deletion safety requires explicit authoritative scope plus a complete paginated listing. Folder/notebook cleanup is account-scoped.
 - Delta cursors: provider sync cursors/sync tokens are stored per account/scope and advanced only on complete successful pulls. A 410 full-resync ends the calendar cooldown once it succeeds; a transient Task-list pull abort is retried once before it is recorded as a failure.
+- Sync issues hygiene: recorded per-calendar/list errors are dropped when the target is disabled, deleted, or device-only, so old failures do not accumulate.
 - Merge/conflict: optimistic local write + outbox push; 3-way/LWW merge rules in engines; conflict copies/no-data-loss behavior for note/resource conflicts as defined by sync modules (dirty/local-wins safety on deletion conflicts).
 - Native tags module: note tags are derived from `#hashtags` in body (`NoteTags`) and mapped by the OneNote native-tag/well-formed-HTML contract; malformed markup is not rewritten destructively.
 

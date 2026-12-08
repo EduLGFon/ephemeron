@@ -448,6 +448,61 @@ void main() {
   });
 
   test(
+    'sync clears errors for disabled calendars and device-only lists',
+    () async {
+      await db
+          .into(db.calendars)
+          .insert(
+            CalendarsCompanion.insert(
+              id: 'c1',
+              name: 'Old',
+              createdAt: 1,
+              updatedAt: 1,
+              enabled: const Value(false),
+            ),
+          );
+      await db
+          .into(db.taskLists)
+          .insert(
+            TaskListsCompanion.insert(
+              id: 'l1',
+              name: 'Local',
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      await db
+          .into(db.syncState)
+          .insertOnConflictUpdate(
+            SyncStateCompanion.insert(
+              key: 'cal:c1:meta',
+              lastError: const Value('sync failed'),
+            ),
+          );
+      await db
+          .into(db.syncState)
+          .insertOnConflictUpdate(
+            SyncStateCompanion.insert(
+              key: 'tasks:l1:meta',
+              lastError: const Value('sync failed'),
+            ),
+          );
+      final engine = SyncEngine(db, clientFactory: () => FakeGoogle());
+
+      await engine.syncNow();
+
+      final calendar = await (db.select(
+        db.syncState,
+      )..where((s) => s.key.equals('cal:c1:meta'))).getSingle();
+      final taskList = await (db.select(
+        db.syncState,
+      )..where((s) => s.key.equals('tasks:l1:meta'))).getSingle();
+      expect(calendar.lastError, isNull);
+      expect(taskList.lastError, isNull);
+    },
+  );
+
+  test(
     '410 cooldown respects 59m/60m boundary from persisted goneAt',
     () async {
       await _cal(db);

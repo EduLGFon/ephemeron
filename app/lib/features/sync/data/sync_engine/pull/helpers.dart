@@ -65,4 +65,53 @@ extension on SyncEngine {
       _db.syncState,
     )..where((s) => s.key.equals(_calendarGoneAtKey(calendarId)))).go();
   }
+
+  /// Drops recorded calendar/task-list errors that can no longer be acted on:
+  /// disabled or deleted calendars, and deleted or device-only task lists.
+  /// Such rows otherwise stay in Sync issues forever because the pull loop
+  /// never visits them again. Best-effort: diagnostics cleanup never fails a
+  /// sync.
+  Future<void> _clearIneligibleSyncErrors() async {
+    try {
+      final rows =
+          await (_db.select(_db.syncState)..where(
+                (s) => s.key.like('cal:%:meta') | s.key.like('tasks%:meta'),
+              ))
+              .get();
+      for (final row in rows) {
+        final error = row.lastError;
+        if (error == null || error.isEmpty) continue;
+        if (row.key.startsWith('cal:')) {
+          final id = row.key.substring(4, row.key.length - ':meta'.length);
+          if (id.isEmpty) continue;
+          final calendar = await (_db.select(
+            _db.calendars,
+          )..where((c) => c.id.equals(id))).getSingleOrNull();
+          if (calendar == null ||
+              calendar.deletedAt != null ||
+              !calendar.enabled) {
+            await _clearSyncMetaError(row.key);
+          }
+        } else if (row.key.startsWith('tasks:')) {
+          final id = row.key.substring(6, row.key.length - ':meta'.length);
+          // tasks:meta is a discovery-level failure, not a list.
+          if (id.isEmpty) continue;
+          final list = await (_db.select(
+            _db.taskLists,
+          )..where((l) => l.id.equals(id))).getSingleOrNull();
+          if (list == null || list.deletedAt != null || list.remoteId == null) {
+            await _clearSyncMetaError(row.key);
+          }
+        }
+      }
+    } catch (_) {
+      // Stale diagnostics are cosmetic; never fail the sync for them.
+    }
+  }
+
+  Future<void> _clearSyncMetaError(String key) async {
+    await (_db.update(_db.syncState)..where((s) => s.key.equals(key))).write(
+      const SyncStateCompanion(lastError: Value(null)),
+    );
+  }
 }

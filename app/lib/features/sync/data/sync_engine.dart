@@ -271,6 +271,7 @@ class SyncEngine {
           '[sync] task-list discovery done remote=${lists.$1} new=${lists.$2}',
         );
       });
+      await _runStage('stale issue cleanup', _clearIneligibleSyncErrors);
       await _runStage('calendar pull', () async {
         final cal = await _pullCalendars(client);
         debugPrint(
