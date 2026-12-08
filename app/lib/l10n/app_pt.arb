@@ -358,5 +358,69 @@
         "type": "int"
       }
     }
-  }
+  },
+  "syncParityCategories": "Categorias",
+  "syncParityCategoriesHint": "Categorias separadas por vírgula",
+  "syncParityOnlineMeeting": "Adicionar reunião online (Meet / Teams)",
+  "syncParityOnlineMeetingHelp": "Cria um link do Google Meet ou uma reunião do Teams para o calendário selecionado.",
+  "syncParityPickContacts": "Escolher dos contatos",
+  "syncParityContactsEmpty": "Nenhum contato importado. Entre e sincronize os contatos para escolher convidados.",
+  "syncParityContactsSearch": "Pesquisar contatos",
+  "syncParityReminders": "Lembretes",
+  "syncParityReminderMinutes": "{minutes, plural, =1{1 min antes} other{{minutes} min antes}}",
+  "@syncParityReminderMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "syncParityNoReminders": "Sem lembretes",
+  "syncParityAttachments": "Anexos",
+  "syncParityNoAttachments": "Sem anexos",
+  "syncParityOpenAttachment": "Abrir anexo",
+  "syncParityTeamsMeeting": "Reunião do Teams",
+  "syncParityGoogleMeet": "Google Meet",
+  "syncParityYou": "você",
+  "syncParityChecklist": "Lista de verificação",
+  "syncParityAddChecklistItem": "Adicionar item à lista",
+  "syncParityChecklistHint": "Novo item da lista",
+  "syncParityDueReminder": "Lembrete na hora do vencimento",
+  "syncParityAttachmentLocal": "Apenas local",
+  "syncParityAttachmentCloud": "Em {provider}",
+  "@syncParityAttachmentCloud": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "syncParityAttachmentSyncUnknown": "Estado de sincronização desconhecido",
+  "syncParityAttachmentSyncError": "Falha na sincronização. O arquivo permanece local.",
+  "syncParityBackupStatus": "Backup na nuvem",
+  "syncParityBackupNever": "Ainda sem backup",
+  "syncParityBackupAt": "Último backup: {date}",
+  "@syncParityBackupAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "syncParityBackupUploaded": "Enviado para {provider}",
+  "@syncParityBackupUploaded": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "syncParityBackupFailed": "Falha no backup na nuvem. Seus dados locais estão seguros.",
+  "syncParityBackupSkipped": "Sem provedor de nuvem conectado",
+  "syncParityConflictNotice": "Algumas alterações precisam de revisão.",
+  "syncParityConflictOpen": "Abrir problemas de sincronização",
+  "syncParityProviderGoogle": "Google Drive",
+  "syncParityProviderMicrosoft": "OneDrive",
+  "syncParityProviderOneNote": "OneNote",
+  "syncParityOpenFailed": "Não foi possível abrir o anexo"
 }

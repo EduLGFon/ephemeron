@@ -140,6 +140,7 @@ extension on _EventEditorState {
           );
           await _syncDescription(eventId, notesPayload.full);
           await repo.setAttendees(eventId, _attendees.text.split(','));
+          await _saveCategories(eventId);
         } on SourceMoveException catch (e) {
           if (mounted) {
             ScaffoldMessenger.of(context)
@@ -181,6 +182,7 @@ extension on _EventEditorState {
           seriesId ?? eventId,
           _attendees.text.split(','),
         );
+        await _saveCategories(seriesId ?? eventId);
       }
       await _clearDraftAfterSave();
       if (mounted) Navigator.of(context).pop();
@@ -242,6 +244,7 @@ extension on _EventEditorState {
       );
       await _syncDescription(eventId, notesPayload.full);
       await repo.setAttendees(seriesId, _attendees.text.split(','));
+      await _saveCategories(seriesId);
       await _clearDraftAfterSave();
       if (mounted) Navigator.of(context).pop();
       return;
@@ -273,6 +276,7 @@ extension on _EventEditorState {
           scope != EditScope.single || existing.recurringMasterId == null;
       if (updateSeriesAttendees) {
         await repo.setAttendees(seriesId, _attendees.text.split(','));
+        await _saveCategories(seriesId);
       }
       try {
         final range = ref.read(calendarCacheRangeProvider);

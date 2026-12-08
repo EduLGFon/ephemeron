@@ -3,6 +3,7 @@ part of '../event_editor_sheet.dart';
 
 extension on _EventEditorState {
   Widget _buildEventEditor(BuildContext context) {
+    final strings = SyncParityStrings.of(context);
     final calsAsync = ref.watch(calendarsProvider);
     return SafeArea(
       child: Padding(
@@ -119,7 +120,8 @@ extension on _EventEditorState {
               ),
               const SizedBox(height: 8),
               SwitchListTile(
-                title: const Text('Add Google Meet'),
+                title: Text(strings.syncParityOnlineMeeting),
+                subtitle: Text(strings.syncParityOnlineMeetingHelp),
                 value: _addMeet,
                 onChanged: (v) => _changed(() => _addMeet = v),
               ),
@@ -129,6 +131,21 @@ extension on _EventEditorState {
                 decoration: const InputDecoration(
                   labelText: 'Invitees (comma-separated emails)',
                   border: OutlineInputBorder(),
+                ),
+              ),
+              TextButton.icon(
+                key: const ValueKey('event-pick-contacts'),
+                onPressed: _pickAttendeeFromContacts,
+                icon: const Icon(Icons.contacts_outlined),
+                label: Text(strings.syncParityPickContacts),
+              ),
+              TextField(
+                key: const ValueKey('event-categories'),
+                controller: _categories,
+                decoration: InputDecoration(
+                  labelText: strings.syncParityCategories,
+                  hintText: strings.syncParityCategoriesHint,
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 8),

@@ -1,6 +1,15 @@
 // Sync providers: engine, status, manual triggers, auto-sync schedule.
 import 'dart:async';
 
+// Settings sections import this library; re-export typed parity strings and
+// the standalone D9 startup flow so their part files need no extra imports.
+export 'sync_providers/sync_parity_strings.dart' show SyncParityStrings;
+export 'sync_providers/cloud_startup_lib.dart'
+    show
+        runStartupCloudBackup,
+        StartupCloudBackupStatus,
+        startupCloudBackupStatusProvider;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -59,6 +68,42 @@ final syncOutboxIssuesProvider = StreamProvider((ref) {
 final syncStateIssuesProvider = StreamProvider((ref) {
   return ref.watch(syncEngineProvider).watchSyncStateIssues();
 });
+
+/// Shared background schedule. Foreground providers contribute their own
+/// interval; one provider going manual never cancels another surface's task.
+final backgroundSyncSchedulerProvider =
+    NotifierProvider<BackgroundSyncScheduler, BackgroundSyncIntervals>(
+      BackgroundSyncScheduler.new,
+    );
+
+class BackgroundSyncScheduler extends Notifier<BackgroundSyncIntervals> {
+  int _googleIntervalMin = AppConfig.syncIntervalMin;
+  int _backendIntervalMin = 0;
+
+  @override
+  BackgroundSyncIntervals build() => resolveBackgroundSyncIntervals(
+    googleIntervalMin: _googleIntervalMin,
+    backendIntervalMin: _backendIntervalMin,
+  );
+
+  void setGoogleIntervalMin(int minutes) {
+    _googleIntervalMin = minutes;
+    _publish();
+  }
+
+  void setBackendIntervalMin(int minutes) {
+    _backendIntervalMin = minutes;
+    _publish();
+  }
+
+  void _publish() {
+    state = resolveBackgroundSyncIntervals(
+      googleIntervalMin: _googleIntervalMin,
+      backendIntervalMin: _backendIntervalMin,
+    );
+    unawaited(BackgroundSync.reschedule(state));
+  }
+}
 
 /// Combined status across Google/Microsoft (`syncStatusProvider`) and backend
 /// (`backendSyncStatusProvider`) syncs. Syncing/error take precedence; a synced

@@ -36,6 +36,7 @@ class _Attendees extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Same self-resolution as the timeline/agenda styling: flagged row,
     // then account-email match, so pre-flag rows keep their response chips.
+    final strings = SyncParityStrings.of(context);
     final accounts = ref.watch(googleAccountsProvider);
     final active = ref.watch(googleAccountProvider);
     final emails = active == null ? accounts : [active, ...accounts];
@@ -50,7 +51,15 @@ class _Attendees extends ConsumerWidget {
         for (final a in atts)
           ListTile(
             leading: const Icon(Icons.person_outline),
-            title: Text(a.email),
+            title: Row(
+              children: [
+                Flexible(child: Text(a.email, overflow: TextOverflow.ellipsis)),
+                if (a.isSelf) ...[
+                  const SizedBox(width: 8),
+                  Text(strings.syncParityYou),
+                ],
+              ],
+            ),
             trailing: Text(a.rsvp ?? ''),
           ),
         if (self != null)
@@ -156,4 +165,177 @@ String _when(BuildContext context, Event e) {
       ? ''
       : ' - ${DeviceDateFormat.hm(context).format(DateTime.fromMillisecondsSinceEpoch(e.endUtc!, isUtc: true).toLocal())}';
   return '$s$en';
+}
+
+/// Reminders, imported categories and online-meeting kind for an event.
+/// All values are read from local columns; nothing here writes or logs PII.
+class _EventParityMetadata extends StatelessWidget {
+  const _EventParityMetadata({required this.event});
+
+  final Event event;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = SyncParityStrings.of(context);
+    final reminders = eventReminderOffsets(event);
+    final categories = eventCategoriesOf(event);
+    final online = _onlineLabel(event, strings);
+    if (reminders.isEmpty && categories.isEmpty && online == null) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (reminders.isNotEmpty)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Icon(Icons.alarm_outlined, size: 18),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final minutes in reminders)
+                        Chip(
+                          key: ValueKey('event-reminder-$minutes'),
+                          label: Text(
+                            strings.syncParityReminderMinutes(minutes),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          if (categories.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Icon(Icons.label_outline, size: 18),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        for (final category in categories)
+                          Chip(
+                            key: ValueKey('event-category-$category'),
+                            label: Text(category),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (online != null)
+            ListTile(
+              key: const ValueKey('event-online-kind'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.videocam_outlined),
+              title: Text(online),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String? _onlineLabel(Event event, SyncParityStrings strings) {
+    if (event.meetUrl == null || event.meetUrl!.trim().isEmpty) return null;
+    final raw = event.conferenceJson ?? '';
+    final teams =
+        raw.toLowerCase().contains('teams') ||
+        raw.toLowerCase().contains('skype');
+    return teams
+        ? strings.syncParityTeamsMeeting
+        : strings.syncParityGoogleMeet;
+  }
+}
+
+/// Read-only remote attachment rows. The bytes stay with the provider; only
+/// metadata is stored locally, so opening uses the provider URL if present.
+class _EventAttachments extends ConsumerWidget {
+  const _EventAttachments({required this.eventId});
+
+  final String eventId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = SyncParityStrings.of(context);
+    final db = ref.watch(appDatabaseProvider);
+    return StreamBuilder<List<EventAttachment>>(
+      stream: db
+          .select(db.eventAttachments)
+          .watch()
+          .map((rows) => rows.where((r) => r.eventId == eventId).toList()),
+      builder: (context, snapshot) {
+        final items = snapshot.data ?? const <EventAttachment>[];
+        if (items.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Row(
+                children: [
+                  const Icon(Icons.attach_file, size: 18),
+                  const SizedBox(width: 8),
+                  Text('${strings.syncParityAttachments} (${items.length})'),
+                ],
+              ),
+            ),
+            for (final a in items)
+              ListTile(
+                key: ValueKey('event-attachment-${a.id}'),
+                dense: true,
+                leading: const Icon(Icons.insert_drive_file_outlined),
+                title: Text(
+                  a.name ?? a.remoteId ?? strings.syncParityAttachments,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(a.provider ?? ''),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: a.url == null || a.url!.isEmpty
+                    ? null
+                    : () => _open(context, a.url!),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _open(BuildContext context, String url) async {
+    final strings = SyncParityStrings.of(context);
+    final ok = await SystemLauncher.openUrl(url);
+    if (!context.mounted) return;
+    if (!ok) {
+      showAppSnackBar(
+        context,
+        strings.syncParityOpenFailed,
+        icon: Icons.error_outline,
+      );
+      return;
+    }
+    showAppSnackBar(
+      context,
+      strings.syncParityOpenAttachment,
+      icon: Icons.open_in_new,
+    );
+  }
 }

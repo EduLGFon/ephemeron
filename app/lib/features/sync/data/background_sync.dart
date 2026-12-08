@@ -16,69 +16,154 @@ import '../../../data/remote/backend_sync_api.dart';
 import '../../../data/services/headless_widget_push.dart';
 import '../../auth/data/backend_auth.dart';
 import '../../auth/data/google_auth.dart';
+import '../../auth/data/microsoft_auth.dart';
+import '../../settings/data/backup_service.dart';
 import '../../settings/data/settings_repository.dart';
 import 'backend_sync_engine.dart';
+import 'cloud_storage_sync.dart';
+import 'contacts_sync.dart';
+import 'microsoft_graph_client.dart';
+import 'microsoft_notes_sync.dart';
 import 'google_account_sync.dart';
 import 'sync_lease.dart';
 
 const _taskName = 'ephemeron-periodic-sync';
+const _contactsTaskName = 'ephemeron-contacts-sync';
+const _oneNoteTaskName = 'ephemeron-onenote-sync';
+const _cloudBackupTaskName = 'ephemeron-cloud-backup';
+
+/// Every periodic task registered by [BackgroundSync.reschedule]. The main
+/// task keeps calendar/tasks + backend sync; the others are opt-in surfaces
+/// that must still run headless after the UI process is killed.
+const backgroundSyncTaskNames = <String>[
+  _taskName,
+  _contactsTaskName,
+  _oneNoteTaskName,
+  _cloudBackupTaskName,
+];
+
+enum BackgroundSyncSurface {
+  calendarTasks,
+  contacts,
+  oneNote,
+  cloudBackup,
+  unknown,
+}
+
+const _minIntervalMin = 15;
+
+const _scheduledSurfaces = <BackgroundSyncSurface>[
+  BackgroundSyncSurface.calendarTasks,
+  BackgroundSyncSurface.contacts,
+  BackgroundSyncSurface.oneNote,
+  BackgroundSyncSurface.cloudBackup,
+];
+
+/// Pure routing used by the dispatcher, scheduler and tests; no platform
+/// side effects. An unknown surface has no task name.
+String taskNameForBackgroundSurface(BackgroundSyncSurface surface) =>
+    switch (surface) {
+      BackgroundSyncSurface.calendarTasks => _taskName,
+      BackgroundSyncSurface.contacts => _contactsTaskName,
+      BackgroundSyncSurface.oneNote => _oneNoteTaskName,
+      BackgroundSyncSurface.cloudBackup => _cloudBackupTaskName,
+      BackgroundSyncSurface.unknown => '',
+    };
+
+BackgroundSyncSurface surfaceForBackgroundTask(String task) => switch (task) {
+  _taskName => BackgroundSyncSurface.calendarTasks,
+  _contactsTaskName => BackgroundSyncSurface.contacts,
+  _oneNoteTaskName => BackgroundSyncSurface.oneNote,
+  _cloudBackupTaskName => BackgroundSyncSurface.cloudBackup,
+  _ => BackgroundSyncSurface.unknown,
+};
+
+/// One interval per headless surface. Zero disables only that surface.
+class BackgroundSyncIntervals {
+  const BackgroundSyncIntervals({
+    required this.calendarTasks,
+    required this.contacts,
+    required this.oneNote,
+    required this.cloudBackup,
+  });
+
+  final int calendarTasks;
+  final int contacts;
+  final int oneNote;
+  final int cloudBackup;
+
+  int forSurface(BackgroundSyncSurface surface) => switch (surface) {
+    BackgroundSyncSurface.calendarTasks => calendarTasks,
+    BackgroundSyncSurface.contacts => contacts,
+    BackgroundSyncSurface.oneNote => oneNote,
+    BackgroundSyncSurface.cloudBackup => cloudBackup,
+    BackgroundSyncSurface.unknown => 0,
+  };
+}
+
+int _sharedIntervalMin(int first, int second) {
+  if (first <= 0) return second > 0 ? second : 0;
+  if (second <= 0) return first;
+  return first < second ? first : second;
+}
+
+/// Google and backend share the calendar/tasks runner, so that runner stays
+/// alive while either provider is enabled. Contacts, OneNote and cloud backup
+/// have independent schedules: one provider going manual never cancels them.
+BackgroundSyncIntervals resolveBackgroundSyncIntervals({
+  required int googleIntervalMin,
+  required int backendIntervalMin,
+}) {
+  final base = AppConfig.syncIntervalMin > 0
+      ? AppConfig.syncIntervalMin
+      : _minIntervalMin;
+  return BackgroundSyncIntervals(
+    calendarTasks: _sharedIntervalMin(googleIntervalMin, backendIntervalMin),
+    contacts: base,
+    oneNote: base,
+    cloudBackup: base,
+  );
+}
+
+typedef BackgroundSyncTaskPlan = ({
+  BackgroundSyncSurface surface,
+  String task,
+  int intervalMin,
+});
+
+/// Pure per-surface plan consumed by [BackgroundSync.reschedule] and tests.
+List<BackgroundSyncTaskPlan> backgroundSyncPlan(
+  BackgroundSyncIntervals intervals,
+) => [
+  for (final surface in _scheduledSurfaces)
+    (
+      surface: surface,
+      task: taskNameForBackgroundSurface(surface),
+      intervalMin: intervals.forSurface(surface),
+    ),
+];
 
 @pragma('vm:entry-point')
 void backgroundSyncDispatcher() {
   Workmanager().executeTask((task, inputData) async {
-    if (task != _taskName) return true;
+    final surface = surfaceForBackgroundTask(task);
+    if (surface == BackgroundSyncSurface.unknown) return true;
     try {
       await SafeSecureStorage.resolveBackend();
       final db = AppDatabase();
       try {
-        final googleAuth = GoogleAuth();
-        await googleAuth.restore();
-        var googleAuthFailure = false;
-        final googleAccounts = googleAuth.accounts;
-        final googleLease = SyncLease(db);
-        if (await googleLease.tryAcquire('google')) {
-          try {
-            for (final account in googleAccounts) {
-              final result = await syncGoogleAccount(
-                db: db,
-                auth: googleAuth,
-                account: account,
-                signedInAccounts: googleAccounts,
-              );
-              if (result.authFailure) googleAuthFailure = true;
-            }
-            if (googleAuthFailure) {
-              try {
-                final settings = SettingsRepository(
-                  await SharedPreferences.getInstance(),
-                );
-                await settings.setGoogleReconnectNeeded(true);
-              } catch (_) {}
-            }
-          } finally {
-            await googleLease.release('google');
-          }
+        switch (surface) {
+          case BackgroundSyncSurface.contacts:
+            await _syncContactsHeadless(db);
+          case BackgroundSyncSurface.oneNote:
+            await _syncOneNoteHeadless(db);
+          case BackgroundSyncSurface.cloudBackup:
+            await _uploadCloudBackupHeadless(db);
+          case BackgroundSyncSurface.calendarTasks:
+            await _syncCalendarAndTasksHeadless(db);
+          case BackgroundSyncSurface.unknown:
+            break;
         }
-        final backendAuth = BackendAuth();
-        await backendAuth.restore();
-        if (backendAuth.isSignedIn && AppConfig.backendBaseUrl.isNotEmpty) {
-          final backendLease = SyncLease(db);
-          if (await backendLease.tryAcquire('backend')) {
-            try {
-              final backend = BackendSyncEngine(
-                db,
-                backendAuth,
-                apiFactory: (token) => HttpBackendSyncApi(accessToken: token),
-              );
-              await backend.syncNow();
-            } finally {
-              await backendLease.release('backend');
-            }
-          }
-        }
-        try {
-          await pushAllHeadlessWidgets(db);
-        } catch (_) {}
       } finally {
         await db.close();
       }
@@ -91,32 +176,221 @@ void backgroundSyncDispatcher() {
   });
 }
 
+/// Headless helpers are best-effort: each provider account is isolated so a
+/// revoked grant never cancels the other registrations. No PII or token is
+/// logged, only exception runtime types.
+Future<void> _syncCalendarAndTasksHeadless(AppDatabase db) async {
+  final googleAuth = GoogleAuth();
+  await googleAuth.restore();
+  var googleAuthFailure = false;
+  final googleAccounts = googleAuth.accounts;
+  final googleLease = SyncLease(db);
+  if (await googleLease.tryAcquire('google')) {
+    try {
+      for (final account in googleAccounts) {
+        final result = await syncGoogleAccount(
+          db: db,
+          auth: googleAuth,
+          account: account,
+          signedInAccounts: googleAccounts,
+        );
+        if (result.authFailure) googleAuthFailure = true;
+      }
+      if (googleAuthFailure) {
+        try {
+          final settings = SettingsRepository(
+            await SharedPreferences.getInstance(),
+          );
+          await settings.setGoogleReconnectNeeded(true);
+        } catch (_) {}
+      }
+    } finally {
+      await googleLease.release('google');
+    }
+  }
+  final backendAuth = BackendAuth();
+  await backendAuth.restore();
+  if (backendAuth.isSignedIn && AppConfig.backendBaseUrl.isNotEmpty) {
+    final backendLease = SyncLease(db);
+    if (await backendLease.tryAcquire('backend')) {
+      try {
+        final backend = BackendSyncEngine(
+          db,
+          backendAuth,
+          apiFactory: (token) => HttpBackendSyncApi(accessToken: token),
+        );
+        await backend.syncNow();
+      } finally {
+        await backendLease.release('backend');
+      }
+    }
+  }
+  try {
+    await pushAllHeadlessWidgets(db);
+  } catch (_) {}
+}
+
+Future<void> _syncContactsHeadless(AppDatabase db) async {
+  final engine = ContactsSyncEngine(db);
+  final googleAuth = GoogleAuth();
+  try {
+    await googleAuth.restore();
+    for (final account in googleAuth.accounts) {
+      try {
+        await engine.importGoogle(
+          account: account,
+          client: HttpGooglePeopleClient(
+            accessToken: () => googleAuth.accessTokenFor(account),
+          ),
+        );
+      } catch (e) {
+        debugPrint('[bg-sync] contacts google failed type=${e.runtimeType}');
+      }
+    }
+  } catch (e) {
+    debugPrint('[bg-sync] contacts google restore type=${e.runtimeType}');
+  }
+  final microsoft = MicrosoftAuth();
+  try {
+    await microsoft.restore();
+    for (final account in microsoft.accounts) {
+      try {
+        await engine.importMicrosoft(
+          account: account,
+          client: HttpMicrosoftContactsClient(
+            accessToken: () => microsoft.accessTokenFor(account),
+          ),
+        );
+      } catch (e) {
+        debugPrint('[bg-sync] contacts microsoft failed type=${e.runtimeType}');
+      }
+    }
+  } catch (e) {
+    debugPrint('[bg-sync] contacts microsoft restore type=${e.runtimeType}');
+  }
+}
+
+Future<void> _syncOneNoteHeadless(AppDatabase db) async {
+  try {
+    final settings = SettingsRepository(await SharedPreferences.getInstance());
+    if (!settings.onenoteSyncEnabled) return;
+  } catch (_) {
+    // Prefs unavailable: stay conservative and skip optional note sync.
+    return;
+  }
+  final microsoft = MicrosoftAuth();
+  try {
+    await microsoft.restore();
+  } catch (e) {
+    debugPrint('[bg-sync] onenote restore type=${e.runtimeType}');
+    return;
+  }
+  for (final account in microsoft.accounts) {
+    try {
+      await OneNoteSyncEngine.syncAccount(
+        db,
+        HttpMicrosoftGraphClient(
+          accessToken: () => microsoft.accessTokenFor(account),
+        ),
+        account,
+        enabled: true,
+      );
+    } catch (e) {
+      debugPrint('[bg-sync] onenote failed type=${e.runtimeType}');
+    }
+  }
+}
+
+Future<void> _uploadCloudBackupHeadless(AppDatabase db) async {
+  final prefs = await SharedPreferences.getInstance();
+  final service = BackupService(db, preferences: prefs);
+  if (!await service.runAutomaticBackupIfNeeded()) return;
+  CloudStorageClient client;
+  final googleAuth = GoogleAuth();
+  await googleAuth.restore();
+  if (googleAuth.accounts.isNotEmpty && AppConfig.driveApiBase.isNotEmpty) {
+    final account = googleAuth.email ?? googleAuth.accounts.first;
+    final transport = HttpCloudRequestClient(
+      accessToken: () => googleAuth.accessTokenFor(account),
+    );
+    Future<CloudResponse> request(
+      String method,
+      Uri uri, {
+      Map<String, String>? headers,
+      Object? body,
+      int? maxResponseBytes,
+    }) => transport.call(
+      method,
+      uri,
+      headers: headers,
+      body: body,
+      maxResponseBytes: maxResponseBytes,
+    );
+    client = GoogleDriveAppDataClient(request: request);
+  } else {
+    final microsoft = MicrosoftAuth();
+    await microsoft.restore();
+    if (microsoft.accounts.isEmpty || AppConfig.microsoftGraphBase.isEmpty) {
+      return;
+    }
+    final account = microsoft.activeEmail ?? microsoft.accounts.first;
+    final transport = HttpCloudRequestClient(
+      accessToken: () => microsoft.accessTokenFor(account),
+    );
+    Future<CloudResponse> request(
+      String method,
+      Uri uri, {
+      Map<String, String>? headers,
+      Object? body,
+      int? maxResponseBytes,
+    }) => transport.call(
+      method,
+      uri,
+      headers: headers,
+      body: body,
+      maxResponseBytes: maxResponseBytes,
+    );
+    client = OneDriveAppFolderClient(request: request);
+  }
+  await CloudStorageSync(
+    backupService: service,
+    client: client,
+    db: db,
+  ).uploadLatestBackup();
+}
+
 class BackgroundSync {
-  /// Registers or replaces the periodic task. intervalMin is clamped to the
-  /// WorkManager 15-minute minimum; 0 cancels the task. Android and iOS
-  /// only; other platforms are no-ops.
-  static Future<void> reschedule(int intervalMin) async {
+  /// Registers, replaces or cancels each surface independently. Intervals are
+  /// clamped to the WorkManager 15-minute minimum; zero cancels only that
+  /// surface's task. Android and iOS only; other platforms are no-ops.
+  static Future<void> reschedule(BackgroundSyncIntervals intervals) async {
     if (defaultTargetPlatform != TargetPlatform.android &&
         defaultTargetPlatform != TargetPlatform.iOS) {
       return;
     }
     try {
       await Workmanager().initialize(backgroundSyncDispatcher);
-      if (intervalMin <= 0) {
-        await Workmanager().cancelByUniqueName(_taskName);
-        return;
+      for (final entry in backgroundSyncPlan(intervals)) {
+        if (entry.intervalMin <= 0) {
+          await Workmanager().cancelByUniqueName(entry.task);
+          continue;
+        }
+        final minutes = entry.intervalMin < _minIntervalMin
+            ? _minIntervalMin
+            : entry.intervalMin;
+        // replace keeps one live schedule per surface without stacking
+        // duplicates when another provider reschedules.
+        await Workmanager().registerPeriodicTask(
+          entry.task,
+          entry.task,
+          frequency: Duration(minutes: minutes),
+          constraints: Constraints(
+            networkType: NetworkType.connected,
+            requiresBatteryNotLow: true,
+          ),
+          existingWorkPolicy: ExistingPeriodicWorkPolicy.replace,
+        );
       }
-      final minutes = intervalMin < 15 ? 15 : intervalMin;
-      await Workmanager().registerPeriodicTask(
-        _taskName,
-        _taskName,
-        frequency: Duration(minutes: minutes),
-        constraints: Constraints(
-          networkType: NetworkType.connected,
-          requiresBatteryNotLow: true,
-        ),
-        existingWorkPolicy: ExistingPeriodicWorkPolicy.replace,
-      );
     } catch (e) {
       debugPrint('[bg-sync] schedule failed type=${e.runtimeType}');
     }

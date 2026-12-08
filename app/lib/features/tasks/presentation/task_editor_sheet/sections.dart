@@ -257,6 +257,8 @@ mixin _TaskEditorSections on _TaskEditorStateBase {
                 contentPadding: EdgeInsets.zero,
               ),
               if (widget.task != null) _SubtaskSection(task: widget.task!),
+              if (widget.task != null)
+                _RemoteChecklistSection(task: widget.task!),
               FilledButton(
                 onPressed: _save,
                 child: Text(widget.task == null ? 'Create' : 'Save'),

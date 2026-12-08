@@ -446,5 +446,69 @@
         "type": "int"
       }
     }
-  }
+  },
+  "syncParityCategories": "Categories",
+  "syncParityCategoriesHint": "Comma-separated categories",
+  "syncParityOnlineMeeting": "Add online meeting (Meet / Teams)",
+  "syncParityOnlineMeetingHelp": "Creates a Google Meet link or a Teams meeting for the selected calendar.",
+  "syncParityPickContacts": "Pick from contacts",
+  "syncParityContactsEmpty": "No imported contacts yet. Sign in and sync contacts to pick attendees.",
+  "syncParityContactsSearch": "Search contacts",
+  "syncParityReminders": "Reminders",
+  "syncParityReminderMinutes": "{minutes, plural, =1{1 min before} other{{minutes} min before}}",
+  "@syncParityReminderMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "syncParityNoReminders": "No reminders",
+  "syncParityAttachments": "Attachments",
+  "syncParityNoAttachments": "No attachments",
+  "syncParityOpenAttachment": "Open attachment",
+  "syncParityTeamsMeeting": "Teams meeting",
+  "syncParityGoogleMeet": "Google Meet",
+  "syncParityYou": "you",
+  "syncParityChecklist": "Checklist",
+  "syncParityAddChecklistItem": "Add checklist item",
+  "syncParityChecklistHint": "New checklist item",
+  "syncParityDueReminder": "Due-time reminder",
+  "syncParityAttachmentLocal": "Local only",
+  "syncParityAttachmentCloud": "On {provider}",
+  "@syncParityAttachmentCloud": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "syncParityAttachmentSyncUnknown": "Sync state unknown",
+  "syncParityAttachmentSyncError": "Sync failed. File is still local.",
+  "syncParityBackupStatus": "Cloud backup",
+  "syncParityBackupNever": "No backup yet",
+  "syncParityBackupAt": "Last backup: {date}",
+  "@syncParityBackupAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "syncParityBackupUploaded": "Uploaded to {provider}",
+  "@syncParityBackupUploaded": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "syncParityBackupFailed": "Cloud backup failed. Local data is safe.",
+  "syncParityBackupSkipped": "No signed-in cloud provider",
+  "syncParityConflictNotice": "Some changes need review.",
+  "syncParityConflictOpen": "Open sync issues",
+  "syncParityProviderGoogle": "Google Drive",
+  "syncParityProviderMicrosoft": "OneDrive",
+  "syncParityProviderOneNote": "OneNote",
+  "syncParityOpenFailed": "Could not open attachment"
 }
