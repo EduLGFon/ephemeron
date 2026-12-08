@@ -1,4 +1,6 @@
 // Entity -> draft mappers for edit mode. Pure functions where possible.
+import 'dart:convert';
+
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/domain/alarms/alarm_preset.dart';
 import 'package:ephemeron/domain/alarms/reminder.dart';
@@ -81,7 +83,24 @@ EventDraft eventToDraft(Event event) {
     reminderMinutes: parseReminderOffsets(event.reminders),
     alarmPreset:
         AlarmPreset.tryParse(event.alarmPreset) ?? AlarmPreset.notification,
+    categories: _eventCategoriesOf(event),
   );
+}
+
+List<String> _eventCategoriesOf(Event event) {
+  final raw = event.extendedPropertiesJson;
+  if (raw == null || raw.isEmpty) return const <String>[];
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return const <String>[];
+    final ms = decoded['ms'];
+    if (ms is! Map) return const <String>[];
+    final value = ms['categories'];
+    if (value is! List) return const <String>[];
+    return value.whereType<String>().toList(growable: false);
+  } catch (_) {
+    return const <String>[];
+  }
 }
 
 HabitDraft habitToDraft(Habit habit) {

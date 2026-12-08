@@ -1,4 +1,9 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ephemeron/core/db/db_provider.dart';
+import 'package:ephemeron/data/drift/app_database.dart';
 
 import '../../../data/repositories/event_repository.dart';
 import '../../calendar/application/calendar_providers.dart';
@@ -6,13 +11,31 @@ import '../../countdowns/application/countdowns_providers.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../notes/application/notes_providers.dart';
 import '../../tasks/application/tasks_providers.dart';
+import '../../../domain/recurrence/recurrence_rule.dart';
 import 'quick_add_create.dart';
 import 'quick_add_draft.dart';
 
 Future<void> updateTaskFromDraft(Ref ref, String id, TaskDraft draft) async {
+  // Validation.
+  if (draft.plannedStartMinute != null && draft.plannedEndMinute != null) {
+    final s = draft.plannedStartMinute!;
+    final e = draft.plannedEndMinute!;
+    if (e <= s) {
+      throw Exception('Planned end must be after start.');
+    }
+  }
+  if (draft.rrule != null &&
+      draft.rrule!.trim().isNotEmpty &&
+      !_isValidRrule(draft.rrule!)) {
+    throw Exception('Invalid recurrence rule.');
+  }
   final listId = await _resolveTaskListId(ref, draft.listId);
   final args = buildTaskArgs(draft.copyWith(listId: listId));
   final repo = ref.read(taskRepositoryProvider);
+  final existing = await repo.getTask(id);
+  if (existing != null && existing.listId != listId) {
+    await repo.moveTasks([id], listId);
+  }
   await repo.updateTask(
     id,
     title: args.title,
@@ -25,12 +48,34 @@ Future<void> updateTaskFromDraft(Ref ref, String id, TaskDraft draft) async {
     dueTime: () => args.dueTime,
     durationMin: () => args.durationMin,
     rrule: () => args.rrule,
-    listId: args.listId,
     pinned: args.pinned,
     alarmPreset: () => args.alarmPreset,
     reminders: () => args.reminders,
   );
-  await repo.setTaskTags(id, args.tags);
+  if (args.tags.isNotEmpty) {
+    await repo.setTaskTags(id, args.tags);
+  }
+}
+
+bool _isValidRrule(String value) {
+  final body = value.trim().toUpperCase().startsWith('RRULE:')
+      ? value.trim().substring(6)
+      : value.trim();
+  final freqPart = body
+      .split(';')
+      .where((p) => p.toUpperCase().startsWith('FREQ='))
+      .firstOrNull;
+  if (freqPart == null) return false;
+  final freq = freqPart.split('=').last.toUpperCase();
+  if (!const {'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'}.contains(freq)) {
+    return false;
+  }
+  try {
+    RecurrenceRule.parse(value);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 Future<void> updateEventFromDraft(
@@ -38,6 +83,7 @@ Future<void> updateEventFromDraft(
   String id,
   EventDraft draft, {
   int? occurrenceStartMs,
+  EditScope scope = EditScope.all,
 }) async {
   final repo = ref.read(eventRepositoryProvider);
   final event = await repo.getEvent(id);
@@ -49,10 +95,11 @@ Future<void> updateEventFromDraft(
       : (event.startUtc != null
             ? DateTime.fromMillisecondsSinceEpoch(event.startUtc!, isUtc: true)
             : DateTime.now());
+  final seriesId = event.recurringMasterId ?? event.id;
   await repo.editOccurrence(
     id,
     originalStart,
-    scope: EditScope.all,
+    scope: scope,
     title: args.title,
     startUtc: args.startUtc,
     endUtc: args.endUtc,
@@ -67,9 +114,83 @@ Future<void> updateEventFromDraft(
     reminders: () => args.reminders,
     alarmPreset: () => args.alarmPreset,
   );
-  if (args.guests.isNotEmpty) await repo.setAttendees(id, args.guests);
+  if (args.guests.isNotEmpty) await repo.setAttendees(seriesId, args.guests);
   if (calendarId != event.calendarId) {
-    await repo.moveEventToCalendar(id, calendarId);
+    await repo.moveEventToCalendar(seriesId, calendarId);
+  }
+  // Linked description note sync.
+  await ref
+      .read(noteRepositoryProvider)
+      .ensureDescriptionNote(
+        seriesId,
+        draft.description,
+        mirrorEventNotes: false,
+      );
+  // Categories persistence (reuse parity_fields behavior).
+  await _saveEventCategories(ref, seriesId, draft.categories);
+}
+
+Future<void> _saveEventCategories(
+  Ref ref,
+  String eventId,
+  List<String> names,
+) async {
+  final db = ref.read(appDatabaseProvider);
+  final existing = await (db.select(
+    db.events,
+  )..where((e) => e.id.equals(eventId))).getSingleOrNull();
+  if (existing == null) return;
+  final current = _eventCategoriesOf(existing);
+  if (current.length == names.length) {
+    var unchanged = true;
+    for (var i = 0; i < names.length; i++) {
+      if (current[i] != names[i]) {
+        unchanged = false;
+        break;
+      }
+    }
+    if (unchanged) return;
+  }
+  final ext = <String, dynamic>{};
+  if (existing.extendedPropertiesJson != null) {
+    try {
+      final decoded = jsonDecode(existing.extendedPropertiesJson!);
+      if (decoded is Map) {
+        ext.addAll(Map<String, dynamic>.from(decoded));
+      }
+    } catch (_) {}
+  }
+  final ms = ext['ms'] is Map
+      ? Map<String, dynamic>.from(ext['ms'] as Map)
+      : <String, dynamic>{};
+  if (names.isEmpty) {
+    ms.remove('categories');
+  } else {
+    ms['categories'] = names;
+  }
+  if (ms.isEmpty) {
+    ext.remove('ms');
+  } else {
+    ext['ms'] = ms;
+  }
+  await (db.update(db.events)..where((e) => e.id.equals(eventId))).write(
+    EventsCompanion(extendedPropertiesJson: Value(jsonEncode(ext))),
+  );
+}
+
+List<String> _eventCategoriesOf(dynamic event) {
+  final raw = event.extendedPropertiesJson as String?;
+  if (raw == null || raw.isEmpty) return const <String>[];
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return const <String>[];
+    final ms = decoded['ms'];
+    if (ms is! Map) return const <String>[];
+    final value = ms['categories'];
+    if (value is! List) return const <String>[];
+    return value.whereType<String>().toList(growable: false);
+  } catch (_) {
+    return const <String>[];
   }
 }
 

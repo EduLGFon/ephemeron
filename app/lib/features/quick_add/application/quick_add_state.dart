@@ -1,6 +1,8 @@
 // Immutable state for the FAB quick-add pill. UI-independent.
 import '../domain/parsed_token.dart';
 import 'quick_add_draft.dart';
+import 'quick_create_request.dart' show QuickCreateMode;
+import '../../../data/repositories/event_repository.dart' show EditScope;
 
 const Object _unset = Object();
 
@@ -17,6 +19,8 @@ class QuickAddState {
     this.entityId,
     this.occurrenceStartMs,
     this.isEdit = false,
+    this.mode = QuickCreateMode.create,
+    this.scope,
   });
 
   final QuickAddKind kind;
@@ -38,6 +42,11 @@ class QuickAddState {
   final String? entityId;
   final int? occurrenceStartMs;
   final bool isEdit;
+  final QuickCreateMode mode;
+  final EditScope? scope;
+
+  EditScope? get occurrenceScope => scope;
+  EditScope? get editScope => scope;
 
   QuickAddState copyWith({
     QuickAddKind? kind,
@@ -51,6 +60,8 @@ class QuickAddState {
     Object? entityId = _unset,
     Object? occurrenceStartMs = _unset,
     bool? isEdit,
+    QuickCreateMode? mode,
+    Object? scope = _unset,
   }) {
     return QuickAddState(
       kind: kind ?? this.kind,
@@ -68,6 +79,8 @@ class QuickAddState {
           ? this.occurrenceStartMs
           : occurrenceStartMs as int?,
       isEdit: isEdit ?? this.isEdit,
+      mode: mode ?? this.mode,
+      scope: identical(scope, _unset) ? this.scope : scope as EditScope?,
     );
   }
 }

@@ -15,6 +15,7 @@ import '../../notes/application/notes_providers.dart';
 import '../../settings/application/settings_providers.dart';
 import '../../tasks/application/tasks_providers.dart';
 import 'quick_add_draft.dart';
+import '../../../domain/recurrence/recurrence_rule.dart';
 
 class EventCreateArgs {
   const EventCreateArgs({
@@ -361,6 +362,16 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
 }
 
 Future<void> createTaskFromDraft(Ref ref, TaskDraft draft) async {
+  if (draft.plannedStartMinute != null && draft.plannedEndMinute != null) {
+    if (draft.plannedEndMinute! <= draft.plannedStartMinute!) {
+      throw Exception('Planned end must be after start.');
+    }
+  }
+  if (draft.rrule != null &&
+      draft.rrule!.trim().isNotEmpty &&
+      !_isValidRrule(draft.rrule!)) {
+    throw Exception('Invalid recurrence rule.');
+  }
   final listId = await _resolveTaskListId(ref, draft.listId);
   final args = buildTaskArgs(draft.copyWith(listId: listId));
   final repo = ref.read(taskRepositoryProvider);
@@ -511,4 +522,25 @@ T? _firstWhere<T>(Iterable<T> items, bool Function(T) test) {
     if (test(item)) return item;
   }
   return null;
+}
+
+bool _isValidRrule(String value) {
+  final body = value.trim().toUpperCase().startsWith('RRULE:')
+      ? value.trim().substring(6)
+      : value.trim();
+  final freqPart = body
+      .split(';')
+      .where((p) => p.toUpperCase().startsWith('FREQ='))
+      .firstOrNull;
+  if (freqPart == null) return false;
+  final freq = freqPart.split('=').last.toUpperCase();
+  if (!const {'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'}.contains(freq)) {
+    return false;
+  }
+  try {
+    RecurrenceRule.parse(value);
+    return true;
+  } catch (_) {
+    return false;
+  }
 }

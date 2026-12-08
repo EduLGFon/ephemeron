@@ -5,6 +5,7 @@ import '../../../core/time/picker_memory.dart';
 import '../../../domain/alarms/alarm_preset.dart';
 import '../domain/quick_add_parser.dart';
 import '../../calendar/application/calendar_providers.dart';
+import '../../../data/repositories/event_repository.dart' show EditScope;
 import '../../countdowns/application/countdowns_providers.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../notes/application/notes_providers.dart';
@@ -15,7 +16,6 @@ import 'quick_add_update.dart';
 import 'quick_add_mappers.dart';
 import 'quick_add_state.dart';
 import 'quick_create_request.dart';
-import '../../sync/application/pending_operations.dart';
 
 /// Clock injected by the shell so tests can make defaults deterministic.
 final quickAddClockProvider = Provider<DateTime Function()>(
@@ -55,14 +55,24 @@ class QuickAddController extends Notifier<QuickAddState> {
   /// into the matching draft (edit mode). Otherwise applies any initial fields.
   Future<void> open([QuickCreateRequest? request]) async {
     final kind = request?.kind ?? state.kind;
+    final resetDraft = request?.entityId == null
+        ? QuickAddDraft.defaults(kind, _now())
+        : state.draft;
     state = state.copyWith(
       kind: kind,
+      draft: resetDraft,
       maximized: false,
       error: null,
       entityId: request?.entityId,
       occurrenceStartMs: request?.occurrenceStartMs,
+      mode:
+          request?.mode ??
+          (request?.entityId != null
+              ? QuickCreateMode.edit
+              : QuickCreateMode.create),
       isEdit:
           request?.mode == QuickCreateMode.edit || request?.entityId != null,
+      scope: null,
     );
     if (request?.entityId != null) {
       await _loadEntity(kind, request!.entityId!);
@@ -131,7 +141,110 @@ class QuickAddController extends Notifier<QuickAddState> {
         plainTitle: request.initialTitle!,
       );
     }
-    // Kind-specific initial date/start/end/container handled minimally.
+    var draft = state.draft;
+    // initialDate
+    if (request.initialDate != null) {
+      switch (draft) {
+        case EventDraft d:
+          draft = d.copyWith(date: dateOnly(request.initialDate!));
+        case TaskDraft d:
+          draft = d.copyWith(dueDate: dateOnly(request.initialDate!));
+        case HabitDraft d:
+          draft = d.copyWith(startDate: dateOnly(request.initialDate!));
+        case CountdownDraft d:
+          draft = d.copyWith(targetDate: dateOnly(request.initialDate!));
+        case NoteDraft():
+          break;
+      }
+    }
+    // initialStart (minute of day)
+    if (request.initialStart != null) {
+      final m = request.initialStart!.hour * 60 + request.initialStart!.minute;
+      switch (draft) {
+        case EventDraft d:
+          draft = d.copyWith(startMinute: m);
+        case TaskDraft d:
+          draft = d.copyWith(dueTimeMinute: m, plannedStartMinute: m);
+        case HabitDraft d:
+          draft = d.copyWith(reminderMinute: m);
+        case CountdownDraft d:
+          draft = d.copyWith(alertTimeMinute: m);
+        case NoteDraft():
+          break;
+      }
+    }
+    // initialEnd
+    if (request.initialEnd != null && request.initialStart != null) {
+      final mins = request.initialEnd!
+          .difference(request.initialStart!)
+          .inMinutes;
+      if (mins > 0) {
+        switch (draft) {
+          case EventDraft d:
+            draft = d.copyWith(durationMin: mins);
+          case TaskDraft d:
+            draft = d.copyWith(
+              plannedEndMinute:
+                  request.initialEnd!.hour * 60 + request.initialEnd!.minute,
+              durationMin: mins,
+            );
+          case CountdownDraft():
+          case HabitDraft():
+          case NoteDraft():
+            break;
+        }
+      }
+    }
+    // initialAllDay
+    if (request.initialAllDay == true) {
+      switch (draft) {
+        case EventDraft d:
+          draft = d.copyWith(isAllDay: true);
+        default:
+          break;
+      }
+    }
+    // containerId
+    if (request.containerId != null) {
+      switch (draft) {
+        case EventDraft d:
+          draft = d.copyWith(calendarId: request.containerId);
+        case TaskDraft d:
+          draft = d.copyWith(listId: request.containerId);
+        case HabitDraft d:
+          draft = d.copyWith(sectionId: request.containerId);
+        case NoteDraft d:
+          draft = d.copyWith(folderId: request.containerId);
+        case CountdownDraft():
+          break;
+      }
+    }
+    // initialText
+    if (request.initialText != null) {
+      switch (draft) {
+        case EventDraft d:
+          draft = d.copyWith(description: request.initialText!);
+        case TaskDraft d:
+          draft = d.copyWith(notes: request.initialText!);
+        case NoteDraft d:
+          draft = d.copyWith(body: request.initialText!);
+        case CountdownDraft d:
+          draft = d.copyWith(notes: request.initialText!);
+        case HabitDraft():
+          break;
+      }
+    }
+    // linkedType/linkedId for countdown
+    if (draft is CountdownDraft) {
+      if (request.linkedType != null) {
+        draft = draft.copyWith(linkedType: request.linkedType);
+      }
+      if (request.linkedId != null) {
+        draft = draft.copyWith(linkedId: request.linkedId);
+      }
+    }
+    // restoredDraft remains unsupported for now.
+    state = state.copyWith(draft: draft);
   }
 
   void close() {
@@ -298,7 +411,7 @@ class QuickAddController extends Notifier<QuickAddState> {
     if (id == null) return;
     switch (state.kind) {
       case QuickAddKind.task:
-        await ref.read(pendingOperationsProvider).scheduleTaskDelete(id);
+        await ref.read(taskRepositoryProvider).softDeleteTasks([id]);
         break;
       case QuickAddKind.event:
         await ref.read(eventRepositoryProvider).deleteEvent(id);
@@ -350,6 +463,7 @@ class QuickAddController extends Notifier<QuickAddState> {
               editingId,
               d,
               occurrenceStartMs: state.occurrenceStartMs,
+              scope: state.scope ?? EditScope.all,
             );
           case TaskDraft d:
             await updateTaskFromDraft(ref, editingId, d);
