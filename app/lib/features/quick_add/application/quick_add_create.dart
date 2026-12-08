@@ -12,9 +12,19 @@ import '../../calendar/application/calendar_providers.dart';
 import '../../countdowns/application/countdowns_providers.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../notes/application/notes_providers.dart';
+import '../../../data/repositories/note_repository.dart';
 import '../../settings/application/settings_providers.dart';
 import '../../tasks/application/tasks_providers.dart';
+
+import 'package:drift/drift.dart';
+
 import 'quick_add_draft.dart';
+
+import 'dart:convert';
+
+import 'package:ephemeron/core/db/db_provider.dart';
+
+import '../../../domain/recurrence/recurrence_rule.dart';
 
 class EventCreateArgs {
   const EventCreateArgs({
@@ -337,6 +347,7 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
   }
   calendar ??= writable.first;
   final args = buildEventArgs(draft, calendarId: calendar.id);
+  final storedNotes = NoteRepository.cappedEventNotes(draft.description);
   final repo = ref.read(eventRepositoryProvider);
   final eventId = await repo.createEvent(
     calendarId: args.calendarId,
@@ -349,7 +360,7 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
     tzId: args.tzId,
     rrule: args.rrule,
     location: args.location,
-    notes: args.notes,
+    notes: storedNotes,
     colorId: args.colorId,
     createMeet: args.createMeet,
     reminders: args.reminders,
@@ -358,9 +369,27 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
   if (args.guests.isNotEmpty) {
     await repo.setAttendees(eventId, args.guests);
   }
+  await ref
+      .read(noteRepositoryProvider)
+      .ensureDescriptionNote(
+        eventId,
+        draft.description.trim(),
+        mirrorEventNotes: false,
+      );
+  await _saveEventCategories(ref, eventId, draft.categories);
 }
 
 Future<void> createTaskFromDraft(Ref ref, TaskDraft draft) async {
+  if (draft.plannedStartMinute != null && draft.plannedEndMinute != null) {
+    if (draft.plannedEndMinute! <= draft.plannedStartMinute!) {
+      throw Exception('Planned end must be after start.');
+    }
+  }
+  if (draft.rrule != null &&
+      draft.rrule!.trim().isNotEmpty &&
+      !_isValidRrule(draft.rrule!)) {
+    throw Exception('Invalid recurrence rule.');
+  }
   final listId = await _resolveTaskListId(ref, draft.listId);
   final args = buildTaskArgs(draft.copyWith(listId: listId));
   final repo = ref.read(taskRepositoryProvider);
@@ -511,4 +540,60 @@ T? _firstWhere<T>(Iterable<T> items, bool Function(T) test) {
     if (test(item)) return item;
   }
   return null;
+}
+
+bool _isValidRrule(String value) {
+  final body = value.trim().toUpperCase().startsWith('RRULE:')
+      ? value.trim().substring(6)
+      : value.trim();
+  final freqPart = body
+      .split(';')
+      .where((p) => p.toUpperCase().startsWith('FREQ='))
+      .firstOrNull;
+  if (freqPart == null) return false;
+  final freq = freqPart.split('=').last.toUpperCase();
+  if (!const {'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'}.contains(freq)) {
+    return false;
+  }
+  try {
+    RecurrenceRule.parse(value);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<void> _saveEventCategories(
+  Ref ref,
+  String eventId,
+  List<String> names,
+) async {
+  final db = ref.read(appDatabaseProvider);
+  final existing = await (db.select(
+    db.events,
+  )..where((e) => e.id.equals(eventId))).getSingleOrNull();
+  if (existing == null) return;
+  final ext = <String, dynamic>{};
+  if (existing.extendedPropertiesJson != null) {
+    try {
+      final decoded = jsonDecode(existing.extendedPropertiesJson!);
+      if (decoded is Map) ext.addAll(Map<String, dynamic>.from(decoded));
+    } catch (_) {}
+  }
+  final ms = ext['ms'] is Map
+      ? Map<String, dynamic>.from(ext['ms'] as Map)
+      : <String, dynamic>{};
+  if (names.isEmpty) {
+    ms.remove('categories');
+  } else {
+    ms['categories'] = names;
+  }
+  if (ms.isEmpty) {
+    ext.remove('ms');
+  } else {
+    ext['ms'] = ms;
+  }
+  await (db.update(db.events)..where((e) => e.id.equals(eventId))).write(
+    EventsCompanion(extendedPropertiesJson: Value(jsonEncode(ext))),
+  );
 }

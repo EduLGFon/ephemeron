@@ -57,8 +57,10 @@ class EventDraft extends QuickAddDraft {
     required List<String> guests,
     required List<int> reminderMinutes,
     required this.alarmPreset,
+    required List<String> categories,
   }) : guests = List<String>.unmodifiable(guests),
-       reminderMinutes = List<int>.unmodifiable(reminderMinutes);
+       reminderMinutes = List<int>.unmodifiable(reminderMinutes),
+       categories = List<String>.unmodifiable(categories);
 
   factory EventDraft.defaults(DateTime now) => EventDraft(
     title: '',
@@ -73,6 +75,7 @@ class EventDraft extends QuickAddDraft {
     guests: const <String>[],
     reminderMinutes: const <int>[ReminderOptions.m10],
     alarmPreset: AlarmPreset.notification,
+    categories: const <String>[],
   );
 
   @override
@@ -98,6 +101,7 @@ class EventDraft extends QuickAddDraft {
   final List<String> guests;
   final List<int> reminderMinutes;
   final AlarmPreset alarmPreset;
+  final List<String> categories;
 
   @override
   EventDraft copyWithTitle(String title) => copyWith(title: title);
@@ -119,6 +123,7 @@ class EventDraft extends QuickAddDraft {
     List<String>? guests,
     List<int>? reminderMinutes,
     AlarmPreset? alarmPreset,
+    List<String>? categories,
   }) {
     return EventDraft(
       title: title ?? this.title,
@@ -141,6 +146,7 @@ class EventDraft extends QuickAddDraft {
       guests: guests ?? this.guests,
       reminderMinutes: reminderMinutes ?? this.reminderMinutes,
       alarmPreset: alarmPreset ?? this.alarmPreset,
+      categories: categories ?? this.categories,
     );
   }
 }
