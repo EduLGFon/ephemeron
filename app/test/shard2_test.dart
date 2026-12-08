@@ -113,6 +113,7 @@ const _allCases = <String>{
   'fab_l10n_case.dart',
   'fab_note_case.dart',
   'fab_parser_case.dart',
+  'fab_phase0_foundation_case.dart',
   'fab_prim_inputs_case.dart',
   'fab_prim_pickers_case.dart',
   'fab_prim_tokens_case.dart',

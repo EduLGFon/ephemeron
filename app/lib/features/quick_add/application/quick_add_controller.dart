@@ -4,9 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/time/picker_memory.dart';
 import '../../../domain/alarms/alarm_preset.dart';
 import '../domain/quick_add_parser.dart';
+import '../../calendar/application/calendar_providers.dart';
+import '../../countdowns/application/countdowns_providers.dart';
+import '../../habits/application/habits_providers.dart';
+import '../../notes/application/notes_providers.dart';
+import '../../tasks/application/tasks_providers.dart';
 import 'quick_add_create.dart';
 import 'quick_add_draft.dart';
+import 'quick_add_update.dart';
+import 'quick_add_mappers.dart';
 import 'quick_add_state.dart';
+import 'quick_create_request.dart';
+import '../../sync/application/pending_operations.dart';
 
 /// Clock injected by the shell so tests can make defaults deterministic.
 final quickAddClockProvider = Provider<DateTime Function()>(
@@ -42,9 +51,87 @@ class QuickAddController extends Notifier<QuickAddState> {
 
   FabParser _parser() => FabParser(locale: ref.read(quickAddLocaleProvider));
 
-  /// Resets transient UI state; the draft survives a dismiss.
-  void open() {
-    state = state.copyWith(maximized: false, error: null);
+  /// Opens the sheet. When [request] carries an entity id, loads that entity
+  /// into the matching draft (edit mode). Otherwise applies any initial fields.
+  Future<void> open([QuickCreateRequest? request]) async {
+    final kind = request?.kind ?? state.kind;
+    state = state.copyWith(
+      kind: kind,
+      maximized: false,
+      error: null,
+      entityId: request?.entityId,
+      occurrenceStartMs: request?.occurrenceStartMs,
+      isEdit:
+          request?.mode == QuickCreateMode.edit || request?.entityId != null,
+    );
+    if (request?.entityId != null) {
+      await _loadEntity(kind, request!.entityId!);
+      return;
+    }
+    // Apply initial fields for create requests.
+    if (request != null) {
+      _applyInitial(request);
+    }
+  }
+
+  Future<void> _loadEntity(QuickAddKind kind, String id) async {
+    try {
+      switch (kind) {
+        case QuickAddKind.task:
+          final task = await ref.read(taskRepositoryProvider).getTask(id);
+          if (task == null) return;
+          final tags = await ref.read(taskRepositoryProvider).taskTagNames(id);
+          state = state.copyWith(
+            draft: taskToDraft(task, tags: tags),
+            plainTitle: task.title,
+          );
+          break;
+        case QuickAddKind.event:
+          final event = await ref.read(eventRepositoryProvider).getEvent(id);
+          if (event == null) return;
+          state = state.copyWith(
+            draft: eventToDraft(event),
+            plainTitle: event.title,
+          );
+          break;
+        case QuickAddKind.habit:
+          final habit = await ref.read(habitRepositoryProvider).habitById(id);
+          if (habit == null) return;
+          state = state.copyWith(
+            draft: habitToDraft(habit),
+            plainTitle: habit.name,
+          );
+          break;
+        case QuickAddKind.countdown:
+          final c = await ref
+              .read(countdownRepositoryProvider)
+              .getCountdown(id);
+          if (c == null) return;
+          state = state.copyWith(
+            draft: countdownToDraft(c),
+            plainTitle: c.title,
+          );
+          break;
+        case QuickAddKind.note:
+          final note = await ref.read(noteRepositoryProvider).getNote(id);
+          if (note == null) return;
+          state = state.copyWith(
+            draft: noteToDraft(note),
+            plainTitle: note.title,
+          );
+          break;
+      }
+    } catch (_) {}
+  }
+
+  void _applyInitial(QuickCreateRequest request) {
+    if (request.initialTitle != null) {
+      state = state.copyWith(
+        draft: state.draft.copyWithTitle(request.initialTitle!),
+        plainTitle: request.initialTitle!,
+      );
+    }
+    // Kind-specific initial date/start/end/container handled minimally.
   }
 
   void close() {
@@ -206,6 +293,35 @@ class QuickAddController extends Notifier<QuickAddState> {
     state = state.copyWith(maximized: value);
   }
 
+  Future<void> deleteLoaded() async {
+    final id = state.entityId;
+    if (id == null) return;
+    switch (state.kind) {
+      case QuickAddKind.task:
+        await ref.read(pendingOperationsProvider).scheduleTaskDelete(id);
+        break;
+      case QuickAddKind.event:
+        await ref.read(eventRepositoryProvider).deleteEvent(id);
+        break;
+      case QuickAddKind.habit:
+        await ref.read(habitRepositoryProvider).deleteHabit(id);
+        break;
+      case QuickAddKind.countdown:
+        await ref.read(countdownRepositoryProvider).deleteCountdown(id);
+        break;
+      case QuickAddKind.note:
+        await ref.read(noteRepositoryProvider).trashNote(id);
+        break;
+    }
+    close();
+    clear();
+    state = state.copyWith(
+      entityId: null,
+      occurrenceStartMs: null,
+      isEdit: false,
+    );
+  }
+
   void clear() {
     final now = _now();
     state = state.copyWith(
@@ -221,22 +337,50 @@ class QuickAddController extends Notifier<QuickAddState> {
   Future<bool> submit() async {
     if (state.busy || !canSubmit) return false;
     final draft = state.draft;
+    final entityId = state.entityId;
+    final isEdit = state.isEdit && entityId != null;
     state = state.copyWith(busy: true, error: null);
     try {
-      switch (draft) {
-        case EventDraft d:
-          await createEventFromDraft(ref, d);
-        case TaskDraft d:
-          await createTaskFromDraft(ref, d);
-        case HabitDraft d:
-          await createHabitFromDraft(ref, d);
-        case NoteDraft d:
-          await createNoteFromDraft(ref, d);
-        case CountdownDraft d:
-          await createCountdownFromDraft(ref, d);
+      if (isEdit) {
+        final editingId = entityId;
+        switch (draft) {
+          case EventDraft d:
+            await updateEventFromDraft(
+              ref,
+              editingId,
+              d,
+              occurrenceStartMs: state.occurrenceStartMs,
+            );
+          case TaskDraft d:
+            await updateTaskFromDraft(ref, editingId, d);
+          case HabitDraft d:
+            await updateHabitFromDraft(ref, editingId, d);
+          case NoteDraft d:
+            await updateNoteFromDraft(ref, editingId, d);
+          case CountdownDraft d:
+            await updateCountdownFromDraft(ref, editingId, d);
+        }
+      } else {
+        switch (draft) {
+          case EventDraft d:
+            await createEventFromDraft(ref, d);
+          case TaskDraft d:
+            await createTaskFromDraft(ref, d);
+          case HabitDraft d:
+            await createHabitFromDraft(ref, d);
+          case NoteDraft d:
+            await createNoteFromDraft(ref, d);
+          case CountdownDraft d:
+            await createCountdownFromDraft(ref, d);
+        }
       }
       close();
       clear();
+      state = state.copyWith(
+        entityId: null,
+        occurrenceStartMs: null,
+        isEdit: false,
+      );
       return true;
     } on NoWritableCalendar {
       state = state.copyWith(busy: false, error: 'no_calendar');

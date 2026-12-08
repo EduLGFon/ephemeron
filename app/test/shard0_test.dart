@@ -59,6 +59,7 @@ import 'cases/fab_habit_case.dart' as fab_habit;
 import 'cases/fab_l10n_case.dart' as fab_l10n;
 import 'cases/fab_note_case.dart' as fab_note;
 import 'cases/fab_parser_case.dart' as fab_parser;
+import 'cases/fab_phase0_foundation_case.dart' as fab_phase0_foundation;
 import 'cases/fab_prim_inputs_case.dart' as fab_prim_inputs;
 import 'cases/fab_prim_pickers_case.dart' as fab_prim_pickers;
 import 'cases/fab_prim_tokens_case.dart' as fab_prim_tokens;
@@ -123,6 +124,7 @@ const _allCases = <String>{
   'fab_l10n_case.dart',
   'fab_note_case.dart',
   'fab_parser_case.dart',
+  'fab_phase0_foundation_case.dart',
   'fab_prim_inputs_case.dart',
   'fab_prim_pickers_case.dart',
   'fab_prim_tokens_case.dart',
@@ -413,6 +415,7 @@ void main() {
   group('fab_l10n', fab_l10n.main);
   group('fab_note', fab_note.main);
   group('fab_parser', fab_parser.main);
+  group('fab_phase0_foundation', fab_phase0_foundation.main);
   group('fab_prim_inputs', fab_prim_inputs.main);
   group('fab_prim_pickers', fab_prim_pickers.main);
   group('fab_prim_tokens', fab_prim_tokens.main);

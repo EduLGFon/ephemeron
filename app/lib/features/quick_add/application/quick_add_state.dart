@@ -14,6 +14,9 @@ class QuickAddState {
     this.maximized = false,
     this.busy = false,
     this.error,
+    this.entityId,
+    this.occurrenceStartMs,
+    this.isEdit = false,
   });
 
   final QuickAddKind kind;
@@ -31,6 +34,11 @@ class QuickAddState {
   /// Error key for the UI to localize ('save_failed' | 'no_calendar').
   final String? error;
 
+  /// Loaded entity id when editing an existing item.
+  final String? entityId;
+  final int? occurrenceStartMs;
+  final bool isEdit;
+
   QuickAddState copyWith({
     QuickAddKind? kind,
     QuickAddDraft? draft,
@@ -40,6 +48,9 @@ class QuickAddState {
     bool? maximized,
     bool? busy,
     Object? error = _unset,
+    Object? entityId = _unset,
+    Object? occurrenceStartMs = _unset,
+    bool? isEdit,
   }) {
     return QuickAddState(
       kind: kind ?? this.kind,
@@ -50,6 +61,13 @@ class QuickAddState {
       maximized: maximized ?? this.maximized,
       busy: busy ?? this.busy,
       error: identical(error, _unset) ? this.error : error as String?,
+      entityId: identical(entityId, _unset)
+          ? this.entityId
+          : entityId as String?,
+      occurrenceStartMs: identical(occurrenceStartMs, _unset)
+          ? this.occurrenceStartMs
+          : occurrenceStartMs as int?,
+      isEdit: isEdit ?? this.isEdit,
     );
   }
 }
