@@ -18,12 +18,14 @@ class OneNoteNativeTagsModule {
   final MicrosoftGraphRequestClient client;
   final String account;
 
+  // Matches self-closing <one:Tag .../> or paired <one:Tag ...>...</one:Tag>.
+  // Malformed/unterminated tags (no closing /> or no </one:Tag>) do not match.
   static final RegExp _oneTagRe = RegExp(
-    r'<one:Tag\b([^>]*?)(?:/?>|>([\s\S]*?)</one:Tag\s*>)',
+    r'<one:Tag\b([^<>]*?)\s*/\s*>|<one:Tag\b([^<>]*?)\s*>([\s\S]*?)</one:Tag\s*>',
     caseSensitive: false,
   );
   static final RegExp _dataTagElementRe = RegExp(
-    r'''<([a-zA-Z][\w:.-]*)\b([^>]*\bdata-tag\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)[^>]*)>''',
+    r'''<([a-zA-Z][\w:.-]*)\b([^<>]*\bdata-tag\s*=\s*(?:"[^"]*"|'[^']*'|[^\s<>]+)[^<>]*)>''',
     caseSensitive: false,
   );
   static final RegExp _inputCheckboxRe = RegExp(
@@ -38,13 +40,12 @@ class OneNoteNativeTagsModule {
     String pageId = '',
   }) async {
     final out = <OneNotePageTagModel>[];
-    final seen = <String>{};
 
     // 1) Explicit OneNote tag elements.
     for (final m in _oneTagRe.allMatches(html)) {
       final raw = m.group(0)!;
-      final attrs = _parseAttrs(m.group(1) ?? '');
-      final inner = m.group(2);
+      final attrs = _parseAttrs(m.group(1) ?? m.group(2) ?? '');
+      final inner = m.group(3);
       final model = _fromOneTag(
         raw: raw,
         attrs: attrs,
@@ -52,8 +53,7 @@ class OneNoteNativeTagsModule {
         pageId: pageId,
         ordinal: out.length,
       );
-      final key = _dedupeKey(model);
-      if (seen.add(key)) out.add(model);
+      out.add(model);
     }
 
     // 2) data-tag attributes (OneNote native tags expressed as attributes).
@@ -71,9 +71,11 @@ class OneNoteNativeTagsModule {
       // Only list/paragraph-level tags represent native page tags.
       if (!_isTagCarrier(tagName)) continue;
       final rawElement = m.group(0)!;
-      final hasInput =
-          _inputCheckboxRe.hasMatch(rawElement) ||
-          _elementHasInputNearby(html, m.start, m.end);
+      final nearbySlice = html.substring(
+        m.start,
+        (m.end + 300).clamp(0, html.length),
+      );
+      final inputMatch = _inputCheckboxRe.firstMatch(nearbySlice);
       final model = _fromDataTag(
         dataTag: dataTag,
         normalized: normalized,
@@ -81,10 +83,12 @@ class OneNoteNativeTagsModule {
         pageId: pageId,
         ordinal: out.length,
         rawElement: rawElement,
-        hasCheckboxInput: hasInput,
+        hasCheckboxInput: inputMatch != null,
+        checkboxChecked: inputMatch != null
+            ? _isInputChecked(inputMatch.group(0)!)
+            : null,
       );
-      final key = _dedupeKey(model);
-      if (seen.add(key)) out.add(model);
+      out.add(model);
     }
 
     return out;
@@ -102,12 +106,6 @@ class OneNoteNativeTagsModule {
     if (tags.isEmpty) return html;
     var out = html;
 
-    // Remove previously emitted managed markers to keep emit idempotent.
-    out = out.replaceAll(
-      RegExp(r'<!--ephemeron-native-tag:[^>]*-->', caseSensitive: false),
-      '',
-    );
-
     final todoTags = tags.where(_isTodo).toList();
     final otherTags = tags.where((t) => !_isTodo(t)).toList();
 
@@ -120,14 +118,22 @@ class OneNoteNativeTagsModule {
     // represented in the HTML (idempotent, avoids duplicate rows on re-parse).
     if (otherTags.isNotEmpty) {
       final missing = <String>[];
+      final rawCounts = <String, int>{};
       for (final tag in otherTags) {
         final raw = _rawElementFromJson(tag.rawJson);
-        if (raw != null && out.contains(raw)) {
-          continue;
+        if (raw != null && raw.isNotEmpty) {
+          final needed = (rawCounts[raw] ?? 0) + 1;
+          rawCounts[raw] = needed;
+          final present = _countOccurrences(out, raw);
+          if (present >= needed) {
+            continue;
+          }
         }
         final kind = _kindFromRawJson(tag.rawJson);
         if (kind == 'dataTag') {
-          // Original data-tag attribute is still present in the HTML.
+          // Original data-tag carrier missing; emit as one:Tag fallback so the
+          // tag is not silently lost.
+          missing.add(_renderOneTag(tag));
           continue;
         }
         // Unknown/raw one:Tag not found verbatim (e.g. new or mutated): inject.
@@ -186,6 +192,7 @@ class OneNoteNativeTagsModule {
     required int ordinal,
     required String rawElement,
     required bool hasCheckboxInput,
+    required bool? checkboxChecked,
   }) {
     final lower = dataTag.toLowerCase().trim();
     String? status;
@@ -199,13 +206,10 @@ class OneNoteNativeTagsModule {
       } else {
         status = 'unchecked';
       }
-      // If there is an explicit checkbox input, prefer its state.
-      if (hasCheckboxInput) {
-        final checked = RegExp(
-          r'''\bchecked(?:\s*=\s*(?:"checked"|'checked'|checked))?''',
-          caseSensitive: false,
-        ).hasMatch(rawElement);
-        status = checked ? 'completed' : 'unchecked';
+      // If there is an explicit checkbox input nearby, prefer its checked
+      // state over the data-tag attribute value.
+      if (hasCheckboxInput && checkboxChecked != null) {
+        status = checkboxChecked ? 'completed' : 'unchecked';
       }
     } else {
       final s = (attrs['data-tag-status'] ?? '').trim();
@@ -280,7 +284,7 @@ class OneNoteNativeTagsModule {
     tagIndex = 0;
     out = out.replaceAllMapped(_oneTagRe, (m) {
       final raw = m.group(0)!;
-      final attrs = _parseAttrs(m.group(1) ?? '');
+      final attrs = _parseAttrs(m.group(1) ?? m.group(2) ?? '');
       final type = (attrs['type'] ?? attrs['symbol'] ?? attrs['name'] ?? '')
           .trim();
       final normalized = _normalizeTagType(
@@ -367,6 +371,19 @@ class OneNoteNativeTagsModule {
     return null;
   }
 
+  String? _innerFromRawJson(String? rawJson) {
+    if (rawJson == null || rawJson.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is! Map) return null;
+      final inner = decoded['inner'];
+      if (inner is String && inner.isNotEmpty) return inner;
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
   String _renderOneTag(OneNotePageTagModel tag, {String? fallbackRaw}) {
     final rawAttrs = _attrsFromRawJson(tag.rawJson);
     if (tag.tag == 'unknown' && fallbackRaw != null && fallbackRaw.isNotEmpty) {
@@ -414,7 +431,14 @@ class OneNoteNativeTagsModule {
       if (value == null) continue;
       buf.write(' $key="${_escapeAttr(value)}"');
     }
-    buf.write(' />');
+    final inner = _innerFromRawJson(tag.rawJson);
+    if (inner != null && inner.isNotEmpty) {
+      buf.write('>');
+      buf.write(inner);
+      buf.write('</one:Tag>');
+    } else {
+      buf.write(' />');
+    }
     return buf.toString();
   }
 
@@ -488,12 +512,6 @@ class OneNoteNativeTagsModule {
       'ol',
     };
     return carriers.contains(tagName.toLowerCase());
-  }
-
-  static bool _elementHasInputNearby(String html, int start, int end) {
-    final limit = (end + 300).clamp(0, html.length);
-    final slice = html.substring(start, limit);
-    return _inputCheckboxRe.hasMatch(slice);
   }
 
   static String _normalizeTagType(
@@ -617,16 +635,34 @@ class OneNoteNativeTagsModule {
     return ds.isEmpty ? null : ds;
   }
 
-  static String _dedupeKey(OneNotePageTagModel m) {
-    final raw = m.rawJson ?? '';
-    if (raw.isNotEmpty) return raw;
-    return '${m.tag}|${m.status}|${m.label}';
-  }
-
   static String _stableId(String pageId, int ordinal, String raw) {
     final base = '$pageId|$ordinal|$raw';
-    final hash = base.hashCode.toUnsigned(32).toRadixString(16);
-    return 'onetag-$hash-$ordinal';
+    var hash = 0x811c9dc5;
+    for (var i = 0; i < base.length; i++) {
+      hash ^= base.codeUnitAt(i);
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+    }
+    final hex = hash.toRadixString(16).padLeft(8, '0');
+    return 'onetag-$hex-$ordinal';
+  }
+
+  static int _countOccurrences(String haystack, String needle) {
+    if (needle.isEmpty) return 0;
+    var count = 0;
+    var start = 0;
+    while (true) {
+      final idx = haystack.indexOf(needle, start);
+      if (idx < 0) return count;
+      count++;
+      start = idx + needle.length;
+    }
+  }
+
+  static bool _isInputChecked(String inputRaw) {
+    return RegExp(
+      r'''\bchecked(?:\s*=\s*(?:"checked"|'checked'|checked))?\b''',
+      caseSensitive: false,
+    ).hasMatch(inputRaw);
   }
 
   static Map<String, String> _parseAttrs(String source) {

@@ -184,4 +184,113 @@ void main() {
     expect(emitted, contains(ink));
     expect(emitted, contains('Tagged'));
   });
+
+  test('one:Tag to-do completed true/false and attribute casing', () async {
+    const html =
+        '<html><body>'
+        '<one:Tag index="0" TYPE="TO-DO" COMPLETED="true" />'
+        '<one:Tag index="1" type="to-do" completed="false" />'
+        '<p>text</p>'
+        '</body></html>';
+
+    final tags = await module.parse(html, pageId: 'p7');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos, hasLength(2));
+    expect(todos[0].status, 'completed');
+    expect(todos[1].status, 'unchecked');
+
+    final emitted = await module.emit(html, tags);
+    expect(emitted, contains('completed="true"'));
+    expect(emitted, contains('completed="false"'));
+    // No orphan closing tags introduced.
+    expect(emitted.contains('</one:Tag>'), isFalse);
+  });
+
+  test('duplicate identical tags produce separate rows', () async {
+    const html =
+        '<html><body>'
+        '<ul>'
+        '<li data-tag="toDo:unchecked">first</li>'
+        '<li data-tag="toDo:unchecked">second</li>'
+        '</ul>'
+        '<one:Tag index="0" type="important" />'
+        '<one:Tag index="0" type="important" />'
+        '</body></html>';
+
+    final tags = await module.parse(html, pageId: 'p8');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    final importants = tags.where((t) => t.tag == 'important').toList();
+    expect(todos, hasLength(2));
+    expect(importants, hasLength(2));
+    // IDs are deterministic per position.
+    expect(tags.map((t) => t.id).toSet().length, tags.length);
+
+    final emitted = await module.emit(html, tags);
+    final reparsed = await module.parse(emitted, pageId: 'p8');
+    expect(reparsed.where((t) => t.tag == 'to-do').length, 2);
+    expect(reparsed.where((t) => t.tag == 'important').length, 2);
+  });
+
+  test('malformed one:Tag is ignored (no phantom row)', () async {
+    const html =
+        '<html><body>'
+        '<one:Tag index=x'
+        '<p data-tag="important">ok</p>'
+        '</body></html>';
+
+    final tags = await module.parse(html, pageId: 'p9');
+    expect(tags.any((t) => t.tag == 'unknown'), isFalse);
+    expect(tags.where((t) => t.tag == 'important').length, 1);
+  });
+
+  test('paired one:Tag preserves inner content and emits no orphan close', () async {
+    const html =
+        '<html><body>'
+        '<one:Tag index="0" type="to-do" completed="false">inner text</one:Tag>'
+        '</body></html>';
+
+    final tags = await module.parse(html, pageId: 'p10');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos, hasLength(1));
+    expect(todos.first.status, 'unchecked');
+
+    final emitted = await module.emit(html, tags);
+    expect(emitted, contains('inner text'));
+    // The paired element must be re-emitted coherently (no orphan </one:Tag>).
+    expect(emitted.contains('</one:Tag>'), isTrue);
+    // Exactly one closing tag for the one paired element.
+    expect('</one:Tag>'.allMatches(emitted).length, 1);
+    expect('<one:Tag'.allMatches(emitted).length, 1);
+  });
+
+  test('emit does not lose data-tag row when carrier is missing', () async {
+    const original =
+        '<html><body><p data-tag="important">Watch this</p></body></html>';
+    final tags = await module.parse(original, pageId: 'p11');
+    expect(tags.any((t) => t.tag == 'important'), isTrue);
+
+    // HTML no longer has the carrier.
+    const htmlWithoutCarrier = '<html><body><p>Watch this</p></body></html>';
+    final emitted = await module.emit(htmlWithoutCarrier, tags);
+    expect(emitted, contains('important'));
+
+    final reparsed = await module.parse(emitted, pageId: 'p11');
+    expect(reparsed.any((t) => t.tag == 'important'), isTrue);
+  });
+
+  test('checkbox checked input inside element is detected', () async {
+    const html =
+        '<html><body>'
+        '<ul>'
+        '<li data-tag="toDo:checked"><input type="checkbox" checked></li>'
+        '<li data-tag="toDo:unchecked"><input type="checkbox"></li>'
+        '</ul>'
+        '</body></html>';
+
+    final tags = await module.parse(html, pageId: 'p12');
+    final todos = tags.where((t) => t.tag == 'to-do').toList();
+    expect(todos, hasLength(2));
+    expect(todos[0].status, 'completed');
+    expect(todos[1].status, 'unchecked');
+  });
 }
