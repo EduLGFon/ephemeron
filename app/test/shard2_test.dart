@@ -295,6 +295,7 @@ const _allCases = <String>{
   'sync_fix_case.dart',
   'sync_indicator_case.dart',
   'sync_lease_case.dart',
+  'sync_parity_case.dart',
   'sync_parity_ui_case.dart',
   'sync_reliability_case.dart',
   'sync_title_case.dart',
