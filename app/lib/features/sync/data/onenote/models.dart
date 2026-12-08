@@ -161,3 +161,28 @@ class OneNoteMergeResult {
   final bool conflict;
   final String? conflictCopyTitle;
 }
+
+/// Characters OneNote rejects in section names (HTTP 400: "The name value
+/// contains invalid characters"). Local folder names and the path separator
+/// are the common source, so derived section names are normalized first.
+const _oneNoteForbiddenNameChars = "?*\\/:<>|&#'\"%~";
+
+/// Builds a valid OneNote section name from a local folder path.
+///
+/// Folder hierarchies are joined with ` - ` (never `/`, which OneNote
+/// rejects) and each segment has forbidden characters replaced by `-`.
+/// Returns `Notes` for an empty path so callers always get a usable name.
+String oneNoteSectionNameForPath(List<String> pathParts) {
+  String clean(String value) {
+    final buffer = StringBuffer();
+    for (final rune in value.runes) {
+      final char = String.fromCharCode(rune);
+      buffer.write(_oneNoteForbiddenNameChars.contains(char) ? '-' : char);
+    }
+    return buffer.toString().trim();
+  }
+
+  final parts = pathParts.map(clean).where((part) => part.isNotEmpty).toList();
+  if (parts.isEmpty) return 'Notes';
+  return parts.join(' - ');
+}

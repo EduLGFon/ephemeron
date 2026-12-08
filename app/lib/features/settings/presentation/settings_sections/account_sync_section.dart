@@ -246,13 +246,22 @@ class _CloudBackupStatusTile extends ConsumerWidget {
   }) {
     if (consentOff) return l10n.syncParityBackupOff;
     if (status == null) return null;
-    if (status.failed) return l10n.syncParityBackupFailed;
-    final provider = status.provider == 'google'
-        ? l10n.syncParityProviderGoogle
-        : l10n.syncParityProviderMicrosoft;
-    if (status.uploaded) return l10n.syncParityBackupUploaded(provider);
-    if (status.provider != null) return l10n.syncParityBackupSkipped;
-    return null;
+    switch (status.outcome) {
+      case CloudBackupStartupOutcome.failed:
+        return l10n.syncParityBackupFailed;
+      case CloudBackupStartupOutcome.skippedOff:
+        return l10n.syncParityBackupOff;
+      case CloudBackupStartupOutcome.skippedNoAccount:
+        return l10n.syncParityBackupSkipped;
+      case CloudBackupStartupOutcome.uploaded:
+        final provider = status.provider == 'google'
+            ? l10n.syncParityProviderGoogle
+            : l10n.syncParityProviderMicrosoft;
+        return l10n.syncParityBackupUploaded(provider);
+      case CloudBackupStartupOutcome.skippedNotDue || null:
+        // The last backup date alone is enough; nothing is missing.
+        return null;
+    }
   }
 }
 

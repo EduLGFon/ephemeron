@@ -25,41 +25,121 @@ class StartupCloudAccount {
   final Future<String?> Function() accessToken;
 }
 
+/// Ordered account ids: the active account first, then the rest in sign-in
+/// order. Duplicate or missing active accounts are handled.
+List<String> _activeFirst(List<String> accounts, String? active) {
+  if (active == null || !accounts.contains(active)) return accounts;
+  return [active, ...accounts.where((a) => a != active)];
+}
+
+/// Picks the account to upload with. A connected account whose token cannot be
+/// resolved (for example a stale Google account kept for reconnect) must not
+/// shadow a healthy provider, so accounts that can produce a token win. When
+/// none can, the first connected account is still returned so validation can
+/// report `noToken` instead of `noAccount`.
+@visibleForTesting
+Future<StartupCloudAccount?> pickStartupCloudAccount(
+  List<StartupCloudAccount> candidates,
+) async {
+  for (final candidate in candidates) {
+    String? token;
+    try {
+      token = await candidate.accessToken();
+    } catch (_) {
+      token = null;
+    }
+    if (token != null && token.isNotEmpty) return candidate;
+  }
+  return candidates.isEmpty ? null : candidates.first;
+}
+
+/// The account used by startup/background cloud backup and by the Settings
+/// validation check. Recomputes when accounts are added, removed or made
+/// active so a sign-in during the session is picked up without a restart.
 final startupCloudAccountProvider = FutureProvider<StartupCloudAccount?>((
   ref,
 ) async {
-  final google = ref.read(googleAuthProvider);
-  if (google.accounts.isEmpty) {
-    try {
-      await google.restore();
-    } catch (_) {
-      // Storage failure is treated as signed out; never log details.
+  // Re-run when the signed-in set or the active account changes.
+  ref.watch(googleAccountsProvider);
+  ref.watch(microsoftAccountsProvider);
+  ref.watch(googleAccountProvider);
+  ref.watch(microsoftAccountProvider);
+
+  final candidates = <StartupCloudAccount>[];
+  if (AppConfig.driveApiBase.isNotEmpty) {
+    final google = ref.read(googleAuthProvider);
+    if (google.accounts.isEmpty) {
+      try {
+        await google.restore();
+      } catch (_) {
+        // Storage failure is treated as signed out; never log details.
+      }
+    }
+    for (final account in _activeFirst(google.accounts, google.email)) {
+      candidates.add(
+        StartupCloudAccount(
+          provider: CloudProvider.google,
+          account: account,
+          accessToken: () => google.accessTokenFor(account),
+        ),
+      );
     }
   }
-  if (google.accounts.isNotEmpty && AppConfig.driveApiBase.isNotEmpty) {
-    final account = google.email ?? google.accounts.first;
-    return StartupCloudAccount(
-      provider: CloudProvider.google,
-      account: account,
-      accessToken: () => google.accessTokenFor(account),
-    );
+  if (AppConfig.microsoftGraphBase.isNotEmpty) {
+    final microsoft = ref.read(microsoftAuthProvider);
+    if (microsoft.accounts.isEmpty) {
+      try {
+        await microsoft.restore();
+      } catch (_) {}
+    }
+    for (final account in _activeFirst(
+      microsoft.accounts,
+      microsoft.activeEmail,
+    )) {
+      candidates.add(
+        StartupCloudAccount(
+          provider: CloudProvider.microsoft,
+          account: account,
+          accessToken: () => microsoft.accessTokenFor(account),
+        ),
+      );
+    }
   }
-  final microsoft = ref.read(microsoftAuthProvider);
-  if (microsoft.accounts.isEmpty) {
-    try {
-      await microsoft.restore();
-    } catch (_) {}
+  return pickStartupCloudAccount(candidates);
+});
+
+/// Whether any Google/Microsoft account is connected. Cheap: reads the stored
+/// account lists only, so the consent switch and the startup signed-in check do
+/// not wait for token refreshes. Token availability is checked when an upload
+/// or the Settings validation actually needs it.
+final cloudBackupAccountConnectedProvider = FutureProvider<bool>((ref) async {
+  // Recompute when the signed-in set or the active account changes.
+  ref.watch(googleAccountsProvider);
+  ref.watch(microsoftAccountsProvider);
+  ref.watch(googleAccountProvider);
+  ref.watch(microsoftAccountProvider);
+
+  if (AppConfig.driveApiBase.isNotEmpty) {
+    final google = ref.read(googleAuthProvider);
+    if (google.accounts.isEmpty) {
+      try {
+        await google.restore();
+      } catch (_) {
+        // Storage failure is treated as signed out; never log details.
+      }
+    }
+    if (google.accounts.isNotEmpty) return true;
   }
-  if (microsoft.accounts.isNotEmpty &&
-      AppConfig.microsoftGraphBase.isNotEmpty) {
-    final account = microsoft.activeEmail ?? microsoft.accounts.first;
-    return StartupCloudAccount(
-      provider: CloudProvider.microsoft,
-      account: account,
-      accessToken: () => microsoft.accessTokenFor(account),
-    );
+  if (AppConfig.microsoftGraphBase.isNotEmpty) {
+    final microsoft = ref.read(microsoftAuthProvider);
+    if (microsoft.accounts.isEmpty) {
+      try {
+        await microsoft.restore();
+      } catch (_) {}
+    }
+    if (microsoft.accounts.isNotEmpty) return true;
   }
-  return null;
+  return false;
 });
 
 /// Effective cloud backup consent. Auto-enabled when an account is
@@ -67,9 +147,6 @@ final startupCloudAccountProvider = FutureProvider<StartupCloudAccount?>((
 /// account, an explicit false always wins, and an explicit true stays on.
 /// Local automatic backups are unaffected by this value.
 final cloudBackupConsentProvider = FutureProvider<bool>((ref) async {
-  // Recompute when the signed-in account lists change (restore/sign-in/out).
-  ref.watch(googleAccountsProvider);
-  ref.watch(microsoftAccountsProvider);
   bool? preference;
   try {
     final repo = await ref.read(settingsRepositoryProvider.future);
@@ -79,8 +156,7 @@ final cloudBackupConsentProvider = FutureProvider<bool>((ref) async {
     return false;
   }
   if (preference != null) return preference;
-  final selected = await ref.read(startupCloudAccountProvider.future);
-  return selected != null;
+  return ref.watch(cloudBackupAccountConnectedProvider.future);
 });
 
 /// Typed outcome of [validateCloudBackupSetup]. No account, token, payload
@@ -144,10 +220,10 @@ Future<CloudBackupValidationResult> validateCloudBackupSetup(
   }
 }
 
-/// True when a real signed-in provider was selected for the startup backup.
-final startupCloudSignInProvider = FutureProvider<bool>((ref) async {
-  final selected = await ref.read(startupCloudAccountProvider.future);
-  return selected != null;
+/// True when at least one cloud provider account is connected. Kept separate
+/// from token-aware selection so startup does not wait on token refreshes.
+final startupCloudSignInProvider = FutureProvider<bool>((ref) {
+  return ref.watch(cloudBackupAccountConnectedProvider.future);
 });
 
 /// Status of the single startup attempt. Contains no account, token, path,
@@ -155,17 +231,19 @@ final startupCloudSignInProvider = FutureProvider<bool>((ref) async {
 class StartupCloudBackupStatus {
   const StartupCloudBackupStatus({
     required this.status,
+    required this.outcome,
     required this.provider,
     required this.uploaded,
     required this.localBackupCreated,
   });
 
   final String status;
+  final CloudBackupStartupOutcome? outcome;
   final String? provider;
   final bool uploaded;
   final bool localBackupCreated;
 
-  bool get failed => status == 'Cloud backup failed';
+  bool get failed => outcome == CloudBackupStartupOutcome.failed;
   bool get skipped => !uploaded && !failed;
 }
 
@@ -298,6 +376,7 @@ Future<StartupCloudBackupStatus> runStartupCloudBackup(
     if (kIsWeb) {
       status = const StartupCloudBackupStatus(
         status: 'Cloud backup skipped on web',
+        outcome: null,
         provider: null,
         uploaded: false,
         localBackupCreated: false,
@@ -312,9 +391,15 @@ Future<StartupCloudBackupStatus> runStartupCloudBackup(
             isCloudBackupEnabled: () =>
                 container.read(cloudBackupConsentProvider.future),
           );
-      final selected = await container.read(startupCloudAccountProvider.future);
+      // Only resolve the token-aware account when an upload happened; the
+      // uploader already selected it, so this is a cached read. A skipped
+      // attempt needs no detail and no token probe.
+      final selected = result.uploaded
+          ? await container.read(startupCloudAccountProvider.future)
+          : null;
       status = StartupCloudBackupStatus(
         status: result.status,
+        outcome: result.outcome,
         provider: selected?.provider.wireName,
         uploaded: result.uploaded,
         localBackupCreated: result.localBackupCreated,
@@ -323,6 +408,7 @@ Future<StartupCloudBackupStatus> runStartupCloudBackup(
   } catch (_) {
     status = const StartupCloudBackupStatus(
       status: 'Cloud backup failed',
+      outcome: CloudBackupStartupOutcome.failed,
       provider: null,
       uploaded: false,
       localBackupCreated: false,

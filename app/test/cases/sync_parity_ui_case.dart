@@ -67,6 +67,11 @@ ProviderContainer _startupContainer(
       appDatabaseProvider.overrideWithValue(db),
       backupServiceProvider.overrideWithValue(service),
       startupCloudAccountProvider.overrideWith((ref) async => account),
+      // Connect presence drives both consent derivation and the signed-in
+      // check, exactly like production, without probing tokens.
+      cloudBackupAccountConnectedProvider.overrideWith(
+        (ref) async => account != null,
+      ),
       if (consent != null)
         cloudBackupConsentProvider.overrideWith((ref) async => consent),
       if (upload != null)
@@ -298,6 +303,71 @@ void main() {
       expect(await consentWith(preference: true, account: null), isTrue);
     },
   );
+
+  test('startup picks a usable account over a stale connected one', () async {
+    final stale = StartupCloudAccount(
+      provider: CloudProvider.google,
+      account: 'stale',
+      accessToken: () async => null,
+    );
+    final healthy = StartupCloudAccount(
+      provider: CloudProvider.microsoft,
+      account: 'live',
+      accessToken: () async => 'token',
+    );
+    expect(await pickStartupCloudAccount([stale, healthy]), same(healthy));
+    // No usable token anywhere: keep the first connected account so the check
+    // reports noToken instead of noAccount.
+    expect(await pickStartupCloudAccount([stale]), same(stale));
+    expect(await pickStartupCloudAccount(const []), isNull);
+    final throwing = StartupCloudAccount(
+      provider: CloudProvider.google,
+      account: 'throwing',
+      accessToken: () async => throw StateError('no token'),
+    );
+    expect(await pickStartupCloudAccount([throwing, healthy]), same(healthy));
+    // A stale account listed first must not shadow a healthy provider.
+    expect(
+      await pickStartupCloudAccount([stale, throwing, healthy]),
+      same(healthy),
+    );
+  });
+
+  test('startup cloud backup reports a not-due skip as not due', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      BackupService.lastBackupAtKey: DateTime.now()
+          .toUtc()
+          .subtract(const Duration(hours: 1))
+          .toIso8601String(),
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final service = BackupService(
+      db,
+      preferences: prefs,
+      fileStore: _MemoryBackupStore(),
+    );
+    var uploads = 0;
+    final container = _startupContainer(
+      db,
+      service,
+      account: StartupCloudAccount(
+        provider: CloudProvider.microsoft,
+        account: 'test-account',
+        accessToken: () async => 'token',
+      ),
+      upload: (snapshot) async => uploads++,
+    );
+    addTearDown(container.dispose);
+
+    final status = await runStartupCloudBackup(container);
+
+    expect(status.outcome, CloudBackupStartupOutcome.skippedNotDue);
+    // A skipped attempt needs no provider label; no token is probed.
+    expect(status.provider, isNull);
+    expect(status.uploaded, isFalse);
+    expect(status.localBackupCreated, isFalse);
+    expect(uploads, 0);
+  });
 
   test(
     'cloud backup validation reports consent, account and token state',

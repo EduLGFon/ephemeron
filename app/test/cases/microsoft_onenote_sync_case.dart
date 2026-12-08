@@ -8,6 +8,7 @@ import 'package:ephemeron/domain/microsoft/microsoft_graph_models.dart';
 import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:ephemeron/features/sync/data/microsoft_notes_sync.dart';
+import 'package:ephemeron/features/sync/data/onenote/models.dart';
 // ignore: depend_on_referenced_packages
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -306,8 +307,20 @@ void main() {
       'acct@example.com',
       enabled: true,
     );
-    // Section creation call should include flattened name.
-    expect(fake.calls.any((c) => c.contains('Parent / Child')), isTrue);
+    // Section creation call should include the flattened, valid name.
+    expect(fake.calls.any((c) => c.contains('Parent - Child')), isTrue);
+  });
+
+  test('folder section names drop OneNote-forbidden characters', () {
+    expect(
+      oneNoteSectionNameForPath(['Work: Q1/Q2', 'Notes * 2024']),
+      'Work- Q1-Q2 - Notes - 2024',
+    );
+    expect(
+      oneNoteSectionNameForPath(['a\\b', 'c<d>e|f&g#h\'i"j%k~l?']),
+      'a-b - c-d-e-f-g-h-i-j-k-l-',
+    );
+    expect(oneNoteSectionNameForPath(const []), 'Notes');
   });
 
   test('dirty pull skip', () async {

@@ -9,6 +9,7 @@ import '../../../../core/time/time.dart';
 import '../../../../data/drift/app_database.dart';
 import '../microsoft_graph_client.dart';
 import '../microsoft_notes_sync.dart';
+import 'models.dart';
 import 'notebooks.dart';
 import 'sections.dart';
 
@@ -136,8 +137,7 @@ class OneNoteEngine {
           parts.insert(0, f.name);
           cur = f.parentId;
         }
-        if (parts.isEmpty) return notesSectionName;
-        return parts.join(' / ');
+        return oneNoteSectionNameForPath(parts);
       }
 
       for (final f in folders) {

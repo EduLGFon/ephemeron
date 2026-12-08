@@ -11,7 +11,9 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/alarms/application/alarm_providers.dart';
 import 'package:ephemeron/features/alarms/data/alarm_repository.dart';
 import 'package:ephemeron/features/alarms/presentation/ring_screen.dart';
+import 'package:ephemeron/features/settings/data/backup_service/cloud_backup.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
+import 'package:ephemeron/features/sync/application/sync_providers/cloud_startup_lib.dart';
 import 'package:ephemeron/features/settings/presentation/settings_screen.dart';
 import 'package:ephemeron/features/weekly_review/application/weekly_review_models.dart';
 import 'package:ephemeron/features/weekly_review/application/weekly_review_providers.dart';
@@ -27,6 +29,17 @@ import '../support/test_fixtures.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Fixed startup backup status so the cloud backup row can be rendered
+/// without running the real startup flow.
+class _FixedStartupCloudBackupStatus extends StartupCloudBackupStatusNotifier {
+  _FixedStartupCloudBackupStatus(this.initial);
+
+  final StartupCloudBackupStatus? initial;
+
+  @override
+  StartupCloudBackupStatus? build() => initial;
+}
 
 class _FakeAlarmRepo extends AlarmRepository {
   _FakeAlarmRepo() : super(AppDatabase.forTesting(NativeDatabase.memory()));
@@ -798,6 +811,58 @@ void main() {
     );
     expect(tester.binding.transientCallbackCount, 0);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'cloud backup row does not claim a missing account for a not-due skip',
+    (tester) async {
+      _setViewport(tester);
+      await _pumpSettings(
+        tester,
+        overrides: [
+          cloudBackupConsentProvider.overrideWith((ref) async => true),
+          startupCloudBackupStatusProvider.overrideWith(
+            () => _FixedStartupCloudBackupStatus(
+              const StartupCloudBackupStatus(
+                status: 'Local automatic backup not due',
+                outcome: CloudBackupStartupOutcome.skippedNotDue,
+                provider: 'microsoft',
+                uploaded: false,
+                localBackupCreated: false,
+              ),
+            ),
+          ),
+        ],
+      );
+
+      expect(find.textContaining('No signed-in cloud provider'), findsNothing);
+      expect(find.textContaining('Cloud backup off'), findsNothing);
+    },
+  );
+
+  testWidgets('cloud backup row reports a missing signed-in provider', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    await _pumpSettings(
+      tester,
+      overrides: [
+        cloudBackupConsentProvider.overrideWith((ref) async => true),
+        startupCloudBackupStatusProvider.overrideWith(
+          () => _FixedStartupCloudBackupStatus(
+            const StartupCloudBackupStatus(
+              status: 'Cloud backup skipped: no signed-in provider',
+              outcome: CloudBackupStartupOutcome.skippedNoAccount,
+              provider: null,
+              uploaded: false,
+              localBackupCreated: true,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    expect(find.textContaining('No signed-in cloud provider'), findsOneWidget);
   });
 
   testWidgets('reduced motion settles settings and weekly bars instantly', (

@@ -64,5 +64,6 @@
 - [ ] OneNote ink editing deferred (ink remains read-only).
 - [ ] OneNote history/templates/password/sharing/search API surfaces deferred (API/product limits).
 - [ ] Microsoft To Do shared lists remain API-limited; no fake shared-list mutation parity.
-- [ ] Real-device run: connect a Google/Microsoft account (cloud backup auto-enables), run `Validate cloud backup` (ready), restart app and confirm one automatic upload; turn `Back up to cloud` off and confirm uploads stop while local backups continue; repeat for the second provider. Owner: physical device + real accounts.
+- [ ] Real-device run: Google/Drive startup upload with a healthy Google account, and `Back up to cloud` off stopping uploads; repeat with both providers connected. Owner: physical device + real accounts.
+- [ ] Contacts import fails for every connected account (`[bg-sync] contacts ... failed`); verify Google People/Microsoft Contacts scopes on real accounts and reconnect accounts whose consent predates them.
 - [ ] Sync-parity UI affordance gaps: expose/confirm per-surface sync state and conflict affordances where still missing (review against real-device UX pass).

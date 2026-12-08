@@ -17,29 +17,58 @@ class CloudBackupSnapshot {
   int get sizeBytes => bytes.length;
 }
 
+/// Why a startup cloud backup attempt ended the way it did. The UI needs the
+/// reason, not only the free-form status: a skipped attempt with a connected
+/// account is not the same as having no signed-in provider.
+enum CloudBackupStartupOutcome {
+  uploaded,
+  skippedNotDue,
+  skippedOff,
+  skippedNoAccount,
+  failed,
+}
+
 class CloudBackupStartupResult {
   const CloudBackupStartupResult._(
-    this.status, {
+    this.status,
+    this.outcome, {
     this.uploaded = false,
     this.localBackupCreated = false,
   });
 
   const CloudBackupStartupResult.skipped(
-    String status, {
+    String status,
+    CloudBackupStartupOutcome outcome, {
     bool localBackupCreated = false,
-  }) : this._(status, uploaded: false, localBackupCreated: localBackupCreated);
+  }) : this._(
+         status,
+         outcome,
+         uploaded: false,
+         localBackupCreated: localBackupCreated,
+       );
 
   const CloudBackupStartupResult.uploaded(
     String status, {
     bool localBackupCreated = true,
-  }) : this._(status, uploaded: true, localBackupCreated: localBackupCreated);
+  }) : this._(
+         status,
+         CloudBackupStartupOutcome.uploaded,
+         uploaded: true,
+         localBackupCreated: localBackupCreated,
+       );
 
   const CloudBackupStartupResult.failed(
     String status, {
     bool localBackupCreated = false,
-  }) : this._(status, uploaded: false, localBackupCreated: localBackupCreated);
+  }) : this._(
+         status,
+         CloudBackupStartupOutcome.failed,
+         uploaded: false,
+         localBackupCreated: localBackupCreated,
+       );
 
   final String status;
+  final CloudBackupStartupOutcome outcome;
   final bool uploaded;
   final bool localBackupCreated;
 }
@@ -82,6 +111,7 @@ extension BackupServiceCloudBackup on BackupService {
       if (!localBackupCreated) {
         return const CloudBackupStartupResult.skipped(
           'Local automatic backup not due',
+          CloudBackupStartupOutcome.skippedNotDue,
           localBackupCreated: false,
         );
       }
@@ -89,6 +119,7 @@ extension BackupServiceCloudBackup on BackupService {
       if (!consent) {
         return const CloudBackupStartupResult.skipped(
           cloudBackupOffStatus,
+          CloudBackupStartupOutcome.skippedOff,
           localBackupCreated: true,
         );
       }
@@ -96,6 +127,7 @@ extension BackupServiceCloudBackup on BackupService {
       if (!signedIn) {
         return const CloudBackupStartupResult.skipped(
           'Cloud backup skipped: no signed-in provider',
+          CloudBackupStartupOutcome.skippedNoAccount,
           localBackupCreated: true,
         );
       }

@@ -222,3 +222,15 @@ Date: 2026-12-08
 Decision: Cloud backup upload auto-enables when a Google or Microsoft account is connected. An unset preference follows the connected account; an explicit user off always wins and survives sign-out/sign-in; local automatic backups are unaffected.
 Reason: Owner request: connecting an account should not require a second manual step to start backups.
 Consequences: Uploads may begin automatically after sign-in; Settings must show the effective state and let the user turn it off; privacy docs and SYNC_SOURCES must state auto-on-connect rather than explicit opt-in; `Validate cloud backup` reports consent/account/token without uploading.
+
+## D64 - Cloud backup selects an account with a usable token
+Date: 2026-12-08
+Decision: When several Google or Microsoft accounts are connected, cloud backup uses the first candidate (active account first, then sign-in order) that can produce a non-empty access token. A connected account without a working token never shadows a healthy provider. When no candidate has a token, the first connected account is still selected so the check reports no-token rather than no-account. Startup status distinguishes not-due, off, no-account and failed outcomes instead of rendering every skip as "No signed-in cloud provider".
+Reason: Owner device report: a freshly connected Microsoft account was ignored because stale Google accounts were listed first, and a throttled startup attempt showed "No signed-in cloud provider" even though accounts were connected.
+Consequences: Account selection may read or refresh tokens at startup and when Settings/validation reads the provider; status text reflects the actual outcome; docs must not describe provider choice as Google-only precedence.
+
+## D65 - OneNote section names sanitized from folder paths
+Date: 2026-12-08
+Decision: Folder-derived OneNote section names join path segments with " - " and replace OneNote-forbidden characters (? * \ / : < > | & # ' " % ~) with "-". Remote section names keep their original display name when mirrored back.
+Reason: Device sync failed with HTTP 400 "The name value contains invalid characters" because nested folders were joined with " / " and folder names were passed through unchanged.
+Consequences: Nested folders map to valid flat section names; names that differ only in forbidden characters intentionally converge on one section; page content and titles are unaffected.
