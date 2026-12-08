@@ -35,6 +35,7 @@ import 'cases/calendar_settings_case.dart' as calendar_settings;
 import 'cases/calendar_swipe_case.dart' as calendar_swipe;
 import 'cases/calendar_ux_source_case.dart' as calendar_ux_source;
 import 'cases/calendar_week_nav_case.dart' as calendar_week_nav;
+import 'cases/cloud_restore_case.dart' as cloud_restore;
 import 'cases/cloud_schema_case.dart' as cloud_schema;
 import 'cases/cloud_storage_sync_case.dart' as cloud_storage_sync;
 import 'cases/contacts_sync_case.dart' as contacts_sync;
@@ -101,6 +102,7 @@ const _allCases = <String>{
   'calendar_swipe_case.dart',
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
+  'cloud_restore_case.dart',
   'cloud_schema_case.dart',
   'cloud_storage_sync_case.dart',
   'contacts_sync_case.dart',
@@ -393,6 +395,7 @@ void main() {
   group('calendar_swipe', calendar_swipe.main);
   group('calendar_ux_source', calendar_ux_source.main);
   group('calendar_week_nav', calendar_week_nav.main);
+  group('cloud_restore', cloud_restore.main);
   group('cloud_schema', cloud_schema.main);
   group('cloud_storage_sync', cloud_storage_sync.main);
   group('contacts_sync', contacts_sync.main);
