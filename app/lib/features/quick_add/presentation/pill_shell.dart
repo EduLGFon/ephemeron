@@ -25,6 +25,20 @@ import 'quick_add_pill.dart';
 import 'summary.dart';
 import 'widgets/type_segmented_control.dart';
 
+String fabErrorMessage(AppLocalizations l10n, String? code) {
+  return switch (code) {
+    'no_calendar' => l10n.fabNoCalendar,
+    'move_failed' => l10n.fabMoveFailed,
+    'read_only' => l10n.fabReadOnly,
+    'conflict' => l10n.fabConflict,
+    'unsupported_restored_draft' => l10n.fabUnsupportedRestoredDraft,
+    'invalid_planned_end' => l10n.fabInvalidPlannedEnd,
+    'invalid_rrule' => l10n.fabInvalidRrule,
+    'save_failed' => l10n.fabSaveFailed,
+    _ => l10n.fabSaveFailed,
+  };
+}
+
 class PillShell extends ConsumerStatefulWidget {
   const PillShell({super.key});
 
@@ -155,9 +169,7 @@ class _PillShellState extends ConsumerState<PillShell>
     if (!ok) {
       final latest = ref.read(quickAddControllerProvider);
       final l10n = AppLocalizations.of(context);
-      final message = latest.error == 'no_calendar'
-          ? l10n.fabNoCalendar
-          : l10n.fabSaveFailed;
+      final message = fabErrorMessage(l10n, latest.error);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     } else {

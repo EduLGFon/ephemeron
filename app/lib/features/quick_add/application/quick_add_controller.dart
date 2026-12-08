@@ -423,6 +423,10 @@ class QuickAddController extends Notifier<QuickAddState> {
     state = state.copyWith(maximized: value);
   }
 
+  void setScope(EditScope? scope) {
+    state = state.copyWith(scope: scope);
+  }
+
   Future<void> deleteLoaded() async {
     final id = state.entityId;
     if (id == null) return;
@@ -530,8 +534,14 @@ class QuickAddController extends Notifier<QuickAddState> {
     } on NoWritableCalendar {
       state = state.copyWith(busy: false, error: 'no_calendar');
       return false;
-    } catch (_) {
-      state = state.copyWith(busy: false, error: 'save_failed');
+    } catch (e) {
+      final msg = e.toString();
+      final code = msg.contains('Planned end must be after start')
+          ? 'invalid_planned_end'
+          : msg.contains('Invalid recurrence rule')
+          ? 'invalid_rrule'
+          : 'save_failed';
+      state = state.copyWith(busy: false, error: code);
       return false;
     }
   }

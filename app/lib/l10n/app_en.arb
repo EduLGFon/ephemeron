@@ -425,6 +425,12 @@
   "fabClose": "Close",
   "fabSaveFailed": "Save failed",
   "fabNoCalendar": "No calendar",
+  "fabMoveFailed": "Could not move this item",
+  "fabReadOnly": "This calendar is read-only",
+  "fabConflict": "This event conflicts with another event",
+  "fabUnsupportedRestoredDraft": "This draft can't be restored",
+  "fabInvalidPlannedEnd": "Planned end must be after start",
+  "fabInvalidRrule": "Invalid recurrence rule",
   "fabRemoveToken": "Remove {label}",
   "@fabRemoveToken": {
     "description": "Remove a parsed token chip",
