@@ -18,10 +18,14 @@ import 'package:ephemeron/features/settings/data/backup_service/cloud_backup.dar
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/features/sync/application/sync_providers/cloud_startup_lib.dart';
+import 'package:ephemeron/features/sync/data/cloud_storage_sync.dart';
 import 'package:ephemeron/features/sync/data/background_sync.dart';
 import 'package:ephemeron/features/tasks/presentation/task_editor_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -61,6 +65,7 @@ ProviderContainer _startupContainer(
   StartupCloudAccount? account,
   Future<void> Function(CloudBackupSnapshot)? upload,
   bool? consent = true,
+  CloudStorageClient? probeClient,
 }) {
   return ProviderContainer(
     overrides: [
@@ -76,6 +81,8 @@ ProviderContainer _startupContainer(
         cloudBackupConsentProvider.overrideWith((ref) async => consent),
       if (upload != null)
         startupCloudUploaderProvider.overrideWithValue(upload),
+      if (probeClient != null)
+        cloudBackupValidationClientProvider.overrideWithValue(probeClient),
     ],
   );
 }
@@ -419,6 +426,7 @@ void main() {
       Future<ProviderContainer> containerFor({
         bool? preference,
         StartupCloudAccount? account,
+        CloudStorageClient? probeClient,
       }) async {
         final initialPrefs = <String, Object>{};
         if (preference != null) {
@@ -436,6 +444,7 @@ void main() {
           service,
           consent: null,
           account: account,
+          probeClient: probeClient,
         );
         addTearDown(container.dispose);
         return container;
@@ -465,6 +474,14 @@ void main() {
       expect(noToken.ok, isFalse);
 
       // Explicitly enabled (or unset) with a connected account and token.
+      final readyClient = GoogleDriveAppDataClient(
+        request: (method, uri, {headers, body, maxResponseBytes}) async {
+          return CloudResponse(
+            statusCode: 200,
+            bodyBytes: Uint8List.fromList(utf8.encode('{"files":[]}')),
+          );
+        },
+      );
       final ready = await validateCloudBackupSetup(
         await containerFor(
           preference: true,
@@ -473,6 +490,7 @@ void main() {
             account: 'test-account',
             accessToken: () async => 'token',
           ),
+          probeClient: readyClient,
         ),
       );
       expect(ready.validation, CloudBackupValidation.ready);

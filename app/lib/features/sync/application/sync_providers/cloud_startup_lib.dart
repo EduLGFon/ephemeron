@@ -224,6 +224,13 @@ Future<CloudBackupValidation> probeCloudBackup(
   }
 }
 
+/// Test seam: when non-null, [validateCloudBackupSetup] uses this client
+/// instead of building a real provider client. Production leaves it null.
+@visibleForTesting
+final cloudBackupValidationClientProvider = Provider<CloudStorageClient?>(
+  (ref) => null,
+);
+
 /// Validates the startup provider/token wiring without uploading anything:
 /// consent -> signed-in account -> usable access token. Never throws and
 /// never logs secrets. This is the check to run on a real device after
@@ -253,30 +260,34 @@ Future<CloudBackupValidationResult> validateCloudBackupSetup(
       );
     }
 
-    // Real read-only probe: list backups without uploading. Mirrors the
-    // StartupCloudUploader client construction exactly.
-    Future<CloudResponse> request(
-      String method,
-      Uri uri, {
-      Map<String, String>? headers,
-      Object? body,
-      int? maxResponseBytes,
-    }) {
-      final transport = HttpCloudRequestClient(
-        accessToken: selected.accessToken,
-      );
-      return transport.call(
-        method,
-        uri,
-        headers: headers,
-        body: body,
-        maxResponseBytes: maxResponseBytes,
-      );
-    }
+    final injected = container.read(cloudBackupValidationClientProvider);
+    final CloudStorageClient client;
+    if (injected != null) {
+      client = injected;
+    } else {
+      Future<CloudResponse> request(
+        String method,
+        Uri uri, {
+        Map<String, String>? headers,
+        Object? body,
+        int? maxResponseBytes,
+      }) {
+        final transport = HttpCloudRequestClient(
+          accessToken: selected.accessToken,
+        );
+        return transport.call(
+          method,
+          uri,
+          headers: headers,
+          body: body,
+          maxResponseBytes: maxResponseBytes,
+        );
+      }
 
-    final client = selected.provider == CloudProvider.google
-        ? GoogleDriveAppDataClient(request: request)
-        : OneDriveAppFolderClient(request: request);
+      client = selected.provider == CloudProvider.google
+          ? GoogleDriveAppDataClient(request: request)
+          : OneDriveAppFolderClient(request: request);
+    }
     final validation = await probeCloudBackup(client);
     return CloudBackupValidationResult(validation, provider: selected.provider);
   } catch (_) {
