@@ -19,6 +19,15 @@ mixin _TaskTagOps on _TaskRepositoryBase {
     return rows.map((r) => r.tagId).toList();
   }
 
+  Future<List<String>> taskTagNames(String taskId) async {
+    final ids = await taskTagIds(taskId);
+    if (ids.isEmpty) return const <String>[];
+    final rows = await (_db.select(
+      _db.tags,
+    )..where((t) => t.id.isIn(ids))).get();
+    return rows.map((r) => r.name).toList();
+  }
+
   Future<void> setTaskTags(String taskId, List<String> names) async {
     await _db.transaction(() async {
       await (_db.delete(

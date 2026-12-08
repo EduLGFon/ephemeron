@@ -3,6 +3,14 @@ part of '../task_repository.dart';
 mixin _TaskCrudOps on _TaskRepositoryBase {
   Future<void> setTaskTags(String taskId, List<String> names);
 
+  Future<Task?> getTask(String id) async {
+    return (_db.select(
+      _db.tasks,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
+
+
   // Tasks.
 
   Future<String> createTask({

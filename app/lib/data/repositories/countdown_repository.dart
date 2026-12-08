@@ -166,6 +166,12 @@ class CountdownRepository {
         .get();
   }
 
+  Future<Countdown?> getCountdown(String id) async {
+    return (_db.select(
+      _db.countdowns,
+    )..where((c) => c.id.equals(id))).getSingleOrNull();
+  }
+
   Future<void> updateCountdown(
     String id, {
     String? title,

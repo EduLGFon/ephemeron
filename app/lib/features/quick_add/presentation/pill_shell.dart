@@ -6,11 +6,16 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:ephemeron/core/design/tokens.dart';
+import 'package:ephemeron/core/platform/app_permissions.dart';
 import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 
 import '../application/quick_add_controller.dart';
 import '../application/quick_add_draft.dart';
+import '../application/quick_create_request.dart';
+
+import 'package:ephemeron/domain/alarms/alarm_preset.dart';
+
 import 'compact/compact_countdown.dart';
 import 'compact/compact_event.dart';
 import 'compact/compact_habit.dart';
@@ -80,14 +85,14 @@ class _PillShellState extends ConsumerState<PillShell>
     super.dispose();
   }
 
-  void _openPill() {
+  void _openPill([QuickCreateRequest? request]) {
     if (_open) return;
     _pillOpen.state = true;
     // The portal is unmounted while the pill is closed, so showing it here
     // only records the request; the overlay child attaches on the rebuild.
     if (!_sheetPortal.isShowing) _sheetPortal.show();
     setState(() => _open = true);
-    ref.read(quickAddControllerProvider.notifier).open();
+    unawaited(ref.read(quickAddControllerProvider.notifier).open(request));
     if (AppMotion.reduced(context)) {
       _sheetController.value = 1;
     } else {
@@ -122,6 +127,29 @@ class _PillShellState extends ConsumerState<PillShell>
     final notifier = ref.read(quickAddControllerProvider.notifier);
     final state = ref.read(quickAddControllerProvider);
     if (state.busy || !notifier.canSubmit) return;
+    final draft = state.draft;
+    final hasReminder = switch (draft) {
+      EventDraft d => d.reminderMinutes.isNotEmpty,
+      TaskDraft d => d.reminderMinutes.isNotEmpty,
+      HabitDraft d => d.reminderMinute != null,
+      NoteDraft() => false,
+      CountdownDraft() => true,
+    };
+    final preset = switch (draft) {
+      EventDraft d => d.alarmPreset,
+      TaskDraft d => d.alarmPreset,
+      HabitDraft d => d.alarmPreset,
+      NoteDraft() => null,
+      CountdownDraft d => d.alarmPreset,
+    };
+    if (hasReminder || preset != null) {
+      await AppPermissions.ensureAlarmPrereqs(
+        context,
+        exactAlarm: preset != null && preset != AlarmPreset.notification,
+        fullScreen: preset != null && preset != AlarmPreset.notification,
+      );
+      if (!mounted) return;
+    }
     final ok = await notifier.submit();
     if (!mounted) return;
     if (!ok) {
@@ -176,6 +204,12 @@ class _PillShellState extends ConsumerState<PillShell>
   Widget build(BuildContext context) {
     ref.listen<int>(quickCreatePillRequestProvider, (previous, next) {
       if (next != previous) _openPill();
+    });
+    ref.listen<QuickCreateRequest?>(quickCreateRequestProvider, (
+      previous,
+      next,
+    ) {
+      if (next != null && next != previous) _openPill(next);
     });
 
     final state = ref.watch(quickAddControllerProvider);
@@ -372,6 +406,14 @@ class _PillShellState extends ConsumerState<PillShell>
                                               onPressed: () =>
                                                   notifier.setMaximized(false),
                                             ),
+                                            if (state.isEdit)
+                                              IconButton(
+                                                icon: const Icon(
+                                                  Icons.delete_outline,
+                                                ),
+                                                onPressed: () =>
+                                                    notifier.deleteLoaded(),
+                                              ),
                                             Expanded(
                                               child:
                                                   TypeSegmentedControl<
