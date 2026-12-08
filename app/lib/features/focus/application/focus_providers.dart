@@ -3,14 +3,18 @@ import 'package:ephemeron/core/time/time.dart';
 // the running session is a Future invalidated on start/finish.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'dart:async';
+
 import '../../../core/db/db_provider.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../data/repositories/focus_repository.dart';
 import '../../../data/repositories/habit_repository.dart';
 import '../../../data/repositories/task_repository.dart';
+import '../../../domain/habits/date_key.dart';
 import '../../settings/application/settings_providers.dart';
 import '../data/focus_goal_store.dart';
 import '../domain/focus_goal.dart';
+import '../domain/focus_goal_credit.dart';
 
 final focusRepositoryProvider = Provider<FocusRepository>((ref) {
   return FocusRepository(ref.watch(appDatabaseProvider));
@@ -302,6 +306,151 @@ final focusStatsByTimeOfDayProvider = _timeOfDayProvider(
 final breakStatsByTimeOfDayProvider = _timeOfDayProvider(
   (s, _) => FocusRepository.isBreakSession(s),
 );
+
+/// Injectable wall clock for the goal-day boundary. Tests override this to
+/// freeze or advance the local date.
+final focusGoalClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
+/// Current local day key, re-emitted at the next local midnight so the goal
+/// windows roll over. The one-shot midnight timer also fires on app resume
+/// after suspend; [FocusGoalCard] additionally invalidates this on resume.
+final focusGoalDayProvider = StreamProvider<String>((ref) {
+  final clock = ref.watch(focusGoalClockProvider);
+  final controller = StreamController<String>();
+  Timer? timer;
+  void schedule() {
+    final now = clock();
+    controller.add(habitDateKey(now));
+    final wait = nextLocalMidnight(now).difference(now);
+    timer = Timer(
+      wait <= Duration.zero ? const Duration(seconds: 1) : wait,
+      schedule,
+    );
+  }
+
+  schedule();
+  ref.onDispose(() {
+    timer?.cancel();
+    unawaited(controller.close());
+  });
+  return controller.stream.distinct();
+});
+
+/// Minutes of one linked focus session inside [fromUtc, toUtc).
+/// Uses [focusWindowAtUtc] so the subtracted minutes match the focus totals
+/// exactly, including running sessions near the qualifying boundary;
+/// non-qualifying sessions contribute nothing.
+int _linkedSessionMinutes(
+  FocusSession s,
+  int fromUtc,
+  int toUtc, {
+  required int nowUtc,
+}) {
+  final atUtc = focusWindowAtUtc(nowUtc: nowUtc, windowEndUtc: toUtc);
+  if (!FocusRepository.isQualifyingFocusSession(s, atUtc: atUtc)) return 0;
+  final start = s.startUtc.clamp(fromUtc, toUtc);
+  final end = (s.endUtc ?? atUtc).clamp(fromUtc, toUtc);
+  if (end <= start) return 0;
+  return ((end - start) / msPerMinute).floor();
+}
+
+/// UTC window covering local [dayKey] (YYYY-MM-DD).
+(int, int) _localDayWindowUtc(String dayKey) {
+  final d = parseKey(dayKey);
+  final start = DateTime(d.year, d.month, d.day);
+  final end = start.add(const Duration(days: 1));
+  return (
+    start.toUtc().millisecondsSinceEpoch,
+    end.toUtc().millisecondsSinceEpoch,
+  );
+}
+
+/// Credited time-habit minutes per local day for the rolling 7-day goal
+/// window, oldest first. A done minute-unit log contributes its minutes minus
+/// qualifying linked focus minutes for the same habit and day (clamped at
+/// zero), so linked sessions are never double counted. Stream-based: the goal
+/// card refreshes when a habit is toggled or a session finishes.
+final focusGoalHabitCreditWeekProvider = StreamProvider<List<int>>((ref) {
+  final repo = HabitRepository(ref.watch(appDatabaseProvider));
+  final clock = ref.watch(focusGoalClockProvider);
+  ref.listen(focusGoalDayProvider, (prev, next) {
+    final previous = prev?.value;
+    final current = next.value;
+    if (previous != null && current != null && previous != current) {
+      // The local date rolled over: the UTC-day focus totals were computed
+      // for the previous date, so refresh them alongside the credit window.
+      ref.invalidate(focusTodayMinutesProvider);
+      ref.invalidate(focusWeekMinutesProvider);
+      ref.invalidate(focusWeekTotalMinutesProvider);
+    }
+  });
+  final todayKey =
+      ref.watch(focusGoalDayProvider).value ?? habitDateKey(clock());
+  final dayKeys = goalWeekDayKeysFor(parseKey(todayKey));
+  final windows = [for (final key in dayKeys) _localDayWindowUtc(key)];
+  return repo
+      .watchFocusGoalCredit(
+        dayKeys: dayKeys,
+        windowStartUtc: windows.first.$1,
+        windowEndUtc: windows.last.$2,
+      )
+      .map((rows) {
+        final nowUtc = DateTime.now().toUtc().millisecondsSinceEpoch;
+        final linked = <String, int>{};
+        for (final session in rows.sessions) {
+          final habitId = session.habitId;
+          if (habitId == null) continue;
+          for (var i = 0; i < dayKeys.length; i++) {
+            final minutes = _linkedSessionMinutes(
+              session,
+              windows[i].$1,
+              windows[i].$2,
+              nowUtc: nowUtc,
+            );
+            if (minutes <= 0) continue;
+            final key = habitDayCreditKey(habitId, dayKeys[i]);
+            linked[key] = (linked[key] ?? 0) + minutes;
+          }
+        }
+        return [
+          for (var i = 0; i < dayKeys.length; i++)
+            totalCreditedHabitMinutes(
+              logs: [
+                for (final log in rows.logs)
+                  if (log.dayKey == dayKeys[i])
+                    (
+                      habitId: log.habitId,
+                      dayKey: log.dayKey,
+                      amount: log.amount,
+                      done: log.done,
+                      skipped: log.skipped,
+                      unit: rows.unitsByHabit[log.habitId],
+                    ),
+              ],
+              linkedFocusMinutesByHabitDay: linked,
+            ),
+        ];
+      });
+});
+
+/// Daily Focus-goal minutes: today's focus sessions plus completed
+/// minute-unit habit credit for the local day. The history metric
+/// [focusTodayMinutesProvider] is unchanged.
+final focusGoalTodayMinutesProvider = FutureProvider<int>((ref) async {
+  final focus = await ref.watch(focusTodayMinutesProvider.future);
+  final credits = await ref.watch(focusGoalHabitCreditWeekProvider.future);
+  return focus + (credits.isEmpty ? 0 : credits.last);
+});
+
+/// Weekly Focus-goal minutes: rolling-7-day focus total plus habit credit.
+/// The Focus history metric [focusWeekMinutesProvider] is unchanged.
+final focusGoalWeekTotalMinutesProvider = FutureProvider<int>((ref) async {
+  final focus = await ref.watch(focusWeekTotalMinutesProvider.future);
+  final credits = await ref.watch(focusGoalHabitCreditWeekProvider.future);
+  return focus + credits.fold<int>(0, (total, minutes) => total + minutes);
+});
 
 /// Open tasks linkable to a session.
 final linkableTasksProvider = StreamProvider<List<Task>>((ref) {

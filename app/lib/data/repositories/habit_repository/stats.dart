@@ -1,5 +1,14 @@
 part of '../habit_repository.dart';
 
+/// Input rows for the Focus-goal habit credit: habit logs for the goal
+/// window, the overlapping focus sessions linked to those habits, and each
+/// habit's unit so minute-unit logs can be recognised.
+typedef HabitGoalCreditRows = ({
+  List<HabitLog> logs,
+  List<FocusSession> sessions,
+  Map<String, String?> unitsByHabit,
+});
+
 mixin _HabitStatsOps on _HabitRepositoryBase {
   HabitSpec specOf(Habit h);
   Future<HabitLog?> logFor(String habitId, String dayKey);
@@ -84,6 +93,50 @@ mixin _HabitStatsOps on _HabitRepositoryBase {
         goalAmount: habit.goalAmount,
         logs: logs,
       );
+    });
+  }
+
+  /// Watches the habit logs for [dayKeys] plus the focus sessions overlapping
+  /// [windowStartUtc, windowEndUtc) that are linked to those habits.
+  ///
+  /// A single watched join so the Focus-goal habit credit refreshes when a
+  /// habit is toggled or a linked focus session finishes. Sessions pending
+  /// deletion are excluded to match the focus totals. No schema change.
+  Stream<HabitGoalCreditRows> watchFocusGoalCredit({
+    required List<String> dayKeys,
+    required int windowStartUtc,
+    required int windowEndUtc,
+  }) {
+    final q = _db.select(_db.habitLogs).join([
+      innerJoin(_db.habits, _db.habits.id.equalsExp(_db.habitLogs.habitId)),
+      leftOuterJoin(
+        _db.focusSessions,
+        _db.focusSessions.habitId.equalsExp(_db.habits.id) &
+            _db.focusSessions.startUtc.isSmallerThanValue(windowEndUtc) &
+            (_db.focusSessions.endUtc.isNull() |
+                _db.focusSessions.endUtc.isBiggerOrEqualValue(windowStartUtc)) &
+            _db.focusSessions.id.isNotInQuery(
+              pendingIdsQuery(_db, entity: 'focus', ops: const {'delete'}),
+            ),
+      ),
+    ])..where(_db.habitLogs.dayKey.isIn(dayKeys));
+    return q.watch().map((rows) {
+      final logs = <HabitLog>[];
+      final seenLogs = <String>{};
+      final sessions = <FocusSession>[];
+      final seenSessions = <String>{};
+      final unitsByHabit = <String, String?>{};
+      for (final row in rows) {
+        final log = row.readTable(_db.habitLogs);
+        if (seenLogs.add(log.id)) logs.add(log);
+        final habit = row.readTable(_db.habits);
+        unitsByHabit[habit.id] = habit.unit;
+        final session = row.readTableOrNull(_db.focusSessions);
+        if (session != null && seenSessions.add(session.id)) {
+          sessions.add(session);
+        }
+      }
+      return (logs: logs, sessions: sessions, unitsByHabit: unitsByHabit);
     });
   }
 }

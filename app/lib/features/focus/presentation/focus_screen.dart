@@ -155,6 +155,8 @@ Future<void> _exportCsv(
 void _refresh(WidgetRef ref) {
   ref.invalidate(currentFocusSessionProvider);
   ref.invalidate(focusTodayMinutesProvider);
+  ref.invalidate(focusGoalTodayMinutesProvider);
+  ref.invalidate(focusGoalWeekTotalMinutesProvider);
   ref.invalidate(focusWeekMinutesProvider);
   ref.invalidate(breakTodayMinutesProvider);
   ref.invalidate(breakWeekMinutesProvider);
