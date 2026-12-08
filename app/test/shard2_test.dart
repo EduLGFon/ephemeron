@@ -7,6 +7,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_ambient_mount_case.dart' as stream_ambient_mount;
+import 'cases/stream_capture_actions_case.dart' as stream_capture_actions;
 import 'cases/stream_capture_bar_case.dart' as stream_capture_bar;
 import 'cases/stream_capture_parser_case.dart' as stream_capture_parser;
 import 'cases/stream_capture_plan_case.dart' as stream_capture_plan;
@@ -178,6 +180,7 @@ const _allCases = <String>{
   'onenote_hierarchy_case.dart',
   'onenote_merge_case.dart',
   'onenote_pages_case.dart',
+  'onenote_reconcile_case.dart',
   'onenote_resources_case.dart',
   'onenote_tags_case.dart',
   'parser_case.dart',
@@ -348,6 +351,8 @@ void main() {
     );
   });
 
+  group('stream_ambient_mount', stream_ambient_mount.main);
+  group('stream_capture_actions', stream_capture_actions.main);
   group('stream_capture_bar', stream_capture_bar.main);
   group('stream_capture_parser', stream_capture_parser.main);
   group('stream_capture_plan', stream_capture_plan.main);
