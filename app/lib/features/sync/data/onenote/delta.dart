@@ -101,12 +101,16 @@ class OneNoteDeltaModule {
     this.batchSize = 20,
     this.maxAttempts = 4,
     this.initialBackoff = const Duration(milliseconds: 200),
+    this.maxPages = 50,
   }) : _sleep = sleep ?? Future<void>.delayed {
     if (batchSize < 1) {
       throw ArgumentError.value(batchSize, 'batchSize', 'must be >= 1');
     }
     if (maxAttempts < 1) {
       throw ArgumentError.value(maxAttempts, 'maxAttempts', 'must be >= 1');
+    }
+    if (maxPages < 1) {
+      throw ArgumentError.value(maxPages, 'maxPages', 'must be >= 1');
     }
   }
 
@@ -117,10 +121,12 @@ class OneNoteDeltaModule {
   final int batchSize;
   final int maxAttempts;
   final Duration initialBackoff;
+  final int maxPages;
 
   static const String _pageFields =
       'id,title,level,order,createdDateTime,lastModifiedDateTime,'
       'contentUrl,parentPage,parentSection';
+  static const Duration _cursorOverlap = Duration(minutes: 2);
 
   /// Cursor key for a section. Public for tests/inspection.
   static String cursorKey(String account, String remoteSectionId) =>
@@ -145,11 +151,19 @@ class OneNoteDeltaModule {
     int? maxSeenMs = _parseCursorMs(cursor);
 
     String? nextPath = _initialPath(ctx.remoteSectionId, cursor);
+    var pageCount = 0;
+    final visitedNextLinks = <String>{};
     var done = false;
     while (!done) {
+      if (pageCount >= maxPages) {
+        throw OneNoteDeltaException(
+          'pagination limit reached ($maxPages pages)',
+        );
+      }
       final body = await _withRetry<Map<String, dynamic>>(
         () => client.requestJson('GET', nextPath!),
       );
+      pageCount++;
       final values = body['value'];
       final pages = values is List
           ? values.whereType<Map<String, dynamic>>().toList()
@@ -171,30 +185,41 @@ class OneNoteDeltaModule {
       }
       final next = body['@odata.nextLink'];
       final hasNext = next is String && next.isNotEmpty;
+      final countRaw = body['@odata.count'];
+      final odataCount = countRaw is num ? countRaw.toInt() : null;
       onProgress?.call(
         OneNoteDeltaProgress(
           sectionRemoteId: ctx.remoteSectionId,
           processed: processed,
-          totalKnown: hasNext ? null : processed,
+          totalKnown: odataCount ?? (hasNext ? null : processed),
           done: !hasNext,
         ),
       );
       if (hasNext) {
+        if (!visitedNextLinks.add(next)) {
+          throw OneNoteDeltaException('cyclic nextLink detected');
+        }
+        if (pageCount >= maxPages) {
+          throw OneNoteDeltaException(
+            'pagination limit reached ($maxPages pages)',
+          );
+        }
         nextPath = next;
       } else {
         done = true;
       }
     }
 
-    // Advance cursor only after a successful full pass.
-    final newCursor = maxSeenMs == null
-        ? cursor
-        : DateTime.fromMillisecondsSinceEpoch(
-            maxSeenMs,
-            isUtc: true,
-          ).toIso8601String();
+    // Advance cursor only after a successful full pass. Compare by instant so
+    // equivalent ISO forms do not churn the stored cursor.
+    final cursorMs = _parseCursorMs(cursor);
+    String? newCursor = cursor;
     var cursorAdvanced = false;
-    if (newCursor != null && newCursor != cursor) {
+    if (maxSeenMs != null && (cursorMs == null || maxSeenMs > cursorMs)) {
+      newCursor = DateTime.fromMillisecondsSinceEpoch(
+        maxSeenMs,
+        isUtc: true,
+      ).toIso8601String();
       await _writeCursor(key, newCursor);
       cursorAdvanced = true;
     }
@@ -206,11 +231,6 @@ class OneNoteDeltaModule {
       writes: writes,
       cursorAdvanced: cursorAdvanced,
     );
-  }
-
-  /// Legacy contract stub (kept for compatibility with contract tests).
-  Future<OneNoteDeltaResult> pullSince(String? cursor) {
-    throw UnimplementedError('OneNoteDeltaModule.pullSince');
   }
 
   /// Pulls every local leaf section for the account.
@@ -264,7 +284,15 @@ class OneNoteDeltaModule {
     ];
     if (cursor != null && cursor.isNotEmpty) {
       // Graph expects an unquoted ISO8601 datetime literal.
-      final filter = 'lastModifiedDateTime ge $cursor';
+      // Small overlap handles clock skew; etag short-circuit keeps it cheap.
+      final cursorMs = _parseCursorMs(cursor);
+      final filterCursor = cursorMs == null
+          ? cursor
+          : DateTime.fromMillisecondsSinceEpoch(
+              cursorMs - _cursorOverlap.inMilliseconds,
+              isUtc: true,
+            ).toIso8601String();
+      final filter = 'lastModifiedDateTime ge $filterCursor';
       params.add('\$filter=${Uri.encodeQueryComponent(filter)}');
     }
     return '$basePath?${params.join('&')}';
@@ -275,7 +303,7 @@ class OneNoteDeltaModule {
     _SectionContext ctx,
   ) async {
     final remoteId = _text(page['id']);
-    if (remoteId.isEmpty) return const _ApplyOutcome();
+    if (remoteId.isEmpty) return const _ApplyOutcome(skipped: true);
 
     final title = _text(page['title']);
     final etag = _etag(page);

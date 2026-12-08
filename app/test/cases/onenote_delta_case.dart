@@ -49,6 +49,12 @@ class FakeDeltaServer implements MicrosoftGraphRequestClient {
   final Set<String> failContentForIds = <String>{};
   int failContentForIdsTimes = 1;
 
+  /// When set, every listing response includes this as @odata.nextLink.
+  String? cyclicNextLink;
+
+  /// When set, listing responses include @odata.count.
+  int? odataCount;
+
   int get listCalls => calls
       .where(
         (c) =>
@@ -115,7 +121,12 @@ class FakeDeltaServer implements MicrosoftGraphRequestClient {
       final nextOffset = offset + slice.length;
       final hasMore = nextOffset < filtered.length;
       final resp = <String, dynamic>{'value': slice};
-      if (hasMore) {
+      if (odataCount != null) {
+        resp['@odata.count'] = odataCount;
+      }
+      if (cyclicNextLink != null) {
+        resp['@odata.nextLink'] = cyclicNextLink;
+      } else if (hasMore) {
         final nextParams = Map<String, String>.from(uri.queryParameters);
         nextParams[r'$skipoffset'] = '$nextOffset';
         final nextUri = Uri(path: uri.path, queryParameters: nextParams);
@@ -541,4 +552,294 @@ void main() {
       expect(await cursorCount(db3), 0);
     },
   );
+
+  test('changed page (etag/title/body) is re-downloaded and rows updated without duplicates', () async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    await seedSection(db);
+    final fake = FakeDeltaServer();
+    fake.pages[secRemote] = [
+      {
+        'id': 'p1',
+        'title': 'Original',
+        'lastModifiedDateTime': '2025-01-01T10:00:00Z',
+        '@odata.etag': 'e1',
+      },
+    ];
+    fake.html['p1'] = '<p>original body</p>';
+    final module = OneNoteDeltaModule(db, fake, account, sleep: (_) async {});
+
+    final r1 = await module.pull(secRemote, notebookId: nbLocal);
+    expect(r1.downloads, 1);
+    expect(r1.changed, 1);
+
+    final note1 = await (db.select(db.notes).getSingle());
+    final page1 = await pageByRemote(db, 'p1');
+    expect(page1, isNotNull);
+    expect(page1!.baseBody, 'original body');
+    expect(note1.title, 'Original');
+    expect(note1.body, 'original body');
+    final synced1 = page1.lastSyncedUtc;
+
+    fake.pages[secRemote] = [
+      {
+        'id': 'p1',
+        'title': 'Updated',
+        'lastModifiedDateTime': '2025-01-02T10:00:00Z',
+        '@odata.etag': 'e2',
+      },
+    ];
+    fake.html['p1'] = '<p>updated body</p>';
+
+    final r2 = await module.pull(secRemote, notebookId: nbLocal);
+    expect(r2.downloads, 1);
+    expect(r2.changed, 1);
+    expect(r2.writes, 1);
+
+    final notes = await db.select(db.notes).get();
+    final pages = await db.select(db.oneNotePages).get();
+    expect(notes.length, 1, reason: 'no duplicate note row');
+    expect(pages.length, 1, reason: 'no duplicate page row');
+
+    final note2 = notes.single;
+    final page2 = pages.single;
+    expect(note2.title, 'Updated');
+    expect(note2.body, 'updated body');
+    expect(note2.remoteEtag, 'e2');
+    expect(note2.updatedAt, greaterThan(note1.updatedAt));
+    expect(page2.etag, 'e2');
+    expect(page2.baseTitle, 'Updated');
+    expect(page2.baseBody, 'updated body');
+    expect(page2.remoteHtml, '<p>updated body</p>');
+    expect(page2.lastSyncedUtc, isNotNull);
+    expect(page2.lastSyncedUtc, greaterThan(synced1!));
+    expect(page2.remoteModifiedUtc, isNot(page1.remoteModifiedUtc));
+  });
+
+  test(
+    'pullAll pulls every leaf section, advances cursors, idempotent rerun',
+    () async {
+      final db = newTestDb();
+      addTearDown(db.close);
+      await seedSection(db);
+      await db
+          .into(db.oneNoteSections)
+          .insert(
+            OneNoteSectionsCompanion.insert(
+              id: 'sec-local-2',
+              account: account,
+              notebookId: nbLocal,
+              remoteId: 'sec-2',
+              displayName: const Value('More'),
+              localFolderId: const Value('f1'),
+            ),
+          );
+      final fake = FakeDeltaServer();
+      fake.pages[secRemote] = [
+        {
+          'id': 'p1',
+          'title': 'A',
+          'lastModifiedDateTime': '2025-01-01T10:00:00Z',
+          '@odata.etag': 'e1',
+        },
+      ];
+      fake.pages['sec-2'] = [
+        {
+          'id': 'p2',
+          'title': 'B',
+          'lastModifiedDateTime': '2025-01-01T11:00:00Z',
+          '@odata.etag': 'e2',
+        },
+        {
+          'id': 'p3',
+          'title': 'C',
+          'lastModifiedDateTime': '2025-01-01T12:00:00Z',
+          '@odata.etag': 'e3',
+        },
+      ];
+      fake.html['p1'] = '<p>a</p>';
+      fake.html['p2'] = '<p>b</p>';
+      fake.html['p3'] = '<p>c</p>';
+
+      final module = OneNoteDeltaModule(db, fake, account, sleep: (_) async {});
+      final r1 = await module.pullAll();
+      expect(r1.processed, 3);
+      expect(r1.changed, 3);
+      expect(r1.downloads, 3);
+      expect(r1.cursorAdvanced, isTrue);
+
+      final cursor1 =
+          await (db.select(db.oneNoteSyncCursors)..where(
+                (t) => t.key.equals(
+                  OneNoteDeltaModule.cursorKey(account, secRemote),
+                ),
+              ))
+              .getSingleOrNull();
+      final cursor2 =
+          await (db.select(db.oneNoteSyncCursors)..where(
+                (t) => t.key.equals(
+                  OneNoteDeltaModule.cursorKey(account, 'sec-2'),
+                ),
+              ))
+              .getSingleOrNull();
+      expect(cursor1, isNotNull);
+      expect(cursor2, isNotNull);
+
+      final contentBefore = fake.contentGets.length;
+      final r2 = await module.pullAll();
+      expect(r2.downloads, 0);
+      expect(r2.writes, 0);
+      expect(r2.cursorAdvanced, isFalse);
+      expect(fake.contentGets.length, contentBefore);
+
+      final pages = await db.select(db.oneNotePages).get();
+      expect(pages.length, 3);
+    },
+  );
+
+  test('alternate-format cursor for same instant does not churn (no write, cursorAdvanced=false)', () async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    await seedSection(db);
+    final fake = FakeDeltaServer();
+    fake.pages[secRemote] = [
+      {
+        'id': 'p1',
+        'title': 'One',
+        'lastModifiedDateTime': '2025-01-01T10:00:00Z',
+        '@odata.etag': 'e1',
+      },
+    ];
+    fake.html['p1'] = '<p>body</p>';
+    final module = OneNoteDeltaModule(db, fake, account, sleep: (_) async {});
+
+    await module.pull(secRemote, notebookId: nbLocal);
+
+    final key = OneNoteDeltaModule.cursorKey(account, secRemote);
+    await db
+        .into(db.oneNoteSyncCursors)
+        .insertOnConflictUpdate(
+          OneNoteSyncCursorsCompanion.insert(
+            key: key,
+            value: const Value('2025-01-01T10:00:00Z'),
+          ),
+        );
+    final before = await (db.select(
+      db.oneNoteSyncCursors,
+    )..where((t) => t.key.equals(key))).getSingle();
+
+    final r2 = await module.pull(secRemote, notebookId: nbLocal);
+    expect(r2.cursorAdvanced, isFalse);
+
+    final after = await (db.select(
+      db.oneNoteSyncCursors,
+    )..where((t) => t.key.equals(key))).getSingle();
+    expect(after.value, before.value);
+    expect(after.value, '2025-01-01T10:00:00Z');
+  });
+
+  test('cyclic nextLink terminates with typed error', () async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    await seedSection(db);
+    final fake = FakeDeltaServer();
+    fake.pages[secRemote] = [
+      {
+        'id': 'p1',
+        'title': 'One',
+        'lastModifiedDateTime': '2025-01-01T10:00:00Z',
+        '@odata.etag': 'e1',
+      },
+    ];
+    fake.html['p1'] = '<p>body</p>';
+    fake.cyclicNextLink =
+        '/me/onenote/sections/$secRemote/pages?\$top=1&\$skipoffset=0';
+
+    final module = OneNoteDeltaModule(
+      db,
+      fake,
+      account,
+      sleep: (_) async {},
+      batchSize: 1,
+      maxPages: 10,
+    );
+
+    await expectLater(
+      () => module.pull(secRemote, notebookId: nbLocal),
+      throwsA(
+        isA<OneNoteDeltaException>().having(
+          (e) => e.message,
+          'message',
+          contains('cyclic nextLink'),
+        ),
+      ),
+    );
+    expect(await cursorCount(db), 0);
+  });
+
+  test('clock skew: page before cursor but with new etag is picked up; unchanged skipped', () async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    await seedSection(db);
+    final fake = FakeDeltaServer();
+    fake.pages[secRemote] = [
+      {
+        'id': 'p1',
+        'title': 'Old',
+        'lastModifiedDateTime': '2025-01-01T10:00:00Z',
+        '@odata.etag': 'e1',
+      },
+      {
+        'id': 'p2',
+        'title': 'Stable',
+        'lastModifiedDateTime': '2025-01-01T10:00:30Z',
+        '@odata.etag': 'e2',
+      },
+    ];
+    fake.html['p1'] = '<p>old</p>';
+    fake.html['p2'] = '<p>stable</p>';
+    final module = OneNoteDeltaModule(db, fake, account, sleep: (_) async {});
+
+    await module.pull(secRemote, notebookId: nbLocal);
+    final contentBefore = fake.contentGets.length;
+
+    fake.pages[secRemote] = [
+      {
+        'id': 'p1',
+        'title': 'Old-fixed',
+        'lastModifiedDateTime': '2025-01-01T10:00:10Z',
+        '@odata.etag': 'e1b',
+      },
+      {
+        'id': 'p2',
+        'title': 'Stable',
+        'lastModifiedDateTime': '2025-01-01T10:00:30Z',
+        '@odata.etag': 'e2',
+      },
+    ];
+    fake.html['p1'] = '<p>old fixed</p>';
+
+    final r2 = await module.pull(secRemote, notebookId: nbLocal);
+    expect(fake.contentGets.sublist(contentBefore), ['p1']);
+    expect(r2.downloads, 1);
+    expect(r2.changed, 1);
+    expect(r2.skipped, 1);
+
+    final p1 = await pageByRemote(db, 'p1');
+    final notes = await db.select(db.notes).get();
+    final p1Note = notes.where((n) => n.remoteId == 'p1').single;
+    expect(p1Note.title, 'Old-fixed');
+    expect(p1Note.body, 'old fixed');
+    expect(p1!.etag, 'e1b');
+
+    final cursorRow =
+        await (db.select(db.oneNoteSyncCursors)..where(
+              (t) => t.key.equals(
+                OneNoteDeltaModule.cursorKey(account, secRemote),
+              ),
+            ))
+            .getSingle();
+    expect(cursorRow.value, contains('2025-01-01T10:00:30'));
+    expect(r2.cursorAdvanced, isFalse);
+  });
 }
