@@ -21,10 +21,11 @@ class BackupSection extends ConsumerStatefulWidget {
 
 class _BackupSectionState extends ConsumerState<BackupSection> {
   List<BackupFile> _files = [];
+  // One gate for every backup operation: local export/restore and cloud
+  // restore must never overlap and replace each other's data.
   bool _busy = false;
   bool _cloudLoading = true;
   CloudBackupListing? _cloud;
-  bool _cloudBusy = false;
 
   @override
   void initState() {
@@ -76,6 +77,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: FilledButton(
+            key: const ValueKey('backup-export'),
             onPressed: _busy ? null : _export,
             child: Text(strings.backupExport),
           ),
@@ -92,6 +94,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
           ListTile(
             title: Text(file.name),
             trailing: TextButton(
+              key: ValueKey('local-backup-restore-${file.name}'),
               onPressed: _busy ? null : () => _confirmRestore(file),
               child: Text(strings.backupRestore),
             ),
@@ -142,7 +145,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
             subtitle: Text(_cloudBackupMeta(listing.latest!)),
             trailing: TextButton(
               key: const ValueKey('cloud-backup-restore'),
-              onPressed: _cloudBusy ? null : _confirmCloudRestore,
+              onPressed: _busy ? null : _confirmCloudRestore,
               child: Text(strings.backupRestore),
             ),
           ),
@@ -170,8 +173,8 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
 
   Future<void> _confirmCloudRestore() async {
     final listing = _cloud;
-    if (_cloudBusy || listing == null || !listing.canRestore) return;
-    setState(() => _cloudBusy = true);
+    if (_busy || listing == null || !listing.canRestore) return;
+    setState(() => _busy = true);
     try {
       final service = ref.read(cloudRestoreServiceProvider);
       final download = await service.downloadLatest();
@@ -197,7 +200,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
     } catch (_) {
       _showCloudError(cloudRestoreMessage(CloudRestoreProblem.failed));
     } finally {
-      if (mounted) setState(() => _cloudBusy = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -212,6 +215,7 @@ class _BackupSectionState extends ConsumerState<BackupSection> {
   }
 
   Future<void> _export() async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       final file = await ref.read(backupServiceProvider).exportToFile();

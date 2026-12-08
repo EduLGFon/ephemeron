@@ -1,9 +1,10 @@
 // Cloud restore UI: injectable service seam, preview/confirmation safety,
 // pre-restore snapshot and non-secret error surfacing.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/settings/application/cloud_restore_providers.dart';
@@ -23,6 +24,7 @@ import '../support/test_fixtures.dart';
 
 class _MemoryBackupStore implements BackupFileStore {
   final List<String> prefixes = <String>[];
+  final List<BackupFile> listedJson = <BackupFile>[];
 
   @override
   Future<BackupFile> write({
@@ -39,7 +41,7 @@ class _MemoryBackupStore implements BackupFileStore {
   }
 
   @override
-  Future<List<BackupFile>> listJson() async => const <BackupFile>[];
+  Future<List<BackupFile>> listJson() async => List.unmodifiable(listedJson);
 
   @override
   Future<String> read(BackupFile file) async => '';
@@ -54,12 +56,14 @@ class _FakeCloudRestoreService implements CloudRestoreService {
     required this.download,
     required this.backupService,
     this.downloadError,
+    this.downloadGate,
   });
 
   final CloudBackupListing listing;
   final CloudBackupDownload download;
   final BackupService backupService;
   final Object? downloadError;
+  final Completer<void>? downloadGate;
 
   int listCalls = 0;
   int downloadCalls = 0;
@@ -75,6 +79,8 @@ class _FakeCloudRestoreService implements CloudRestoreService {
   @override
   Future<CloudBackupDownload> downloadLatest() async {
     downloadCalls++;
+    final gate = downloadGate;
+    if (gate != null) await gate.future;
     if (downloadError != null) throw downloadError!;
     return download;
   }
@@ -98,6 +104,29 @@ CloudBackupDownload _cloudDownload({
     'tables': {
       'habits': [
         {'id': habitName, 'name': habitName, 'createdAt': 1, 'updatedAt': 1},
+      ],
+      'habit_logs': [
+        {
+          'id': 'log-cloud',
+          'habitId': habitName,
+          'dayKey': '2026-03-08',
+          'amount': 1.0,
+          'done': true,
+          'skipped': false,
+          'createdAt': 1,
+          'updatedAt': 1,
+        },
+      ],
+      'focus_sessions': [
+        {
+          'id': 'focus-cloud',
+          'habitId': habitName,
+          'startUtc': 1,
+          'endUtc': 2,
+          'note': 'cloud focus',
+          'createdAt': 1,
+          'updatedAt': 1,
+        },
       ],
     },
   };
@@ -206,6 +235,8 @@ void main() {
       expect(find.text('Restore backup?'), findsOneWidget);
       expect(find.text('Backup version: 1'), findsOneWidget);
       expect(find.text('habits: 1'), findsOneWidget);
+      expect(find.text('habit_logs: 1'), findsOneWidget);
+      expect(find.text('focus_sessions: 1'), findsOneWidget);
       expect(fake.restoreCalls, 0);
 
       await tester.tap(
@@ -231,9 +262,77 @@ void main() {
       expect(fake.restored, same(download));
       expect(_store.prefixes, contains(preRestoreBackupPrefix));
       expect((await db.select(db.habits).getSingle()).name, 'Cloud');
+      final log = await (db.select(
+        db.habitLogs,
+      )..where((t) => t.habitId.equals('Cloud'))).getSingle();
+      expect(log.dayKey, '2026-03-08');
+      expect(log.done, isTrue);
+      final session = await (db.select(
+        db.focusSessions,
+      )..where((t) => t.id.equals('focus-cloud'))).getSingle();
+      expect(session.note, 'cloud focus');
+      expect(session.endUtc, 2);
       expect(find.byKey(const ValueKey('cloud-restore-done')), findsOneWidget);
     },
   );
+
+  testWidgets('cloud download keeps export and local restore disabled', (
+    tester,
+  ) async {
+    _store.listedJson.add(
+      BackupFile(
+        path: 'memory/local.json',
+        name: 'local.json',
+        modifiedAt: DateTime.utc(2026, 3, 1),
+      ),
+    );
+    final gate = Completer<void>();
+    final fake = _FakeCloudRestoreService(
+      listing: CloudBackupListing(latest: _cloudDownload().entry),
+      download: _cloudDownload(),
+      backupService: backupService,
+      downloadGate: gate,
+    );
+    await _pumpRestore(tester, fake);
+
+    final export = find.byKey(const ValueKey('backup-export'));
+    final localRestore = find.byKey(
+      const ValueKey('local-backup-restore-local.json'),
+    );
+    final cloudRestore = find.byKey(const ValueKey('cloud-backup-restore'));
+    expect(tester.widget<FilledButton>(export).onPressed, isNotNull);
+    expect(tester.widget<TextButton>(localRestore).onPressed, isNotNull);
+    expect(tester.widget<TextButton>(cloudRestore).onPressed, isNotNull);
+
+    await tester.tap(cloudRestore);
+    await tester.pump();
+    expect(fake.downloadCalls, 1);
+    expect(tester.widget<FilledButton>(export).onPressed, isNull);
+    expect(tester.widget<TextButton>(localRestore).onPressed, isNull);
+    expect(tester.widget<TextButton>(cloudRestore).onPressed, isNull);
+
+    await tester.tap(export);
+    await tester.tap(localRestore);
+    await tester.tap(cloudRestore);
+    await tester.pump();
+    expect(fake.downloadCalls, 1);
+    expect(fake.restoreCalls, 0);
+
+    gate.complete();
+    await settle(tester);
+    expect(find.text('Restore backup?'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TextButton, 'Cancel'),
+      ),
+    );
+    await settle(tester);
+    expect(fake.restoreCalls, 0);
+    expect(tester.widget<FilledButton>(export).onPressed, isNotNull);
+    expect(tester.widget<TextButton>(localRestore).onPressed, isNotNull);
+    expect(tester.widget<TextButton>(cloudRestore).onPressed, isNotNull);
+  });
 
   testWidgets('empty cloud listing has no destructive action', (tester) async {
     final fake = _FakeCloudRestoreService(

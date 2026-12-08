@@ -82,11 +82,22 @@ class CloudRestoreServiceImpl implements CloudRestoreService {
 
   final Ref _ref;
 
+  // Lazily created once per selected account; listing and downloading share
+  // the same HTTP client instead of opening one per request.
+  HttpCloudRequestClient? _transport;
+  String? _transportAccountKey;
+
   Future<CloudStorageSync> _sync() async {
     final selected = await _ref.read(startupCloudAccountProvider.future);
     if (selected == null) {
       throw const CloudRestoreException(CloudRestoreProblem.noAccount);
     }
+    final accountKey = '${selected.provider.wireName}:${selected.account}';
+    if (_transport == null || _transportAccountKey != accountKey) {
+      _transport = HttpCloudRequestClient(accessToken: selected.accessToken);
+      _transportAccountKey = accountKey;
+    }
+    final transport = _transport!;
     Future<CloudResponse> request(
       String method,
       Uri uri, {
@@ -94,9 +105,6 @@ class CloudRestoreServiceImpl implements CloudRestoreService {
       Object? body,
       int? maxResponseBytes,
     }) {
-      final transport = HttpCloudRequestClient(
-        accessToken: selected.accessToken,
-      );
       return transport.call(
         method,
         uri,
