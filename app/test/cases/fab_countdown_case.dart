@@ -1,7 +1,13 @@
+import 'package:ephemeron/core/db/db_provider.dart';
+import 'package:ephemeron/data/repositories/countdown_repository.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart'
+    show QuickCreateMode, QuickCreateRequest;
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_countdown.dart';
+import 'package:ephemeron/features/quick_add/presentation/countdown_edit/countdown_link_options.dart'
+    show countdownLinkEventsProvider;
 import 'package:ephemeron/features/quick_add/presentation/widgets/shared_band_wheel_row.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
@@ -10,6 +16,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/test_fixtures.dart';
 
 final _fixedNow = DateTime(2026, 3, 4, 9, 20);
 
@@ -349,6 +357,167 @@ void main() {
             as CountdownDraft;
     expect(draft.linkedType, 'task');
     expect(draft.linkedId, 't1');
+  });
+
+  testWidgets('edit mode loads countdown fields and writes back', (
+    tester,
+  ) async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    final repo = CountdownRepository(db);
+    final id = await repo.createCountdown(
+      title: 'Birthday',
+      targetDate: '2026-05-01',
+      yearlyRepeat: true,
+      showAge: true,
+      notes: 'party',
+      alertOffsetDays: 7,
+      alertTimeMin: 8 * 60,
+      linkedType: 'habit',
+      linkedId: 'h1',
+    );
+    await tester.pumpWidget(
+      _app(
+        tester,
+        maximized: true,
+        overrides: <Override>[appDatabaseProvider.overrideWithValue(db)],
+      ),
+    );
+    final container = _container(tester);
+    await container
+        .read(quickAddControllerProvider.notifier)
+        .open(
+          QuickCreateRequest(
+            kind: QuickAddKind.countdown,
+            entityId: id,
+            mode: QuickCreateMode.edit,
+          ),
+        );
+    await tester.pumpAndSettle();
+
+    var draft =
+        container.read(quickAddControllerProvider).draft as CountdownDraft;
+    expect(draft.title, 'Birthday');
+    expect(draft.notes, 'party');
+    expect(draft.targetDate, DateTime(2026, 5, 1));
+    expect(draft.yearlyRepeat, isTrue);
+    expect(draft.showAge, isTrue);
+    expect(draft.alertOffsetDays, 7);
+    expect(draft.alertTimeMinute, 8 * 60);
+    expect(draft.linkedType, 'habit');
+    expect(draft.linkedId, 'h1');
+    expect(find.text('Repeat yearly'), findsOneWidget);
+    expect(find.text('Show age'), findsOneWidget);
+    expect(find.text('Habit'), findsOneWidget);
+
+    final notifier = container.read(quickAddControllerProvider.notifier);
+    notifier.setPlainTitle('Birthday edit');
+    notifier.updateDraft(
+      (current) => (current as CountdownDraft).copyWith(
+        alertOffsetDays: 1,
+        showAge: false,
+      ),
+    );
+    expect(await notifier.submit(), isTrue);
+    final rows = await db.select(db.countdowns).get();
+    expect(rows.single.title, 'Birthday edit');
+    expect(rows.single.alertOffsetDays, 1);
+    expect(rows.single.showAge, isFalse);
+    expect(rows.single.linkedType, 'habit');
+    expect(rows.single.linkedId, 'h1');
+  });
+
+  testWidgets('typed request preseeds title date and link', (tester) async {
+    await tester.pumpWidget(_app(tester, maximized: true));
+    final container = _container(tester);
+    await container
+        .read(quickAddControllerProvider.notifier)
+        .open(
+          QuickCreateRequest(
+            kind: QuickAddKind.countdown,
+            initialTitle: 'Launch day',
+            initialDate: DateTime(2026, 12, 31),
+            linkedType: 'event',
+            linkedId: 'e1',
+          ),
+        );
+    await tester.pumpAndSettle();
+    final draft =
+        container.read(quickAddControllerProvider).draft as CountdownDraft;
+    expect(draft.title, 'Launch day');
+    expect(draft.targetDate, DateTime(2026, 12, 31));
+    expect(draft.linkedType, 'event');
+    expect(draft.linkedId, 'e1');
+    expect(find.text('Event'), findsOneWidget);
+  });
+
+  testWidgets('link picker includes events and applies the selected event', (
+    tester,
+  ) async {
+    final occurrence = OccurrenceCacheData(
+      id: 'occ1',
+      eventId: 'e1',
+      title: 'Concert',
+      startUtc: 0,
+      endUtc: 0,
+      dayKey: '2026-03-04',
+      sourceType: 'local',
+    );
+    await tester.pumpWidget(
+      _app(
+        tester,
+        maximized: true,
+        overrides: <Override>[
+          countdownLinkEventsProvider.overrideWith(
+            (ref) => Stream.value(<OccurrenceCacheData>[occurrence]),
+          ),
+        ],
+      ),
+    );
+    await _openCountdown(tester);
+    await tester.ensureVisible(find.text('Linked to'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Linked to'));
+    await tester.pumpAndSettle();
+    expect(find.text('Event'), findsWidgets);
+    await tester.tap(find.text('Event').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Concert'), findsOneWidget);
+
+    await tester.tap(find.text('Concert'));
+    await tester.tap(find.text('Apply').first);
+    await tester.pumpAndSettle();
+    final draft =
+        _container(tester).read(quickAddControllerProvider).draft
+            as CountdownDraft;
+    expect(draft.linkedType, 'event');
+    expect(draft.linkedId, 'e1');
+  });
+
+  testWidgets('compact countdown fits 320dp at 2x text in edit mode', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await tester.pumpWidget(_app(tester));
+    await _openCountdown(tester);
+    _container(tester)
+        .read(quickAddControllerProvider.notifier)
+        .updateDraft(
+          (draft) => (draft as CountdownDraft).copyWith(
+            linkedType: 'task',
+            linkedId: 't1',
+          ),
+        );
+    await tester.pump();
+    final state = _container(tester).read(quickAddControllerProvider);
+    expect(state.isEdit, isFalse);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('320dp no overflow', (tester) async {

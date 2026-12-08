@@ -3,12 +3,16 @@
 // Habits have no description field. The compact surface carries the title,
 // section chip, four wheels and four presets; the maximized surface adds the
 // conditional and secondary fields in HabitMaximizedFields.
+import 'dart:async';
+
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/data/drift/app_database.dart' show HabitSection;
 import 'package:ephemeron/features/habits/application/habits_providers.dart'
     show habitSectionsProvider;
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/presentation/habit_edit/habit_delete.dart';
+import 'package:ephemeron/features/quick_add/presentation/habit_edit/habit_parity.dart';
 import 'package:ephemeron/features/quick_add/presentation/maximized/maximized_habit.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/preset_row.dart';
@@ -83,6 +87,7 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
     required List<WheelEntry> entries,
     required int selectedIndex,
     required ValueChanged<int> onSelected,
+    List<Widget>? presets,
   }) {
     showBigWheelOverlay<void>(
       context,
@@ -90,6 +95,20 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
       entries: entries,
       selectedIndex: selectedIndex,
       onSelected: onSelected,
+      presets: presets,
+    );
+  }
+
+  Future<void> _addSection() async {
+    final name = await askHabitSectionName(context);
+    if (!mounted || name == null || name.trim().isEmpty) return;
+    await createAndSelectHabitSection(
+      ref,
+      name: name,
+      onSelected: (id) => _update(
+        (draft) => draft.copyWith(sectionId: id),
+        userField: FabField.container,
+      ),
     );
   }
 
@@ -119,6 +138,15 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
           userField: FabField.container,
         );
       },
+      presets: <Widget>[
+        habitNewSectionChip(
+          onPressed: (overlayContext) {
+            // Close the wheel overlay before opening the name prompt.
+            Navigator.of(overlayContext).pop();
+            unawaited(_addSection());
+          },
+        ),
+      ],
     );
   }
 
@@ -156,16 +184,13 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
           _update((d) => d.copyWith(goalType: picked));
         }
       case 2:
-        final value = await showNumberInput(
+        final value = await askHabitFreeAmount(
           context,
-          value: (draft.goalAmount ?? 1).round(),
-          title: l10n.fabAmount,
-          min: 1,
-          max: 9999,
+          initial: draft.goalAmount,
         );
         if (!mounted) return;
-        if (value != null) {
-          _update((d) => d.copyWith(goalAmount: value.toDouble()));
+        if (value != null || draft.goalAmount != null) {
+          _update((d) => d.copyWith(goalAmount: value));
         }
       case 3:
       case 4:
@@ -186,9 +211,8 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
 
   @override
   Widget build(BuildContext context) {
-    final draft = ref.watch(
-      quickAddControllerProvider.select((state) => state.draft),
-    );
+    final state = ref.watch(quickAddControllerProvider);
+    final draft = state.draft;
     final sections = ref.watch(habitSectionsProvider).value ?? <HabitSection>[];
     if (draft is! HabitDraft) return const SizedBox.shrink();
 
@@ -253,15 +277,30 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
             children: <Widget>[
               Expanded(child: TokenizedTitleField(hintText: l10n.fabTitleHint)),
               const SizedBox(width: DsSpace.x8),
-              ActionChip(
-                key: kHabitSectionChipKey,
-                label: Text(
-                  sectionLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              Flexible(
+                child: ActionChip(
+                  key: kHabitSectionChipKey,
+                  label: Text(
+                    sectionLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onPressed: () => _openSectionOverlay(draft, sections, l10n),
                 ),
-                onPressed: () => _openSectionOverlay(draft, sections, l10n),
               ),
+              if (state.isEdit && state.entityId != null) ...<Widget>[
+                const SizedBox(width: DsSpace.x4),
+                IconButton(
+                  key: kHabitDeleteKey,
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Delete habit',
+                  onPressed: () => deleteHabitWithUndo(
+                    context: context,
+                    ref: ref,
+                    habitId: state.entityId!,
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: DsSpace.x16),
@@ -269,6 +308,29 @@ class _HabitQuickAddLayoutState extends ConsumerState<HabitQuickAddLayout> {
             columns: columns,
             onTapColumn: (index) => _openColumnOverlay(index, draft, l10n),
           ),
+          if (!widget.maximized) ...<Widget>[
+            const SizedBox(height: DsSpace.x8),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    l10n.fabAmount,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: DsSpace.x8),
+                SizedBox(
+                  width: 96,
+                  child: HabitFreeAmountField(
+                    value: draft.goalAmount,
+                    onChanged: (value) =>
+                        _update((d) => d.copyWith(goalAmount: value)),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: DsSpace.x12),
           PresetRow<_HabitPreset>(
             key: kHabitPresetsKey,

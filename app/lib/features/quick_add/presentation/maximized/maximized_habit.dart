@@ -6,6 +6,8 @@ import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:ephemeron/core/time/picker_memory.dart' show formatHhmm;
 import 'package:ephemeron/domain/alarms/alarm_preset.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/presentation/habit_edit/habit_parity.dart'
+    show askHabitFreeAmount;
 import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/setting_tile.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/weekday_mask_row.dart';
@@ -28,6 +30,7 @@ const Key kHabitMaxDuration = ValueKey<String>('habit-max-duration');
 const Key kHabitMaxGoalType = ValueKey<String>('habit-max-goal-type');
 const Key kHabitMaxUnit = ValueKey<String>('habit-max-unit');
 const Key kHabitMaxAmount = ValueKey<String>('habit-max-amount');
+const Key kHabitMaxFreeAmount = ValueKey<String>('habit-max-free-amount');
 const Key kHabitMaxReminder = ValueKey<String>('habit-max-reminder');
 const Key kHabitMaxAlarmStyle = ValueKey<String>('habit-max-alarm-style');
 
@@ -380,6 +383,24 @@ class HabitMaximizedFields extends StatelessWidget {
             onSelected: (index) =>
                 update((d) => d.copyWith(goalAmount: habitAmountValue(index))),
           );
+        },
+      ),
+    );
+
+    fields.add(
+      SettingTile(
+        key: kHabitMaxFreeAmount,
+        label: l10n.fabAmount,
+        value: draft.goalAmount?.toString() ?? l10n.fabNone,
+        onTap: () async {
+          final value = await askHabitFreeAmount(
+            context,
+            initial: draft.goalAmount,
+          );
+          if (!context.mounted || (value == null && draft.goalAmount == null)) {
+            return;
+          }
+          update((d) => d.copyWith(goalAmount: value));
         },
       ),
     );
