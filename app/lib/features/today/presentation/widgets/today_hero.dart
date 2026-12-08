@@ -79,6 +79,8 @@ class _TodayHeroState extends ConsumerState<TodayHero> {
       setState(() => _paused = pause);
       ref.invalidate(currentFocusSessionProvider);
       ref.invalidate(focusTodayMinutesProvider);
+      ref.invalidate(focusGoalTodayMinutesProvider);
+      ref.invalidate(focusGoalWeekTotalMinutesProvider);
     } catch (_) {
       if (mounted) showAppSnackBar(context, 'Could not pause focus.');
     }
@@ -100,6 +102,8 @@ class _TodayHeroState extends ConsumerState<TodayHero> {
       setState(() => _paused = null);
       ref.invalidate(currentFocusSessionProvider);
       ref.invalidate(focusTodayMinutesProvider);
+      ref.invalidate(focusGoalTodayMinutesProvider);
+      ref.invalidate(focusGoalWeekTotalMinutesProvider);
     } catch (_) {
       if (mounted) showAppSnackBar(context, 'Could not resume focus.');
     }
@@ -112,6 +116,8 @@ class _TodayHeroState extends ConsumerState<TodayHero> {
       setState(() => _paused = null);
       ref.invalidate(currentFocusSessionProvider);
       ref.invalidate(focusTodayMinutesProvider);
+      ref.invalidate(focusGoalTodayMinutesProvider);
+      ref.invalidate(focusGoalWeekTotalMinutesProvider);
     } catch (_) {
       if (mounted) showAppSnackBar(context, 'Could not stop focus.');
     }

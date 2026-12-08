@@ -1,5 +1,7 @@
+import 'package:drift/drift.dart' hide Column;
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/data/repositories/focus_repository.dart';
 import 'package:ephemeron/data/repositories/habit_repository.dart';
 import 'package:ephemeron/domain/habits/date_key.dart';
 import 'package:ephemeron/features/focus/application/focus_providers.dart';
@@ -267,6 +269,61 @@ void main() {
       log = await habits.logFor(stretchId, today);
       expect(log?.done, isFalse);
       expect(log?.amount, 0);
+    } finally {
+      await _unmount(tester);
+    }
+  });
+
+  testWidgets('completed time habit credits daily and weekly goals once', (
+    WidgetTester tester,
+  ) async {
+    try {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        FocusGoalStore.dailyKey: 40,
+        FocusGoalStore.weeklyKey: 200,
+      });
+      final habits = HabitRepository(db);
+      final habitId = await habits.createHabit(
+        name: 'Meditate',
+        goalAmount: 25,
+        unit: 'minutes',
+      );
+      final today = habitDateKey(DateTime.now());
+      await habits.logDone(habitId, today);
+
+      // 10 focus minutes plus the 25-minute completed habit, no link yet.
+      await _pumpFocus(tester, todayMinutes: 10, weekMinutes: 10);
+      expect(find.text('35 / 40 min'), findsOneWidget);
+      expect(find.text('35 / 200 min'), findsOneWidget);
+
+      // A linked 10-minute focus session already counts inside the focus
+      // totals, so the habit credit drops to 15 instead of counting twice.
+      final focusRepo = FocusRepository(db);
+      final sessionId = await focusRepo.startSession(
+        habitId: habitId,
+        durationMin: 10,
+        phase: 'focus',
+      );
+      final now = DateTime.now();
+      final noon = DateTime(now.year, now.month, now.day, 12);
+      final startUtc = noon.toUtc().millisecondsSinceEpoch;
+      await (db.update(
+        db.focusSessions,
+      )..where((t) => t.id.equals(sessionId))).write(
+        FocusSessionsCompanion(
+          startUtc: Value(startUtc),
+          endUtc: Value(startUtc + 10 * 60000),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('25 / 40 min'), findsOneWidget);
+      expect(find.text('25 / 200 min'), findsOneWidget);
+
+      // Unchecking the habit removes its credit entirely.
+      await habits.setDone(habitId, today, false);
+      await settle(tester);
+      expect(find.text('10 / 40 min'), findsOneWidget);
+      expect(find.text('10 / 200 min'), findsOneWidget);
     } finally {
       await _unmount(tester);
     }

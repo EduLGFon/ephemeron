@@ -18,8 +18,8 @@ class FocusGoalCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = FocusStrings.of(context);
     final goalsAsync = ref.watch(focusGoalsProvider);
-    final todayAsync = ref.watch(focusTodayMinutesProvider);
-    final weekAsync = ref.watch(focusWeekTotalMinutesProvider);
+    final todayAsync = ref.watch(focusGoalTodayMinutesProvider);
+    final weekAsync = ref.watch(focusGoalWeekTotalMinutesProvider);
     final goals = goalsAsync.value;
     return AppSurface(
       child: Column(
