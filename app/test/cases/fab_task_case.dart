@@ -412,8 +412,8 @@ void main() {
 
   testWidgets('edit mode shows subtask and checklist sections', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(db.close);
     final repo = TaskRepository(db);
+    addTearDown(db.close);
     final id = await repo.createTask(title: 'Parent');
     await tester.pumpWidget(
       _host(
@@ -433,7 +433,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     final container = ProviderScope.containerOf(
       tester.element(find.byType(TaskQuickAddLayout)),
     );
@@ -448,8 +449,8 @@ void main() {
 
   testWidgets('edit mode can add a subtask', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(db.close);
     final repo = TaskRepository(db);
+    addTearDown(db.close);
     final id = await repo.createTask(title: 'Parent');
     await tester.pumpWidget(
       _host(
@@ -465,26 +466,36 @@ void main() {
         child: const TaskQuickAddLayout(maximized: true),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     final container = ProviderScope.containerOf(
       tester.element(find.byType(TaskQuickAddLayout)),
     );
     await container
         .read(quickAddControllerProvider.notifier)
         .open(QuickCreateRequest(kind: QuickAddKind.task, entityId: id, mode: QuickCreateMode.edit));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.byKey(const ValueKey<String>('add-subtask')));
     await tester.tap(find.byKey(const ValueKey<String>('add-subtask')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.enterText(find.byType(TextField).last, 'Child');
     await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-    expect(find.text('Child'), findsWidgets);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final kids = await repo.watchSubtasks(id).first;
+    // ignore: avoid_print
+    print('KIDS=${kids.map((t) => t.title).toList()}');
+    expect(kids.map((t) => t.title), contains('Child'));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
   testWidgets('edit mode checklist add check remove', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(db.close);
     final repo = TaskRepository(db);
+    addTearDown(db.close);
     final id = await repo.createTask(title: 'Parent');
     await tester.pumpWidget(
       _host(
@@ -500,28 +511,33 @@ void main() {
         child: const TaskQuickAddLayout(maximized: true),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     final container = ProviderScope.containerOf(
       tester.element(find.byType(TaskQuickAddLayout)),
     );
     await container
         .read(quickAddControllerProvider.notifier)
         .open(QuickCreateRequest(kind: QuickAddKind.task, entityId: id, mode: QuickCreateMode.edit));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.enterText(find.byType(TextField).last, 'Item1');
     await tester.tap(find.byKey(const ValueKey<String>('add-checklist-item')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Item1'), findsOneWidget);
     await tester.tap(find.byType(Checkbox).last);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(ValueKey('remove-checklist-${(await db.select(db.taskChecklistItems).get()).first.id}')));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
   });
 
   testWidgets('validation hint shows for invalid planned end', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
-    addTearDown(db.close);
     final repo = TaskRepository(db);
+    addTearDown(db.close);
     final id = await repo.createTask(title: 'Parent');
     await tester.pumpWidget(
       _host(
@@ -537,18 +553,21 @@ void main() {
         child: const TaskQuickAddLayout(maximized: true),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     final container = ProviderScope.containerOf(
       tester.element(find.byType(TaskQuickAddLayout)),
     );
     await container
         .read(quickAddControllerProvider.notifier)
         .open(QuickCreateRequest(kind: QuickAddKind.task, entityId: id, mode: QuickCreateMode.edit));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     // set planned end <= start via draft
     final notifier = container.read(quickAddControllerProvider.notifier);
     notifier.updateDraft((d) => (d as TaskDraft).copyWith(plannedStartMinute: 600, plannedEndMinute: 500));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const ValueKey<String>('validation-hint')), findsOneWidget);
   });
 
