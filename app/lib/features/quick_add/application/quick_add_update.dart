@@ -121,12 +121,13 @@ Future<void> updateEventFromDraft(
       throw EventConflictException(filtered.length);
     }
   }
-  final singleOccurrence = scope == EditScope.single && isException;
   final datesChanged = event.isAllDay
       ? args.startDate != event.startDate || args.endDate != event.endDate
       : args.startUtc?.millisecondsSinceEpoch != event.startUtc ||
             args.endUtc?.millisecondsSinceEpoch != event.endUtc;
-  await repo.editOccurrence(
+  // Single edits create/patch an exception and following edits create a new
+  // branch; their side effects must follow that row, never the old series.
+  final affectedId = await repo.editOccurrence(
     seriesId,
     originalStart,
     scope: scope,
@@ -149,18 +150,18 @@ Future<void> updateEventFromDraft(
   if (calendarId != event.calendarId) {
     await repo.moveEventToCalendar(seriesId, calendarId);
   }
+  final sideEffectId = scope == EditScope.all ? seriesId : affectedId;
   await ref
       .read(noteRepositoryProvider)
       .ensureDescriptionNote(
-        singleOccurrence ? id : seriesId,
+        sideEffectId,
         draft.description.trim(),
         mirrorEventNotes: false,
       );
-  final updateSeriesFields = !(scope == EditScope.single && isException);
-  if (updateSeriesFields) {
-    if (args.guests.isNotEmpty) await repo.setAttendees(seriesId, args.guests);
-    await _saveEventCategories(ref, seriesId, draft.categories);
+  if (args.guests.isNotEmpty) {
+    await repo.setAttendees(sideEffectId, args.guests);
   }
+  await _saveEventCategories(ref, sideEffectId, draft.categories);
 }
 
 Future<void> _saveEventCategories(

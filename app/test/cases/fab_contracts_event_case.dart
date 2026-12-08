@@ -160,7 +160,7 @@ void main() {
   );
 
   test(
-    'single scope leaves series rrule, attendees and categories alone',
+    'single scope writes side effects to the exception, not the series',
     () async {
       final h = newFabContractHarness();
       final master = await _series(h.db);
@@ -208,8 +208,10 @@ void main() {
         'master@example.com',
       ]);
       expect(_categories(await _row(h.db, master)), ['Original']);
-      expect(await repo.attendeesOf(exceptionId), isEmpty);
-      expect(_categories(await _row(h.db, exceptionId)), isEmpty);
+      expect((await repo.attendeesOf(exceptionId)).map((a) => a.email), [
+        'other@example.com',
+      ]);
+      expect(_categories(await _row(h.db, exceptionId)), ['Changed']);
     },
   );
 
@@ -374,6 +376,135 @@ void main() {
     expect(state.error, 'read_only');
     expect(state.busy, isFalse);
     expect((await _row(h.db, id)).title, 'Locked');
+  });
+
+  test('single scope writes description, categories and guests to the exception only', () async {
+    final h = newFabContractHarness();
+    final master = await _series(h.db);
+    final repo = EventRepository(h.db, OccurrenceRepository(h.db));
+    final notesRepo = NoteRepository(h.db, attachmentDir: null);
+    final noteId = await notesRepo.ensureDescriptionNote(
+      master,
+      'Original description',
+    );
+    await repo.setAttendees(master, const ['master@example.com']);
+    await (h.db.update(h.db.events)..where((e) => e.id.equals(master))).write(
+      EventsCompanion(
+        extendedPropertiesJson: Value(
+          jsonEncode({
+            'ms': {
+              'categories': ['Original'],
+            },
+          }),
+        ),
+      ),
+    );
+
+    const description = 'Single description';
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.event,
+        entityId: master,
+        occurrenceStartMs: _occurrence,
+        scope: EditScope.single,
+        mode: QuickCreateMode.edit,
+      ),
+    );
+    h.ctrl.updateDraft(
+      (d) => (d as EventDraft).copyWith(
+        description: description,
+        categories: const ['Single'],
+        guests: const ['single@example.com'],
+      ),
+    );
+
+    expect(await h.ctrl.submit(), isTrue);
+    final exception = (await h.db.select(h.db.events).get()).firstWhere(
+      (e) => e.recurringMasterId == master,
+    );
+    expect(exception.notes, NoteRepository.cappedEventNotes(description));
+    expect(_categories(exception), ['Single']);
+    expect((await repo.attendeesOf(exception.id)).map((a) => a.email), [
+      'single@example.com',
+    ]);
+    final exceptionNote = await notesRepo.getNote(
+      exception.notesOverflowNoteId!,
+    );
+    expect(exceptionNote!.body, description);
+    expect(exceptionNote.linkedEventId, exception.id);
+
+    final series = await _row(h.db, master);
+    expect(series.notes, isNull);
+    expect(series.notesOverflowNoteId, noteId);
+    expect((await notesRepo.getNote(noteId!))!.body, 'Original description');
+    expect(_categories(series), ['Original']);
+    expect((await repo.attendeesOf(master)).map((a) => a.email), [
+      'master@example.com',
+    ]);
+  });
+
+  test('following scope writes side effects to the split branch', () async {
+    final h = newFabContractHarness();
+    final master = await _series(h.db);
+    final repo = EventRepository(h.db, OccurrenceRepository(h.db));
+    final notesRepo = NoteRepository(h.db, attachmentDir: null);
+    final noteId = await notesRepo.ensureDescriptionNote(
+      master,
+      'Original description',
+    );
+    await repo.setAttendees(master, const ['master@example.com']);
+    await (h.db.update(h.db.events)..where((e) => e.id.equals(master))).write(
+      EventsCompanion(
+        extendedPropertiesJson: Value(
+          jsonEncode({
+            'ms': {
+              'categories': ['Original'],
+            },
+          }),
+        ),
+      ),
+    );
+
+    const description = 'Later description';
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.event,
+        entityId: master,
+        occurrenceStartMs: _occurrence,
+        scope: EditScope.following,
+        mode: QuickCreateMode.edit,
+      ),
+    );
+    h.ctrl.updateDraft(
+      (d) => (d as EventDraft).copyWith(
+        description: description,
+        categories: const ['Following'],
+        guests: const ['following@example.com'],
+      ),
+    );
+
+    expect(await h.ctrl.submit(), isTrue);
+    final split = (await h.db.select(h.db.events).get()).firstWhere(
+      (e) =>
+          e.deletedAt == null && e.recurringMasterId == null && e.id != master,
+    );
+    expect(split.rrule, isNotNull);
+    expect(split.notes, NoteRepository.cappedEventNotes(description));
+    expect(_categories(split), ['Following']);
+    expect((await repo.attendeesOf(split.id)).map((a) => a.email), [
+      'following@example.com',
+    ]);
+    final splitNote = await notesRepo.getNote(split.notesOverflowNoteId!);
+    expect(splitNote!.body, description);
+    expect(splitNote.linkedEventId, split.id);
+
+    final original = await _row(h.db, master);
+    expect(original.notes, isNull);
+    expect(original.notesOverflowNoteId, noteId);
+    expect(_categories(original), ['Original']);
+    expect((await repo.attendeesOf(master)).map((a) => a.email), [
+      'master@example.com',
+    ]);
   });
 
   test('overlapping event surfaces a typed visible conflict error', () async {
