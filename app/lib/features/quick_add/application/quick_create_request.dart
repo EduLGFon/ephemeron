@@ -19,6 +19,7 @@ class QuickCreateRequest {
     this.initialAllDay,
     this.containerId,
     this.initialText,
+    this.priority,
     this.parseInitialTitle = false,
     this.restoredDraft,
     this.mode = QuickCreateMode.create,
@@ -38,6 +39,7 @@ class QuickCreateRequest {
   final bool? initialAllDay;
   final String? containerId;
   final String? initialText;
+  final int? priority;
   final bool parseInitialTitle;
   final Object? restoredDraft;
   final QuickCreateMode mode;

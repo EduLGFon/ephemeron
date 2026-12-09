@@ -215,6 +215,7 @@ class _StreamPeekSheetState extends ConsumerState<StreamPeekSheet> {
             : DateTime.fromMillisecondsSinceEpoch(edit.endMs!),
         initialText: edit.notes,
         containerId: edit.listId,
+        priority: _priorityForSave(target, edit),
       );
       final l = AppLocalizations.of(context);
       AppFeedback.success();
@@ -228,6 +229,20 @@ class _StreamPeekSheetState extends ConsumerState<StreamPeekSheet> {
       _saving = false;
     }
   }
+
+  int _priorityForSave(StreamPeekTarget target, PeekEdit edit) {
+    if (edit.priority == target.data.priority) {
+      return target.sourcePriority ?? _taskPriority(edit.priority);
+    }
+    return _taskPriority(edit.priority);
+  }
+
+  int _taskPriority(PeekPriority priority) => switch (priority) {
+    PeekPriority.none => 0,
+    PeekPriority.low => 1,
+    PeekPriority.medium => 2,
+    PeekPriority.high => 4,
+  };
 
   Future<void> _confirmDiscard() async {
     final discard = await _showDiscardDialog(context);

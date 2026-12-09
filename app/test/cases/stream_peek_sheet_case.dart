@@ -184,6 +184,23 @@ void main() {
     expect(request?.kind, QuickAddKind.task);
     expect(request?.mode, QuickCreateMode.create);
     expect(request?.initialTitle, 'Edited');
+  });
+
+  testWidgets('priority selection is handed off to the FAB request', (
+    tester,
+  ) async {
+    final l = await _openSheet(
+      tester,
+      mark: _taskMark(),
+      target: AsyncValue<StreamPeekTarget?>.data(_taskTarget()),
+    );
+
+    await tester.tap(find.text(l.streamPeekPriorityHigh));
+    await settle(tester);
+    await tester.tap(find.text(l.streamPeekSave));
+    await settle(tester);
+
+    expect(_request(tester)?.priority, 4);
     expect(find.byType(StreamPeekSheet), findsNothing);
     expect(find.text(l.streamPeekSaved), findsOneWidget);
   });

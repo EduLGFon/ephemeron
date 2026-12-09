@@ -745,9 +745,12 @@ class QuickAddController extends Notifier<QuickAddState> {
           break;
       }
     }
-    // parentId for tasks
+    // parentId/priority for tasks
     if (draft is TaskDraft && request.parentId != null) {
       draft = draft.copyWith(parentId: request.parentId);
+    }
+    if (draft is TaskDraft && request.priority != null) {
+      draft = draft.copyWith(priority: request.priority);
     }
     // linkedType/linkedId for countdown
     if (draft is CountdownDraft) {

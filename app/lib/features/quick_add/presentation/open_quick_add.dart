@@ -43,6 +43,7 @@ void openQuickAddTaskCreateContext(
   DateTime? initialStart,
   DateTime? initialEnd,
   String? initialText,
+  int? priority,
   Object? restoredDraft,
 }) {
   _open(
@@ -56,6 +57,7 @@ void openQuickAddTaskCreateContext(
       initialStart: initialStart,
       initialEnd: initialEnd,
       initialText: initialText,
+      priority: priority,
       mode: QuickCreateMode.create,
       restoredDraft: restoredDraft,
     ),
