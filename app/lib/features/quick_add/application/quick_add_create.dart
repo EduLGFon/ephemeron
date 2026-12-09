@@ -3,6 +3,7 @@
 // The build*Args helpers are pure so tests can assert the exact values passed
 // to repositories. The create* helpers resolve container ids and call the
 // existing repositories; alarm scheduling stays decoupled.
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/picker_memory.dart';
@@ -12,8 +13,8 @@ import '../../calendar/application/calendar_providers.dart';
 import '../../countdowns/application/countdowns_providers.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../notes/application/notes_providers.dart';
-import '../../../data/repositories/note_repository.dart';
 import '../../settings/application/settings_providers.dart';
+import '../../../data/repositories/note_repository.dart';
 import '../../tasks/application/tasks_providers.dart';
 
 import 'package:drift/drift.dart';
@@ -317,6 +318,9 @@ CountdownCreateArgs buildCountdownArgs(CountdownDraft draft) {
 }
 
 Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
+  final db = ref.read(appDatabaseProvider);
+  final repo = ref.read(eventRepositoryProvider);
+  final noteRepo = ref.read(noteRepositoryProvider);
   final calendars = await ref.read(quickAddCalendarsProvider);
   final writable = <Calendar>[];
   for (final calendar in calendars) {
@@ -335,20 +339,19 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
               c.name.toLowerCase() == requested.toLowerCase(),
         );
   if (calendar == null) {
+    // Prefer the remembered default calendar, as the old editor did. Settings
+    // access is best-effort; fall back to the first writable calendar.
     try {
       final settings = await ref.read(settingsRepositoryProvider.future);
-      final defaultId = settings.defaultCalendarId;
-      if (defaultId != null) {
-        calendar = _firstWhere<Calendar>(writable, (c) => c.id == defaultId);
+      final preferred = settings.defaultCalendarId;
+      if (preferred != null) {
+        calendar = _firstWhere<Calendar>(writable, (c) => c.id == preferred);
       }
-    } catch (_) {
-      // Settings are best-effort; the first writable calendar still works.
-    }
+    } catch (_) {}
   }
   calendar ??= writable.first;
   final args = buildEventArgs(draft, calendarId: calendar.id);
   final storedNotes = NoteRepository.cappedEventNotes(draft.description);
-  final repo = ref.read(eventRepositoryProvider);
   final eventId = await repo.createEvent(
     calendarId: args.calendarId,
     title: args.title,
@@ -366,17 +369,20 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
     reminders: args.reminders,
     alarmPreset: args.alarmPreset,
   );
+  // Remember the calendar used for the next event, matching the old editor.
+  try {
+    final settings = await ref.read(settingsRepositoryProvider.future);
+    await settings.setDefaultCalendarId(calendar.id);
+  } catch (_) {}
   if (args.guests.isNotEmpty) {
     await repo.setAttendees(eventId, args.guests);
   }
-  await ref
-      .read(noteRepositoryProvider)
-      .ensureDescriptionNote(
-        eventId,
-        draft.description.trim(),
-        mirrorEventNotes: false,
-      );
-  await _saveEventCategories(ref, eventId, draft.categories);
+  await noteRepo.ensureDescriptionNote(
+    eventId,
+    draft.description.trim(),
+    mirrorEventNotes: false,
+  );
+  await _saveEventCategories(db, eventId, draft.categories);
 }
 
 Future<void> createTaskFromDraft(Ref ref, TaskDraft draft) async {
@@ -564,11 +570,10 @@ bool _isValidRrule(String value) {
 }
 
 Future<void> _saveEventCategories(
-  Ref ref,
+  AppDatabase db,
   String eventId,
   List<String> names,
 ) async {
-  final db = ref.read(appDatabaseProvider);
   final existing = await (db.select(
     db.events,
   )..where((e) => e.id.equals(eventId))).getSingleOrNull();

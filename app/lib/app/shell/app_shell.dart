@@ -23,7 +23,6 @@ import '../../features/auth/domain/account_email.dart';
 import '../../features/calendar/application/calendar_providers.dart';
 import '../../features/calendar/application/calendar_state.dart';
 import '../../features/calendar/presentation/event_details_sheet.dart';
-import '../../features/calendar/presentation/event_editor_sheet.dart';
 import '../../features/calendar/presentation/timeline/timeline_now_controller.dart';
 import '../../features/countdowns/presentation/countdown_editor_sheet.dart';
 import '../../features/habits/presentation/habit_editor_sheet.dart';

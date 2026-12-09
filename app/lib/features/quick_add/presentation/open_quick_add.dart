@@ -4,6 +4,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/repositories/event_repository.dart' show EditScope;
 import '../application/quick_add_draft.dart' show QuickAddKind;
 import '../application/quick_create_request.dart';
 import 'quick_add_pill.dart' show quickCreateRequestProvider;
@@ -43,6 +44,65 @@ void openQuickAddTaskCreateContext(
     QuickCreateRequest(
       kind: QuickAddKind.task,
       parentId: parentId,
+      mode: QuickCreateMode.create,
+      restoredDraft: restoredDraft,
+    ),
+  );
+}
+
+/// Opens the pill in event edit mode for [eventId].
+///
+/// [occurrenceStartMs] targets a single occurrence of a recurring series,
+/// mirroring the old editor's occurrence edit path; [scope] preselects the
+/// scope selector (the submit default is single for an occurrence, all for
+/// a series).
+void openQuickAddEventEditContext(
+  BuildContext context, {
+  required String eventId,
+  int? occurrenceStartMs,
+  EditScope? scope,
+  Object? restoredDraft,
+}) {
+  _open(
+    context,
+    QuickCreateRequest(
+      kind: QuickAddKind.event,
+      entityId: eventId,
+      occurrenceStartMs: occurrenceStartMs,
+      mode: QuickCreateMode.edit,
+      scope: scope,
+      restoredDraft: restoredDraft,
+    ),
+  );
+}
+
+/// Opens the pill in event create mode with an optional initial slot.
+///
+/// [initialDate] is the local day; [initialStart]/[initialEnd] carry the
+/// timed slot (minute-of-day and duration are derived); [initialAllDay]
+/// starts an all-day draft; [containerId] preselects the calendar.
+void openQuickAddEventCreateContext(
+  BuildContext context, {
+  String? initialTitle,
+  DateTime? initialDate,
+  DateTime? initialStart,
+  DateTime? initialEnd,
+  bool? initialAllDay,
+  String? initialText,
+  Object? restoredDraft,
+  String? containerId,
+}) {
+  _open(
+    context,
+    QuickCreateRequest(
+      kind: QuickAddKind.event,
+      initialTitle: initialTitle,
+      initialDate: initialDate,
+      initialStart: initialStart,
+      initialEnd: initialEnd,
+      initialAllDay: initialAllDay,
+      initialText: initialText,
+      containerId: containerId,
       mode: QuickCreateMode.create,
       restoredDraft: restoredDraft,
     ),

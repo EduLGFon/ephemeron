@@ -20,7 +20,12 @@ mixin TimelineDrag on TimelineInteraction {
       dayIdx,
     ).add(Duration(minutes: min));
     final end = start.add(const Duration(hours: 1));
-    showEventEditor(context, initialStart: start, initialEnd: end);
+    openQuickAddEventCreateContext(
+      context,
+      initialDate: start,
+      initialStart: start,
+      initialEnd: end,
+    );
   }
 
   // Empty-grid long-press selection state.
@@ -108,7 +113,12 @@ mixin TimelineDrag on TimelineInteraction {
     final dur = totalMin <= 0 ? 30 : totalMin;
     final end = start.add(Duration(minutes: dur));
     setState(() => isSelecting = false);
-    showEventEditor(context, initialStart: start, initialEnd: end);
+    openQuickAddEventCreateContext(
+      context,
+      initialDate: start,
+      initialStart: start,
+      initialEnd: end,
+    );
   }
 
   void beginDrag(

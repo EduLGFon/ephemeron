@@ -6,8 +6,17 @@ import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
-import 'package:ephemeron/features/calendar/presentation/event_editor_sheet.dart';
+import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
+import 'package:ephemeron/features/calendar/presentation/event_parity_fields.dart';
+import 'package:ephemeron/features/contacts/application/contacts_providers.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/features/quick_add/presentation/compact/compact_event.dart';
+import 'package:ephemeron/features/quick_add/presentation/event_edit/categories_field.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:ephemeron/features/notes/presentation/note_editor_screen.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
@@ -19,7 +28,6 @@ import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/features/sync/application/sync_providers/cloud_startup_lib.dart';
 import 'package:ephemeron/features/sync/data/cloud_storage_sync.dart';
 import 'package:ephemeron/features/sync/data/background_sync.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dart:convert';
@@ -85,57 +93,31 @@ ProviderContainer _startupContainer(
   );
 }
 
-/// Opens the real event editor for an existing event, optionally edits the
-/// categories field, and saves through the single repository save path.
+/// Saves an existing event through the FAB event pane controller,
+/// optionally replacing the categories, through the single repository path.
 Future<void> _saveEventWithCategories(
-  WidgetTester tester,
-  Event event, {
-  String? categories,
+  AppDatabase db,
+  String eventId, {
+  List<String>? categories,
 }) async {
-  const systemChannel = MethodChannel('ephemeron/system');
-  final messenger =
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(
-    systemChannel,
-    (call) async => call.method == 'canPostNotifications' ? true : null,
+  final container = ProviderContainer(
+    overrides: [appDatabaseProvider.overrideWithValue(db)],
   );
-  addTearDown(() => messenger.setMockMethodCallHandler(systemChannel, null));
-  final prefs = await SharedPreferences.getInstance();
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        appDatabaseProvider.overrideWithValue(db),
-        settingsRepositoryProvider.overrideWith(
-          (ref) async => SettingsRepository(prefs),
-        ),
-      ],
-      child: MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => Center(
-              child: ElevatedButton(
-                onPressed: () => showEventEditor(context, event: event),
-                child: const Text('Open event'),
-              ),
-            ),
-          ),
-        ),
-      ),
+  addTearDown(container.dispose);
+  final notifier = container.read(quickAddControllerProvider.notifier);
+  await notifier.open(
+    QuickCreateRequest(
+      kind: QuickAddKind.event,
+      entityId: eventId,
+      mode: QuickCreateMode.edit,
     ),
   );
-  await tester.tap(find.text('Open event'));
-  await settle(tester);
   if (categories != null) {
-    final field = find.byKey(const ValueKey('event-categories'));
-    await tester.ensureVisible(field);
-    await tester.enterText(field, categories);
+    notifier.updateDraft(
+      (d) => (d as EventDraft).copyWith(categories: categories),
+    );
   }
-  final save = find.widgetWithText(FilledButton, 'Save');
-  await tester.ensureVisible(save);
-  await tester.tap(save);
-  await settle(tester);
-  await tester.pumpWidget(const SizedBox.shrink());
-  await settle(tester);
+  expect(await notifier.submit(), isTrue);
 }
 
 Future<Event> _eventWithCategories(String id, String calendarId) async {
@@ -609,7 +591,7 @@ void main() {
     );
     await db.delete(db.outbox).go();
 
-    await _saveEventWithCategories(tester, event);
+    await _saveEventWithCategories(db, event.id);
 
     final outbox = await db.select(db.outbox).get();
     expect(outbox, hasLength(1));
@@ -629,7 +611,11 @@ void main() {
     );
     await db.delete(db.outbox).go();
 
-    await _saveEventWithCategories(tester, event, categories: 'home, urgent');
+    await _saveEventWithCategories(
+      db,
+      event.id,
+      categories: const ['home', 'urgent'],
+    );
 
     final outbox = await db.select(db.outbox).get();
     expect(outbox, hasLength(1));
@@ -640,37 +626,48 @@ void main() {
     ]);
   });
 
-  testWidgets('event editor shows parity fields', (tester) async {
+  testWidgets('FAB event pane shows parity fields', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
+    await initializeDateFormatting();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
-          settingsRepositoryProvider.overrideWith(
-            (ref) async => SettingsRepository(prefs),
+          calendarsProvider.overrideWith(
+            (ref) => Stream.value(const <Calendar>[]),
+          ),
+          contactsProvider.overrideWith(
+            (ref) => Stream.value(const <Contact>[]),
           ),
         ],
         child: MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => showEventEditor(context),
-                child: const Text('Open event'),
+          localizationsDelegates: const [AppLocalizations.delegate],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(
+            body: Material(
+              type: MaterialType.transparency,
+              child: SizedBox(
+                width: 320,
+                height: 800,
+                child: EventQuickAddLayout(maximized: true),
               ),
             ),
           ),
         ),
       ),
     );
-    await tester.tap(find.text('Open event'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(EventQuickAddLayout)),
+    );
+    container
+        .read(quickAddControllerProvider.notifier)
+        .setKind(QuickAddKind.event);
+    await tester.pumpAndSettle();
 
-    expect(find.text('Add online meeting (Meet / Teams)'), findsOneWidget);
-    expect(find.byKey(const ValueKey('event-categories')), findsOneWidget);
+    expect(find.text('Google Meet'), findsOneWidget);
+    expect(find.byType(EventCategoriesField), findsOneWidget);
     expect(find.byKey(const ValueKey('event-pick-contacts')), findsOneWidget);
-    expect(find.textContaining('Reminders'), findsOneWidget);
+    expect(find.text('Reminders'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));

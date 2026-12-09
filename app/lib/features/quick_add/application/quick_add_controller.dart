@@ -1,4 +1,5 @@
 // Riverpod state controller for the FAB quick-add pill.
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/picker_memory.dart';
@@ -7,6 +8,7 @@ import '../../../domain/sources/source_move.dart';
 import '../../sync/application/pending_operations.dart';
 import '../domain/quick_add_parser.dart';
 import '../../calendar/application/calendar_providers.dart';
+import '../../../data/drift/app_database.dart' show Event;
 import '../../../data/repositories/event_repository.dart' show EditScope;
 import '../../countdowns/application/countdowns_providers.dart';
 import '../../habits/application/habits_providers.dart';
@@ -78,7 +80,11 @@ class QuickAddController extends Notifier<QuickAddState> {
       scope: request?.scope,
     );
     if (request?.entityId != null) {
-      await _loadEntity(kind, request!.entityId!);
+      await _loadEntity(
+        kind,
+        request!.entityId!,
+        occurrenceStartMs: request.occurrenceStartMs,
+      );
       final restored = request.restoredDraft;
       if (restored is Map &&
           kind == QuickAddKind.task &&
@@ -86,6 +92,15 @@ class QuickAddController extends Notifier<QuickAddState> {
         var draft = _taskDraftFromLegacy(state.draft as TaskDraft, restored);
         if (request.parentId != null) {
           draft = draft.copyWith(parentId: request.parentId);
+        }
+        state = state.copyWith(draft: draft);
+      }
+      if (restored is Map &&
+          kind == QuickAddKind.event &&
+          state.draft is EventDraft) {
+        var draft = _eventDraftFromLegacy(state.draft as EventDraft, restored);
+        if (request.containerId != null) {
+          draft = draft.copyWith(calendarId: request.containerId);
         }
         state = state.copyWith(draft: draft);
       }
@@ -104,7 +119,11 @@ class QuickAddController extends Notifier<QuickAddState> {
     }
   }
 
-  Future<void> _loadEntity(QuickAddKind kind, String id) async {
+  Future<void> _loadEntity(
+    QuickAddKind kind,
+    String id, {
+    int? occurrenceStartMs,
+  }) async {
     try {
       switch (kind) {
         case QuickAddKind.task:
@@ -120,7 +139,7 @@ class QuickAddController extends Notifier<QuickAddState> {
           final event = await ref.read(eventRepositoryProvider).getEvent(id);
           if (event == null) return;
           state = state.copyWith(
-            draft: eventToDraft(event),
+            draft: _eventDraftForOccurrence(event, occurrenceStartMs),
             plainTitle: event.title,
           );
           break;
@@ -247,6 +266,148 @@ class QuickAddController extends Notifier<QuickAddState> {
     );
   }
 
+  /// Draft for an event edit, shifted to the tapped occurrence instance.
+  ///
+  /// Mirrors the deleted old editor (`event_editor_state.dart`): editing an
+  /// occurrence of a series loads the master's fields but the occurrence's
+  /// time, so conflict checks and saves target the tapped instance.
+  /// Exception rows already carry their own time and are left alone.
+  EventDraft _eventDraftForOccurrence(Event event, int? occurrenceStartMs) {
+    final draft = eventToDraft(event);
+    final occMs = occurrenceStartMs;
+    final isSeriesMaster =
+        event.recurringMasterId == null && (event.rrule?.isNotEmpty ?? false);
+    if (occMs == null || !isSeriesMaster) return draft;
+    final occLocal = DateTime.fromMillisecondsSinceEpoch(
+      occMs,
+      isUtc: true,
+    ).toLocal();
+    if (draft.isAllDay) {
+      final base = dateOnly(draft.date);
+      final target = DateTime(occLocal.year, occLocal.month, occLocal.day);
+      final shift = target.difference(base).inDays;
+      if (shift == 0) return draft;
+      return draft.copyWith(date: base.add(Duration(days: shift)));
+    }
+    return draft.copyWith(
+      date: dateOnly(occLocal),
+      startMinute: occLocal.hour * 60 + occLocal.minute,
+    );
+  }
+
+  /// Legacy event draft keys, read from `event_editor_state.dart` before
+  /// its deletion: title, location, notes, attendees, categories, calendarId,
+  /// allDay, colorId, tzId, addMeet, reminders, alarmPreset, startMs/endMs
+  /// and rrule. A stored `startMs`/`endMs` pair sets the local date, start
+  /// minute and duration, matching the old editor's timed/all-day restore.
+  EventDraft _eventDraftFromLegacy(EventDraft base, Object restored) {
+    final d = restored is Map ? restored : const <String, dynamic>{};
+    String? str(String key) {
+      final v = d[key];
+      if (v is String && v.isNotEmpty) return v;
+      return null;
+    }
+
+    List<String> guests() {
+      final v = d['attendees'];
+      if (v is String) {
+        return v
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+      if (v is List) {
+        return v
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+      return base.guests;
+    }
+
+    List<String> categories() {
+      final v = d['categories'];
+      if (v is String) {
+        return v
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+      if (v is List) {
+        return v
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+      return base.categories;
+    }
+
+    List<int> reminders() {
+      final v = d['reminders'];
+      if (v is List) {
+        final out = v.whereType<num>().map((e) => e.toInt()).toList();
+        if (out.isNotEmpty) return out;
+      }
+      return base.reminderMinutes;
+    }
+
+    AlarmPreset alarmPreset() {
+      final v = d['alarmPreset'];
+      if (v is String) {
+        return AlarmPreset.tryParse(v) ?? base.alarmPreset;
+      }
+      return base.alarmPreset;
+    }
+
+    DateTime? start() {
+      final v = d['startMs'];
+      if (v is num) return DateTime.fromMillisecondsSinceEpoch(v.toInt());
+      return null;
+    }
+
+    DateTime? end() {
+      final v = d['endMs'];
+      if (v is num) return DateTime.fromMillisecondsSinceEpoch(v.toInt());
+      return null;
+    }
+
+    final startDt = start();
+    final endDt = end();
+    final durationMin = (startDt != null && endDt != null)
+        ? endDt.difference(startDt).inMinutes
+        : null;
+    return base.copyWith(
+      title: str('title') ?? base.title,
+      description: str('notes') ?? base.description,
+      location: str('location') ?? base.location,
+      guests: guests(),
+      categories: categories(),
+      calendarId: d.containsKey('calendarId')
+          ? str('calendarId')
+          : base.calendarId,
+      isAllDay: d.containsKey('allDay')
+          ? (d['allDay'] as bool? ?? base.isAllDay)
+          : base.isAllDay,
+      date: startDt == null ? base.date : dateOnly(startDt),
+      startMinute: startDt == null
+          ? base.startMinute
+          : startDt.hour * 60 + startDt.minute,
+      durationMin: durationMin == null || durationMin < 1
+          ? base.durationMin
+          : durationMin,
+      rrule: d.containsKey('rrule') ? str('rrule') : base.rrule,
+      timezone: d.containsKey('tzId') ? str('tzId') : base.timezone,
+      colorId: d.containsKey('colorId') ? str('colorId') : base.colorId,
+      createMeet: d.containsKey('addMeet')
+          ? (d['addMeet'] as bool? ?? base.createMeet)
+          : base.createMeet,
+      reminderMinutes: reminders(),
+      alarmPreset: alarmPreset(),
+    );
+  }
+
   void _applyInitial(QuickCreateRequest request) {
     final restored = request.restoredDraft;
     if (restored != null) {
@@ -256,11 +417,22 @@ class QuickAddController extends Notifier<QuickAddState> {
           draft = draft.copyWith(parentId: request.parentId);
         }
         state = state.copyWith(draft: draft);
-        return;
       }
-      throw const RestoredDraftUnsupported();
+      if (restored is Map && state.draft is EventDraft) {
+        var draft = _eventDraftFromLegacy(state.draft as EventDraft, restored);
+        if (request.containerId != null) {
+          draft = draft.copyWith(calendarId: request.containerId);
+        }
+        state = state.copyWith(draft: draft);
+      } else if (!(restored is Map &&
+          (state.draft is TaskDraft || state.draft is EventDraft))) {
+        throw const RestoredDraftUnsupported();
+      }
     }
-    if (request.initialTitle != null) {
+    // A restored draft owns its text; initial title/text come from typed
+    // input and must not overwrite unsaved restored content. Explicit timing
+    // (date/start/end/all-day) and container still win below.
+    if (request.initialTitle != null && restored == null) {
       state = state.copyWith(
         draft: state.draft.copyWithTitle(request.initialTitle!),
         plainTitle: request.initialTitle!,
@@ -345,7 +517,7 @@ class QuickAddController extends Notifier<QuickAddState> {
       }
     }
     // initialText
-    if (request.initialText != null) {
+    if (request.initialText != null && restored == null) {
       switch (draft) {
         case EventDraft d:
           draft = d.copyWith(description: request.initialText!);
@@ -372,7 +544,9 @@ class QuickAddController extends Notifier<QuickAddState> {
         draft = draft.copyWith(linkedId: request.linkedId);
       }
     }
-    // restoredDraft remains unsupported for now.
+    // restoredDraft for habit/countdown/note stays unsupported (mapped
+    // above for task/event); those requests fail with
+    // RestoredDraftUnsupported before reaching this point.
     state = state.copyWith(draft: draft);
   }
 
@@ -626,25 +800,35 @@ class QuickAddController extends Notifier<QuickAddState> {
             await createCountdownFromDraft(ref, d);
         }
       }
-      close();
-      clear();
-      state = state.copyWith(
-        entityId: null,
-        occurrenceStartMs: null,
-        isEdit: false,
-      );
+      if (ref.mounted) {
+        close();
+        clear();
+        state = state.copyWith(
+          entityId: null,
+          occurrenceStartMs: null,
+          isEdit: false,
+        );
+      }
       return true;
     } on SourceMoveException {
-      state = state.copyWith(busy: false, error: 'move_failed');
+      if (ref.mounted) {
+        state = state.copyWith(busy: false, error: 'move_failed');
+      }
       return false;
     } on EventReadOnlyException {
-      state = state.copyWith(busy: false, error: 'read_only');
+      if (ref.mounted) {
+        state = state.copyWith(busy: false, error: 'read_only');
+      }
       return false;
     } on EventConflictException {
-      state = state.copyWith(busy: false, error: 'conflict');
+      if (ref.mounted) {
+        state = state.copyWith(busy: false, error: 'conflict');
+      }
       return false;
     } on NoWritableCalendar {
-      state = state.copyWith(busy: false, error: 'no_calendar');
+      if (ref.mounted) {
+        state = state.copyWith(busy: false, error: 'no_calendar');
+      }
       return false;
     } catch (e) {
       final msg = e.toString();
@@ -653,7 +837,9 @@ class QuickAddController extends Notifier<QuickAddState> {
           : msg.contains('Invalid recurrence rule')
           ? 'invalid_rrule'
           : 'save_failed';
-      state = state.copyWith(busy: false, error: code);
+      if (ref.mounted) {
+        state = state.copyWith(busy: false, error: code);
+      }
       return false;
     }
   }

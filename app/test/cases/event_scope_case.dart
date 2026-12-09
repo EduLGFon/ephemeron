@@ -1,18 +1,10 @@
 import 'package:drift/drift.dart' hide isNotNull, isNull;
-import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/domain/sources/source_move.dart';
-import 'package:ephemeron/features/calendar/presentation/event_editor_sheet.dart';
-import 'package:ephemeron/features/settings/application/settings_providers.dart';
-import 'package:ephemeron/features/settings/data/settings_repository.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_fixtures.dart';
 
@@ -96,74 +88,6 @@ Future<String> _makeEvent(
         ),
       );
   return id;
-}
-
-Future<void> _openEventEditor(
-  WidgetTester tester,
-  AppDatabase db,
-  SharedPreferences prefs,
-  Event event,
-) async {
-  const systemChannel = MethodChannel('ephemeron/system');
-  final messenger =
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(
-    systemChannel,
-    (call) async => call.method == 'canPostNotifications' ? true : null,
-  );
-  addTearDown(() => messenger.setMockMethodCallHandler(systemChannel, null));
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        appDatabaseProvider.overrideWithValue(db),
-        settingsRepositoryProvider.overrideWith(
-          (ref) async => SettingsRepository(prefs),
-        ),
-      ],
-      child: MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => Center(
-              child: ElevatedButton(
-                onPressed: () => showEventEditor(context, event: event),
-                child: const Text('Open event'),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-  await tester.tap(find.text('Open event'));
-  await settle(tester);
-}
-
-Future<void> _disposeTree(WidgetTester tester) async {
-  await tester.pumpWidget(Container());
-  await settle(tester);
-}
-
-Future<void> _pumpUntil(WidgetTester tester, Finder finder) async {
-  for (var i = 0; i < 40; i++) {
-    if (finder.evaluate().isNotEmpty) return;
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-}
-
-Future<void> _saveEvent(WidgetTester tester) async {
-  final save = find.widgetWithText(FilledButton, 'Save');
-  await tester.ensureVisible(save);
-  await tester.tap(save);
-  await tester.pump();
-  await _pumpUntil(
-    tester,
-    find.byWidgetPredicate(
-      (w) =>
-          w is Text &&
-          (w.data == 'Which events?' || w.data == 'Scheduling conflict'),
-    ),
-  );
-  await settle(tester);
 }
 
 void main() {
@@ -596,138 +520,6 @@ void main() {
     expect(ex.notes!.length, lessThan(long.length));
   });
 
-  testWidgets('exception edit does not conflict with itself', (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-    final master = await _setup(db);
-    final repo = EventRepository(db, OccurrenceRepository(db));
-    final exId = await repo.editOccurrence(
-      master,
-      DateTime.utc(2026, 3, 3, 9),
-      scope: EditScope.single,
-      title: 'Special',
-    );
-    final ex = await repo.getEvent(exId);
-    await _openEventEditor(tester, db, prefs, ex!);
-
-    await _saveEvent(tester);
-
-    expect(find.text('Scheduling conflict'), findsNothing);
-    expect(find.text('Which events?'), findsOneWidget);
-    await _disposeTree(tester);
-  });
-
-  testWidgets('exception edit still detects a genuine overlap', (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-    final master = await _setup(db);
-    final repo = EventRepository(db, OccurrenceRepository(db));
-    final exId = await repo.editOccurrence(
-      master,
-      DateTime.utc(2026, 3, 3, 9),
-      scope: EditScope.single,
-      title: 'Special',
-    );
-    await repo.createEvent(
-      calendarId: 'cal1',
-      title: 'Overlap',
-      startUtc: DateTime.utc(2026, 3, 3, 9, 15),
-      endUtc: DateTime.utc(2026, 3, 3, 9, 45),
-      tzId: 'UTC',
-    );
-    final ex = await repo.getEvent(exId);
-    await _openEventEditor(tester, db, prefs, ex!);
-
-    await _saveEvent(tester);
-
-    expect(find.text('Scheduling conflict'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await settle(tester);
-    await _disposeTree(tester);
-  });
-
-  testWidgets('single exception edit does not change series attendees', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-    final master = await _setup(db);
-    final repo = EventRepository(db, OccurrenceRepository(db));
-    await repo.setAttendees(master, ['master@example.com']);
-    final exId = await repo.editOccurrence(
-      master,
-      DateTime.utc(2026, 3, 3, 9),
-      scope: EditScope.single,
-      title: 'Special',
-    );
-    final ex = await repo.getEvent(exId);
-    await _openEventEditor(tester, db, prefs, ex!);
-    final invitees = find.byWidgetPredicate(
-      (w) =>
-          w is TextField &&
-          (w.decoration?.labelText?.startsWith('Invitees') ?? false),
-    );
-    expect(invitees, findsOneWidget);
-    await tester.ensureVisible(invitees);
-    await tester.enterText(invitees, 'exception@example.com');
-
-    await _saveEvent(tester);
-    expect(find.text('Which events?'), findsOneWidget);
-    await tester.tap(find.text('This event'));
-    await settle(tester);
-
-    expect((await repo.attendeesOf(master)).map((a) => a.email), [
-      'master@example.com',
-    ]);
-    expect(await repo.attendeesOf(exId), isEmpty);
-    await _disposeTree(tester);
-  });
-
-  testWidgets('description save enqueues one event update', (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-    final repo = EventRepository(db, OccurrenceRepository(db));
-    final notesRepo = NoteRepository(db, attachmentDir: null);
-    final calendarId = await repo.createCalendar('C');
-    final id = await repo.createEvent(
-      calendarId: calendarId,
-      title: 'Description',
-      startUtc: DateTime.utc(2026, 3, 3, 9),
-      endUtc: DateTime.utc(2026, 3, 3, 9, 30),
-      tzId: 'UTC',
-      notes: 'old',
-    );
-    await notesRepo.ensureDescriptionNote(id, 'old');
-    await db.delete(db.outbox).go();
-
-    final event = await repo.getEvent(id);
-    await _openEventEditor(tester, db, prefs, event!);
-    final notesField = find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.labelText == 'Notes',
-    );
-    expect(notesField, findsOneWidget);
-    await tester.ensureVisible(notesField);
-    await tester.enterText(notesField, 'new description');
-    await _saveEvent(tester);
-
-    final updates =
-        await (db.select(db.outbox)..where(
-              (o) =>
-                  o.entity.equals('event') &
-                  o.entityId.equals(id) &
-                  o.op.equals('update'),
-            ))
-            .get();
-    expect(updates, hasLength(1));
-    final saved = await repo.getEvent(id);
-    expect(saved!.notes, 'new description');
-    expect(
-      (await notesRepo.getNote(saved.notesOverflowNoteId!))!.body,
-      'new description',
-    );
-    await _disposeTree(tester);
-  });
-
   test(
     'moved single occurrence inherits master location, Meet and alerts',
     () async {
@@ -833,84 +625,6 @@ void main() {
     expect(split.alarmPreset, 'full_short');
     expect(split.tzId, 'UTC');
     expect(split.endTzId, 'America/New_York');
-  });
-
-  testWidgets('event editor blocks saves to read-only calendars', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-    final repo = EventRepository(db, OccurrenceRepository(db));
-    await _makeCalendar(db, id: 'ro', readOnly: true, source: 'google');
-    final id = await _makeEvent(db, id: 'e1', calendarId: 'ro');
-    final event = await repo.getEvent(id);
-    await _openEventEditor(tester, db, prefs, event!);
-
-    final save = find.widgetWithText(FilledButton, 'Save');
-    await tester.ensureVisible(save);
-    await tester.tap(save);
-    await settle(tester);
-
-    expect(find.text('This calendar is read-only.'), findsOneWidget);
-    expect((await repo.getEvent(id))!.title, 'Event');
-    await _disposeTree(tester);
-  });
-
-  testWidgets('new-event save shows read-only error instead of throwing', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-    await _makeCalendar(db, id: 'ro', readOnly: true, source: 'google');
-    const systemChannel = MethodChannel('ephemeron/system');
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(
-      systemChannel,
-      (call) async => call.method == 'canPostNotifications' ? true : null,
-    );
-    addTearDown(() => messenger.setMockMethodCallHandler(systemChannel, null));
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(db),
-          settingsRepositoryProvider.overrideWith(
-            (ref) async => SettingsRepository(prefs),
-          ),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => Center(
-                child: ElevatedButton(
-                  onPressed: () => showEventEditor(
-                    context,
-                    restoredDraft: {
-                      'title': 'Blocked',
-                      'calendarId': 'ro',
-                      'startMs': DateTime(2026, 3, 2, 9).millisecondsSinceEpoch,
-                      'endMs': DateTime(2026, 3, 2, 10).millisecondsSinceEpoch,
-                    },
-                  ),
-                  child: const Text('Open event'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('Open event'));
-    await settle(tester);
-
-    final create = find.widgetWithText(FilledButton, 'Create');
-    await tester.ensureVisible(create);
-    await tester.tap(create);
-    await settle(tester);
-
-    expect(find.text('That calendar is read-only.'), findsOneWidget);
-    expect(await db.select(db.events).get(), isEmpty);
-    await _disposeTree(tester);
   });
 
   test('createEvent rejects read-only Google and local calendars', () async {

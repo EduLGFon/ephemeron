@@ -51,8 +51,6 @@ import 'cases/design_foundation_case.dart' as design_foundation;
 import 'cases/device_calendar_import_case.dart' as device_calendar_import;
 import 'cases/dirty_guard_case.dart' as dirty_guard;
 import 'cases/ephemeron_brand_case.dart' as ephemeron_brand;
-import 'cases/event_editor_color_case.dart' as event_editor_color;
-import 'cases/event_editor_time_case.dart' as event_editor_time;
 import 'cases/event_rsvp_case.dart' as event_rsvp;
 import 'cases/event_scope_case.dart' as event_scope;
 import 'cases/event_source_case.dart' as event_source;
@@ -62,6 +60,7 @@ import 'cases/fab_contracts_misc_case.dart' as fab_contracts_misc;
 import 'cases/fab_contracts_task_case.dart' as fab_contracts_task;
 import 'cases/fab_countdown_case.dart' as fab_countdown;
 import 'cases/fab_event_case.dart' as fab_event;
+import 'cases/fab_event_edit_case.dart' as fab_event_edit;
 import 'cases/fab_habit_case.dart' as fab_habit;
 import 'cases/fab_l10n_case.dart' as fab_l10n;
 import 'cases/fab_note_case.dart' as fab_note;
@@ -116,8 +115,6 @@ const _allCases = <String>{
   'device_calendar_import_case.dart',
   'dirty_guard_case.dart',
   'ephemeron_brand_case.dart',
-  'event_editor_color_case.dart',
-  'event_editor_time_case.dart',
   'event_rsvp_case.dart',
   'event_scope_case.dart',
   'event_source_case.dart',
@@ -127,6 +124,7 @@ const _allCases = <String>{
   'fab_contracts_task_case.dart',
   'fab_countdown_case.dart',
   'fab_event_case.dart',
+  'fab_event_edit_case.dart',
   'fab_habit_case.dart',
   'fab_l10n_case.dart',
   'fab_note_case.dart',
@@ -413,8 +411,6 @@ void main() {
   group('device_calendar_import', device_calendar_import.main);
   group('dirty_guard', dirty_guard.main);
   group('ephemeron_brand', ephemeron_brand.main);
-  group('event_editor_color', event_editor_color.main);
-  group('event_editor_time', event_editor_time.main);
   group('event_rsvp', event_rsvp.main);
   group('event_scope', event_scope.main);
   group('event_source', event_source.main);
@@ -424,6 +420,7 @@ void main() {
   group('fab_contracts_task', fab_contracts_task.main);
   group('fab_countdown', fab_countdown.main);
   group('fab_event', fab_event.main);
+  group('fab_event_edit', fab_event_edit.main);
   group('fab_habit', fab_habit.main);
   group('fab_l10n', fab_l10n.main);
   group('fab_note', fab_note.main);

@@ -86,7 +86,9 @@ Future<void> updateEventFromDraft(
   int? occurrenceStartMs,
   EditScope scope = EditScope.all,
 }) async {
+  final db = ref.read(appDatabaseProvider);
   final repo = ref.read(eventRepositoryProvider);
+  final noteRepo = ref.read(noteRepositoryProvider);
   final event = await repo.getEvent(id);
   if (event == null) return;
   if (await repo.isEventReadOnly(event)) {
@@ -151,25 +153,22 @@ Future<void> updateEventFromDraft(
     await repo.moveEventToCalendar(seriesId, calendarId);
   }
   final sideEffectId = scope == EditScope.all ? seriesId : affectedId;
-  await ref
-      .read(noteRepositoryProvider)
-      .ensureDescriptionNote(
-        sideEffectId,
-        draft.description.trim(),
-        mirrorEventNotes: false,
-      );
+  await noteRepo.ensureDescriptionNote(
+    sideEffectId,
+    draft.description.trim(),
+    mirrorEventNotes: false,
+  );
   if (args.guests.isNotEmpty) {
     await repo.setAttendees(sideEffectId, args.guests);
   }
-  await _saveEventCategories(ref, sideEffectId, draft.categories);
+  await _saveEventCategories(db, sideEffectId, draft.categories);
 }
 
 Future<void> _saveEventCategories(
-  Ref ref,
+  AppDatabase db,
   String eventId,
   List<String> names,
 ) async {
-  final db = ref.read(appDatabaseProvider);
   final existing = await (db.select(
     db.events,
   )..where((e) => e.id.equals(eventId))).getSingleOrNull();

@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' hide isNull;
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
@@ -12,6 +12,13 @@ import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/auth/application/auth_providers.dart';
 import 'package:ephemeron/features/calendar/presentation/event_details_sheet.dart';
 import 'package:ephemeron/features/notes/presentation/markdown_preview.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart'
+    show QuickAddKind;
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart'
+    show QuickCreateMode;
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart'
+    show quickCreateRequestProvider;
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:ephemeron/features/sync/application/pending_operations.dart';
@@ -379,20 +386,21 @@ void main() {
     await tester.tap(edit);
     await settle(tester);
 
-    final save = find.widgetWithText(FilledButton, 'Save');
-    await tester.ensureVisible(save);
-    await tester.tap(save);
-    await tester.pump();
-    for (var i = 0; i < 40; i++) {
-      if (find.text('Which events?').evaluate().isNotEmpty) break;
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(find.text('Which events?'), findsOneWidget);
-    await settle(tester);
-    await tester.ensureVisible(find.text('This event'));
-    await tester.pump();
-    await tester.tap(find.text('This event'));
-    await settle(tester);
+    // Edit opens the FAB event pane as an occurrence edit request.
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('Open event')),
+    );
+    final req = container.read(quickCreateRequestProvider);
+    expect(req, isNotNull);
+    expect(req?.kind, QuickAddKind.event);
+    expect(req?.entityId, master);
+    expect(req?.occurrenceStartMs, later.millisecondsSinceEpoch);
+    expect(req?.mode, QuickCreateMode.edit);
+    // Drive the FAB submit path: a single-occurrence edit creates the
+    // exception for the tapped occurrence.
+    final notifier = container.read(quickAddControllerProvider.notifier);
+    await notifier.open(req!);
+    expect(await notifier.submit(), isTrue);
 
     final rows = await db.select(db.events).get();
     final ex = rows.firstWhere((e) => e.recurringMasterId == master);
