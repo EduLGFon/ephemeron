@@ -37,6 +37,7 @@ void openQuickAddTaskEditContext(
 void openQuickAddTaskCreateContext(
   BuildContext context, {
   String? parentId,
+  String? containerId,
   Object? restoredDraft,
 }) {
   _open(
@@ -44,6 +45,7 @@ void openQuickAddTaskCreateContext(
     QuickCreateRequest(
       kind: QuickAddKind.task,
       parentId: parentId,
+      containerId: containerId,
       mode: QuickCreateMode.create,
       restoredDraft: restoredDraft,
     ),

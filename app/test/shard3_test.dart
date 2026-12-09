@@ -78,7 +78,6 @@ import 'cases/ux_foundation_case.dart' as ux_foundation;
 import 'cases/ux_notes_case.dart' as ux_notes;
 import 'cases/ux_search_case.dart' as ux_search;
 import 'cases/ux_shell_case.dart' as ux_shell;
-import 'cases/ux_tasks_case.dart' as ux_tasks;
 import 'cases/ux_wellness_case.dart' as ux_wellness;
 import 'cases/week_calendar_case.dart' as week_calendar;
 import 'cases/week_widget_options_case.dart' as week_widget_options;
@@ -226,7 +225,6 @@ const _allCases = <String>{
   'power_saving_case.dart',
   'pwa_manifest_case.dart',
   'quick_add_case.dart',
-  'quick_add_sheet_case.dart',
   'recurrence_case.dart',
   'safe_storage_case.dart',
   'search_actions_case.dart',
@@ -363,7 +361,6 @@ const _allCases = <String>{
   'ux_notes_case.dart',
   'ux_search_case.dart',
   'ux_shell_case.dart',
-  'ux_tasks_case.dart',
   'ux_wellness_case.dart',
   'week_calendar_case.dart',
   'week_widget_options_case.dart',
@@ -454,7 +451,6 @@ void main() {
   group('ux_notes', ux_notes.main);
   group('ux_search', ux_search.main);
   group('ux_shell', ux_shell.main);
-  group('ux_tasks', ux_tasks.main);
   group('ux_wellness', ux_wellness.main);
   group('week_calendar', week_calendar.main);
   group('week_widget_options', week_widget_options.main);

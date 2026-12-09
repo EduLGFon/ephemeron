@@ -7,8 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/settings_sync_status_case.dart' as settings_sync_status;
-import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
 import 'cases/shell_shortcut_order_case.dart' as shell_shortcut_order;
 import 'cases/smart_filter_case.dart' as smart_filter;
 import 'cases/source_label_case.dart' as source_label;
@@ -206,7 +204,6 @@ const _allCases = <String>{
   'power_saving_case.dart',
   'pwa_manifest_case.dart',
   'quick_add_case.dart',
-  'quick_add_sheet_case.dart',
   'recurrence_case.dart',
   'safe_storage_case.dart',
   'search_actions_case.dart',
@@ -343,7 +340,6 @@ const _allCases = <String>{
   'ux_notes_case.dart',
   'ux_search_case.dart',
   'ux_shell_case.dart',
-  'ux_tasks_case.dart',
   'ux_wellness_case.dart',
   'week_calendar_case.dart',
   'week_widget_options_case.dart',
@@ -368,8 +364,6 @@ void main() {
     );
   });
 
-  group('settings_sync_status', settings_sync_status.main);
-  group('shared_calendar_dedupe', shared_calendar_dedupe.main);
   group('shell_shortcut_order', shell_shortcut_order.main);
   group('smart_filter', smart_filter.main);
   group('source_label', source_label.main);

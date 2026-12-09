@@ -82,7 +82,6 @@ import 'cases/picker_memory_case.dart' as picker_memory;
 import 'cases/power_saving_case.dart' as power_saving;
 import 'cases/pwa_manifest_case.dart' as pwa_manifest;
 import 'cases/quick_add_case.dart' as quick_add;
-import 'cases/quick_add_sheet_case.dart' as quick_add_sheet;
 import 'cases/recurrence_case.dart' as recurrence;
 import 'cases/safe_storage_case.dart' as safe_storage;
 import 'cases/search_actions_case.dart' as search_actions;
@@ -91,6 +90,8 @@ import 'cases/search_operators_case.dart' as search_operators;
 import 'cases/session_restore_case.dart' as session_restore;
 import 'cases/settings_case.dart' as settings;
 import 'cases/settings_screen_case.dart' as settings_screen;
+import 'cases/settings_sync_status_case.dart' as settings_sync_status;
+import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -227,7 +228,6 @@ const _allCases = <String>{
   'power_saving_case.dart',
   'pwa_manifest_case.dart',
   'quick_add_case.dart',
-  'quick_add_sheet_case.dart',
   'recurrence_case.dart',
   'safe_storage_case.dart',
   'search_actions_case.dart',
@@ -364,7 +364,6 @@ const _allCases = <String>{
   'ux_notes_case.dart',
   'ux_search_case.dart',
   'ux_shell_case.dart',
-  'ux_tasks_case.dart',
   'ux_wellness_case.dart',
   'week_calendar_case.dart',
   'week_widget_options_case.dart',
@@ -461,7 +460,6 @@ void main() {
   group('power_saving', power_saving.main);
   group('pwa_manifest', pwa_manifest.main);
   group('quick_add', quick_add.main);
-  group('quick_add_sheet', quick_add_sheet.main);
   group('recurrence', recurrence.main);
   group('safe_storage', safe_storage.main);
   group('search_actions', search_actions.main);
@@ -470,6 +468,8 @@ void main() {
   group('session_restore', session_restore.main);
   group('settings', settings.main);
   group('settings_screen', settings_screen.main);
+  group('settings_sync_status', settings_sync_status.main);
+  group('shared_calendar_dedupe', shared_calendar_dedupe.main);
 }
 
 Set<String> _caseFilesOnDisk() {

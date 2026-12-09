@@ -99,7 +99,10 @@ class TasksScreen extends ConsumerWidget {
                     filter: filter,
                     smart: smart,
                     inbox: inbox,
-                    onAddTask: () => showQuickAdd(context, forceNoList: true),
+                    onAddTask: () => openQuickAddTaskCreateContext(
+                      context,
+                      containerId: 'inbox',
+                    ),
                     onManageLists: () => _openLists(context),
                     onEditSmart: () =>
                         showSmartListEditor(context, smartList: smart),
