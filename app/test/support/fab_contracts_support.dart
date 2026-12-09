@@ -9,6 +9,7 @@ import 'package:ephemeron/features/quick_add/application/quick_add_controller.da
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Fixed clock for contract tests so default dates are deterministic.
 final fabContractNow = DateTime(2026, 3, 4, 9, 20);
@@ -21,6 +22,9 @@ typedef FabContractHarness = ({
 
 /// Fresh in-memory database and controller; both are torn down with the test.
 FabContractHarness newFabContractHarness() {
+  // Repository mappings read best-effort settings (default calendar); give
+  // the plugin a synchronous mock so those futures resolve in tests.
+  SharedPreferences.setMockInitialValues(<String, Object>{});
   final db = AppDatabase.forTesting(NativeDatabase.memory());
   addTearDown(db.close);
   final container = ProviderContainer(

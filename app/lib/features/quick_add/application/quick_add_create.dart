@@ -13,6 +13,7 @@ import '../../calendar/application/calendar_providers.dart';
 import '../../countdowns/application/countdowns_providers.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../notes/application/notes_providers.dart';
+import '../../settings/application/settings_providers.dart';
 import '../../../data/repositories/note_repository.dart';
 import '../../tasks/application/tasks_providers.dart';
 
@@ -338,7 +339,15 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
               c.name.toLowerCase() == requested.toLowerCase(),
         );
   if (calendar == null) {
-    // Settings default calendar is best-effort; fall back to first writable.
+    // Prefer the remembered default calendar, as the old editor did. Settings
+    // access is best-effort; fall back to the first writable calendar.
+    try {
+      final settings = await ref.read(settingsRepositoryProvider.future);
+      final preferred = settings.defaultCalendarId;
+      if (preferred != null) {
+        calendar = _firstWhere<Calendar>(writable, (c) => c.id == preferred);
+      }
+    } catch (_) {}
   }
   calendar ??= writable.first;
   final args = buildEventArgs(draft, calendarId: calendar.id);
@@ -360,6 +369,11 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
     reminders: args.reminders,
     alarmPreset: args.alarmPreset,
   );
+  // Remember the calendar used for the next event, matching the old editor.
+  try {
+    final settings = await ref.read(settingsRepositoryProvider.future);
+    await settings.setDefaultCalendarId(calendar.id);
+  } catch (_) {}
   if (args.guests.isNotEmpty) {
     await repo.setAttendees(eventId, args.guests);
   }

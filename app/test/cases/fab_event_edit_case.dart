@@ -11,6 +11,8 @@ import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/calendar/presentation/event_parity_fields.dart';
 import 'package:ephemeron/features/contacts/application/contacts_providers.dart';
+import 'package:ephemeron/features/settings/application/settings_providers.dart';
+import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
@@ -20,6 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fab_contracts_support.dart';
 import '../support/test_fixtures.dart';
@@ -675,6 +678,47 @@ void main() {
     expect(event.calendarId, second);
     expect(event.calendarId, isNot(first));
   });
+
+  test(
+    'event create uses and persists the remembered default calendar',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final localDb = newTestDb();
+      addTearDown(localDb.close);
+      final repo = EventRepository(localDb, OccurrenceRepository(localDb));
+      final first = await repo.createCalendar('First');
+      final preferred = await repo.createCalendar('Preferred');
+      await SettingsRepository(prefs).setDefaultCalendarId(preferred);
+
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(localDb),
+          quickAddClockProvider.overrideWithValue(() => fabContractNow),
+          settingsRepositoryProvider.overrideWith(
+            (ref) async => SettingsRepository(prefs),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      addTearDown(container.listen(calendarsProvider, (_, _) {}).close);
+      final ctrl = container.read(quickAddControllerProvider.notifier);
+      await ctrl.open(
+        QuickCreateRequest(
+          kind: QuickAddKind.event,
+          initialTitle: 'Default',
+          initialDate: DateTime(2026, 3, 3),
+          initialStart: DateTime(2026, 3, 3, 9),
+          initialEnd: DateTime(2026, 3, 3, 10),
+        ),
+      );
+      expect(await ctrl.submit(), isTrue);
+      final event = (await localDb.select(localDb.events).get()).single;
+      expect(event.calendarId, preferred);
+      expect(event.calendarId, isNot(first));
+      expect(SettingsRepository(prefs).defaultCalendarId, preferred);
+    },
+  );
 
   testWidgets('color wheel shows stored color and selects a new one', (
     tester,
