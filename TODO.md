@@ -72,5 +72,5 @@
 - [ ] FAB task maximized layout at 320dp/3x text: `SettingTile` trailing Row can consume the ListTile width (layout assertion). Constrain trailing width and add a 2.5x/3x render test.
 - [ ] FAB note create with a linked event: the "Linked event will be prefilled" hint shows but `createNoteFromDraft` does not attach the link; either pass `linkedEventId` on create or drop the hint.
 - [ ] Phase 5 FAB detail/action mode: event/task/habit read, RSVP, complete/skip/subtasks, reschedule/move/duplicate/delete; remove the event/task/habit detail and action sheets.
-- [ ] Phase 5 containers: task-list create/edit/delete-with-move-or-delete and smart-list editor panes from the FAB; remove branch FABs and container dialogs.
+- [ ] Phase 5 containers: task-list create/edit/delete-with-move-or-delete and smart-list editor panes from the FAB; remove branch FABs and container dialogs. (Branch `orch/fab-rewire/u8-containers` only removed branch FABs and added placeholder tests; not merged. Re-do with a full manager and parity tests.)
 - [ ] Legacy `domain/parsing/quick_add_parser.dart` retained only for `quick_add_case.dart`; remove it and its test once FAB parser parity is fully demonstrated.
