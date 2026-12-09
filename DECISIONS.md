@@ -276,3 +276,9 @@ Date: 2026-12-08
 Decision: record the device root cause as an owner/project action: startup upload returns auth 403 SERVICE_DISABLED, which means the Google Drive API is disabled in the Google Cloud project behind the OAuth client. No app code change can enable it; the app now surfaces the provider-disabled state.
 Reason: the real-device forced-due upload failed twice while Validate was green; the sanitized reason was captured on a profile build.
 Consequences: Google Drive upload and restore real-device verification remain blocked until the owner enables the Drive API; the off switch, local backup and the provider-disabled message are verified.
+
+## D73 - FAB is the single edit/detail/container surface
+Date: 2026-12-09
+Decision: entity create/edit and read/action flows live in the quick-add pill. Typed QuickCreateRequest drives create/edit/detail modes; legacy entity editors, detail/action sheets, the legacy quick-add sheet and the duplicate domain parser are removed. Detail panes reuse the existing body widgets, container management reuses the existing list dialogs from a FAB manage-lists sheet, and stream peek hands its edit to a FAB task request. Legacy draft JSON restores through QuickCreateRequest.restoredDraft.
+Reason: complete the six-phase parity migration without duplicating the existing detail UI or losing destructive-action semantics.
+Consequences: one editor surface and one parser; pill close is owned by the shell, so detail actions never pop the underlying route; detail mode disables submit; stream peek no longer persists directly and no longer shows a premature Saved toast; note create carries linkedEventId; branch container FABs are gone.

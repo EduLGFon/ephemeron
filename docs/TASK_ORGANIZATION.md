@@ -5,7 +5,7 @@ Task lists existed in schema but partially usable: create/filter only, no rename
 
 ## Task-list management UX
 Tasks screen shows normal list chips first, color dot + tooltip with source label (sourceLabel: list name + account email, or "On this device"). Long-press list chip opens list manager.
-Tasks AppBar overflow: Manage lists, Manage smart lists.
+Tasks AppBar overflow: Manage lists, Manage smart lists. The FAB task list chip also opens a Manage lists sheet (create/edit/delete lists and smart lists); the separate branch floating buttons were removed.
 Manage lists: every active list with color dot, name, source label, active-task count. Row menu: rename, change color, delete. Tap row opens name/color editor.
 Create list: name + one color from shared preset palette. Local-first, queues task_list create outbox.
 Rename/change color: local row immediately, marks dirty, queues task_list update. Color local-only (Google Tasks lists expose no color); changing color never issues remote patch.

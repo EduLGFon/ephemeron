@@ -19,10 +19,10 @@ currentStreak keeps run ending yesterday when today scheduled and no done/skippe
 Habit with reminder time -> timed block (HH:mm in Habits.reminderTime; parsed to minutes on HabitCalendarEntry.timeMinutes; fixed 30 min height in hour grid). Without reminder -> all-day strip (TimelineAllDayStrip, caps rows, +N overflow). Invalid/empty reminder falls back to all-day. Month/agenda show all scheduled habits.
 
 ## Marker behavior
-HabitCalendarMarker shared compact widget (all-day strip, month grid, selected-day list, agenda). Tap/long-press opens shared habit action sheet (no direct toggle). Month markers share per-day slots with events; combined before slot calc so +N more correct. Agenda/month selected-day: habits above events; day with only habits not empty.
+HabitCalendarMarker shared compact widget (all-day strip, month grid, selected-day list, agenda). Tap/long-press opens the FAB habit detail pane (no direct toggle). Month markers share per-day slots with events; combined before slot calc so +N more correct. Agenda/month selected-day: habits above events; day with only habits not empty.
 
-## Action sheet
-showHabitActionSheet in app/lib/features/calendar/presentation/habit_action_sheet.dart. Header: name, day, reminder time, goal progress. Actions: Mark concluded / not concluded; Add/Subtract increment unit (subtract only with positive goal); Skip/Unskip; Open habits (pops, navigates /tab3). Watches habit-log stream for live updates.
+## Detail pane
+Tapping or long-pressing a habit marker sets a FAB detail request (`openQuickAddDetailContext`, `QuickCreateMode.detail`). `HabitDetailPane` loads the habit and day log and shows name, day, reminder time, goal progress, Mark concluded / not concluded, Add/Subtract increment unit (subtract only with positive goal), Skip/Unskip, Edit and Open habits (closes the pill and navigates /tab3). It watches the habit-log stream for live updates.
 
 ## Goal increments
 HabitRepository.addAmount: create log if missing, increment amount, preserve done/skipped, mark done when goal reached, enqueue outbox update, touch habit.
