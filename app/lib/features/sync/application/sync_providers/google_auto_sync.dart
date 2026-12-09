@@ -81,3 +81,19 @@ class GoogleAutoSyncService {
     _timer = null;
   }
 }
+
+/// Pure gate for the single startup sync: skip it when the last successful
+/// sync is still within the settled auto-sync interval, so a fresh restart
+/// does not repeat work the schedule just did. [intervalMin] is the
+/// persisted setting (0 means manual: always due). Callers fail open on
+/// prefs errors; this function itself never throws.
+bool isStartupSyncDue({
+  required int intervalMin,
+  required DateTime? lastSyncAt,
+  required DateTime now,
+}) {
+  if (intervalMin <= 0) return true;
+  if (lastSyncAt == null) return true;
+  return now.toUtc().difference(lastSyncAt.toUtc()) >=
+      Duration(minutes: intervalMin);
+}
