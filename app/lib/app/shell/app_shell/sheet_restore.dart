@@ -152,12 +152,16 @@ extension _AppShellSheetRestore on _AppShellState {
         await showEventDetails(context, id);
       } else if (sheet == 'habit_new') {
         if (!mounted) return;
-        await showHabitEditor(context, restoredDraft: draft);
+        openQuickAddHabitCreateContext(context, restoredDraft: draft);
       } else if (sheet.startsWith('habit:')) {
         final id = sheet.substring('habit:'.length);
         final habit = await _loadHabit(id);
         if (habit == null || !mounted) return;
-        await showHabitEditor(context, habit: habit, restoredDraft: draft);
+        openQuickAddHabitEditContext(
+          context,
+          habitId: habit.id,
+          restoredDraft: draft,
+        );
       } else if (sheet == 'countdown_new') {
         if (!mounted) return;
         await showCountdownEditor(context, restoredDraft: draft);

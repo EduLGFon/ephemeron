@@ -344,7 +344,7 @@ class _HabitTile extends ConsumerWidget {
   ) async {
     switch (action) {
       case _HabitAction.edit:
-        await showHabitEditor(context, habit: habit);
+        openQuickAddHabitEditContext(context, habitId: habit.id);
       case _HabitAction.select:
         onStartSelection();
       case _HabitAction.skip:

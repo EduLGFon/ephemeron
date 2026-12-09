@@ -28,7 +28,7 @@ import '../../../domain/habits/habit_timer.dart';
 import '../../focus/application/focus_providers.dart';
 import '../../sync/application/pending_operations.dart';
 import '../application/habits_providers.dart';
-import 'habit_editor_sheet.dart';
+import '../../quick_add/presentation/open_quick_add.dart';
 import 'habit_heatmap_screen.dart';
 import 'habits_stats_screen.dart';
 import 'habits_strings.dart';
@@ -237,7 +237,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
                       actionLabel: archived ? null : strings.addHabit,
                       onAction: archived
                           ? null
-                          : () => showHabitEditor(context),
+                          : () => openQuickAddHabitCreateContext(context),
                     );
                   }
                   return sectionsAsync.maybeWhen(

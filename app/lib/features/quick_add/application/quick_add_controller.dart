@@ -104,6 +104,15 @@ class QuickAddController extends Notifier<QuickAddState> {
         }
         state = state.copyWith(draft: draft);
       }
+      if (restored is Map &&
+          kind == QuickAddKind.habit &&
+          state.draft is HabitDraft) {
+        var draft = _habitDraftFromLegacy(state.draft as HabitDraft, restored);
+        if (request.containerId != null) {
+          draft = draft.copyWith(sectionId: request.containerId);
+        }
+        state = state.copyWith(draft: draft);
+      }
       return;
     }
     if (request != null) {
@@ -408,6 +417,92 @@ class QuickAddController extends Notifier<QuickAddState> {
     );
   }
 
+  HabitDraft _habitDraftFromLegacy(HabitDraft base, Object restored) {
+    final d = restored is Map ? restored : const <String, dynamic>{};
+    String? str(String key) {
+      final v = d[key];
+      if (v is String) return v;
+      return null;
+    }
+
+    int? integer(String key) {
+      final v = d[key];
+      if (v is num) return v.toInt();
+      if (v is String) return int.tryParse(v);
+      return null;
+    }
+
+    double? decimal(String key) {
+      final v = d[key];
+      if (v is num) return v.toDouble();
+      if (v is String) {
+        final trimmed = v.trim();
+        if (trimmed.isEmpty) return null;
+        return double.tryParse(trimmed);
+      }
+      return null;
+    }
+
+    DateTime? parseDate(String key) {
+      final v = d[key];
+      if (v is DateTime) return v;
+      if (v is String && v.isNotEmpty) return DateTime.tryParse(v);
+      return null;
+    }
+
+    int? parseTime(String key) {
+      final v = d[key];
+      if (v is num) return v.toInt();
+      if (v is String) {
+        if (v.contains(':')) {
+          final parts = v.split(':');
+          if (parts.length == 2) {
+            final h = int.tryParse(parts[0]);
+            final m = int.tryParse(parts[1]);
+            if (h != null && m != null) return h * 60 + m;
+          }
+        }
+        return int.tryParse(v);
+      }
+      return null;
+    }
+
+    AlarmPreset alarmPreset() {
+      final v = d['alarmPreset'];
+      if (v is String) {
+        return AlarmPreset.tryParse(v) ?? base.alarmPreset;
+      }
+      return base.alarmPreset;
+    }
+
+    return base.copyWith(
+      name: str('name') ?? base.name,
+      sectionId: d.containsKey('sectionId') ? str('sectionId') : base.sectionId,
+      frequency: str('frequency') ?? base.frequency,
+      weekdaysMask: d.containsKey('weekdaysMask')
+          ? (integer('weekdaysMask') ?? base.weekdaysMask)
+          : base.weekdaysMask,
+      weeklyTarget: d.containsKey('weeklyTarget')
+          ? integer('weeklyTarget')
+          : base.weeklyTarget,
+      intervalDays: d.containsKey('intervalDays')
+          ? integer('intervalDays')
+          : base.intervalDays,
+      goalAmount: d.containsKey('amount') ? decimal('amount') : base.goalAmount,
+      unit: d.containsKey('unit') ? str('unit') : base.unit,
+      increment: d.containsKey('step') ? decimal('step') : base.increment,
+      startDate: d.containsKey('startDate')
+          ? (parseDate('startDate') ?? base.startDate)
+          : base.startDate,
+      reminderMinute: d.containsKey('reminderTime')
+          ? parseTime('reminderTime')
+          : base.reminderMinute,
+      alarmPreset: d.containsKey('alarmPreset')
+          ? alarmPreset()
+          : base.alarmPreset,
+    );
+  }
+
   void _applyInitial(QuickCreateRequest request) {
     final restored = request.restoredDraft;
     if (restored != null) {
@@ -424,8 +519,17 @@ class QuickAddController extends Notifier<QuickAddState> {
           draft = draft.copyWith(calendarId: request.containerId);
         }
         state = state.copyWith(draft: draft);
+      }
+      if (restored is Map && state.draft is HabitDraft) {
+        var draft = _habitDraftFromLegacy(state.draft as HabitDraft, restored);
+        if (request.containerId != null) {
+          draft = draft.copyWith(sectionId: request.containerId);
+        }
+        state = state.copyWith(draft: draft);
       } else if (!(restored is Map &&
-          (state.draft is TaskDraft || state.draft is EventDraft))) {
+          (state.draft is TaskDraft ||
+              state.draft is EventDraft ||
+              state.draft is HabitDraft))) {
         throw const RestoredDraftUnsupported();
       }
     }

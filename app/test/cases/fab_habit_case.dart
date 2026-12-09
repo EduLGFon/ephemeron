@@ -8,6 +8,10 @@ import 'package:ephemeron/features/quick_add/application/quick_create_request.da
 import 'package:ephemeron/features/habits/application/habits_providers.dart'
     show habitSectionsProvider;
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/features/quick_add/presentation/open_quick_add.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart'
+    show quickCreateRequestProvider;
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_habit.dart';
 import 'package:ephemeron/features/quick_add/presentation/habit_edit/habit_delete.dart'
@@ -25,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/test_fixtures.dart';
+import '../support/fab_contracts_support.dart';
 
 final DateTime _fixedNow = DateTime(2026, 3, 4, 9, 20);
 
@@ -704,5 +709,117 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byKey(kHabitFreeAmountKey), findsOneWidget);
     expect(find.byKey(kHabitSectionChipKey), findsOneWidget);
+  });
+  testWidgets('openQuickAddHabitEditContext sets a habit edit request', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Builder(
+            builder: (context) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                openQuickAddHabitEditContext(context, habitId: 'h-42');
+              });
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Builder)),
+      listen: false,
+    );
+    final req = container.read(quickCreateRequestProvider);
+    expect(req?.kind, QuickAddKind.habit);
+    expect(req?.entityId, 'h-42');
+    expect(req?.mode, QuickCreateMode.edit);
+  });
+
+  test('legacy restoredDraft create applies all habit keys', () async {
+    final h = newFabContractHarness();
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.habit,
+        restoredDraft: <String, dynamic>{
+          'name': 'Stale habit',
+          'amount': '2.5',
+          'unit': 'min',
+          'step': '0.5',
+          'sectionId': 's9',
+          'frequency': 'weekly',
+          'weekdaysMask': 5,
+          'weeklyTarget': 4,
+          'intervalDays': 3,
+          'startDate': '2026-04-01T00:00:00.000',
+          'reminderTime': '07:30',
+          'alarmPreset': 'full_short',
+        },
+      ),
+    );
+    final draft =
+        h.container.read(quickAddControllerProvider).draft as HabitDraft;
+    expect(draft.name, 'Stale habit');
+    expect(draft.goalAmount, 2.5);
+    expect(draft.unit, 'min');
+    expect(draft.increment, 0.5);
+    expect(draft.sectionId, 's9');
+    expect(draft.frequency, 'weekly');
+    expect(draft.weekdaysMask, 5);
+    expect(draft.weeklyTarget, 4);
+    expect(draft.intervalDays, 3);
+    expect(draft.startDate, DateTime(2026, 4, 1));
+    expect(draft.reminderMinute, 7 * 60 + 30);
+    expect(draft.alarmPreset.id, 'full_short');
+  });
+
+  test('habit edit overlays restoredDraft on the loaded entity', () async {
+    final h = newFabContractHarness();
+    final repo = HabitRepository(h.db);
+    final id = await repo.createHabit(
+      name: 'Real habit',
+      frequency: 'daily',
+      weekdaysMask: 127,
+      startDate: '2026-03-01',
+      unit: 'count',
+      goalAmount: 1,
+      increment: 1,
+      alarmPreset: 'notification',
+    );
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.habit,
+        entityId: id,
+        mode: QuickCreateMode.edit,
+        restoredDraft: <String, dynamic>{
+          'name': 'Stale habit',
+          'frequency': 'weekly',
+          'amount': '3',
+        },
+      ),
+    );
+    final draft =
+        h.container.read(quickAddControllerProvider).draft as HabitDraft;
+    expect(draft.name, 'Stale habit');
+    expect(draft.frequency, 'weekly');
+    expect(draft.goalAmount, 3);
+    // entity-only preserved
+    expect(draft.unit, 'count');
+    expect(draft.startDate, DateTime(2026, 3, 1));
+  });
+
+  test('countdown restoredDraft yields unsupported_restored_draft', () async {
+    final h = newFabContractHarness();
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.countdown,
+        restoredDraft: <String, dynamic>{'title': 'Stale'},
+      ),
+    );
+    final state = h.container.read(quickAddControllerProvider);
+    expect(state.error, 'unsupported_restored_draft');
   });
 }

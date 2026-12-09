@@ -12,7 +12,7 @@ import '../../../../core/time/device_date_format.dart';
 import '../../../../core/ui/app_feedback.dart';
 import '../../../../core/ui/app_sheet.dart';
 import '../../habits/application/habits_providers.dart' show habitByIdProvider;
-import '../../habits/presentation/habit_editor_sheet.dart' show showHabitEditor;
+import '../../quick_add/presentation/open_quick_add.dart';
 import '../../settings/application/settings_providers.dart';
 import '../../settings/data/settings_repository.dart';
 import '../../sync/application/sync_providers.dart' show syncAllProvider;
@@ -194,7 +194,7 @@ class _StreamScreenState extends ConsumerState<StreamScreen> {
     try {
       final habit = await ref.read(habitByIdProvider(habitId).future);
       if (!mounted || habit == null) return;
-      await showHabitEditor(context, habit: habit);
+      openQuickAddHabitEditContext(context, habitId: habit.id);
     } catch (_) {
       if (!mounted) return;
       showErrorSnackBar(
