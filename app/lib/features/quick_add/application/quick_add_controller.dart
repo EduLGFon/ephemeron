@@ -429,7 +429,10 @@ class QuickAddController extends Notifier<QuickAddState> {
         throw const RestoredDraftUnsupported();
       }
     }
-    if (request.initialTitle != null) {
+    // A restored draft owns its text; initial title/text come from typed
+    // input and must not overwrite unsaved restored content. Explicit timing
+    // (date/start/end/all-day) and container still win below.
+    if (request.initialTitle != null && restored == null) {
       state = state.copyWith(
         draft: state.draft.copyWithTitle(request.initialTitle!),
         plainTitle: request.initialTitle!,
@@ -514,7 +517,7 @@ class QuickAddController extends Notifier<QuickAddState> {
       }
     }
     // initialText
-    if (request.initialText != null) {
+    if (request.initialText != null && restored == null) {
       switch (draft) {
         case EventDraft d:
           draft = d.copyWith(description: request.initialText!);

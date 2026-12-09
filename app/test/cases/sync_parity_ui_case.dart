@@ -6,7 +6,9 @@ import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
+import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/calendar/presentation/event_parity_fields.dart';
+import 'package:ephemeron/features/contacts/application/contacts_providers.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
@@ -14,6 +16,7 @@ import 'package:ephemeron/features/quick_add/application/quick_create_request.da
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_event.dart';
 import 'package:ephemeron/features/quick_add/presentation/event_edit/categories_field.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:ephemeron/features/notes/presentation/note_editor_screen.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
@@ -625,9 +628,18 @@ void main() {
 
   testWidgets('FAB event pane shows parity fields', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    await initializeDateFormatting();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          calendarsProvider.overrideWith(
+            (ref) => Stream.value(const <Calendar>[]),
+          ),
+          contactsProvider.overrideWith(
+            (ref) => Stream.value(const <Contact>[]),
+          ),
+        ],
         child: MaterialApp(
           localizationsDelegates: const [AppLocalizations.delegate],
           supportedLocales: AppLocalizations.supportedLocales,

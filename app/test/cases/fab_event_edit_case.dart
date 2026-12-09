@@ -4,11 +4,13 @@
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart'
-    show AppDatabase, CalendarsCompanion, EventsCompanion;
+    show AppDatabase, Calendar, CalendarsCompanion, Contact, EventsCompanion;
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
+import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/calendar/presentation/event_parity_fields.dart';
+import 'package:ephemeron/features/contacts/application/contacts_providers.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
@@ -47,10 +49,15 @@ Future<String> _setupSeries({String rrule = 'FREQ=DAILY;COUNT=5'}) async {
   );
 }
 
-Widget _wrap({bool maximized = false}) {
+Widget _wrap({
+  bool maximized = false,
+  List<Calendar> calendars = const <Calendar>[],
+}) {
   return ProviderScope(
     overrides: [
       quickAddClockProvider.overrideWithValue(() => fabContractNow),
+      calendarsProvider.overrideWith((ref) => Stream.value(calendars)),
+      contactsProvider.overrideWith((ref) => Stream.value(const <Contact>[])),
       appDatabaseProvider.overrideWithValue(db),
     ],
     child: MaterialApp(
@@ -83,7 +90,6 @@ void main() {
         QuickCreateRequest(
           kind: QuickAddKind.event,
           initialTitle: 'Should not apply',
-          initialDate: DateTime(2026, 5, 14),
           restoredDraft: <String, dynamic>{
             'title': 'Stale',
             'location': 'Room 1',
@@ -227,6 +233,111 @@ void main() {
         h.container.read(quickAddControllerProvider).draft as EventDraft;
     expect(draft.isAllDay, isTrue);
     expect(draft.date, DateTime(2026, 5, 14));
+  });
+
+  test('explicit slot timing wins over a stale restored event draft', () async {
+    final h = newFabContractHarness();
+    final start = DateTime(2026, 5, 14, 15, 30);
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.event,
+        initialDate: DateTime(2026, 5, 14),
+        initialStart: start,
+        initialEnd: start.add(const Duration(hours: 1)),
+        restoredDraft: <String, dynamic>{
+          'title': 'Stale',
+          'startMs': DateTime(2026, 3, 6, 9).millisecondsSinceEpoch,
+          'endMs': DateTime(2026, 3, 6, 10).millisecondsSinceEpoch,
+        },
+      ),
+    );
+    final draft =
+        h.container.read(quickAddControllerProvider).draft as EventDraft;
+    // Restored text survives, but the explicit grid slot wins on timing.
+    expect(draft.title, 'Stale');
+    expect(draft.date, DateTime(2026, 5, 14));
+    expect(draft.startMinute, 15 * 60 + 30);
+    expect(draft.durationMin, 60);
+  });
+
+  test('explicit all-day creation wins over a stale timed draft', () async {
+    final h = newFabContractHarness();
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.event,
+        initialDate: DateTime(2026, 5, 14),
+        initialAllDay: true,
+        restoredDraft: <String, dynamic>{
+          'title': 'Stale',
+          'allDay': false,
+          'startMs': DateTime(2026, 3, 6, 9).millisecondsSinceEpoch,
+          'endMs': DateTime(2026, 3, 6, 10).millisecondsSinceEpoch,
+        },
+      ),
+    );
+    final draft =
+        h.container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.isAllDay, isTrue);
+    expect(draft.date, DateTime(2026, 5, 14));
+  });
+
+  test('no explicit time restores the new-event draft timing', () async {
+    final h = newFabContractHarness();
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.event,
+        restoredDraft: <String, dynamic>{
+          'title': 'Restored',
+          'startMs': DateTime(2026, 3, 6, 9).millisecondsSinceEpoch,
+          'endMs': DateTime(2026, 3, 6, 10).millisecondsSinceEpoch,
+        },
+      ),
+    );
+    final draft =
+        h.container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.title, 'Restored');
+    expect(draft.date, DateTime(2026, 3, 6));
+    expect(draft.startMinute, 9 * 60);
+    expect(draft.durationMin, 60);
+  });
+
+  test('editing an exception does not conflict with itself', () async {
+    final h = newFabContractHarness();
+    final repo = EventRepository(h.db, OccurrenceRepository(h.db));
+    final cal = await repo.createCalendar('C');
+    final master = await repo.createEvent(
+      calendarId: cal,
+      title: 'Standup',
+      startUtc: DateTime.utc(2026, 3, 2, 9),
+      endUtc: DateTime.utc(2026, 3, 2, 9, 30),
+      tzId: 'UTC',
+      rrule: 'FREQ=DAILY;COUNT=5',
+    );
+    final occ = DateTime.utc(2026, 3, 3, 9);
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.event,
+        entityId: master,
+        occurrenceStartMs: occ.millisecondsSinceEpoch,
+        mode: QuickCreateMode.edit,
+      ),
+    );
+    h.ctrl.setPlainTitle('Special');
+    expect(await h.ctrl.submit(), isTrue);
+    final rows = await h.db.select(h.db.events).get();
+    final exception = rows.firstWhere(
+      (e) => e.id != master && e.recurringMasterId == master,
+    );
+
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.event,
+        entityId: exception.id,
+        mode: QuickCreateMode.edit,
+      ),
+    );
+    expect(await h.ctrl.submit(), isTrue);
+    expect(h.container.read(quickAddControllerProvider).error, isNull);
   });
 
   test('occurrence edit submits a single exception by default', () async {
@@ -545,6 +656,10 @@ void main() {
     final repo = EventRepository(h.db, OccurrenceRepository(h.db));
     final first = await repo.createCalendar('First');
     final second = await repo.createCalendar('Second');
+    // The harness activates calendarsProvider before the inserts; refresh it
+    // so submit resolves the requested container deterministically.
+    h.container.invalidate(calendarsProvider);
+    await h.container.read(calendarsProvider.future);
     await h.ctrl.open(
       QuickCreateRequest(
         kind: QuickAddKind.event,
@@ -613,6 +728,7 @@ void main() {
       '3',
     );
     expect(tester.takeException(), isNull);
+    await _dispose(tester);
   });
 
   testWidgets('all-day edit keeps all-day wheels', (tester) async {
@@ -625,7 +741,15 @@ void main() {
     expect(find.text('DAYS'), findsOneWidget);
     expect(find.text('Start'), findsNothing);
     expect(tester.takeException(), isNull);
+    await _dispose(tester);
   });
+}
+
+/// Unmounts the pumped tree and pumps once so Drift's stream-close zero
+/// timer fires before the test invariant check / tearDownAll DB close.
+Future<void> _dispose(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pump();
 }
 
 Future<ProviderContainer> _pumpEdit(
@@ -634,7 +758,8 @@ Future<ProviderContainer> _pumpEdit(
   bool maximized = false,
 }) async {
   await initializeDateFormatting();
-  await tester.pumpWidget(_wrap(maximized: maximized));
+  final calendars = await db.select(db.calendars).get();
+  await tester.pumpWidget(_wrap(maximized: maximized, calendars: calendars));
   final container = ProviderScope.containerOf(
     tester.element(find.byType(EventQuickAddLayout)),
   );
