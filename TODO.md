@@ -68,11 +68,8 @@
 - [ ] Contacts import fails for every connected account (`[bg-sync] contacts ... failed`); verify Google People/Microsoft Contacts scopes on real accounts and reconnect accounts whose consent predates them.
 - [ ] Sync-parity UI affordance gaps: expose/confirm per-surface sync state and conflict affordances where still missing (review against real-device UX pass).
 
-### FAB entity parity (Phase 0 merged; Phases 1-6 open)
+### FAB entity parity (Phases 1-3 merged; Phases 4-6 open)
 - [ ] FAB task maximized layout at 320dp/3x text: `SettingTile` trailing Row can consume the ListTile width (layout assertion). Constrain trailing width and add a 2.5x/3x render test.
-- [ ] Phase 1 task: add subtask management and remote checklist to the FAB task edit pane, preserve move-on-list-change/tag semantics, rewire task edit call sites to typed requests, then remove `task_editor_sheet.dart` and its parts.
-- [ ] Phase 2 event: categories, contacts picker, structured custom repeat, conflict warning, occurrence scope, linked-note sync and move-to-calendar in the FAB event edit pane; rewire contextual creation; remove `event_editor_sheet.dart`.
-- [ ] Phase 3 habit + countdown: edit/delete-with-undo, free-form amount, new-section affordance, event-linked countdown; rewire; remove both editor sheets and the countdown tile popup after re-homing it.
 - [ ] Phase 4 note: embed markdown toolbar, attachments and links in the FAB note pane, plus duplicate/move/export/delete and meeting template; remove the `NoteEditorScreen` route and keep `note:<id>` restore working.
 - [ ] Phase 5 FAB detail/action mode: event/task/habit read, RSVP, complete/skip/subtasks, reschedule/move/duplicate/delete; remove the event/task/habit detail and action sheets.
 - [ ] Phase 5 containers: task-list create/edit/delete-with-move-or-delete and smart-list editor panes from the FAB; remove branch FABs and container dialogs.
