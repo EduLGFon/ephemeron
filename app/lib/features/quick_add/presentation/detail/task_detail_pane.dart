@@ -10,6 +10,8 @@ import '../../../../core/db/db_provider.dart';
 import '../../../../data/drift/app_database.dart';
 import '../../../../data/repositories/task_repository.dart';
 import '../../../tasks/application/tasks_providers.dart';
+import '../../../sync/application/pending_operations.dart';
+import '../../../tasks/presentation/task_source_picker.dart';
 import '../../../today/application/today_plan.dart';
 import '../../../today/presentation/today_strings.dart';
 import '../../../calendar/application/calendar_providers.dart';
@@ -22,12 +24,14 @@ class TaskDetailPane extends ConsumerWidget {
     required this.onEdit,
     required this.onClose,
     this.occurrenceDate,
+    this.occurrenceStartMs,
   });
 
   final String taskId;
   final VoidCallback onEdit;
   final VoidCallback onClose;
   final String? occurrenceDate;
+  final int? occurrenceStartMs;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -47,7 +51,15 @@ class TaskDetailPane extends ConsumerWidget {
             child: Center(child: CircularProgressIndicator()),
           );
         }
-        final occ = occurrenceDate ?? repo.currentTaskOccurrenceKey(task);
+        var occ = occurrenceDate ?? repo.currentTaskOccurrenceKey(task);
+        if (occurrenceDate == null && occurrenceStartMs != null) {
+          final d = DateTime.fromMillisecondsSinceEpoch(
+            occurrenceStartMs!,
+            isUtc: true,
+          );
+          occ =
+              '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+        }
         return _TaskDetailPaneBody(
           taskId: taskId,
           occurrenceDate: occ,
@@ -512,7 +524,7 @@ mixin _TaskDetailView
                     var popped = false;
                     void popIfOpen() {
                       if (popped || !context.mounted) return;
-                      navigator.pop();
+                      onClose();
                       popped = true;
                     }
 
@@ -596,6 +608,62 @@ mixin _TaskDetailView
                   },
                 ),
               const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.today_outlined),
+                title: const Text('Reschedule today'),
+                onTap: () async {
+                  final repo = ref.read(taskRepositoryProvider);
+                  final target = DateTime.now();
+                  final key =
+                      '${target.year.toString().padLeft(4, '0')}-${target.month.toString().padLeft(2, '0')}-${target.day.toString().padLeft(2, '0')}';
+                  await repo.updateTask(taskId, plannedDate: () => key);
+                  AppFeedback.success();
+                  onClose();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.drive_file_move_outlined),
+                title: const Text('Move to list'),
+                onTap: () async {
+                  final task = await ref
+                      .read(taskRepositoryProvider)
+                      .getTask(taskId);
+                  if (task == null || !context.mounted) return;
+                  await pickAndMoveTask(
+                    context,
+                    ref,
+                    taskId: taskId,
+                    currentListId: task.listId,
+                  );
+                  onClose();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.copy_outlined),
+                title: const Text('Duplicate'),
+                onTap: () async {
+                  await ref.read(taskRepositoryProvider).duplicateTask(taskId);
+                  ref.read(occurrenceDirtyProvider.notifier).markDirty();
+                  AppFeedback.success();
+                  onClose();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Delete'),
+                onTap: () async {
+                  final pending = ref.read(pendingOperationsProvider);
+                  final opId = await pending.scheduleTaskDelete(taskId);
+                  AppFeedback.warning();
+                  if (!context.mounted) return;
+                  showUndoSnackBar(
+                    context,
+                    'Task deleted',
+                    onUndo: () => pending.cancel(opId),
+                  );
+                  onClose();
+                },
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
                 child: Text(

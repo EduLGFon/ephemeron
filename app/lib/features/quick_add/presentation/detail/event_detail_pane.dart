@@ -127,6 +127,7 @@ class _EventDetailPaneState extends ConsumerState<EventDetailPane> {
                 descriptionNote: data?.descriptionNote,
                 onReload: () {},
                 onEdit: widget.onEdit,
+                onClose: widget.onClose,
               ),
             ],
           ),

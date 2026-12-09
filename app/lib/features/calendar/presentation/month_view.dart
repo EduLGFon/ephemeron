@@ -232,6 +232,14 @@ class _MonthViewState extends ConsumerState<MonthView> {
                             context,
                             kind: QuickAddKind.task,
                             entityId: o.eventId,
+                            occurrenceStartMs: () {
+                              final p = o.dayKey.split('-');
+                              return DateTime.utc(
+                                int.parse(p[0]),
+                                int.parse(p[1]),
+                                int.parse(p[2]),
+                              ).millisecondsSinceEpoch;
+                            }(),
                           );
                         } else {
                           openQuickAddDetailContext(

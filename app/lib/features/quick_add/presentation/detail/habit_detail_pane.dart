@@ -1,6 +1,7 @@
 // Habit detail/action pane rendered inside the FAB pill in detail mode.
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/time/device_date_format.dart';
 import '../../../../data/drift/app_database.dart';
@@ -150,6 +151,15 @@ class HabitDetailPane extends ConsumerWidget {
             ),
             title: Text(skipped ? 'Unskip for today' : 'Skip for today'),
             onTap: () => repo.setSkipped(habitId, dk, !skipped),
+          ),
+          ListTile(
+            leading: const Icon(Icons.open_in_new_rounded),
+            title: const Text('Open habits'),
+            onTap: () {
+              final router = GoRouter.maybeOf(context);
+              onClose();
+              router?.go('/tab3');
+            },
           ),
           const SizedBox(height: 8),
         ],

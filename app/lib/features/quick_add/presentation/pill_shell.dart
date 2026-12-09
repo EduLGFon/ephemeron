@@ -491,6 +491,8 @@ class _PillShellState extends ConsumerState<PillShell>
                                                     )
                                                     .enterEditMode(),
                                                 onClose: _close,
+                                                occurrenceStartMs:
+                                                    state.occurrenceStartMs,
                                               )
                                             : (state.mode ==
                                                       QuickCreateMode.detail &&
@@ -569,7 +571,8 @@ class _PillShellState extends ConsumerState<PillShell>
                                           ],
                                         ),
                                       )
-                                    else
+                                    else if (state.mode !=
+                                        QuickCreateMode.detail)
                                       Padding(
                                         padding: const EdgeInsets.all(
                                           DsSpace.x12,

@@ -396,6 +396,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       context,
       kind: QuickAddKind.task,
       entityId: task.id,
+      occurrenceStartMs: () {
+        final parts = ref.read(todayKeyProvider).split('-');
+        return DateTime.utc(
+          int.parse(parts[0]),
+          int.parse(parts[1]),
+          int.parse(parts[2]),
+        ).millisecondsSinceEpoch;
+      }(),
     );
   }
 

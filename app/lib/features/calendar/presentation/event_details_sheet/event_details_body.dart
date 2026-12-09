@@ -11,6 +11,7 @@ class EventDetailsBody extends ConsumerWidget {
     this.occurrenceStartMs,
     this.descriptionNote,
     this.onEdit,
+    this.onClose,
   });
 
   final Event event;
@@ -20,6 +21,7 @@ class EventDetailsBody extends ConsumerWidget {
   final VoidCallback onReload;
   final Note? descriptionNote;
   final VoidCallback? onEdit;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -87,7 +89,7 @@ class EventDetailsBody extends ConsumerWidget {
                           }
                         },
                       );
-                      Navigator.of(context).pop();
+                      onClose?.call();
                     },
             ),
             if (locked)
@@ -171,6 +173,7 @@ class EventDetailsBody extends ConsumerWidget {
                           ref,
                           e,
                           occurrenceStartMs: occurrenceStartMs,
+                          onClose: onClose,
                         ),
                         child: const Text('Delete'),
                       ),
