@@ -201,4 +201,21 @@ void main() {
     expect(row.folderId, folderId);
     expect(row.pinned, isTrue);
   });
+
+  test('parseInitialTitle applies tokens and keeps notes clean', () async {
+    final h = newFabContractHarness();
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.task,
+        initialTitle: 'Buy milk tomorrow',
+        parseInitialTitle: true,
+      ),
+    );
+    final state = h.container.read(quickAddControllerProvider);
+    final draft = state.draft as TaskDraft;
+    expect(draft.title, 'Buy milk');
+    expect(draft.dueDate, DateTime(2026, 3, 5));
+    expect(draft.notes, isEmpty);
+    expect(state.tokens, isNotEmpty);
+  });
 }
