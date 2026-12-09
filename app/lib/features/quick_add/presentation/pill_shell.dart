@@ -23,6 +23,7 @@ import 'compact/compact_note.dart';
 import 'compact/compact_task.dart';
 import 'detail/task_detail_pane.dart';
 import 'detail/event_detail_pane.dart';
+import 'detail/habit_detail_pane.dart';
 import 'quick_add_pill.dart';
 import 'summary.dart';
 import 'widgets/type_segmented_control.dart';
@@ -490,6 +491,23 @@ class _PillShellState extends ConsumerState<PillShell>
                                                     )
                                                     .enterEditMode(),
                                                 onClose: _close,
+                                              )
+                                            : (state.mode ==
+                                                      QuickCreateMode.detail &&
+                                                  state.kind ==
+                                                      QuickAddKind.habit &&
+                                                  state.entityId != null)
+                                            ? HabitDetailPane(
+                                                habitId: state.entityId!,
+                                                onEdit: () => ref
+                                                    .read(
+                                                      quickAddControllerProvider
+                                                          .notifier,
+                                                    )
+                                                    .enterEditMode(),
+                                                onClose: _close,
+                                                occurrenceStartMs:
+                                                    state.occurrenceStartMs,
                                               )
                                             : _layoutFor(state.kind, maximized),
                                       ),

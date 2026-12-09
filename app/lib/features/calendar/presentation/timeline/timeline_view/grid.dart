@@ -176,8 +176,14 @@ extension _TimelineViewGrid on _TimelineViewState {
                                       hourHeight: hourHeight,
                                       placement:
                                           placements[timelineHabitItemId(h)],
-                                      onTap: () =>
-                                          showHabitActionSheet(context, h),
+                                      onTap: () => openQuickAddDetailContext(
+                                        context,
+                                        kind: QuickAddKind.habit,
+                                        entityId: h.habitId,
+                                        occurrenceStartMs: DateTime.parse(
+                                          '${h.dayKey}T00:00:00',
+                                        ).millisecondsSinceEpoch,
+                                      ),
                                     ),
                                   if (isSelecting)
                                     IgnorePointer(

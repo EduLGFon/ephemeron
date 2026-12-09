@@ -17,7 +17,6 @@ import '../../../settings/application/settings_providers.dart';
 import '../calendar_error_banner.dart';
 import '../../../quick_add/presentation/open_quick_add.dart';
 import '../../../quick_add/application/quick_add_draft.dart' show QuickAddKind;
-import '../habit_action_sheet.dart';
 import 'habit_timeline_block.dart';
 import 'timeline_chrome.dart';
 import 'timeline_controller.dart';
