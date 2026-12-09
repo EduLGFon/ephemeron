@@ -68,9 +68,9 @@
 - [ ] Contacts import fails for every connected account (`[bg-sync] contacts ... failed`); verify Google People/Microsoft Contacts scopes on real accounts and reconnect accounts whose consent predates them.
 - [ ] Sync-parity UI affordance gaps: expose/confirm per-surface sync state and conflict affordances where still missing (review against real-device UX pass).
 
-### FAB entity parity (Phases 1-3 merged; Phases 4-6 open)
+### FAB entity parity (Phases 1-4 merged; Phases 5-6 open)
 - [ ] FAB task maximized layout at 320dp/3x text: `SettingTile` trailing Row can consume the ListTile width (layout assertion). Constrain trailing width and add a 2.5x/3x render test.
-- [ ] Phase 4 note: embed markdown toolbar, attachments and links in the FAB note pane, plus duplicate/move/export/delete and meeting template; remove the `NoteEditorScreen` route and keep `note:<id>` restore working.
+- [ ] FAB note create with a linked event: the "Linked event will be prefilled" hint shows but `createNoteFromDraft` does not attach the link; either pass `linkedEventId` on create or drop the hint.
 - [ ] Phase 5 FAB detail/action mode: event/task/habit read, RSVP, complete/skip/subtasks, reschedule/move/duplicate/delete; remove the event/task/habit detail and action sheets.
 - [ ] Phase 5 containers: task-list create/edit/delete-with-move-or-delete and smart-list editor panes from the FAB; remove branch FABs and container dialogs.
 - [ ] Phase 6 shell migration: share intent, `new_event` launcher, `openSheet` restore descriptors, old quick-add sheet and parser removal; regenerate test runner.
