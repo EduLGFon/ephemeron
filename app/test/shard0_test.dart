@@ -51,6 +51,7 @@ import 'cases/design_foundation_case.dart' as design_foundation;
 import 'cases/device_calendar_import_case.dart' as device_calendar_import;
 import 'cases/dirty_guard_case.dart' as dirty_guard;
 import 'cases/ephemeron_brand_case.dart' as ephemeron_brand;
+import 'cases/event_editor_color_case.dart' as event_editor_color;
 import 'cases/event_editor_time_case.dart' as event_editor_time;
 import 'cases/event_rsvp_case.dart' as event_rsvp;
 import 'cases/event_scope_case.dart' as event_scope;
@@ -71,8 +72,6 @@ import 'cases/fab_prim_pickers_case.dart' as fab_prim_pickers;
 import 'cases/fab_prim_tokens_case.dart' as fab_prim_tokens;
 import 'cases/fab_prim_wheels_case.dart' as fab_prim_wheels;
 import 'cases/fab_shell_case.dart' as fab_shell;
-import 'cases/fab_state_case.dart' as fab_state;
-import 'cases/fab_task_case.dart' as fab_task;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -117,6 +116,7 @@ const _allCases = <String>{
   'device_calendar_import_case.dart',
   'dirty_guard_case.dart',
   'ephemeron_brand_case.dart',
+  'event_editor_color_case.dart',
   'event_editor_time_case.dart',
   'event_rsvp_case.dart',
   'event_scope_case.dart',
@@ -321,8 +321,6 @@ const _allCases = <String>{
   'sync_reliability_case.dart',
   'sync_title_case.dart',
   'task_action_sheet_case.dart',
-  'task_editor_case.dart',
-  'task_editor_extra_case.dart',
   'task_inbox_duplicate_case.dart',
   'task_repository_crud_case.dart',
   'task_repository_lifecycle_case.dart',
@@ -415,6 +413,7 @@ void main() {
   group('device_calendar_import', device_calendar_import.main);
   group('dirty_guard', dirty_guard.main);
   group('ephemeron_brand', ephemeron_brand.main);
+  group('event_editor_color', event_editor_color.main);
   group('event_editor_time', event_editor_time.main);
   group('event_rsvp', event_rsvp.main);
   group('event_scope', event_scope.main);
@@ -435,8 +434,6 @@ void main() {
   group('fab_prim_tokens', fab_prim_tokens.main);
   group('fab_prim_wheels', fab_prim_wheels.main);
   group('fab_shell', fab_shell.main);
-  group('fab_state', fab_state.main);
-  group('fab_task', fab_task.main);
 }
 
 Set<String> _caseFilesOnDisk() {

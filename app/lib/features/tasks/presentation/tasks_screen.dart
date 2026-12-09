@@ -30,7 +30,7 @@ import '../application/tasks_providers.dart';
 import 'quick_add_sheet.dart';
 import 'smart_list_editor_sheet.dart';
 import 'smart_lists_screen.dart';
-import 'task_editor_sheet.dart';
+import '../../quick_add/presentation/open_quick_add.dart';
 import 'task_list_dialogs.dart';
 import 'task_lists_screen.dart';
 import 'task_source_picker.dart';

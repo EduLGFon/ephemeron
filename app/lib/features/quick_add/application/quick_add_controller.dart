@@ -57,9 +57,9 @@ class QuickAddController extends Notifier<QuickAddState> {
   /// into the matching draft (edit mode). Otherwise applies any initial fields.
   Future<void> open([QuickCreateRequest? request]) async {
     final kind = request?.kind ?? state.kind;
-    final resetDraft = request?.entityId == null
-        ? QuickAddDraft.defaults(kind, _now())
-        : state.draft;
+    final resetDraft = request == null || request.entityId != null
+        ? state.draft
+        : QuickAddDraft.defaults(kind, _now());
     // entityId means edit unless the caller explicitly asked for detail.
     // QuickCreateRequest.mode defaults to create even when omitted.
     final mode =
@@ -79,6 +79,16 @@ class QuickAddController extends Notifier<QuickAddState> {
     );
     if (request?.entityId != null) {
       await _loadEntity(kind, request!.entityId!);
+      final restored = request.restoredDraft;
+      if (restored is Map &&
+          kind == QuickAddKind.task &&
+          state.draft is TaskDraft) {
+        var draft = _taskDraftFromLegacy(state.draft as TaskDraft, restored);
+        if (request.parentId != null) {
+          draft = draft.copyWith(parentId: request.parentId);
+        }
+        state = state.copyWith(draft: draft);
+      }
       return;
     }
     if (request != null) {
@@ -144,8 +154,110 @@ class QuickAddController extends Notifier<QuickAddState> {
     } catch (_) {}
   }
 
+  TaskDraft _taskDraftFromLegacy(TaskDraft base, Object restored) {
+    final d = restored is Map ? restored : const <String, dynamic>{};
+    String? str(String key) => d[key] as String?;
+    int? integer(String key) {
+      final v = d[key];
+      if (v is num) return v.toInt();
+      if (v is String) return int.tryParse(v);
+      return null;
+    }
+
+    DateTime? parseDate(String key) {
+      final v = d[key];
+      if (v is DateTime) return v;
+      if (v is String && v.isNotEmpty) return DateTime.tryParse(v);
+      return null;
+    }
+
+    int? parseTime(String key) {
+      final v = d[key];
+      if (v is num) return v.toInt();
+      if (v is String && v.contains(':')) {
+        final parts = v.split(':');
+        if (parts.length == 2) {
+          final h = int.tryParse(parts[0]);
+          final m = int.tryParse(parts[1]);
+          if (h != null && m != null) return h * 60 + m;
+        }
+      }
+      if (v is String) return int.tryParse(v);
+      return null;
+    }
+
+    List<String> tags() {
+      final v = d['tags'];
+      if (v is List) {
+        return v.map((e) => e.toString()).toList();
+      }
+      if (v is String) {
+        return v
+            .split(RegExp(r'[\s,]+'))
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+      return base.tags;
+    }
+
+    List<int> reminders() {
+      final v = d['reminders'];
+      if (v is List) {
+        final out = v.whereType<num>().map((e) => e.toInt()).toList();
+        if (out.isNotEmpty) return out;
+      }
+      return base.reminderMinutes;
+    }
+
+    AlarmPreset alarmPreset() {
+      final v = d['alarmPreset'];
+      if (v is String) {
+        return AlarmPreset.tryParse(v) ?? base.alarmPreset;
+      }
+      return base.alarmPreset;
+    }
+
+    return base.copyWith(
+      title: str('title') ?? base.title,
+      notes: str('notes') ?? base.notes,
+      tags: tags(),
+      parentId: d.containsKey('parentId') ? str('parentId') : base.parentId,
+      listId: d.containsKey('listId') ? str('listId') : base.listId,
+      priority: integer('priority') ?? base.priority,
+      dueDate: d.containsKey('dueDate') ? parseDate('dueDate') : base.dueDate,
+      plannedDate: d.containsKey('plannedDate')
+          ? parseDate('plannedDate')
+          : base.plannedDate,
+      plannedStartMinute: d.containsKey('plannedStart')
+          ? parseTime('plannedStart')
+          : base.plannedStartMinute,
+      plannedEndMinute: d.containsKey('plannedEnd')
+          ? parseTime('plannedEnd')
+          : base.plannedEndMinute,
+      rrule: d.containsKey('rrule') ? str('rrule') : base.rrule,
+      dueTimeMinute: d.containsKey('dueTime')
+          ? parseTime('dueTime')
+          : base.dueTimeMinute,
+      pinned: d.containsKey('pinned')
+          ? (d['pinned'] as bool? ?? base.pinned)
+          : base.pinned,
+      alarmPreset: alarmPreset(),
+      reminderMinutes: reminders(),
+    );
+  }
+
   void _applyInitial(QuickCreateRequest request) {
-    if (request.restoredDraft != null) {
+    final restored = request.restoredDraft;
+    if (restored != null) {
+      if (restored is Map && state.draft is TaskDraft) {
+        var draft = _taskDraftFromLegacy(state.draft as TaskDraft, restored);
+        if (request.parentId != null) {
+          draft = draft.copyWith(parentId: request.parentId);
+        }
+        state = state.copyWith(draft: draft);
+        return;
+      }
       throw const RestoredDraftUnsupported();
     }
     if (request.initialTitle != null) {

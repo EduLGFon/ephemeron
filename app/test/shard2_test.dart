@@ -7,6 +7,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/settings_screen_case.dart' as settings_screen;
+import 'cases/settings_sync_status_case.dart' as settings_sync_status;
+import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
+import 'cases/shell_shortcut_order_case.dart' as shell_shortcut_order;
+import 'cases/smart_filter_case.dart' as smart_filter;
+import 'cases/source_label_case.dart' as source_label;
+import 'cases/source_move_case.dart' as source_move;
 import 'cases/source_picker_case.dart' as source_picker;
 import 'cases/stream_agenda_case.dart' as stream_agenda;
 import 'cases/stream_agenda_host_case.dart' as stream_agenda_host;
@@ -64,7 +71,6 @@ import 'cases/stream_restore_nav_case.dart' as stream_restore_nav;
 import 'cases/stream_route_params_case.dart' as stream_route_params;
 import 'cases/stream_school_host_case.dart' as stream_school_host;
 import 'cases/stream_school_preferences_case.dart' as stream_school_preferences;
-import 'cases/stream_screen_case.dart' as stream_screen;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -109,6 +115,7 @@ const _allCases = <String>{
   'device_calendar_import_case.dart',
   'dirty_guard_case.dart',
   'ephemeron_brand_case.dart',
+  'event_editor_color_case.dart',
   'event_editor_time_case.dart',
   'event_rsvp_case.dart',
   'event_scope_case.dart',
@@ -313,8 +320,6 @@ const _allCases = <String>{
   'sync_reliability_case.dart',
   'sync_title_case.dart',
   'task_action_sheet_case.dart',
-  'task_editor_case.dart',
-  'task_editor_extra_case.dart',
   'task_inbox_duplicate_case.dart',
   'task_repository_crud_case.dart',
   'task_repository_lifecycle_case.dart',
@@ -365,6 +370,13 @@ void main() {
     );
   });
 
+  group('settings_screen', settings_screen.main);
+  group('settings_sync_status', settings_sync_status.main);
+  group('shared_calendar_dedupe', shared_calendar_dedupe.main);
+  group('shell_shortcut_order', shell_shortcut_order.main);
+  group('smart_filter', smart_filter.main);
+  group('source_label', source_label.main);
+  group('source_move', source_move.main);
   group('source_picker', source_picker.main);
   group('stream_agenda', stream_agenda.main);
   group('stream_agenda_host', stream_agenda_host.main);
@@ -421,7 +433,6 @@ void main() {
   group('stream_route_params', stream_route_params.main);
   group('stream_school_host', stream_school_host.main);
   group('stream_school_preferences', stream_school_preferences.main);
-  group('stream_screen', stream_screen.main);
 }
 
 Set<String> _caseFilesOnDisk() {

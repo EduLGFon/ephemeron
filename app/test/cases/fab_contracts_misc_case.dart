@@ -31,7 +31,7 @@ void main() {
   });
 
   test(
-    'restoredDraft is rejected without applying any initial field',
+    'task restoredDraft applies legacy fields instead of initial fields',
     () async {
       final h = newFabContractHarness();
       await h.ctrl.open(
@@ -39,17 +39,36 @@ void main() {
           kind: QuickAddKind.task,
           initialTitle: 'Should not apply',
           parentId: 'p1',
-          restoredDraft: const {'title': 'Stale'},
+          restoredDraft: const {'title': 'Stale', 'notes': 'n', 'priority': 2},
         ),
       );
 
       final state = h.container.read(quickAddControllerProvider);
+      expect(state.error, isNull);
+      expect((state.draft as TaskDraft).title, 'Stale');
+      expect((state.draft as TaskDraft).notes, 'n');
+      expect((state.draft as TaskDraft).priority, 2);
+      expect((state.draft as TaskDraft).parentId, 'p1');
+    },
+  );
+
+  test(
+    'restoredDraft is rejected without applying any initial field',
+    () async {
+      final h = newFabContractHarness();
+      await h.ctrl.open(
+        QuickCreateRequest(
+          kind: QuickAddKind.event,
+          initialTitle: 'Should not apply',
+          restoredDraft: const {'title': 'Stale'},
+        ),
+      );
+      final state = h.container.read(quickAddControllerProvider);
       expect(state.error, 'unsupported_restored_draft');
       expect(state.plainTitle, isEmpty);
-      expect((state.draft as TaskDraft).title, isEmpty);
-      expect((state.draft as TaskDraft).parentId, isNull);
+      expect((state.draft as EventDraft).title, isEmpty);
       expect(await h.ctrl.submit(), isFalse);
-      expect(await h.db.select(h.db.tasks).get(), isEmpty);
+      expect(await h.db.select(h.db.events).get(), isEmpty);
     },
   );
 

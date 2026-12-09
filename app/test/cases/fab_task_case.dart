@@ -557,6 +557,39 @@ void main() {
     expect(removed, <String>['item-1']);
   });
 
+  testWidgets('remote checklist renders stored parity rows', (tester) async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    final taskId = await TaskRepository(db).createTask(title: 'Checklist task');
+    await db
+        .into(db.taskChecklistItems)
+        .insert(
+          TaskChecklistItemsCompanion.insert(
+            id: 'stored-1',
+            taskId: taskId,
+            displayName: const Value<String>('Stored item'),
+            sortOrder: const Value<int>(0),
+            updatedAt: 0,
+          ),
+        );
+    final stored = await (db.select(
+      db.taskChecklistItems,
+    )..where((r) => r.taskId.equals(taskId))).get();
+    await tester.pumpWidget(
+      _host(
+        overrides: <Override>[
+          remoteChecklistItemsProvider(taskId)
+              .overrideWith((ref) => Stream.value(stored)),
+        ],
+        child: RemoteChecklistSection(taskId: taskId),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Stored item'), findsOneWidget);
+    expect(find.textContaining('0/1'), findsOneWidget);
+  });
+
   testWidgets('validation hint shows for invalid planned end', (tester) async {
     final db = newTestDb();
     addTearDown(db.close);

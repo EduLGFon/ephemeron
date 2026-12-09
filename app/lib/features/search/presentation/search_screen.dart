@@ -33,7 +33,7 @@ import 'package:ephemeron/features/habits/presentation/habit_editor_sheet.dart';
 import 'package:ephemeron/features/notes/presentation/note_editor_screen.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
-import 'package:ephemeron/features/tasks/presentation/task_editor_sheet.dart';
+import 'package:ephemeron/features/quick_add/presentation/open_quick_add.dart';
 
 import '../application/search_providers.dart';
 import 'search_strings.dart';

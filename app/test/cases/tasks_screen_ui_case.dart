@@ -14,6 +14,9 @@ import 'package:ephemeron/features/tasks/presentation/tasks_screen.dart';
 import 'package:ephemeron/core/design/components/app_headers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 
 import '../support/test_fixtures.dart';
 
@@ -497,13 +500,19 @@ void main() {
   ) async {
     try {
       final repo = TaskRepository(db);
-      await repo.createTask(title: 'Task two');
+      final id = await repo.createTask(title: 'Task two');
       await _pumpTasks(tester, db);
 
       await tester.tap(find.text('Task two'));
       await settle(tester);
-      expect(find.text('Priority'), findsOneWidget);
-      expect(find.text('Pinned'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TasksScreen)),
+        listen: false,
+      );
+      final req = container.read(quickCreateRequestProvider);
+      expect(req?.kind, QuickAddKind.task);
+      expect(req?.entityId, id);
+      expect(req?.mode, QuickCreateMode.edit);
     } finally {
       await _dispose(tester, db);
     }

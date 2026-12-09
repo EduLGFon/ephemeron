@@ -7,6 +7,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/fab_state_case.dart' as fab_state;
+import 'cases/fab_task_case.dart' as fab_task;
 import 'cases/fab_title_width_case.dart' as fab_title_width;
 import 'cases/focus_breaks_metrics_case.dart' as focus_breaks_metrics;
 import 'cases/focus_goal_case.dart' as focus_goal;
@@ -88,13 +90,6 @@ import 'cases/search_case.dart' as search;
 import 'cases/search_operators_case.dart' as search_operators;
 import 'cases/session_restore_case.dart' as session_restore;
 import 'cases/settings_case.dart' as settings;
-import 'cases/settings_screen_case.dart' as settings_screen;
-import 'cases/settings_sync_status_case.dart' as settings_sync_status;
-import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
-import 'cases/shell_shortcut_order_case.dart' as shell_shortcut_order;
-import 'cases/smart_filter_case.dart' as smart_filter;
-import 'cases/source_label_case.dart' as source_label;
-import 'cases/source_move_case.dart' as source_move;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -139,6 +134,7 @@ const _allCases = <String>{
   'device_calendar_import_case.dart',
   'dirty_guard_case.dart',
   'ephemeron_brand_case.dart',
+  'event_editor_color_case.dart',
   'event_editor_time_case.dart',
   'event_rsvp_case.dart',
   'event_scope_case.dart',
@@ -343,8 +339,6 @@ const _allCases = <String>{
   'sync_reliability_case.dart',
   'sync_title_case.dart',
   'task_action_sheet_case.dart',
-  'task_editor_case.dart',
-  'task_editor_extra_case.dart',
   'task_inbox_duplicate_case.dart',
   'task_repository_crud_case.dart',
   'task_repository_lifecycle_case.dart',
@@ -395,6 +389,8 @@ void main() {
     );
   });
 
+  group('fab_state', fab_state.main);
+  group('fab_task', fab_task.main);
   group('fab_title_width', fab_title_width.main);
   group('focus_breaks_metrics', focus_breaks_metrics.main);
   group('focus_goal', focus_goal.main);
@@ -473,13 +469,6 @@ void main() {
   group('search_operators', search_operators.main);
   group('session_restore', session_restore.main);
   group('settings', settings.main);
-  group('settings_screen', settings_screen.main);
-  group('settings_sync_status', settings_sync_status.main);
-  group('shared_calendar_dedupe', shared_calendar_dedupe.main);
-  group('shell_shortcut_order', shell_shortcut_order.main);
-  group('smart_filter', smart_filter.main);
-  group('source_label', source_label.main);
-  group('source_move', source_move.main);
 }
 
 Set<String> _caseFilesOnDisk() {

@@ -124,12 +124,16 @@ extension _AppShellSheetRestore on _AppShellState {
         await showQuickAdd(context, restoredDraft: draft);
       } else if (sheet == 'task_new') {
         if (!mounted) return;
-        await showTaskEditor(context, restoredDraft: draft);
+        openQuickAddTaskCreateContext(context, restoredDraft: draft);
       } else if (sheet.startsWith('task:')) {
         final id = sheet.substring('task:'.length);
         final task = await _loadTask(id);
         if (task == null || !mounted) return;
-        await showTaskEditor(context, task: task, restoredDraft: draft);
+        openQuickAddTaskEditContext(
+          context,
+          taskId: task.id,
+          restoredDraft: draft,
+        );
       } else if (sheet == 'event_new') {
         if (!mounted) return;
         await showEventEditor(context, restoredDraft: draft);

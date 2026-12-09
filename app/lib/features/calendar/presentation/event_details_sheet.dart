@@ -25,7 +25,7 @@ import '../../sync/application/pending_operations.dart';
 import '../../tasks/application/tasks_providers.dart';
 import '../../notes/presentation/markdown_preview.dart';
 import '../../notes/presentation/note_editor_screen.dart';
-import '../../tasks/presentation/task_editor_sheet.dart';
+import '../../quick_add/presentation/open_quick_add.dart';
 import '../../tasks/presentation/task_source_picker.dart';
 import '../application/calendar_providers.dart';
 import 'calendar_source_picker.dart';

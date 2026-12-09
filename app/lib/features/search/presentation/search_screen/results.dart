@@ -173,7 +173,7 @@ class _Results extends ConsumerWidget {
               icon: Icons.checklist_outlined,
               title: t.title,
               subtitle: meta.isEmpty ? null : Text(meta),
-              onTap: () => showTaskEditor(context, task: t),
+              onTap: () => openQuickAddTaskEditContext(context, taskId: t.id),
             );
           },
         ),
