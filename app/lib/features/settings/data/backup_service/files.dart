@@ -16,21 +16,26 @@ extension BackupServiceFileOperations on BackupService {
     return file;
   }
 
-  /// Best-effort startup backup. Failures never escape into app startup.
-  Future<bool> runAutomaticBackupIfNeeded() async {
+  /// Best-effort automatic backup. Failures never escape into app startup
+  /// or sync. When [force] is true (manual sync-all) the weekly due check
+  /// is skipped and a fresh backup is written; throttled callers
+  /// (startup, auto-sync ticks, headless tasks) keep the default.
+  Future<bool> runAutomaticBackupIfNeeded({bool force = false}) async {
     final files = _files;
     if (files == null || _automaticBackupRunning) return false;
     _automaticBackupRunning = true;
     try {
       final now = _now();
-      final last = await lastBackupAt;
-      final elapsed = last == null ? null : now.difference(last);
-      // A future or equal timestamp means the clock moved backward. Treat it
-      // as due instead of suppressing backups indefinitely.
-      if (elapsed != null &&
-          elapsed > Duration.zero &&
-          elapsed <= BackupService.automaticBackupInterval) {
-        return false;
+      if (!force) {
+        final last = await lastBackupAt;
+        final elapsed = last == null ? null : now.difference(last);
+        // A future or equal timestamp means the clock moved backward. Treat it
+        // as due instead of suppressing backups indefinitely.
+        if (elapsed != null &&
+            elapsed > Duration.zero &&
+            elapsed <= BackupService.automaticBackupInterval) {
+          return false;
+        }
       }
       final raw = encode(await exportJson());
       await files.write(prefix: automaticBackupPrefix, raw: raw, at: now);

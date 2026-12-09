@@ -100,6 +100,11 @@ class BackendAutoSyncService {
   Future<void> _tick() async {
     if (!_ref.read(backendAuthProvider).isSignedIn) return;
     await _ref.read(backendSyncStatusProvider.notifier).syncNow();
+    // Throttled: uploads only when a fresh local automatic backup is due.
+    // Explicit opt-out wins inside; failures never escape the tick.
+    try {
+      await runCloudBackupAfterSync(_ref);
+    } catch (_) {}
   }
 
   Future<void> syncNowAndReschedule() async {

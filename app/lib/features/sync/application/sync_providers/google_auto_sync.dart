@@ -63,6 +63,11 @@ class GoogleAutoSyncService {
       return;
     }
     await _ref.read(syncStatusProvider.notifier).syncNow();
+    // Throttled: uploads only when a fresh local automatic backup is due.
+    // Explicit opt-out wins inside; failures never escape the tick.
+    try {
+      await runCloudBackupAfterSync(_ref);
+    } catch (_) {}
   }
 
   /// Manual sync (title tap): sync now, then restart the auto countdown.

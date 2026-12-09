@@ -7,6 +7,7 @@ export 'sync_providers/sync_parity_strings.dart' show SyncParityStrings;
 export 'sync_providers/cloud_startup_lib.dart'
     show
         runStartupCloudBackup,
+        runCloudBackupAfterSync,
         StartupCloudBackupStatus,
         startupCloudBackupStatusProvider,
         cloudBackupConsentProvider,
@@ -34,6 +35,7 @@ import '../../settings/application/settings_providers.dart';
 import '../../settings/data/settings_repository.dart';
 import '../../../core/power/power_saving_manager.dart';
 import '../data/background_sync.dart';
+import 'sync_providers/cloud_startup_lib.dart';
 import '../data/sync_lease.dart';
 import '../data/backend_sync_engine.dart';
 import '../data/google_account_sync.dart';
@@ -135,10 +137,15 @@ final combinedSyncStatusProvider = Provider<SyncStatus>((ref) {
 });
 
 /// Manual sync-all action (title tap): starts Google/Microsoft and backend
-/// syncs concurrently, then reschedules both countdowns.
+/// syncs concurrently, then reschedules both countdowns, then forces a
+/// cloud backup upload so a forced sync syncs everything. Opt-out still
+/// wins: without consent no upload happens and no token is read.
 final syncAllProvider = Provider<Future<void> Function()>((ref) {
-  return () => Future.wait<void>([
-    ref.read(googleAutoSyncServiceProvider).syncNowAndReschedule(),
-    ref.read(backendAutoSyncServiceProvider).syncNowAndReschedule(),
-  ]);
+  return () async {
+    await Future.wait<void>([
+      ref.read(googleAutoSyncServiceProvider).syncNowAndReschedule(),
+      ref.read(backendAutoSyncServiceProvider).syncNowAndReschedule(),
+    ]);
+    await runCloudBackupAfterSync(ref, force: true);
+  };
 });

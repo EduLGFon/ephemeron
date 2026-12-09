@@ -90,24 +90,28 @@ extension BackupServiceCloudBackup on BackupService {
     );
   }
 
-  /// D9 single call site (backup_service/ integration): run local automatic
-  /// backup first; after a successful local backup, push to the configured
-  /// cloud provider when signed in. Failures are non-fatal and surfaced as
-  /// status, never blocking startup.
+  /// Local automatic backup first; after a successful local backup, push
+  /// to the configured cloud provider when signed in. Failures are
+  /// non-fatal and surfaced as status, never blocking startup or sync.
   /// Cloud upload requires effective consent via [isCloudBackupEnabled]
-  /// (auto-enabled when an account is connected unless explicitly off). When
-  /// consent is off, the local automatic backup still runs, but nothing is
-  /// uploaded and no token is read.
+  /// (auto-enabled when an account is connected unless explicitly off).
+  /// When consent is off, the local automatic backup still runs, but
+  /// nothing is uploaded and no token is read. When [forceLocalBackup] is
+  /// true (manual sync-all) the weekly local due check is skipped so a
+  /// forced sync always pushes a fresh snapshot.
   static const cloudBackupOffStatus = 'Cloud backup is off';
 
   Future<CloudBackupStartupResult> runAutomaticBackupAtStartupWithCloud({
     required Future<bool> Function() isSignedIn,
     required Future<void> Function(CloudBackupSnapshot snapshot) upload,
     required Future<bool> Function() isCloudBackupEnabled,
+    bool forceLocalBackup = false,
   }) async {
     var localBackupCreated = false;
     try {
-      localBackupCreated = await runAutomaticBackupIfNeeded();
+      localBackupCreated = await runAutomaticBackupIfNeeded(
+        force: forceLocalBackup,
+      );
       if (!localBackupCreated) {
         return const CloudBackupStartupResult.skipped(
           'Local automatic backup not due',

@@ -298,8 +298,9 @@ class _CloudBackupStatusTile extends ConsumerWidget {
   }
 }
 
-/// Cloud backup opt-in consent. Uploads (startup and background) never run
-/// without it, even when signed in. Local automatic backups are unaffected.
+/// Cloud backup opt-in consent. Uploads (startup, background and sync)
+/// never run without it, even when signed in. Local automatic backups are
+/// unaffected.
 class _CloudBackupConsentTile extends ConsumerWidget {
   const _CloudBackupConsentTile();
 

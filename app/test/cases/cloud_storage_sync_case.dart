@@ -717,6 +717,74 @@ void main() {
     },
   );
 
+  test('forced local backup bypasses the weekly due check', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(BackupService.lastBackupAtKey);
+    await _seedTask(db);
+    final store = NativeBackupFileStore(directory: await _tempDirectory());
+    final backup = BackupService(db, fileStore: store, preferences: prefs);
+    await backup.recordSuccessfulBackup();
+    expect(await backup.runAutomaticBackupIfNeeded(), isFalse);
+    expect(await backup.runAutomaticBackupIfNeeded(force: true), isTrue);
+  });
+
+  test(
+    'forced sync-all upload pushes even when local backup is not due',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(BackupService.lastBackupAtKey);
+      await _seedTask(db);
+      final store = NativeBackupFileStore(directory: await _tempDirectory());
+      final backup = BackupService(db, fileStore: store, preferences: prefs);
+      await backup.recordSuccessfulBackup();
+      var uploadCalls = 0;
+      final result = await backup.runAutomaticBackupAtStartupWithCloud(
+        isCloudBackupEnabled: () async => true,
+        isSignedIn: () async => true,
+        upload: (_) async {
+          uploadCalls++;
+        },
+        forceLocalBackup: true,
+      );
+      expect(result.uploaded, isTrue);
+      expect(result.localBackupCreated, isTrue);
+      expect(uploadCalls, 1);
+    },
+  );
+
+  test(
+    'forced path still honors explicit opt-out and reads no token',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(BackupService.lastBackupAtKey);
+      await _seedTask(db);
+      final store = NativeBackupFileStore(directory: await _tempDirectory());
+      final backup = BackupService(db, fileStore: store, preferences: prefs);
+      await backup.recordSuccessfulBackup();
+      var uploadCalls = 0;
+      var signInCalls = 0;
+      final result = await backup.runAutomaticBackupAtStartupWithCloud(
+        isCloudBackupEnabled: () async => false,
+        isSignedIn: () async {
+          signInCalls++;
+          throw StateError('token must not be read without consent');
+        },
+        upload: (_) async {
+          uploadCalls++;
+        },
+        forceLocalBackup: true,
+      );
+      expect(result.uploaded, isFalse);
+      expect(result.status, BackupServiceCloudBackup.cloudBackupOffStatus);
+      expect(result.localBackupCreated, isTrue);
+      expect(uploadCalls, 0);
+      expect(signInCalls, 0);
+    },
+  );
+
   test(
     'Drive listBackups ignores attachments and keeps backup files only',
     () async {

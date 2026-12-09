@@ -8,6 +8,7 @@ import '../../../../core/config/app_config.dart';
 import '../../../../core/db/db_provider.dart';
 import '../../../auth/application/auth_providers.dart';
 import '../../../settings/application/settings_providers.dart';
+import '../../../settings/data/backup_service.dart';
 import '../../../settings/data/backup_service/cloud_backup.dart';
 import '../../data/cloud_storage_sync.dart';
 
@@ -487,11 +488,19 @@ final startupCloudUploaderProvider =
       return StartupCloudUploader(ref).upload;
     });
 
-/// Runs once at startup. Never throws; failures become a non-personal status.
-/// Called after the first frame from main.dart so it cannot block rendering.
-Future<StartupCloudBackupStatus> runStartupCloudBackup(
-  ProviderContainer container,
-) async {
+/// Shared cloud backup flow behind startup and after-sync uploads.
+/// Consent is checked before the signed-in account and before any token
+/// is read, so an explicit opt-out never touches provider tokens. Never
+/// throws; failures become a non-personal status.
+Future<StartupCloudBackupStatus> _executeCloudBackup({
+  required BackupService backupService,
+  required Future<bool> Function() isSignedIn,
+  required Future<void> Function(CloudBackupSnapshot snapshot) upload,
+  required Future<bool> Function() isCloudBackupEnabled,
+  required Future<StartupCloudAccount?> Function() selectedAccount,
+  required String? Function() failureDetail,
+  required bool forceLocalBackup,
+}) async {
   StartupCloudBackupStatus status;
   try {
     if (kIsWeb) {
@@ -503,21 +512,16 @@ Future<StartupCloudBackupStatus> runStartupCloudBackup(
         localBackupCreated: false,
       );
     } else {
-      final result = await container
-          .read(backupServiceProvider)
-          .runAutomaticBackupAtStartupWithCloud(
-            isSignedIn: () => container.read(startupCloudSignInProvider.future),
-            upload: (snapshot) =>
-                container.read(startupCloudUploaderProvider)(snapshot),
-            isCloudBackupEnabled: () =>
-                container.read(cloudBackupConsentProvider.future),
-          );
+      final result = await backupService.runAutomaticBackupAtStartupWithCloud(
+        isSignedIn: isSignedIn,
+        upload: upload,
+        isCloudBackupEnabled: isCloudBackupEnabled,
+        forceLocalBackup: forceLocalBackup,
+      );
       // Only resolve the token-aware account when an upload happened; the
       // uploader already selected it, so this is a cached read. A skipped
       // attempt needs no detail and no token probe.
-      final selected = result.uploaded
-          ? await container.read(startupCloudAccountProvider.future)
-          : null;
+      final selected = result.uploaded ? await selectedAccount() : null;
       status = StartupCloudBackupStatus(
         status: result.status,
         outcome: result.outcome,
@@ -526,7 +530,7 @@ Future<StartupCloudBackupStatus> runStartupCloudBackup(
         localBackupCreated: result.localBackupCreated,
         // Diagnostics only; sanitized class from the uploader, never text.
         failureDetail: result.outcome == CloudBackupStartupOutcome.failed
-            ? container.read(startupCloudFailureDetailProvider)
+            ? failureDetail()
             : null,
       );
     }
@@ -543,6 +547,68 @@ Future<StartupCloudBackupStatus> runStartupCloudBackup(
       failureDetail: cloudFailureDetail(error),
     );
   }
+  return status;
+}
+
+/// Runs once at startup. Never throws; failures become a non-personal status.
+/// Called after the first frame from main.dart so it cannot block rendering.
+Future<StartupCloudBackupStatus> runStartupCloudBackup(
+  ProviderContainer container,
+) async {
+  final status = await _executeCloudBackup(
+    backupService: container.read(backupServiceProvider),
+    isSignedIn: () => container.read(startupCloudSignInProvider.future),
+    upload: (snapshot) =>
+        container.read(startupCloudUploaderProvider)(snapshot),
+    isCloudBackupEnabled: () =>
+        container.read(cloudBackupConsentProvider.future),
+    selectedAccount: () => container.read(startupCloudAccountProvider.future),
+    failureDetail: () => container.read(startupCloudFailureDetailProvider),
+    forceLocalBackup: false,
+  );
   container.read(startupCloudBackupStatusProvider.notifier).set(status);
+  return status;
+}
+
+/// Uploads a cloud backup after a sync. Throttled by default (auto-sync
+/// ticks): the upload only happens when a fresh local automatic backup was
+/// due. Forced (manual sync-all) skips the weekly due check and always
+/// pushes a fresh snapshot. Explicit opt-out always wins and is checked
+/// before any token is read. Never throws; the status tile reflects the
+/// latest attempt.
+Future<StartupCloudBackupStatus> runCloudBackupAfterSync(
+  Ref ref, {
+  bool force = false,
+}) async {
+  StartupCloudBackupStatus status;
+  try {
+    status = await _executeCloudBackup(
+      backupService: ref.read(backupServiceProvider),
+      isSignedIn: () => ref.read(startupCloudSignInProvider.future),
+      upload: (snapshot) => ref.read(startupCloudUploaderProvider)(snapshot),
+      isCloudBackupEnabled: () => ref.read(cloudBackupConsentProvider.future),
+      selectedAccount: () => ref.read(startupCloudAccountProvider.future),
+      failureDetail: () => ref.read(startupCloudFailureDetailProvider),
+      forceLocalBackup: force,
+    );
+  } catch (error) {
+    logCloudUploadFailure(error);
+    status = StartupCloudBackupStatus(
+      status: 'Cloud backup failed',
+      outcome: CloudBackupStartupOutcome.failed,
+      provider: null,
+      uploaded: false,
+      localBackupCreated: false,
+      failureDetail: cloudFailureDetail(error),
+    );
+  }
+  try {
+    ref.read(startupCloudBackupStatusProvider.notifier).set(status);
+    if (status.localBackupCreated) {
+      ref.invalidate(lastBackupAtProvider);
+    }
+  } catch (_) {
+    // Status/UI bookkeeping must never fail a sync.
+  }
   return status;
 }
