@@ -46,7 +46,8 @@ extension _AppShellWidgetActions on _AppShellState {
     if (shared != null && shared.trim().isNotEmpty && mounted) {
       ref.read(quickCreateRequestProvider.notifier).state = QuickCreateRequest(
         kind: QuickAddKind.task,
-        initialText: shared.trim(),
+        initialTitle: shared.trim(),
+        parseInitialTitle: true,
         mode: QuickCreateMode.create,
       );
     }

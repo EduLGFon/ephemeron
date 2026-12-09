@@ -1,3 +1,4 @@
+// Retained solely for legacy test coverage; production no longer references it.
 // Quick-add shorthand parser. Pure Dart.
 // Shorthands: #tag, ~list, -p1..-p4. Quoted names (#"my tag",
 // ~"My List") preserve spaces. Remainder goes through natural parsing.

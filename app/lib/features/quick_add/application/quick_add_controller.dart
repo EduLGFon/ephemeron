@@ -638,10 +638,14 @@ class QuickAddController extends Notifier<QuickAddState> {
     // input and must not overwrite unsaved restored content. Explicit timing
     // (date/start/end/all-day) and container still win below.
     if (request.initialTitle != null && restored == null) {
-      state = state.copyWith(
-        draft: state.draft.copyWithTitle(request.initialTitle!),
-        plainTitle: request.initialTitle!,
-      );
+      if (request.parseInitialTitle) {
+        commitText(request.initialTitle!);
+      } else {
+        state = state.copyWith(
+          draft: state.draft.copyWithTitle(request.initialTitle!),
+          plainTitle: request.initialTitle!,
+        );
+      }
     }
     var draft = state.draft;
     // initialDate
