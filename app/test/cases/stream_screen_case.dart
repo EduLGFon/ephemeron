@@ -70,6 +70,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -1785,9 +1788,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    final fields = tester.widgetList<TextField>(find.byType(TextField));
-    expect(fields.any((field) => field.controller?.text == task.title), isTrue);
-    expect(find.widgetWithText(FilledButton, 'Save'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TrayChip)),
+      listen: false,
+    );
+    final req = container.read(quickCreateRequestProvider);
+    expect(req?.kind, QuickAddKind.task);
+    expect(req?.entityId, task.id);
+    expect(req?.mode, QuickCreateMode.edit);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

@@ -10,6 +10,9 @@ import 'package:ephemeron/features/tasks/presentation/matrix_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_fixtures.dart';
@@ -278,8 +281,14 @@ void main() {
     await tester.tap(text);
     await settle(tester);
 
-    expect(find.byType(TextField), findsWidgets);
-    expect(find.text('Notes'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MatrixScreen)),
+      listen: false,
+    );
+    final req = container.read(quickCreateRequestProvider);
+    expect(req?.kind, QuickAddKind.task);
+    expect(req?.entityId, id);
+    expect(req?.mode, QuickCreateMode.edit);
 
     await _dispose(tester, db);
   });

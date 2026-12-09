@@ -57,9 +57,9 @@ class QuickAddController extends Notifier<QuickAddState> {
   /// into the matching draft (edit mode). Otherwise applies any initial fields.
   Future<void> open([QuickCreateRequest? request]) async {
     final kind = request?.kind ?? state.kind;
-    final resetDraft = request?.entityId == null
-        ? QuickAddDraft.defaults(kind, _now())
-        : state.draft;
+    final resetDraft = request == null || request.entityId != null
+        ? state.draft
+        : QuickAddDraft.defaults(kind, _now());
     // entityId means edit unless the caller explicitly asked for detail.
     // QuickCreateRequest.mode defaults to create even when omitted.
     final mode =
@@ -83,9 +83,11 @@ class QuickAddController extends Notifier<QuickAddState> {
       if (restored is Map &&
           kind == QuickAddKind.task &&
           state.draft is TaskDraft) {
-        state = state.copyWith(
-          draft: _taskDraftFromLegacy(state.draft as TaskDraft, restored),
-        );
+        var draft = _taskDraftFromLegacy(state.draft as TaskDraft, restored);
+        if (request.parentId != null) {
+          draft = draft.copyWith(parentId: request.parentId);
+        }
+        state = state.copyWith(draft: draft);
       }
       return;
     }
@@ -220,6 +222,7 @@ class QuickAddController extends Notifier<QuickAddState> {
       title: str('title') ?? base.title,
       notes: str('notes') ?? base.notes,
       tags: tags(),
+      parentId: d.containsKey('parentId') ? str('parentId') : base.parentId,
       listId: d.containsKey('listId') ? str('listId') : base.listId,
       priority: integer('priority') ?? base.priority,
       dueDate: d.containsKey('dueDate') ? parseDate('dueDate') : base.dueDate,
@@ -248,9 +251,11 @@ class QuickAddController extends Notifier<QuickAddState> {
     final restored = request.restoredDraft;
     if (restored != null) {
       if (restored is Map && state.draft is TaskDraft) {
-        state = state.copyWith(
-          draft: _taskDraftFromLegacy(state.draft as TaskDraft, restored),
-        );
+        var draft = _taskDraftFromLegacy(state.draft as TaskDraft, restored);
+        if (request.parentId != null) {
+          draft = draft.copyWith(parentId: request.parentId);
+        }
+        state = state.copyWith(draft: draft);
         return;
       }
       throw const RestoredDraftUnsupported();
