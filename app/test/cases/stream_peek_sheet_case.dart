@@ -7,6 +7,9 @@ import 'package:ephemeron/features/stream/application/stream_peek_gateway.dart';
 import 'package:ephemeron/features/stream/application/stream_peek_target.dart';
 import 'package:ephemeron/features/stream/presentation/peek/peek_data.dart';
 import 'package:ephemeron/features/stream/presentation/peek/peek_editor.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
 import 'package:ephemeron/features/stream/presentation/surface/stream_peek_sheet.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart'
     show taskListsProvider;
@@ -53,6 +56,14 @@ class _Opener extends StatelessWidget {
       ),
     );
   }
+}
+
+QuickCreateRequest? _request(WidgetTester tester) {
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(MaterialApp)),
+    listen: false,
+  );
+  return container.read(quickCreateRequestProvider);
 }
 
 int _at(int hour, [int minute = 0]) =>
@@ -169,9 +180,27 @@ void main() {
     await tester.tap(find.text(l.streamPeekSave));
     await settle(tester);
 
-    expect(actions.calls, hasLength(1));
-    expect(actions.calls.single.$1, same(target));
-    expect(actions.calls.single.$2.title, 'Edited');
+    final request = _request(tester);
+    expect(request?.kind, QuickAddKind.task);
+    expect(request?.mode, QuickCreateMode.create);
+    expect(request?.initialTitle, 'Edited');
+  });
+
+  testWidgets('priority selection is handed off to the FAB request', (
+    tester,
+  ) async {
+    final l = await _openSheet(
+      tester,
+      mark: _taskMark(),
+      target: AsyncValue<StreamPeekTarget?>.data(_taskTarget()),
+    );
+
+    await tester.tap(find.text(l.streamPeekPriorityHigh));
+    await settle(tester);
+    await tester.tap(find.text(l.streamPeekSave));
+    await settle(tester);
+
+    expect(_request(tester)?.priority, 4);
     expect(find.byType(StreamPeekSheet), findsNothing);
     expect(find.text(l.streamPeekSaved), findsOneWidget);
   });
@@ -251,8 +280,7 @@ void main() {
     await tester.tap(find.text(l.streamPeekSave));
     await settle(tester);
 
-    expect(actions.calls, hasLength(1));
-    expect(actions.calls.single.$2.listId, 'l2');
+    expect(_request(tester)?.containerId, 'l2');
   });
 
   testWidgets('picking start and end times saves both', (tester) async {
@@ -301,9 +329,9 @@ void main() {
     await tester.tap(find.text(l.streamPeekSave));
     await settle(tester);
 
-    expect(actions.calls, hasLength(1));
-    expect(actions.calls.single.$2.startMs, _at(14, 45));
-    expect(actions.calls.single.$2.endMs, _at(16, 30));
+    final request = _request(tester);
+    expect(request?.initialStart?.millisecondsSinceEpoch, _at(14, 45));
+    expect(request?.initialEnd?.millisecondsSinceEpoch, _at(16, 30));
   });
 
   testWidgets('event target is read-only with no save', (tester) async {
@@ -339,26 +367,23 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('save failure keeps the sheet open with an error', (
+  testWidgets('empty title keeps the sheet open with a validation error', (
     tester,
   ) async {
-    final mark = _taskMark();
-    final actions = _FakeActions()
-      ..error = const StreamPeekException(StreamPeekFailure.saveFailed);
     final l = await _openSheet(
       tester,
-      mark: mark,
+      mark: _taskMark(),
       target: AsyncValue<StreamPeekTarget?>.data(_taskTarget()),
-      actions: actions,
     );
 
-    await tester.enterText(_titleField, 'Edited');
+    await tester.enterText(_titleField, '   ');
     await tester.pump();
     await tester.tap(find.text(l.streamPeekSave));
     await settle(tester);
 
     expect(find.byType(StreamPeekSheet), findsOneWidget);
-    expect(find.text(l.streamPeekSaveFailed), findsOneWidget);
+    expect(find.text(l.streamPeekEmptyTitle), findsOneWidget);
+    expect(_request(tester), isNull);
   });
 
   testWidgets('320 dp at 2.0 text scale does not overflow', (tester) async {
@@ -404,6 +429,6 @@ void main() {
     await tester.tap(find.text(l.streamPeekSave));
     await settle(tester);
 
-    expect(actions.calls, hasLength(1));
+    expect(_request(tester)?.kind, QuickAddKind.task);
   });
 }

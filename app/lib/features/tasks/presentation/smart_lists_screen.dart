@@ -25,11 +25,6 @@ class SmartListsScreen extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'smartListsFab',
-        onPressed: () => showSmartListEditor(context),
-        child: const Icon(Icons.add),
-      ),
       body: smartLists.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) =>

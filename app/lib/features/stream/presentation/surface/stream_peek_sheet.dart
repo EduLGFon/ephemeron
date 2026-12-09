@@ -10,13 +10,13 @@ import '../../../../core/ui/app_feedback.dart';
 import '../../../../core/ui/app_sheet.dart';
 import '../../../../core/ui/sheet_padding.dart';
 import '../../application/stream_day_mark.dart';
-import '../../application/stream_peek_actions.dart';
 import '../../application/stream_peek_target.dart';
 import '../../../tasks/application/tasks_providers.dart' show taskListsProvider;
 import '../peek/peek_data.dart';
 import '../peek/peek_editor_state.dart';
 import '../peek/peek_panel.dart';
 import '../stream_time_format.dart';
+import '../../../quick_add/presentation/open_quick_add.dart';
 
 part 'stream_peek_sheet_content.dart';
 
@@ -204,8 +204,19 @@ class _StreamPeekSheetState extends ConsumerState<StreamPeekSheet> {
     if (_saving) return;
     _saving = true;
     try {
-      await ref.read(streamPeekActionsProvider).save(target, edit);
       if (!mounted || !context.mounted) return;
+      openQuickAddTaskCreateContext(
+        context,
+        initialTitle: edit.title,
+        initialDate: DateTime.fromMillisecondsSinceEpoch(edit.startMs),
+        initialStart: DateTime.fromMillisecondsSinceEpoch(edit.startMs),
+        initialEnd: edit.endMs == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(edit.endMs!),
+        initialText: edit.notes,
+        containerId: edit.listId,
+        priority: _priorityForSave(target, edit),
+      );
       final l = AppLocalizations.of(context);
       AppFeedback.success();
       showAppSnackBar(
@@ -214,15 +225,24 @@ class _StreamPeekSheetState extends ConsumerState<StreamPeekSheet> {
         icon: Icons.check_circle_outline,
       );
       widget.onClose();
-    } catch (_) {
-      if (!mounted || !context.mounted) return;
-      final l = AppLocalizations.of(context);
-      AppFeedback.error();
-      showErrorSnackBar(context, l.streamPeekSaveFailed);
     } finally {
       _saving = false;
     }
   }
+
+  int _priorityForSave(StreamPeekTarget target, PeekEdit edit) {
+    if (edit.priority == target.data.priority) {
+      return target.sourcePriority ?? _taskPriority(edit.priority);
+    }
+    return _taskPriority(edit.priority);
+  }
+
+  int _taskPriority(PeekPriority priority) => switch (priority) {
+    PeekPriority.none => 0,
+    PeekPriority.low => 1,
+    PeekPriority.medium => 2,
+    PeekPriority.high => 4,
+  };
 
   Future<void> _confirmDiscard() async {
     final discard = await _showDiscardDialog(context);

@@ -9,6 +9,10 @@ import 'package:ephemeron/features/calendar/application/calendar_providers.dart'
 import 'package:ephemeron/features/calendar/application/calendar_state.dart';
 import 'package:ephemeron/features/calendar/presentation/agenda_view.dart';
 import 'package:ephemeron/features/tasks/presentation/task_lists_screen.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/features/quick_add/presentation/detail/habit_detail_pane.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
 import 'package:ephemeron/features/tasks/presentation/tasks_screen.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -264,6 +268,7 @@ void main() {
   testWidgets('agenda shows habit rows and Open habits navigates', (
     WidgetTester tester,
   ) async {
+    late String habitId;
     final router = GoRouter(
       initialLocation: '/calendar',
       routes: [
@@ -275,11 +280,21 @@ void main() {
           path: '/tab3',
           builder: (_, _) => const Scaffold(body: Text('Habits tab')),
         ),
+        GoRoute(
+          path: '/habit',
+          builder: (_, _) => Scaffold(
+            body: HabitDetailPane(
+              habitId: habitId,
+              onEdit: () {},
+              onClose: () {},
+            ),
+          ),
+        ),
       ],
     );
     try {
       final repo = HabitRepository(db);
-      final id = await repo.createHabit(
+      habitId = await repo.createHabit(
         name: 'Read',
         frequency: 'daily',
         startDate: '2020-01-01',
@@ -305,22 +320,30 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 100));
 
-      final row = find.byKey(ValueKey('agenda-habit-$id-$todayKey'));
+      final row = find.byKey(ValueKey('agenda-habit-$habitId-$todayKey'));
       expect(row, findsOneWidget);
       expect(find.text('Read'), findsWidgets);
 
       await tester.tap(row);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Mark as concluded'), findsOneWidget);
-      expect(find.text('Open habits'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AgendaView)),
+        listen: false,
+      );
+      final request = container.read(quickCreateRequestProvider);
+      expect(request?.kind, QuickAddKind.habit);
+      expect(request?.entityId, habitId);
+      expect(request?.mode, QuickCreateMode.detail);
 
+      router.push('/habit');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('Open habits'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.text('Habits tab'), findsOneWidget);
-      expect(find.text('Open habits'), findsNothing);
     } finally {
       await _dispose(tester);
       router.dispose();

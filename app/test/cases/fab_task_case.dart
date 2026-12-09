@@ -78,6 +78,7 @@ List<Override> _baseOverrides({
     quickAddClockProvider.overrideWithValue(() => _now),
     quickAddLocaleProvider.overrideWithValue('en'),
     taskListsProvider.overrideWith((ref) => Stream.value(lists)),
+    smartListsProvider.overrideWith((ref) => Stream.value(const <SmartList>[])),
     openTasksProvider(null)
         .overrideWith((ref) => Stream<List<Task>>.value(tasks)),
   ];
@@ -428,6 +429,9 @@ void main() {
           taskListsProvider.overrideWith(
             (ref) => Stream.value(const <TaskList>[]),
           ),
+          smartListsProvider.overrideWith(
+            (ref) => Stream.value(const <SmartList>[]),
+          ),
           openTasksProvider.overrideWith(
             (ref, arg) => Stream<List<Task>>.value(const <Task>[]),
           ),
@@ -557,6 +561,27 @@ void main() {
     expect(removed, <String>['item-1']);
   });
 
+  testWidgets('manage lists opens list and smart-list actions', (tester) async {
+    await tester.pumpWidget(
+      _host(
+        overrides: _baseOverrides(lists: <TaskList>[_list('l1', 'Work')]),
+        child: const TaskQuickAddLayout(maximized: false),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey<String>('fab-manage-lists')));
+    await tester.pumpAndSettle();
+    expect(find.text('New list'), findsOneWidget);
+    expect(find.text('Work'), findsOneWidget);
+    expect(find.text('New smart list'), findsOneWidget);
+
+    await tester.tap(find.text('New list'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create'), findsOneWidget);
+    expect(find.text('Name'), findsOneWidget);
+  });
+
   testWidgets('remote checklist renders stored parity rows', (tester) async {
     final db = newTestDb();
     addTearDown(db.close);
@@ -602,6 +627,9 @@ void main() {
           appDatabaseProvider.overrideWithValue(db),
           taskListsProvider.overrideWith(
             (ref) => Stream.value(const <TaskList>[]),
+          ),
+          smartListsProvider.overrideWith(
+            (ref) => Stream.value(const <SmartList>[]),
           ),
           openTasksProvider.overrideWith(
             (ref, arg) => Stream<List<Task>>.value(const <Task>[]),

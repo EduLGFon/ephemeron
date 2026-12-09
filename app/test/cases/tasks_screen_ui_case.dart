@@ -484,12 +484,19 @@ void main() {
   ) async {
     try {
       final repo = TaskRepository(db);
-      await repo.createTask(title: 'Task one');
+      final id = await repo.createTask(title: 'Task one');
       await _pumpTasks(tester, db);
 
       await tester.longPress(find.text('Task one'));
       await settle(tester);
-      expect(find.text('Mark as concluded'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TasksScreen)),
+        listen: false,
+      );
+      final request = container.read(quickCreateRequestProvider);
+      expect(request?.kind, QuickAddKind.task);
+      expect(request?.entityId, id);
+      expect(request?.mode, QuickCreateMode.detail);
     } finally {
       await _dispose(tester, db);
     }
