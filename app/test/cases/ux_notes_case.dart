@@ -5,8 +5,8 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/auth/application/auth_providers.dart';
 import 'package:ephemeron/features/auth/data/backend_auth.dart';
 import 'package:ephemeron/features/auth/presentation/auth_screen.dart';
-import 'package:ephemeron/features/notes/presentation/note_editor_screen.dart';
 import 'package:ephemeron/features/notes/presentation/notes_screen.dart';
+import 'package:ephemeron/features/quick_add/presentation/note_edit/note_edit_status.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -231,33 +231,5 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('saved age label updates live and leaves no timer', (
-    tester,
-  ) async {
-    var now = DateTime(2026, 1, 1, 12);
-    DateTime clock() => now;
-    final savedAt = DateTime(2026, 1, 1, 12);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: LiveSavedAgeLabel(
-            savedAt: savedAt,
-            prefix: '0 words, 0 chars',
-            clock: clock,
-            tickInterval: const Duration(seconds: 30),
-            ageLabel: savedAgeLabel,
-          ),
-        ),
-      ),
-    );
-    expect(find.textContaining('Saved just now'), findsOneWidget);
 
-    now = now.add(const Duration(minutes: 2));
-    await tester.pump(const Duration(seconds: 30));
-    expect(find.textContaining('Saved 2m ago'), findsOneWidget);
-
-    await tester.pumpWidget(Container());
-    await tester.pump(const Duration(seconds: 60));
-    expect(tester.takeException(), isNull);
-  });
 }

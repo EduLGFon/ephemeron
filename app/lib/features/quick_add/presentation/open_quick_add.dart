@@ -184,3 +184,44 @@ void openQuickAddCountdownCreateContext(
     ),
   );
 }
+
+/// Opens the pill in note edit mode for [noteId].
+void openQuickAddNoteEditContext(
+  BuildContext context, {
+  required String noteId,
+  String? linkedEventId,
+}) {
+  _open(
+    context,
+    QuickCreateRequest(
+      kind: QuickAddKind.note,
+      entityId: noteId,
+      mode: QuickCreateMode.edit,
+      linkedType: linkedEventId == null ? null : 'event',
+      linkedId: linkedEventId,
+    ),
+  );
+}
+
+/// Opens the pill in note create mode with optional preseed.
+void openQuickAddNoteCreateContext(
+  BuildContext context, {
+  String? initialTitle,
+  String? initialText,
+  String? containerId,
+  String? linkedType,
+  String? linkedId,
+}) {
+  _open(
+    context,
+    QuickCreateRequest(
+      kind: QuickAddKind.note,
+      initialTitle: initialTitle,
+      initialText: initialText,
+      containerId: containerId,
+      linkedType: linkedType,
+      linkedId: linkedId,
+      mode: QuickCreateMode.create,
+    ),
+  );
+}

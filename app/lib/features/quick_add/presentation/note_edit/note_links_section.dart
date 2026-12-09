@@ -1,7 +1,9 @@
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
-import 'package:ephemeron/features/notes/presentation/note_editor_screen.dart';
+
+import '../open_quick_add.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -101,9 +103,7 @@ class NoteLinksSection extends ConsumerWidget {
   }
 
   void _open(BuildContext context, String id) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => NoteEditorScreen(noteId: id)),
-    );
+    openQuickAddNoteEditContext(context, noteId: id);
   }
 
   Future<void> _create(

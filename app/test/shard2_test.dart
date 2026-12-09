@@ -7,9 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/settings_sync_status_case.dart' as settings_sync_status;
-import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
-import 'cases/shell_shortcut_order_case.dart' as shell_shortcut_order;
 import 'cases/smart_filter_case.dart' as smart_filter;
 import 'cases/source_label_case.dart' as source_label;
 import 'cases/source_move_case.dart' as source_move;
@@ -186,8 +183,6 @@ const _allCases = <String>{
   'migration_v4_v5_case.dart',
   'migration_v7_v11_regression_case.dart',
   'month_view_case.dart',
-  'note_attachments_case.dart',
-  'note_editor_case.dart',
   'note_repository_case.dart',
   'notes_screen_grid_case.dart',
   'oauth_raw_define_case.dart',
@@ -368,9 +363,6 @@ void main() {
     );
   });
 
-  group('settings_sync_status', settings_sync_status.main);
-  group('shared_calendar_dedupe', shared_calendar_dedupe.main);
-  group('shell_shortcut_order', shell_shortcut_order.main);
   group('smart_filter', smart_filter.main);
   group('source_label', source_label.main);
   group('source_move', source_move.main);

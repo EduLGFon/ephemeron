@@ -32,7 +32,7 @@ import '../../settings/application/settings_providers.dart';
 import '../../sync/application/pending_operations.dart';
 import '../application/notes_providers.dart';
 import 'markdown_preview.dart';
-import 'note_editor_screen.dart';
+import '../../quick_add/presentation/open_quick_add.dart';
 import 'notes_strings.dart';
 
 part 'notes_screen/notes_screen_view.dart';

@@ -271,8 +271,10 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   void _openNote(Note n) => _openById(n.id);
 
   void _openById(String id) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => NoteEditorScreen(noteId: id)),
+    openQuickAddNoteEditContext(
+      context,
+      noteId: id,
+      linkedEventId: widget.linkedEventId,
     );
   }
 

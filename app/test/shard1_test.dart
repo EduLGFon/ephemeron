@@ -62,8 +62,6 @@ import 'cases/migration_v4_v5_case.dart' as migration_v4_v5;
 import 'cases/migration_v7_v11_regression_case.dart'
     as migration_v7_v11_regression;
 import 'cases/month_view_case.dart' as month_view;
-import 'cases/note_attachments_case.dart' as note_attachments;
-import 'cases/note_editor_case.dart' as note_editor;
 import 'cases/note_repository_case.dart' as note_repository;
 import 'cases/notes_screen_grid_case.dart' as notes_screen_grid;
 import 'cases/oauth_raw_define_case.dart' as oauth_raw_define;
@@ -91,6 +89,9 @@ import 'cases/search_operators_case.dart' as search_operators;
 import 'cases/session_restore_case.dart' as session_restore;
 import 'cases/settings_case.dart' as settings;
 import 'cases/settings_screen_case.dart' as settings_screen;
+import 'cases/settings_sync_status_case.dart' as settings_sync_status;
+import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
+import 'cases/shell_shortcut_order_case.dart' as shell_shortcut_order;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -207,8 +208,6 @@ const _allCases = <String>{
   'migration_v4_v5_case.dart',
   'migration_v7_v11_regression_case.dart',
   'month_view_case.dart',
-  'note_attachments_case.dart',
-  'note_editor_case.dart',
   'note_repository_case.dart',
   'notes_screen_grid_case.dart',
   'oauth_raw_define_case.dart',
@@ -441,8 +440,6 @@ void main() {
   group('migration_v4_v5', migration_v4_v5.main);
   group('migration_v7_v11_regression', migration_v7_v11_regression.main);
   group('month_view', month_view.main);
-  group('note_attachments', note_attachments.main);
-  group('note_editor', note_editor.main);
   group('note_repository', note_repository.main);
   group('notes_screen_grid', notes_screen_grid.main);
   group('oauth_raw_define', oauth_raw_define.main);
@@ -470,6 +467,9 @@ void main() {
   group('session_restore', session_restore.main);
   group('settings', settings.main);
   group('settings_screen', settings_screen.main);
+  group('settings_sync_status', settings_sync_status.main);
+  group('shared_calendar_dedupe', shared_calendar_dedupe.main);
+  group('shell_shortcut_order', shell_shortcut_order.main);
 }
 
 Set<String> _caseFilesOnDisk() {
