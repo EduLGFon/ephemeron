@@ -27,7 +27,6 @@ import '../../settings/application/settings_providers.dart';
 import '../../sync/application/pending_operations.dart';
 import '../application/task_sorting.dart';
 import '../application/tasks_providers.dart';
-import 'quick_add_sheet.dart';
 import 'smart_list_editor_sheet.dart';
 import 'smart_lists_screen.dart';
 import '../../quick_add/presentation/open_quick_add.dart';

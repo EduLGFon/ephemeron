@@ -121,7 +121,31 @@ extension _AppShellSheetRestore on _AppShellState {
     try {
       if (sheet == 'quick_add') {
         if (!mounted) return;
-        await showQuickAdd(context, restoredDraft: draft);
+        final kindName = draft?['kind'] as String?;
+        QuickAddKind kind = QuickAddKind.task;
+        switch (kindName) {
+          case 'event':
+            kind = QuickAddKind.event;
+            break;
+          case 'habit':
+            kind = QuickAddKind.habit;
+            break;
+          case 'countdown':
+            kind = QuickAddKind.countdown;
+            break;
+          case 'note':
+            kind = QuickAddKind.note;
+            break;
+          default:
+            kind = QuickAddKind.task;
+        }
+        ref
+            .read(quickCreateRequestProvider.notifier)
+            .state = QuickCreateRequest(
+          kind: kind,
+          restoredDraft: draft,
+          mode: QuickCreateMode.create,
+        );
       } else if (sheet == 'task_new') {
         if (!mounted) return;
         openQuickAddTaskCreateContext(context, restoredDraft: draft);

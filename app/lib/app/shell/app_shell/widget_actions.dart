@@ -44,9 +44,12 @@ extension _AppShellWidgetActions on _AppShellState {
     if (!mounted) return;
     final shared = await SystemLauncher.consumeSharedText();
     if (shared != null && shared.trim().isNotEmpty && mounted) {
-      // Shared text needs prefill; the pill has no initialText path, so keep
-      // the quick-add sheet for this case.
-      await showQuickAdd(context, initialText: shared.trim());
+      ref.read(quickCreateRequestProvider.notifier).state = QuickCreateRequest(
+        kind: QuickAddKind.task,
+        initialTitle: shared.trim(),
+        parseInitialTitle: true,
+        mode: QuickCreateMode.create,
+      );
     }
     if (!mounted) return;
     final action = await SystemLauncher.consumeLaunchAction();
@@ -55,6 +58,14 @@ extension _AppShellWidgetActions on _AppShellState {
         case 'new_task':
           ref.read(quickCreatePillRequestProvider.notifier).state++;
         case 'new_event':
+          ref
+              .read(quickCreateRequestProvider.notifier)
+              .state = QuickCreateRequest(
+            kind: QuickAddKind.event,
+            initialDate: DateTime.now(),
+            initialStart: DateTime.now(),
+            mode: QuickCreateMode.create,
+          );
           _onTabSelected(AppDestination.calendar.branch);
         case 'start_focus':
           _onTabSelected(AppDestination.focus.branch);

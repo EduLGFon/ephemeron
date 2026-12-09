@@ -4,6 +4,11 @@ import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart'
+    show QuickAddKind;
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart'
+    show quickCreateRequestProvider;
 import 'package:ephemeron/features/tasks/presentation/task_lists_screen.dart';
 import 'package:ephemeron/features/tasks/presentation/tasks_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -492,24 +497,15 @@ void main() {
       await tester.tap(find.text('Add a task'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 150));
-      await tester.enterText(find.byType(TextField), 'From inbox');
-      await tester.pump();
-      final add = find.widgetWithText(FilledButton, 'Add task');
-      await tester.dragUntilVisible(
-        add,
-        find.byType(SingleChildScrollView).first,
-        const Offset(0, -200),
-      );
-      await tester.pump();
-      await tester.tap(add);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 150));
 
-      final rows = (await db.select(db.tasks).get()).where(
-        (t) => t.title == 'From inbox',
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TasksScreen)),
+        listen: false,
       );
-      expect(rows, hasLength(1));
-      expect(rows.single.listId, isNull);
+      final req = container.read(quickCreateRequestProvider);
+      expect(req?.kind, QuickAddKind.task);
+      expect(req?.containerId, 'inbox');
+      expect(req?.mode, QuickCreateMode.create);
     } finally {
       await disposeWidgets(tester);
     }

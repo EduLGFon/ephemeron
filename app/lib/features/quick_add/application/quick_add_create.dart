@@ -399,26 +399,39 @@ Future<void> createTaskFromDraft(Ref ref, TaskDraft draft) async {
       !_isValidRrule(draft.rrule!)) {
     throw Exception('Invalid recurrence rule.');
   }
-  final listId = await _resolveTaskListId(ref, draft.listId);
-  final args = buildTaskArgs(draft.copyWith(listId: listId));
   final repo = ref.read(taskRepositoryProvider);
+  final args = buildTaskArgs(draft);
+  if (draft.listId == 'inbox') {
+    // Inbox add must bypass the default/list-selection fallback entirely.
+    await repo.createInboxTask(
+      title: args.title.isEmpty ? 'Untitled' : args.title,
+      priority: args.priority,
+      dueDate: args.dueDate,
+      dueTime: args.dueTime,
+      rrule: args.rrule,
+      tags: args.tags,
+    );
+    return;
+  }
+  final listId = await _resolveTaskListId(ref, draft.listId);
+  final resolvedArgs = buildTaskArgs(draft.copyWith(listId: listId));
   await repo.createTask(
-    title: args.title,
-    listId: args.listId,
-    notes: args.notes,
-    priority: args.priority,
-    dueDate: args.dueDate,
-    plannedDate: args.plannedDate,
-    plannedStart: args.plannedStart,
-    plannedEnd: args.plannedEnd,
-    dueTime: args.dueTime,
-    durationMin: args.durationMin,
-    rrule: args.rrule,
-    parentId: args.parentId,
-    pinned: args.pinned,
-    tags: args.tags,
-    alarmPreset: args.alarmPreset,
-    reminders: args.reminders,
+    title: resolvedArgs.title,
+    listId: resolvedArgs.listId,
+    notes: resolvedArgs.notes,
+    priority: resolvedArgs.priority,
+    dueDate: resolvedArgs.dueDate,
+    plannedDate: resolvedArgs.plannedDate,
+    plannedStart: resolvedArgs.plannedStart,
+    plannedEnd: resolvedArgs.plannedEnd,
+    dueTime: resolvedArgs.dueTime,
+    durationMin: resolvedArgs.durationMin,
+    rrule: resolvedArgs.rrule,
+    parentId: resolvedArgs.parentId,
+    pinned: resolvedArgs.pinned,
+    tags: resolvedArgs.tags,
+    alarmPreset: resolvedArgs.alarmPreset,
+    reminders: resolvedArgs.reminders,
   );
 }
 
