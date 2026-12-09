@@ -108,3 +108,39 @@ void openQuickAddEventCreateContext(
     ),
   );
 }
+
+/// Opens the pill in habit edit mode for [habitId].
+void openQuickAddHabitEditContext(
+  BuildContext context, {
+  required String habitId,
+  Object? restoredDraft,
+}) {
+  _open(
+    context,
+    QuickCreateRequest(
+      kind: QuickAddKind.habit,
+      entityId: habitId,
+      mode: QuickCreateMode.edit,
+      restoredDraft: restoredDraft,
+    ),
+  );
+}
+
+/// Opens the pill in habit create mode with an optional initial day/section.
+void openQuickAddHabitCreateContext(
+  BuildContext context, {
+  DateTime? initialDate,
+  String? containerId,
+  Object? restoredDraft,
+}) {
+  _open(
+    context,
+    QuickCreateRequest(
+      kind: QuickAddKind.habit,
+      initialDate: initialDate,
+      containerId: containerId,
+      mode: QuickCreateMode.create,
+      restoredDraft: restoredDraft,
+    ),
+  );
+}

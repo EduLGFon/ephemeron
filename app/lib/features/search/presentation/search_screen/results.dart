@@ -244,7 +244,7 @@ class _Results extends ConsumerWidget {
           row: (h) => _pressableResultRow(
             icon: Icons.repeat_outlined,
             title: h.name,
-            onTap: () => showHabitEditor(context, habit: h),
+            onTap: () => openQuickAddHabitEditContext(context, habitId: h.id),
           ),
         ),
       );
