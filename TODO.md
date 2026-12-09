@@ -69,6 +69,7 @@
 - [ ] Sync-parity UI affordance gaps: expose/confirm per-surface sync state and conflict affordances where still missing (review against real-device UX pass).
 
 ### FAB entity parity (Phase 0 merged; Phases 1-6 open)
+- [ ] FAB task maximized layout at 320dp/3x text: `SettingTile` trailing Row can consume the ListTile width (layout assertion). Constrain trailing width and add a 2.5x/3x render test.
 - [ ] Phase 1 task: add subtask management and remote checklist to the FAB task edit pane, preserve move-on-list-change/tag semantics, rewire task edit call sites to typed requests, then remove `task_editor_sheet.dart` and its parts.
 - [ ] Phase 2 event: categories, contacts picker, structured custom repeat, conflict warning, occurrence scope, linked-note sync and move-to-calendar in the FAB event edit pane; rewire contextual creation; remove `event_editor_sheet.dart`.
 - [ ] Phase 3 habit + countdown: edit/delete-with-undo, free-form amount, new-section affordance, event-linked countdown; rewire; remove both editor sheets and the countdown tile popup after re-homing it.
