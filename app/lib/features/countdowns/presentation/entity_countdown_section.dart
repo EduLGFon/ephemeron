@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/ui/app_motion.dart';
 import '../../../data/drift/app_database.dart';
 import '../application/countdowns_providers.dart';
-import 'countdown_editor_sheet.dart';
+import '../../quick_add/presentation/open_quick_add.dart';
 import 'countdown_formatters.dart';
 
 class EntityCountdownSection extends ConsumerWidget {
@@ -26,14 +26,17 @@ class EntityCountdownSection extends ConsumerWidget {
   final DateTime? initialDate;
 
   void _openEditor(BuildContext context, {Countdown? countdown}) {
-    showCountdownEditor(
-      context,
-      countdown: countdown,
-      linkedType: linkedType,
-      linkedId: linkedId,
-      initialTitle: initialTitle,
-      initialDate: initialDate,
-    );
+    if (countdown == null) {
+      openQuickAddCountdownCreateContext(
+        context,
+        initialTitle: initialTitle,
+        initialDate: initialDate,
+        linkedType: linkedType,
+        linkedId: linkedId,
+      );
+    } else {
+      openQuickAddCountdownEditContext(context, countdownId: countdown.id);
+    }
   }
 
   @override

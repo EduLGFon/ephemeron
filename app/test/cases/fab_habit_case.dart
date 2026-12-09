@@ -811,11 +811,11 @@ void main() {
     expect(draft.startDate, DateTime(2026, 3, 1));
   });
 
-  test('countdown restoredDraft yields unsupported_restored_draft', () async {
+  test('note restoredDraft yields unsupported_restored_draft', () async {
     final h = newFabContractHarness();
     await h.ctrl.open(
       QuickCreateRequest(
-        kind: QuickAddKind.countdown,
+        kind: QuickAddKind.note,
         restoredDraft: <String, dynamic>{'title': 'Stale'},
       ),
     );

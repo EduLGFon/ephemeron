@@ -1,6 +1,9 @@
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/repositories/countdown_repository.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
+import 'package:ephemeron/features/quick_add/presentation/open_quick_add.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart'
+    show quickCreateRequestProvider;
 import 'package:ephemeron/features/quick_add/application/quick_create_request.dart'
     show QuickCreateMode, QuickCreateRequest;
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
@@ -18,6 +21,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/test_fixtures.dart';
+import '../support/fab_contracts_support.dart';
 
 final _fixedNow = DateTime(2026, 3, 4, 9, 20);
 
@@ -525,5 +529,123 @@ void main() {
     await _openCountdown(tester);
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'openQuickAddCountdownEditContext sets a countdown edit request',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Builder(
+              builder: (context) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  openQuickAddCountdownEditContext(
+                    context,
+                    countdownId: 'c-42',
+                  );
+                });
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(Builder)),
+        listen: false,
+      );
+      final req = container.read(quickCreateRequestProvider);
+      expect(req?.kind, QuickAddKind.countdown);
+      expect(req?.entityId, 'c-42');
+      expect(req?.mode, QuickCreateMode.edit);
+    },
+  );
+
+  test('legacy restoredDraft create applies all countdown keys', () async {
+    final h = newFabContractHarness();
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.countdown,
+        restoredDraft: <String, dynamic>{
+          'title': 'Stale cd',
+          'notes': 'n',
+          'date': '2026-04-02',
+          'yearlyRepeat': true,
+          'showAge': true,
+          'alertOffsetDays': 7,
+          'alertHour': 8,
+          'alertMinute': 15,
+          'alarmPreset': 'full_short',
+        },
+      ),
+    );
+    final draft =
+        h.container.read(quickAddControllerProvider).draft as CountdownDraft;
+    expect(draft.title, 'Stale cd');
+    expect(draft.notes, 'n');
+    expect(draft.targetDate, DateTime(2026, 4, 2));
+    expect(draft.yearlyRepeat, isTrue);
+    expect(draft.showAge, isTrue);
+    expect(draft.alertOffsetDays, 7);
+    expect(draft.alertTimeMinute, 8 * 60 + 15);
+    expect(draft.alarmPreset.id, 'full_short');
+  });
+
+  test('countdown edit overlays restoredDraft on the loaded entity', () async {
+    final h = newFabContractHarness();
+    final repo = CountdownRepository(h.db);
+    final id = await repo.createCountdown(
+      title: 'Real cd',
+      targetDate: '2026-03-01',
+      yearlyRepeat: false,
+      showAge: false,
+      notes: 'real notes',
+      alertOffsetDays: 3,
+      alertTimeMin: 9 * 60,
+      alarmPreset: 'notification',
+    );
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.countdown,
+        entityId: id,
+        mode: QuickCreateMode.edit,
+        restoredDraft: <String, dynamic>{
+          'title': 'Stale cd',
+          'yearlyRepeat': true,
+          'alertOffsetDays': 1,
+        },
+      ),
+    );
+    final draft =
+        h.container.read(quickAddControllerProvider).draft as CountdownDraft;
+    expect(draft.title, 'Stale cd');
+    expect(draft.yearlyRepeat, isTrue);
+    expect(draft.alertOffsetDays, 1);
+    // entity-only preserved
+    expect(draft.notes, 'real notes');
+    expect(draft.targetDate, DateTime(2026, 3, 1));
+  });
+
+  test('countdown linked event create preseed', () async {
+    final h = newFabContractHarness();
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.countdown,
+        initialTitle: 'Birthday',
+        initialDate: DateTime(2026, 5, 1),
+        linkedType: 'event',
+        linkedId: 'e-1',
+        mode: QuickCreateMode.create,
+      ),
+    );
+    final draft =
+        h.container.read(quickAddControllerProvider).draft as CountdownDraft;
+    expect(draft.title, 'Birthday');
+    expect(draft.targetDate, DateTime(2026, 5, 1));
+    expect(draft.linkedType, 'event');
+    expect(draft.linkedId, 'e-1');
   });
 }

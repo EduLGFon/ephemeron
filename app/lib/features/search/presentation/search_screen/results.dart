@@ -262,7 +262,8 @@ class _Results extends ConsumerWidget {
             subtitle: c.targetDate == null
                 ? null
                 : Text(DeviceDateFormat.dateIso(context, c.targetDate!)),
-            onTap: () => showCountdownEditor(context, countdown: c),
+            onTap: () =>
+                openQuickAddCountdownEditContext(context, countdownId: c.id),
           ),
         ),
       );

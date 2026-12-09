@@ -113,6 +113,16 @@ class QuickAddController extends Notifier<QuickAddState> {
         }
         state = state.copyWith(draft: draft);
       }
+      if (restored is Map &&
+          kind == QuickAddKind.countdown &&
+          state.draft is CountdownDraft) {
+        var draft = _countdownDraftFromLegacy(
+          state.draft as CountdownDraft,
+          restored,
+        );
+        // Existing links win over caller hints.
+        state = state.copyWith(draft: draft);
+      }
       return;
     }
     if (request != null) {
@@ -503,6 +513,88 @@ class QuickAddController extends Notifier<QuickAddState> {
     );
   }
 
+  CountdownDraft _countdownDraftFromLegacy(
+    CountdownDraft base,
+    Object restored,
+  ) {
+    final d = restored is Map ? restored : const <String, dynamic>{};
+    String? str(String key) {
+      final v = d[key];
+      if (v is String) return v;
+      return null;
+    }
+
+    int? integer(String key) {
+      final v = d[key];
+      if (v is num) return v.toInt();
+      if (v is String) return int.tryParse(v);
+      return null;
+    }
+
+    bool? boolean(String key) {
+      final v = d[key];
+      if (v is bool) return v;
+      if (v is String) {
+        if (v.toLowerCase() == 'true') return true;
+        if (v.toLowerCase() == 'false') return false;
+      }
+      return null;
+    }
+
+    DateTime? parseDate(String key) {
+      final v = d[key];
+      if (v is DateTime) return v;
+      if (v is String && v.isNotEmpty) {
+        // dateKey YYYY-MM-DD string
+        return DateTime.tryParse(v);
+      }
+      return null;
+    }
+
+    AlarmPreset alarmPreset() {
+      final v = d['alarmPreset'];
+      if (v is String) {
+        return AlarmPreset.tryParse(v) ?? base.alarmPreset;
+      }
+      return base.alarmPreset;
+    }
+
+    final hasDate = d.containsKey('date');
+    final hasAlertHour = d.containsKey('alertHour');
+    final hasAlertMinute = d.containsKey('alertMinute');
+    int alertTimeMinute = base.alertTimeMinute;
+    if (hasAlertHour || hasAlertMinute) {
+      final h = hasAlertHour
+          ? (integer('alertHour') ?? base.alertTimeMinute ~/ 60)
+          : base.alertTimeMinute ~/ 60;
+      final m = hasAlertMinute
+          ? (integer('alertMinute') ?? base.alertTimeMinute % 60)
+          : base.alertTimeMinute % 60;
+      alertTimeMinute = h * 60 + m;
+    }
+
+    return base.copyWith(
+      title: str('title') ?? base.title,
+      notes: str('notes') ?? base.notes,
+      targetDate: hasDate
+          ? (parseDate('date') ?? base.targetDate)
+          : base.targetDate,
+      yearlyRepeat: d.containsKey('yearlyRepeat')
+          ? (boolean('yearlyRepeat') ?? base.yearlyRepeat)
+          : base.yearlyRepeat,
+      showAge: d.containsKey('showAge')
+          ? (boolean('showAge') ?? base.showAge)
+          : base.showAge,
+      alertOffsetDays: d.containsKey('alertOffsetDays')
+          ? (integer('alertOffsetDays') ?? base.alertOffsetDays)
+          : base.alertOffsetDays,
+      alertTimeMinute: alertTimeMinute,
+      alarmPreset: d.containsKey('alarmPreset')
+          ? alarmPreset()
+          : base.alarmPreset,
+    );
+  }
+
   void _applyInitial(QuickCreateRequest request) {
     final restored = request.restoredDraft;
     if (restored != null) {
@@ -526,10 +618,19 @@ class QuickAddController extends Notifier<QuickAddState> {
           draft = draft.copyWith(sectionId: request.containerId);
         }
         state = state.copyWith(draft: draft);
-      } else if (!(restored is Map &&
-          (state.draft is TaskDraft ||
+      }
+      if (restored is Map && state.draft is CountdownDraft) {
+        var draft = _countdownDraftFromLegacy(
+          state.draft as CountdownDraft,
+          restored,
+        );
+        state = state.copyWith(draft: draft);
+      }
+      if (restored is! Map ||
+          !(state.draft is TaskDraft ||
               state.draft is EventDraft ||
-              state.draft is HabitDraft))) {
+              state.draft is HabitDraft ||
+              state.draft is CountdownDraft)) {
         throw const RestoredDraftUnsupported();
       }
     }
@@ -648,8 +749,8 @@ class QuickAddController extends Notifier<QuickAddState> {
         draft = draft.copyWith(linkedId: request.linkedId);
       }
     }
-    // restoredDraft for habit/countdown/note stays unsupported (mapped
-    // above for task/event); those requests fail with
+    // restoredDraft for note stays unsupported (mapped above for
+    // task/event/habit/countdown); those requests fail with
     // RestoredDraftUnsupported before reaching this point.
     state = state.copyWith(draft: draft);
   }

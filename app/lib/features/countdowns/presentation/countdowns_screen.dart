@@ -16,7 +16,7 @@ import '../../../core/ui/app_motion.dart';
 import '../../../data/drift/app_database.dart';
 import '../../sync/application/pending_operations.dart';
 import '../application/countdowns_providers.dart';
-import 'countdown_editor_sheet.dart';
+import '../../quick_add/presentation/open_quick_add.dart';
 import 'countdown_formatters.dart';
 import 'countdown_widgets.dart';
 import 'countdowns_strings.dart';
@@ -54,7 +54,7 @@ class CountdownsScreen extends ConsumerWidget {
               title: strings.emptyTitle,
               message: strings.emptyMessage,
               actionLabel: strings.addAction,
-              onAction: () => showCountdownEditor(context),
+              onAction: () => openQuickAddCountdownCreateContext(context),
             );
           }
           return _CountdownGrid(
@@ -238,7 +238,10 @@ class _CountdownGridState extends State<_CountdownGrid> {
             strings: strings,
             onTap: _fadingIds.contains(countdown.id)
                 ? null
-                : () => showCountdownEditor(context, countdown: countdown),
+                : () => openQuickAddCountdownEditContext(
+                    context,
+                    countdownId: countdown.id,
+                  ),
             onAction: _fadingIds.contains(countdown.id)
                 ? null
                 : (action) => _onAction(context, action, countdown),
@@ -268,7 +271,10 @@ class _CountdownGridState extends State<_CountdownGrid> {
         yearly: countdown.yearlyRepeat,
         onTap: fading
             ? null
-            : () => showCountdownEditor(context, countdown: countdown),
+            : () => openQuickAddCountdownEditContext(
+                context,
+                countdownId: countdown.id,
+              ),
         onAction: fading
             ? null
             : (action) => _onAction(context, action, countdown),
@@ -322,7 +328,7 @@ class _CountdownGridState extends State<_CountdownGrid> {
   ) {
     switch (action) {
       case CountdownAction.edit:
-        showCountdownEditor(context, countdown: countdown);
+        openQuickAddCountdownEditContext(context, countdownId: countdown.id);
       case CountdownAction.delete:
         _handleDelete(countdown);
     }
