@@ -8,7 +8,10 @@ import 'package:ephemeron/features/quick_add/application/quick_add_create.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_note.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -107,7 +110,7 @@ void main() {
     await _openNote(tester);
 
     await tester.tap(find.byKey(const ValueKey<String>('note-folder-chip')));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     expect(find.byKey(kBigWheelOverlayKey), findsOneWidget);
     expect(find.text('Work'), findsWidgets);
@@ -117,7 +120,7 @@ void main() {
       find.byKey(const ValueKey<String>('big-wheel-first')),
       const Offset(0, -DsSpace.x48),
     );
-    await tester.pumpAndSettle();
+    await settle(tester);
 
     final state = _container(tester).read(quickAddControllerProvider);
     final draft = state.draft as NoteDraft;
@@ -126,7 +129,7 @@ void main() {
 
     // Close overlay and confirm chip label shows folder name.
     await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
+    await settle(tester);
     expect(find.text('Work'), findsWidgets);
   });
 
@@ -323,5 +326,256 @@ void main() {
     final draft =
         _container(tester).read(quickAddControllerProvider).draft as NoteDraft;
     expect(draft.body, 'Persistent body');
+  });
+
+  group('edit mode', () {
+    late AppDatabase db;
+
+    setUp(() {
+      db = newTestDb();
+    });
+    tearDown(() async {
+      await db.close();
+    });
+
+    Widget editApp(
+      WidgetTester tester, {
+      List<Folder> folders = const <Folder>[],
+      Size? size,
+      bool maximized = true,
+    }) {
+      if (size != null) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+      }
+      return ProviderScope(
+        overrides: <Override>[
+          appDatabaseProvider.overrideWithValue(db),
+          quickAddClockProvider.overrideWithValue(() => _fixedNow),
+          quickAddLocaleProvider.overrideWithValue('en'),
+          foldersProvider(null)
+              .overrideWithValue(AsyncData<List<Folder>>(folders)),
+          attachmentStoreProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: EphemeronTheme.build(
+            mode: 'light',
+            platformBrightness: Brightness.light,
+          ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: NoteQuickAddLayout(maximized: maximized),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Future<void> openEdit(WidgetTester tester, String noteId) async {
+      final container = _container(tester);
+      final ctrl = container.read(quickAddControllerProvider.notifier);
+      await ctrl.open(
+        QuickCreateRequest(kind: QuickAddKind.note, entityId: noteId),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('edit loads title body folder pinned', (tester) async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final folderId = await repo.createFolder('Work');
+      final noteId = await repo.createNote(
+        title: 'Loaded title',
+        body: 'Loaded body',
+        folderId: folderId,
+      );
+      await repo.setPinned(noteId, true);
+      final folder = (await repo.childFolders(null)).single;
+
+      await tester.pumpWidget(editApp(tester, folders: <Folder>[folder]));
+      await openEdit(tester, noteId);
+
+      expect(find.text('Loaded title'), findsWidgets);
+      final body = tester.widget<TextField>(
+        find.byKey(const ValueKey<String>('note-body-field')),
+      );
+      expect(body.controller!.text, 'Loaded body');
+      final draft =
+          _container(tester).read(quickAddControllerProvider).draft
+              as NoteDraft;
+      expect(draft.pinned, isTrue);
+      expect(draft.folderId, folderId);
+      expect(find.text('Work'), findsWidgets);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('markdown toolbar formats selected text', (tester) async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final noteId = await repo.createNote(title: 'T', body: 'hello');
+      await tester.pumpWidget(editApp(tester));
+      await openEdit(tester, noteId);
+
+      final fieldFinder = find.byKey(const ValueKey<String>('note-body-field'));
+      final field = tester.widget<TextField>(fieldFinder);
+      field.controller!.selection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 5,
+      );
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Bold'));
+      await tester.pump();
+
+      final updated = tester.widget<TextField>(fieldFinder);
+      expect(updated.controller!.text, '*hello*');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('autosave persists body changes in edit mode', (tester) async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final noteId = await repo.createNote(title: 'T', body: 'old');
+      await tester.pumpWidget(editApp(tester));
+      await openEdit(tester, noteId);
+
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('note-body-field')),
+        'new body',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pump();
+
+      final saved = await repo.getNote(noteId);
+      expect(saved!.body, 'new body');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('attachment section shows row and remove confirms', (
+      tester,
+    ) async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final noteId = await repo.createNote(title: 'Files');
+      await db
+          .into(db.attachments)
+          .insert(
+            AttachmentsCompanion.insert(
+              id: 'a1',
+              ownerType: 'note',
+              ownerId: noteId,
+              path: '/tmp/fake.txt',
+              mime: const Value('text/plain'),
+              size: const Value(3),
+              createdAt: DateTime.now().millisecondsSinceEpoch,
+            ),
+          );
+
+      await tester.pumpWidget(editApp(tester));
+      await openEdit(tester, noteId);
+      await settle(tester);
+
+      expect(find.byKey(const Key('note-attachments')), findsOneWidget);
+      expect(find.textContaining('Attachments ('), findsOneWidget);
+
+      final removeFinder = find.byTooltip('Remove attachment');
+      await tester.ensureVisible(removeFinder);
+      await tester.tap(removeFinder);
+      await settle(tester);
+      expect(find.text('Remove attachment?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect((await repo.attachmentsFor(noteId)).length, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('link section shows missing linked event and links', (
+      tester,
+    ) async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final noteId = await repo.createNote(
+        title: 'Linked',
+        body: 'see [[Other]]',
+      );
+      await tester.pumpWidget(editApp(tester));
+      await openEdit(tester, noteId);
+      await settle(tester);
+
+      expect(find.text('Other +'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('delete schedules trash with undo', (tester) async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final noteId = await repo.createNote(title: 'Trash me');
+      await tester.pumpWidget(editApp(tester));
+      await openEdit(tester, noteId);
+      await settle(tester);
+
+      final del = find.byKey(const Key('fab-note-delete'));
+      await tester.ensureVisible(del);
+      await tester.tap(del);
+      await settle(tester);
+
+      expect(find.text('Note trashed'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('folder move persists via autosave', (tester) async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final folderId = await repo.createFolder('Work');
+      final noteId = await repo.createNote(title: 'T', body: 'b');
+      final folder = (await repo.childFolders(null)).single;
+      await tester.pumpWidget(editApp(tester, folders: <Folder>[folder]));
+      await openEdit(tester, noteId);
+
+      // Move folder via controller (same path the picker uses).
+      final container = _container(tester);
+      container
+          .read(quickAddControllerProvider.notifier)
+          .updateDraft(
+            (d) => (d as NoteDraft).copyWith(folderId: folderId),
+            userField: FabField.container,
+          );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 900));
+      await settle(tester);
+
+      final saved = await repo.getNote(noteId);
+      expect(saved!.folderId, folderId);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('duplicate creates a new note', (tester) async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final noteId = await repo.createNote(title: 'Orig', body: 'body');
+      await tester.pumpWidget(editApp(tester));
+      await openEdit(tester, noteId);
+      await settle(tester);
+
+      final dup = find.byKey(const Key('fab-note-duplicate'));
+      await tester.ensureVisible(dup);
+      await tester.tap(dup);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      final notes = await db.select(db.notes).get();
+      expect(notes.length, 2);
+      expect(notes.map((n) => n.title), contains('Orig (copy)'));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 7));
+    });
   });
 }
