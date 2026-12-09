@@ -16,6 +16,7 @@ import 'package:ephemeron/features/quick_add/application/quick_add_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final _now = DateTime(2026, 3, 4, 9, 20); // Wednesday
 
@@ -1019,11 +1020,14 @@ void main() {
     test(
       'createEventFromDraft calls setAttendees only when guests non-empty',
       () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
         final db = newTestDb();
         addTearDown(db.close);
         final eventRepo = EventRepository(db, OccurrenceRepository(db));
         await eventRepo.createCalendar('Work');
-        final calendars = await eventRepo.watchCalendars().first;
+        // Read the rows directly; a stream first-emission can race the insert
+        // and made this test order-dependent under the full shard.
+        final calendars = await db.select(db.calendars).get();
         final container = ProviderContainer(
           overrides: <Override>[
             appDatabaseProvider.overrideWithValue(db),
