@@ -1,7 +1,18 @@
+import 'dart:async';
+
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
+import 'package:ephemeron/features/notes/presentation/markdown_editing_controller.dart';
+import 'package:ephemeron/features/notes/presentation/markdown_preview.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/features/quick_add/presentation/note_edit/note_attachments_section.dart';
+import 'package:ephemeron/features/quick_add/presentation/note_edit/note_edit_actions.dart';
+import 'package:ephemeron/features/quick_add/presentation/note_edit/note_edit_status.dart';
+import 'package:ephemeron/features/quick_add/presentation/note_edit/note_links_section.dart';
+import 'package:ephemeron/features/quick_add/presentation/note_edit/note_markdown_toolbar.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/auto_grow_text_field.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/chip_row.dart';
@@ -23,23 +34,67 @@ class NoteQuickAddLayout extends ConsumerStatefulWidget {
 }
 
 class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
-  late final TextEditingController _bodyController;
+  late final MarkdownEditingController _bodyController;
   late final FocusNode _bodyFocusNode;
+  Timer? _saveTimer;
+  Future<void>? _activeSave;
+  NoteSaveStatus _saveStatus = NoteSaveStatus.idle;
+  DateTime? _lastSavedAt;
+  bool _editMode = true;
+  String? _lastLoadedId;
+  bool _prefillApplied = false;
+  String? _lastAutosaveSig;
 
   @override
   void initState() {
     super.initState();
     final draft = ref.read(quickAddControllerProvider).draft;
     final body = draft is NoteDraft ? draft.body : '';
-    _bodyController = TextEditingController(text: body);
+    _bodyController = MarkdownEditingController(text: body);
     _bodyFocusNode = FocusNode();
+    _bodyController.addListener(_onBodyControllerChanged);
+    Future<void>.microtask(_maybeApplyLinkedEventPrefill);
   }
 
   @override
   void dispose() {
+    _saveTimer?.cancel();
+    _bodyController.removeListener(_onBodyControllerChanged);
     _bodyController.dispose();
     _bodyFocusNode.dispose();
     super.dispose();
+  }
+
+  void _maybeApplyLinkedEventPrefill() {
+    if (!mounted || _prefillApplied) return;
+    final request = ref.read(quickCreateRequestProvider);
+    final state = ref.read(quickAddControllerProvider);
+    if (request == null) return;
+    if (state.isEdit) return;
+    if (request.linkedType != 'event' || request.linkedId == null) return;
+    final draft = state.draft;
+    if (draft is! NoteDraft) return;
+    if (draft.title.trim().isNotEmpty || draft.body.trim().isNotEmpty) {
+      _prefillApplied = true;
+      return;
+    }
+    _prefillApplied = true;
+    // Prefill title from request; actual event-note linking on create is
+    // handled by existing event flows and is documented as a remainder when
+    // the FAB create path cannot attach linkedEventId.
+    final title = request.initialTitle?.trim();
+    if (title != null && title.isNotEmpty) {
+      ref.read(quickAddControllerProvider.notifier).setPlainTitle(title);
+      ref
+          .read(quickAddControllerProvider.notifier)
+          .updateDraft((d) => (d as NoteDraft).copyWith(title: title));
+    }
+  }
+
+  void _onBodyControllerChanged() {
+    if (!mounted) return;
+    // When the markdown controller changes via toolbar actions we need to keep
+    // draft and autosave in sync.
   }
 
   void _syncBody(String body) {
@@ -55,12 +110,97 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
     ref
         .read(quickAddControllerProvider.notifier)
         .updateDraft((draft) => (draft as NoteDraft).copyWith(body: value));
+    _scheduleAutosave();
+  }
+
+  void _scheduleAutosave() {
+    final state = ref.read(quickAddControllerProvider);
+    if (!state.isEdit || state.entityId == null) return;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 800), _flush);
+    setState(() => _saveStatus = NoteSaveStatus.saving);
+  }
+
+  Future<void> _flush() {
+    final state = ref.read(quickAddControllerProvider);
+    final id = state.entityId;
+    if (!state.isEdit || id == null) return Future<void>.value();
+    final save = _saveAfter(_activeSave, id);
+    _activeSave = save;
+    return save;
+  }
+
+  Future<void> _saveAfter(Future<void>? previous, String id) async {
+    if (previous != null) {
+      try {
+        await previous;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() => _saveStatus = NoteSaveStatus.saving);
+    try {
+      final draft = ref.read(quickAddControllerProvider).draft;
+      if (draft is! NoteDraft) return;
+      final repo = ref.read(noteRepositoryProvider);
+      await repo.updateNote(
+        id,
+        title: draft.title,
+        body: () => draft.body,
+        folderId: () => draft.folderId,
+      );
+      await repo.setPinned(id, draft.pinned);
+      if (!mounted) return;
+      setState(() {
+        _lastSavedAt = DateTime.now();
+        _saveStatus = NoteSaveStatus.saved;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saveStatus = NoteSaveStatus.failed);
+    }
   }
 
   void _setPinned(bool value) {
     ref
         .read(quickAddControllerProvider.notifier)
         .updateDraft((draft) => (draft as NoteDraft).copyWith(pinned: value));
+    _scheduleAutosave();
+  }
+
+  void _wrap(String before, [String after = '']) {
+    final sel = _bodyController.selection;
+    final text = _bodyController.text;
+    final start = sel.start < 0 ? text.length : sel.start;
+    final end = sel.end < 0 ? text.length : sel.end;
+    final selected = text.substring(start, end);
+    final replacement = '$before$selected$after';
+    _bodyController.text = text.replaceRange(start, end, replacement);
+    _bodyController.selection = TextSelection.collapsed(
+      offset: start + replacement.length,
+    );
+    _onBodyChanged(_bodyController.text);
+  }
+
+  void _toggleTask(int blockIndex) {
+    final lines = _bodyController.text.split('\n');
+    var seen = -1;
+    for (var i = 0; i < lines.length; i++) {
+      final m = RegExp(r'^(\s*-\s*\[)( |x|X)(\])').firstMatch(lines[i]);
+      if (m != null) {
+        seen++;
+        if (seen == blockIndex) {
+          final checked = m.group(2)!.toLowerCase() == 'x';
+          lines[i] = lines[i].replaceFirst(
+            m.group(0)!,
+            '${m.group(1)}${checked ? ' ' : 'x'}${m.group(3)}',
+          );
+          _bodyController.text = lines.join('\n');
+          _onBodyChanged(_bodyController.text);
+          setState(() {});
+          return;
+        }
+      }
+    }
   }
 
   Future<void> _pickFolder(BuildContext context) async {
@@ -96,6 +236,7 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
               (draft) => (draft as NoteDraft).copyWith(folderId: value),
               userField: FabField.container,
             );
+        _scheduleAutosave();
       },
     );
   }
@@ -108,7 +249,6 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
     for (final folder in folders) {
       if (folder.id == folderId) return folder.name;
     }
-    // Fallback when the folder list is not loaded or id is stale.
     return l10n.fabFolder;
   }
 
@@ -120,9 +260,29 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
         ? state.draft as NoteDraft
         : NoteDraft.defaults(ref.read(quickAddClockProvider)());
     _syncBody(draft.body);
+    if (state.entityId != null && state.entityId != _lastLoadedId) {
+      _lastLoadedId = state.entityId;
+      _saveStatus = NoteSaveStatus.idle;
+      _lastSavedAt = null;
+      _editMode = true;
+      _lastAutosaveSig = null;
+    }
+    if (!state.isEdit && _lastLoadedId != null) {
+      _lastLoadedId = null;
+      _lastAutosaveSig = null;
+    }
+    if (state.isEdit && state.entityId != null) {
+      final sig =
+          '${draft.title}\n${draft.body}\n${draft.folderId}\n${draft.pinned}';
+      if (_lastAutosaveSig == null) {
+        _lastAutosaveSig = sig;
+      } else if (_lastAutosaveSig != sig) {
+        _lastAutosaveSig = sig;
+        _scheduleAutosave();
+      }
+    }
 
     final folderLabel = _folderLabel(context, draft);
-
     final titleRow = Row(
       children: <Widget>[
         Expanded(child: TokenizedTitleField(hintText: l10n.fabTitleHint)),
@@ -135,6 +295,107 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
       ],
     );
 
+    final bodyEditor = _editMode
+        ? (widget.maximized
+              ? TextField(
+                  key: const ValueKey<String>('note-body-field'),
+                  controller: _bodyController,
+                  focusNode: _bodyFocusNode,
+                  minLines: 12,
+                  maxLines: null,
+                  expands: false,
+                  textAlignVertical: TextAlignVertical.top,
+                  keyboardType: TextInputType.multiline,
+                  onChanged: _onBodyChanged,
+                  decoration: InputDecoration(hintText: l10n.fabBodyHint),
+                )
+              : AutoGrowTextField(
+                  key: const ValueKey<String>('note-body-field'),
+                  controller: _bodyController,
+                  focusNode: _bodyFocusNode,
+                  hintText: l10n.fabBodyHint,
+                  minLines: 1,
+                  maxLines: 8,
+                  onChanged: _onBodyChanged,
+                ))
+        : Container(
+            key: const ValueKey<String>('note-body-preview'),
+            constraints: BoxConstraints(minHeight: widget.maximized ? 160 : 56),
+            child: MarkdownPreview(
+              body: _bodyController.text,
+              onToggleTask: _toggleTask,
+            ),
+          );
+
+    final editTools = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(
+              l10n.fabBodyHint,
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            const Spacer(),
+            IconButton(
+              key: const Key('fab-note-toggle-mode'),
+              tooltip: _editMode ? 'Read' : 'Edit',
+              icon: Icon(
+                _editMode ? Icons.menu_book_outlined : Icons.edit_outlined,
+              ),
+              onPressed: () {
+                if (_editMode) unawaited(_flush());
+                setState(() => _editMode = !_editMode);
+              },
+            ),
+          ],
+        ),
+        if (_editMode) NoteMarkdownToolbar(onAction: _wrap),
+      ],
+    );
+
+    final commonTail = <Widget>[
+      const SizedBox(height: DsSpace.x8),
+      NoteEditStatusLine(
+        controller: _bodyController,
+        status: _saveStatus,
+        lastSavedAt: _lastSavedAt,
+        onRetry: () => unawaited(_flush()),
+      ),
+      if (state.entityId != null) ...[
+        NoteLinksSection(noteId: state.entityId),
+        NoteAttachmentsSection(
+          noteId: state.entityId,
+          onPickAttachment: () =>
+              chooseNoteAttachment(ref, context, state.entityId!),
+        ),
+      ],
+      if (state.isEdit || widget.maximized || state.entityId != null) ...[
+        const SizedBox(height: DsSpace.x8),
+        NoteEditActions(
+          noteId: state.entityId,
+          onDuplicate: (newId) async {
+            // Load duplicated note in place.
+            await ref
+                .read(quickAddControllerProvider.notifier)
+                .open(
+                  QuickCreateRequest(kind: QuickAddKind.note, entityId: newId),
+                );
+          },
+        ),
+      ],
+      if (!state.isEdit &&
+          ref.watch(quickCreateRequestProvider)?.linkedType == 'event' &&
+          ref.watch(quickCreateRequestProvider)?.linkedId != null)
+        Padding(
+          padding: const EdgeInsets.only(top: DsSpace.x8),
+          child: Text(
+            'Linked event will be prefilled; save creates the note (link attachment remains in event flow).',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+    ];
+
     if (!widget.maximized) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -142,15 +403,8 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
         children: <Widget>[
           titleRow,
           const SizedBox(height: DsSpace.x12),
-          AutoGrowTextField(
-            key: const ValueKey<String>('note-body-field'),
-            controller: _bodyController,
-            focusNode: _bodyFocusNode,
-            hintText: l10n.fabBodyHint,
-            minLines: 1,
-            maxLines: 8,
-            onChanged: _onBodyChanged,
-          ),
+          editTools,
+          bodyEditor,
           const SizedBox(height: DsSpace.x12),
           ChipRow(
             children: <Widget>[
@@ -162,6 +416,7 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
               ),
             ],
           ),
+          ...commonTail,
         ],
       );
     }
@@ -172,18 +427,8 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
       children: <Widget>[
         titleRow,
         const SizedBox(height: DsSpace.x12),
-        TextField(
-          key: const ValueKey<String>('note-body-field'),
-          controller: _bodyController,
-          focusNode: _bodyFocusNode,
-          minLines: 12,
-          maxLines: null,
-          expands: false,
-          textAlignVertical: TextAlignVertical.top,
-          keyboardType: TextInputType.multiline,
-          onChanged: _onBodyChanged,
-          decoration: InputDecoration(hintText: l10n.fabBodyHint),
-        ),
+        editTools,
+        bodyEditor,
         const SizedBox(height: DsSpace.x12),
         SettingTile(
           key: const ValueKey<String>('note-folder-tile'),
@@ -197,6 +442,7 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
           value: draft.pinned,
           onChanged: _setPinned,
         ),
+        ...commonTail,
       ],
     );
   }
