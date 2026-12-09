@@ -33,6 +33,7 @@ FabContractHarness newFabContractHarness() {
   // .future reads would never receive their first event. Activate the
   // streams the contract resolves container ids from.
   addTearDown(container.listen(taskListsProvider, (_, _) {}).close);
+  addTearDown(container.listen(quickAddControllerProvider, (_, _) {}).close);
   addTearDown(container.listen(habitSectionsProvider, (_, _) {}).close);
   addTearDown(container.listen(calendarsProvider, (_, _) {}).close);
   addTearDown(container.listen(foldersProvider(null), (_, _) {}).close);

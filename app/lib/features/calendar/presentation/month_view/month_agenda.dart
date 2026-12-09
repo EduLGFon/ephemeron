@@ -81,8 +81,12 @@ class _EmptyAgenda extends StatelessWidget {
         icon: Icons.event_available_outlined,
         title: 'Nothing on this day',
         actionLabel: 'Add event',
-        onAction: () =>
-            showEventEditor(context, initialDay: day, initialHour: 9),
+        onAction: () => openQuickAddEventCreateContext(
+          context,
+          initialDate: day,
+          initialStart: DateTime(day.year, day.month, day.day, 9),
+          initialEnd: DateTime(day.year, day.month, day.day, 10),
+        ),
       ),
     );
   }

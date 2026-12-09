@@ -11,9 +11,9 @@ import '../../../data/drift/app_database.dart';
 import '../../../domain/habits/habit_calendar_entry.dart';
 import '../application/calendar_providers.dart';
 import '../application/calendar_state.dart';
+import '../../quick_add/presentation/open_quick_add.dart';
 import 'agenda_event_tile.dart';
 import 'event_details_sheet.dart';
-import 'event_editor_sheet.dart';
 import 'task_action_sheet.dart';
 import 'habit_calendar_marker.dart';
 
@@ -116,8 +116,12 @@ class _AgendaViewState extends ConsumerState<AgendaView> {
         title: 'Nothing scheduled',
         subtitle: 'Your agenda is clear.',
         actionLabel: 'Add event',
-        onAction: () =>
-            showEventEditor(context, initialDay: anchor, initialHour: 9),
+        onAction: () => openQuickAddEventCreateContext(
+          context,
+          initialDate: anchor,
+          initialStart: DateTime(anchor.year, anchor.month, anchor.day, 9),
+          initialEnd: DateTime(anchor.year, anchor.month, anchor.day, 10),
+        ),
       );
     }
     final occByDay = <String, List<OccurrenceCacheData>>{};

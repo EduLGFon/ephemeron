@@ -3,7 +3,6 @@
 // state. Tapping a day selects it without leaving the month view.
 import 'package:drift/drift.dart' hide isNull;
 import 'package:ephemeron/core/db/db_provider.dart';
-import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/habit_repository.dart';
@@ -13,6 +12,12 @@ import 'package:ephemeron/features/calendar/application/calendar_providers.dart'
 import 'package:ephemeron/features/calendar/application/calendar_state.dart';
 import 'package:ephemeron/features/calendar/presentation/calendar_screen.dart';
 import 'package:ephemeron/features/calendar/presentation/month_view.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart'
+    show QuickAddKind;
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart'
+    show QuickCreateMode;
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart'
+    show quickCreateRequestProvider;
 import 'package:ephemeron/domain/habits/date_key.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -381,13 +386,22 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Create'), findsOneWidget);
-    final allDay = tester.widget<SwitchListTile>(
-      find.widgetWithText(SwitchListTile, 'All day'),
+    // The FAB pill owns event creation: long-press sets a timed request.
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MonthView)),
+      listen: false,
     );
-    expect(allDay.value, isFalse);
-    final ctx = tester.element(find.text('All day'));
-    expect(find.text(DeviceDateFormat.date(ctx, target)), findsNWidgets(2));
+    final req = container.read(quickCreateRequestProvider);
+    expect(req?.kind, QuickAddKind.event);
+    expect(req?.mode, QuickCreateMode.create);
+    expect(
+      req?.initialStart,
+      DateTime(target.year, target.month, target.day, 9),
+    );
+    expect(
+      req?.initialEnd,
+      DateTime(target.year, target.month, target.day, 10),
+    );
     expect(tester.takeException(), isNull);
     await _tearDown(tester);
   });

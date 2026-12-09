@@ -100,9 +100,9 @@ extension _TimelineViewBuild on _TimelineViewState {
                 dayCount: widget.dayCount,
                 gutterWidth: timelineGutterWidth,
                 swipeOffset: swipeOffset,
-                onEmptyTap: (day) => showEventEditor(
+                onEmptyTap: (day) => openQuickAddEventCreateContext(
                   context,
-                  initialDay: day,
+                  initialDate: day,
                   initialAllDay: true,
                 ),
                 onTap: (o) {

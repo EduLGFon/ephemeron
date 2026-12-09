@@ -173,16 +173,20 @@ mixin _QuickAddSave on _QuickAddSheetStateBase {
     return false;
   }
 
+  /// No writable calendar: hand the parsed title and slot to the FAB event
+  /// pane, which surfaces the `no_calendar` error on submit.
   Future<void> _openEventEditor(QuickAddParsed parsed, DateTime start) async {
     final navigator = Navigator.of(context);
     _saved = true;
     await _clearDraftState();
     if (navigator.canPop()) navigator.pop();
     if (!navigator.mounted) return;
-    await showEventEditor(
+    openQuickAddEventCreateContext(
       navigator.context,
+      initialDate: start,
       initialStart: start,
-      restoredDraft: <String, dynamic>{'title': parsed.title},
+      initialEnd: start.add(const Duration(hours: 1)),
+      initialTitle: parsed.title,
     );
   }
 

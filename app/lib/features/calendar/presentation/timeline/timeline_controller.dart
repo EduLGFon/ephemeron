@@ -17,7 +17,7 @@ import '../../../../domain/sources/source_move.dart';
 import '../../application/calendar_providers.dart';
 import '../../../settings/application/settings_providers.dart';
 import '../../../tasks/application/tasks_providers.dart';
-import '../event_editor_sheet.dart';
+import '../../../quick_add/presentation/open_quick_add.dart';
 import '../scope_sheet.dart';
 import 'timeline_utils.dart';
 

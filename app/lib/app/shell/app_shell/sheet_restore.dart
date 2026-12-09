@@ -136,12 +136,16 @@ extension _AppShellSheetRestore on _AppShellState {
         );
       } else if (sheet == 'event_new') {
         if (!mounted) return;
-        await showEventEditor(context, restoredDraft: draft);
+        openQuickAddEventCreateContext(context, restoredDraft: draft);
       } else if (sheet.startsWith('event:')) {
         final id = sheet.substring('event:'.length);
         final event = await _loadEvent(id);
         if (event == null || !mounted) return;
-        await showEventEditor(context, event: event, restoredDraft: draft);
+        openQuickAddEventEditContext(
+          context,
+          eventId: event.id,
+          restoredDraft: draft,
+        );
       } else if (sheet.startsWith('event_details:')) {
         final id = sheet.substring('event_details:'.length);
         if (!mounted) return;

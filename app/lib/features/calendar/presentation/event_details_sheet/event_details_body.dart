@@ -146,9 +146,9 @@ class _EventDetailsBody extends ConsumerWidget {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () async {
-                          await showEventEditor(
+                          openQuickAddEventEditContext(
                             context,
-                            event: e,
+                            eventId: e.id,
                             occurrenceStartMs: occurrenceStartMs,
                           );
                           if (context.mounted) onReload();

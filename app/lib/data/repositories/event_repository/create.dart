@@ -18,9 +18,12 @@ mixin _EventCreateOps on _EventRepositoryBase {
     String? reminders,
     String? alarmPreset,
   }) async {
+    _dbg('repo: createEvent entered');
     final id = newId();
     final now = nowMs();
+    _dbg('repo: _calendar lookup');
     final calendar = await _calendar(calendarId);
+    _dbg('repo: calendar found=${calendar != null}');
     if (calendar?.readOnly == true) {
       throw SourceMoveException(_readOnlyMessage);
     }
@@ -58,7 +61,9 @@ mixin _EventCreateOps on _EventRepositoryBase {
             updatedAt: now,
           ),
         );
+    _dbg('repo: event inserted, enqueueing');
     await _enqueue(id, 'create');
+    _dbg('repo: enqueued');
     return id;
   }
 }

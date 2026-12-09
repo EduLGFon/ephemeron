@@ -28,8 +28,9 @@ import '../../notes/presentation/note_editor_screen.dart';
 import '../../quick_add/presentation/open_quick_add.dart';
 import '../../tasks/presentation/task_source_picker.dart';
 import '../application/calendar_providers.dart';
+import '../../sync/application/sync_providers/sync_parity_strings.dart';
 import 'calendar_source_picker.dart';
-import 'event_editor_sheet.dart';
+import 'event_parity_fields.dart';
 import 'scope_sheet.dart';
 
 part 'event_details_sheet/details_actions.dart';

@@ -11,8 +11,8 @@ import '../application/calendar_providers.dart';
 import '../application/calendar_state.dart';
 import 'agenda_event_tile.dart';
 import 'calendar_error_banner.dart';
+import '../../quick_add/presentation/open_quick_add.dart';
 import 'event_details_sheet.dart';
-import 'event_editor_sheet.dart';
 import 'task_action_sheet.dart';
 import 'google_calendar_colors.dart';
 import 'habit_calendar_marker.dart';
@@ -146,11 +146,25 @@ class _MonthViewState extends ConsumerState<MonthView> {
                                       .goTo(days[week * 7 + dow]),
                                   // Quick-create a timed event at 09:00;
                                   // tap and double-tap keep their behavior.
-                                  onLongPress: () => showEventEditor(
-                                    context,
-                                    initialDay: days[week * 7 + dow],
-                                    initialHour: 9,
-                                  ),
+                                  onLongPress: () {
+                                    final day = days[week * 7 + dow];
+                                    openQuickAddEventCreateContext(
+                                      context,
+                                      initialDate: day,
+                                      initialStart: DateTime(
+                                        day.year,
+                                        day.month,
+                                        day.day,
+                                        9,
+                                      ),
+                                      initialEnd: DateTime(
+                                        day.year,
+                                        day.month,
+                                        day.day,
+                                        10,
+                                      ),
+                                    );
+                                  },
                                   onDoubleTap: () {
                                     final notifier = ref.read(
                                       calendarStateProvider.notifier,
