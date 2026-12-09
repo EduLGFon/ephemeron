@@ -144,3 +144,43 @@ void openQuickAddHabitCreateContext(
     ),
   );
 }
+
+/// Opens the pill in countdown edit mode for [countdownId].
+void openQuickAddCountdownEditContext(
+  BuildContext context, {
+  required String countdownId,
+  Object? restoredDraft,
+}) {
+  _open(
+    context,
+    QuickCreateRequest(
+      kind: QuickAddKind.countdown,
+      entityId: countdownId,
+      mode: QuickCreateMode.edit,
+      restoredDraft: restoredDraft,
+    ),
+  );
+}
+
+/// Opens the pill in countdown create mode with optional preseed.
+void openQuickAddCountdownCreateContext(
+  BuildContext context, {
+  String? initialTitle,
+  DateTime? initialDate,
+  String? linkedType,
+  String? linkedId,
+  Object? restoredDraft,
+}) {
+  _open(
+    context,
+    QuickCreateRequest(
+      kind: QuickAddKind.countdown,
+      initialTitle: initialTitle,
+      initialDate: initialDate,
+      linkedType: linkedType,
+      linkedId: linkedId,
+      mode: QuickCreateMode.create,
+      restoredDraft: restoredDraft,
+    ),
+  );
+}

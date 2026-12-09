@@ -58,7 +58,7 @@ void main() {
       final h = newFabContractHarness();
       await h.ctrl.open(
         QuickCreateRequest(
-          kind: QuickAddKind.habit,
+          kind: QuickAddKind.note,
           initialTitle: 'Should not apply',
           restoredDraft: const {'title': 'Stale'},
         ),
@@ -66,7 +66,7 @@ void main() {
       final state = h.container.read(quickAddControllerProvider);
       expect(state.error, 'unsupported_restored_draft');
       expect(state.plainTitle, isEmpty);
-      expect((state.draft as HabitDraft).name, isEmpty);
+      expect((state.draft as NoteDraft).title, isEmpty);
       expect(await h.ctrl.submit(), isFalse);
       expect(await h.db.select(h.db.habits).get(), isEmpty);
     },

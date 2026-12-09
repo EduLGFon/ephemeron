@@ -164,14 +164,14 @@ extension _AppShellSheetRestore on _AppShellState {
         );
       } else if (sheet == 'countdown_new') {
         if (!mounted) return;
-        await showCountdownEditor(context, restoredDraft: draft);
+        openQuickAddCountdownCreateContext(context, restoredDraft: draft);
       } else if (sheet.startsWith('countdown:')) {
         final id = sheet.substring('countdown:'.length);
         final countdown = await _loadCountdown(id);
         if (countdown == null || !mounted) return;
-        await showCountdownEditor(
+        openQuickAddCountdownEditContext(
           context,
-          countdown: countdown,
+          countdownId: countdown.id,
           restoredDraft: draft,
         );
       } else if (sheet.startsWith('note:')) {

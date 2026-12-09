@@ -90,6 +90,7 @@ import 'cases/search_case.dart' as search;
 import 'cases/search_operators_case.dart' as search_operators;
 import 'cases/session_restore_case.dart' as session_restore;
 import 'cases/settings_case.dart' as settings;
+import 'cases/settings_screen_case.dart' as settings_screen;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -468,6 +469,7 @@ void main() {
   group('search_operators', search_operators.main);
   group('session_restore', session_restore.main);
   group('settings', settings.main);
+  group('settings_screen', settings_screen.main);
 }
 
 Set<String> _caseFilesOnDisk() {

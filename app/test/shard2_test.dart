@@ -7,7 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/settings_screen_case.dart' as settings_screen;
 import 'cases/settings_sync_status_case.dart' as settings_sync_status;
 import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
 import 'cases/shell_shortcut_order_case.dart' as shell_shortcut_order;
@@ -369,7 +368,6 @@ void main() {
     );
   });
 
-  group('settings_screen', settings_screen.main);
   group('settings_sync_status', settings_sync_status.main);
   group('shared_calendar_dedupe', shared_calendar_dedupe.main);
   group('shell_shortcut_order', shell_shortcut_order.main);
