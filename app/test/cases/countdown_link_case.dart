@@ -1,4 +1,6 @@
 // Linked countdowns: create/link, watch by entity, unlink, date sync,
+import 'dart:async';
+
 // unknown-type rejection, backup round-trip, and the entity section widget.
 import 'package:drift/native.dart';
 import 'package:ephemeron/core/db/db_provider.dart';
@@ -9,7 +11,11 @@ import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/core/ui/app_motion.dart';
+import 'package:ephemeron/features/countdowns/application/countdowns_providers.dart';
 import 'package:ephemeron/features/countdowns/presentation/entity_countdown_section.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
 import 'package:ephemeron/features/settings/data/backup_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -374,15 +380,20 @@ void main() {
   ) async {
     final db = _db();
     final repo = CountdownRepository(db);
-    await repo.createCountdown(
+    final countdownId = await repo.createCountdown(
       title: 'Linked trip',
       targetDate: '2027-06-01',
       linkedType: 'event',
       linkedId: 'ev1',
     );
+    final linked = await _row(db, countdownId);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          linkedCountdownsProvider((type: 'event', id: 'ev1'))
+              .overrideWith((ref) => Stream.value(<Countdown>[linked])),
+        ],
         child: MaterialApp(
           home: Scaffold(
             body: EntityCountdownSection(
@@ -404,32 +415,42 @@ void main() {
 
     await tester.tap(find.text('Add countdown'));
     await settle(tester);
-    expect(find.text('New countdown'), findsOneWidget);
-    expect(find.text('Launch party'), findsOneWidget);
-    expect(find.text('Linked to Event'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(EntityCountdownSection)),
+      listen: false,
+    );
+    final request = container.read(quickCreateRequestProvider);
+    expect(request?.kind, QuickAddKind.countdown);
+    expect(request?.mode, QuickCreateMode.create);
+    expect(request?.initialTitle, 'Launch party');
+    expect(request?.initialDate, DateTime(2027, 6, 1));
+    expect(request?.linkedType, 'event');
+    expect(request?.linkedId, 'ev1');
 
-    Navigator.of(tester.element(find.text('New countdown'))).pop();
-    await settle(tester);
-    // Close the db and unmount inside the test body so Drift's stream-close
-    // timer fires before the pending-timer check.
-    await db.close();
+    // Unmount first so Drift's stream-close timer fires before the DB closes.
     await tester.pumpWidget(Container());
     await tester.pump();
+    await db.close();
   });
   testWidgets(
     'entity section in reduced motion settles without pending frames',
     (WidgetTester tester) async {
       final db = _db();
       final repo = CountdownRepository(db);
-      await repo.createCountdown(
+      final countdownId = await repo.createCountdown(
         title: 'Linked trip',
         targetDate: '2027-06-01',
         linkedType: 'event',
         linkedId: 'ev1',
       );
+      final linked = await _row(db, countdownId);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            linkedCountdownsProvider((type: 'event', id: 'ev1'))
+                .overrideWith((ref) => Stream.value(<Countdown>[linked])),
+          ],
           child: const MaterialApp(
             home: MediaQuery(
               data: MediaQueryData(disableAnimations: true),
@@ -451,9 +472,9 @@ void main() {
       expect(find.text('Linked trip'), findsOneWidget);
       expect(tester.binding.hasScheduledFrame, isFalse);
 
-      await db.close();
       await tester.pumpWidget(Container());
       await tester.pump();
+      await db.close();
     },
   );
   testWidgets('entity section entrance plays when linked data arrives late', (
@@ -461,9 +482,15 @@ void main() {
   ) async {
     final db = _db();
     final repo = CountdownRepository(db);
+    final controller = StreamController<List<Countdown>>();
+    addTearDown(controller.close);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          linkedCountdownsProvider((type: 'event', id: 'ev-late'))
+              .overrideWith((ref) => controller.stream),
+        ],
         child: const MaterialApp(
           home: Scaffold(
             body: EntityCountdownSection(
@@ -480,12 +507,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Late trip'), findsNothing);
 
-    await repo.createCountdown(
+    final lateId = await repo.createCountdown(
       title: 'Late trip',
       targetDate: '2027-06-01',
       linkedType: 'event',
       linkedId: 'ev-late',
     );
+    controller.add(<Countdown>[await _row(db, lateId)]);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
 
@@ -513,8 +541,8 @@ void main() {
     );
     expect(settledOpacity.opacity, 1.0);
 
-    await db.close();
     await tester.pumpWidget(Container());
     await tester.pump();
+    await db.close();
   });
 }

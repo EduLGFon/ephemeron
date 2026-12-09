@@ -318,9 +318,6 @@ CountdownCreateArgs buildCountdownArgs(CountdownDraft draft) {
 }
 
 Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
-  final db = ref.read(appDatabaseProvider);
-  final repo = ref.read(eventRepositoryProvider);
-  final noteRepo = ref.read(noteRepositoryProvider);
   final calendars = await ref.read(quickAddCalendarsProvider);
   final writable = <Calendar>[];
   for (final calendar in calendars) {
@@ -328,7 +325,13 @@ Future<void> createEventFromDraft(Ref ref, EventDraft draft) async {
       writable.add(calendar);
     }
   }
+  // Resolve the DB only after the writable-calendar guard so a missing/error
+  // calendar source fails fast without touching the database (and tests can
+  // assert the failure without a real DB binding).
   if (writable.isEmpty) throw const NoWritableCalendar();
+  final db = ref.read(appDatabaseProvider);
+  final repo = ref.read(eventRepositoryProvider);
+  final noteRepo = ref.read(noteRepositoryProvider);
   final requested = draft.calendarId;
   var calendar = requested == null
       ? null
