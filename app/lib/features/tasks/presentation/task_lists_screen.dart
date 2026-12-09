@@ -45,11 +45,6 @@ class TaskListsScreen extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'taskListsFab',
-        onPressed: () => showCreateTaskListDialog(context, ref),
-        child: const Icon(Icons.add),
-      ),
       body: listsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => const Center(child: Text('Could not load lists.')),

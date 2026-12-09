@@ -13,6 +13,8 @@ import 'package:material_ui/material_ui.dart';
 import '../maximized/maximized_task.dart';
 import '../task_edit/subtask_section.dart';
 import '../task_edit/remote_checklist_section.dart';
+import '../../../tasks/presentation/task_list_dialogs.dart';
+import '../../../tasks/presentation/smart_list_editor_sheet.dart';
 import '../widgets/auto_grow_text_field.dart';
 import '../widgets/big_wheel_overlay.dart';
 import '../widgets/preset_row.dart';
@@ -477,6 +479,7 @@ class _TitleRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final lists = ref.watch(taskListsProvider).value ?? const [];
+    final smartLists = ref.watch(smartListsProvider).value ?? const [];
     final selected = _selectedListName(lists, draft.listId);
     final label = selected ?? l10n.fabList;
     return Row(
@@ -488,6 +491,13 @@ class _TitleRow extends ConsumerWidget {
           key: const ValueKey<String>('task-list-chip'),
           label: Text(label),
           onPressed: () => _pickList(context, ref, lists),
+        ),
+        const SizedBox(width: DsSpace.x8),
+        IconButton(
+          key: const ValueKey<String>('fab-manage-lists'),
+          tooltip: 'Manage lists',
+          icon: const Icon(Icons.list_alt),
+          onPressed: () => _manageLists(context, ref, lists, smartLists),
         ),
       ],
     );
@@ -537,6 +547,87 @@ class _TitleRow extends ConsumerWidget {
               (d) => (d as TaskDraft).copyWith(listId: listId),
               userField: FabField.container,
             );
+      },
+    );
+  }
+
+  static Future<void> _manageLists(
+    BuildContext context,
+    WidgetRef ref,
+    List<dynamic> lists,
+    List<dynamic> smartLists,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) {
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                ListTile(
+                  leading: const Icon(Icons.add),
+                  title: const Text('New list'),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    showCreateTaskListDialog(context, ref);
+                  },
+                ),
+                for (final l in lists)
+                  ListTile(
+                    title: Text(
+                      (l.name as String).isEmpty
+                          ? l.id as String
+                          : l.name as String,
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        IconButton(
+                          icon: const Icon(Icons.edit),
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            showEditTaskListSheet(context, ref, l as dynamic);
+                          },
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete),
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            showDeleteTaskListDialog(
+                              context,
+                              ref,
+                              l as dynamic,
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.add),
+                  title: const Text('New smart list'),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    showSmartListEditor(context);
+                  },
+                ),
+                for (final s in smartLists)
+                  ListTile(
+                    title: Text(s.name as String),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.edit),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        showSmartListEditor(context, smartList: s as dynamic);
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
       },
     );
   }

@@ -38,6 +38,11 @@ void openQuickAddTaskCreateContext(
   BuildContext context, {
   String? parentId,
   String? containerId,
+  String? initialTitle,
+  DateTime? initialDate,
+  DateTime? initialStart,
+  DateTime? initialEnd,
+  String? initialText,
   Object? restoredDraft,
 }) {
   _open(
@@ -46,6 +51,11 @@ void openQuickAddTaskCreateContext(
       kind: QuickAddKind.task,
       parentId: parentId,
       containerId: containerId,
+      initialTitle: initialTitle,
+      initialDate: initialDate,
+      initialStart: initialStart,
+      initialEnd: initialEnd,
+      initialText: initialText,
       mode: QuickCreateMode.create,
       restoredDraft: restoredDraft,
     ),
