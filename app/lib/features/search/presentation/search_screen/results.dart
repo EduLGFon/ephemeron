@@ -208,7 +208,11 @@ class _Results extends ConsumerWidget {
               icon: Icons.calendar_month_outlined,
               title: e.title.isEmpty ? strings.noTitle : e.title,
               subtitle: meta.isEmpty ? null : Text(meta),
-              onTap: () => showEventDetails(context, e.id),
+              onTap: () => openQuickAddDetailContext(
+                context,
+                kind: QuickAddKind.event,
+                entityId: e.id,
+              ),
             );
           },
         ),

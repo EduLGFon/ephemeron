@@ -14,7 +14,6 @@ import '../application/calendar_state.dart';
 import '../../quick_add/presentation/open_quick_add.dart';
 import '../../quick_add/application/quick_add_draft.dart' show QuickAddKind;
 import 'agenda_event_tile.dart';
-import 'event_details_sheet.dart';
 import 'habit_calendar_marker.dart';
 
 class AgendaView extends ConsumerStatefulWidget {
@@ -187,9 +186,10 @@ class _AgendaViewState extends ConsumerState<AgendaView> {
                     entityId: o.eventId,
                   );
                 } else {
-                  showEventDetails(
+                  openQuickAddDetailContext(
                     context,
-                    o.eventId,
+                    kind: QuickAddKind.event,
+                    entityId: o.eventId,
                     occurrenceStartMs: o.startUtc,
                   );
                 }

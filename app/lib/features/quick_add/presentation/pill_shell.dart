@@ -22,6 +22,7 @@ import 'compact/compact_habit.dart';
 import 'compact/compact_note.dart';
 import 'compact/compact_task.dart';
 import 'detail/task_detail_pane.dart';
+import 'detail/event_detail_pane.dart';
 import 'quick_add_pill.dart';
 import 'summary.dart';
 import 'widgets/type_segmented_control.dart';
@@ -461,8 +462,25 @@ class _PillShellState extends ConsumerState<PillShell>
                                             (state.mode ==
                                                     QuickCreateMode.detail &&
                                                 state.kind ==
-                                                    QuickAddKind.task &&
+                                                    QuickAddKind.event &&
                                                 state.entityId != null)
+                                            ? EventDetailPane(
+                                                eventId: state.entityId!,
+                                                onEdit: () => ref
+                                                    .read(
+                                                      quickAddControllerProvider
+                                                          .notifier,
+                                                    )
+                                                    .enterEditMode(),
+                                                onClose: _close,
+                                                occurrenceStartMs:
+                                                    state.occurrenceStartMs,
+                                              )
+                                            : (state.mode ==
+                                                      QuickCreateMode.detail &&
+                                                  state.kind ==
+                                                      QuickAddKind.task &&
+                                                  state.entityId != null)
                                             ? TaskDetailPane(
                                                 taskId: state.entityId!,
                                                 onEdit: () => ref

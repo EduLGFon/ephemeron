@@ -446,7 +446,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('month-agenda-e1')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Edit'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MonthView)),
+      listen: false,
+    );
+    final request = container.read(quickCreateRequestProvider);
+    expect(request?.kind, QuickAddKind.event);
+    expect(request?.entityId, 'e1');
+    expect(request?.mode, QuickCreateMode.detail);
+    expect(request?.occurrenceStartMs != null, isTrue);
     await _tearDown(tester);
   });
 

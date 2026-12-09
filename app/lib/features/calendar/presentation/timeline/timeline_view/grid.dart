@@ -136,9 +136,10 @@ extension _TimelineViewGrid on _TimelineViewState {
                                             entityId: o.eventId,
                                           );
                                         } else {
-                                          showEventDetails(
+                                          openQuickAddDetailContext(
                                             context,
-                                            o.eventId,
+                                            kind: QuickAddKind.event,
+                                            entityId: o.eventId,
                                             occurrenceStartMs: o.startUtc,
                                           );
                                         }

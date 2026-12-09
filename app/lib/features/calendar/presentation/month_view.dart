@@ -13,7 +13,6 @@ import 'agenda_event_tile.dart';
 import 'calendar_error_banner.dart';
 import '../../quick_add/presentation/open_quick_add.dart';
 import '../../quick_add/application/quick_add_draft.dart' show QuickAddKind;
-import 'event_details_sheet.dart';
 import 'google_calendar_colors.dart';
 import 'habit_calendar_marker.dart';
 import 'timeline/timeline_utils.dart';
@@ -235,9 +234,10 @@ class _MonthViewState extends ConsumerState<MonthView> {
                             entityId: o.eventId,
                           );
                         } else {
-                          showEventDetails(
+                          openQuickAddDetailContext(
                             context,
-                            o.eventId,
+                            kind: QuickAddKind.event,
+                            entityId: o.eventId,
                             occurrenceStartMs: o.startUtc,
                           );
                         }

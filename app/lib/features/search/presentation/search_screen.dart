@@ -27,10 +27,11 @@ import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/domain/search/search_query.dart';
 import 'package:ephemeron/domain/sources/source_label.dart';
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
-import 'package:ephemeron/features/calendar/presentation/event_details_sheet.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/features/quick_add/presentation/open_quick_add.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart'
+    show QuickAddKind;
 
 import '../application/search_providers.dart';
 import 'search_strings.dart';
