@@ -31,7 +31,7 @@ void main() {
   });
 
   test(
-    'restoredDraft is rejected without applying any initial field',
+    'task restoredDraft applies legacy fields instead of initial fields',
     () async {
       final h = newFabContractHarness();
       await h.ctrl.open(
