@@ -1,19 +1,21 @@
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/data/drift/app_database.dart'
-    show AppDatabase, HabitSection;
+    show AppDatabase, HabitLog, HabitSection;
 import 'package:ephemeron/data/repositories/habit_repository.dart';
 import 'package:ephemeron/features/quick_add/application/quick_create_request.dart'
     show QuickCreateMode, QuickCreateRequest;
 import 'package:ephemeron/features/habits/application/habits_providers.dart'
-    show habitSectionsProvider;
+    show habitByIdProvider, habitLogsProvider, habitSectionsProvider;
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
 import 'package:ephemeron/features/quick_add/presentation/open_quick_add.dart';
 import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart'
     show quickCreateRequestProvider;
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/domain/habits/date_key.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_habit.dart';
+import 'package:ephemeron/features/quick_add/presentation/detail/habit_detail_pane.dart';
 import 'package:ephemeron/features/quick_add/presentation/habit_edit/habit_delete.dart'
     show kHabitDeleteKey;
 import 'package:ephemeron/features/quick_add/presentation/habit_edit/habit_parity.dart'
@@ -821,5 +823,53 @@ void main() {
     );
     final state = h.container.read(quickAddControllerProvider);
     expect(state.error, 'unsupported_restored_draft');
+  });
+
+  testWidgets('habit detail pane marks done and opens edit', (tester) async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    final repo = HabitRepository(db);
+    final id = await repo.createHabit(
+      name: 'Read',
+      frequency: 'daily',
+      startDate: habitDateKey(DateTime.now()),
+    );
+    final habit = await repo.habitById(id);
+    var edited = false;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[
+          appDatabaseProvider.overrideWithValue(db),
+          habitByIdProvider(id).overrideWith((ref) => Future.value(habit)),
+          habitLogsProvider(id)
+              .overrideWith((ref) => Stream.value(const <HabitLog>[])),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: HabitDetailPane(
+              habitId: id,
+              onEdit: () => edited = true,
+              onClose: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('Read'), findsOneWidget);
+    await tester.tap(find.text('Mark as concluded'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final day = habitDateKey(DateTime.now());
+    expect((await repo.logFor(id, day))?.done, isTrue);
+
+    await tester.tap(find.text('Edit'));
+    await tester.pump();
+    expect(edited, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }

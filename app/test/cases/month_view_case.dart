@@ -424,13 +424,14 @@ void main() {
     await tester.tap(marker);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Mark as concluded'), findsOneWidget);
-
-    await tester.tap(find.text('Mark as concluded'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect((await repo.logFor(id, today))?.done, isTrue);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MonthView)),
+      listen: false,
+    );
+    final request = container.read(quickCreateRequestProvider);
+    expect(request?.kind, QuickAddKind.habit);
+    expect(request?.entityId, id);
+    expect(request?.mode, QuickCreateMode.detail);
     await _tearDown(tester);
   });
 
