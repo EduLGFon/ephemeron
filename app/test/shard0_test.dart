@@ -187,6 +187,8 @@ const _allCases = <String>{
   'migration_v4_v5_case.dart',
   'migration_v7_v11_regression_case.dart',
   'month_view_case.dart',
+  'note_attachments_case.dart',
+  'note_editor_case.dart',
   'note_repository_case.dart',
   'notes_screen_grid_case.dart',
   'oauth_raw_define_case.dart',
