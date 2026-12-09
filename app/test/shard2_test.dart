@@ -12,6 +12,7 @@ import 'cases/smart_filter_case.dart' as smart_filter;
 import 'cases/source_label_case.dart' as source_label;
 import 'cases/source_move_case.dart' as source_move;
 import 'cases/source_picker_case.dart' as source_picker;
+import 'cases/startup_sync_gate_case.dart' as startup_sync_gate;
 import 'cases/stream_agenda_case.dart' as stream_agenda;
 import 'cases/stream_agenda_host_case.dart' as stream_agenda_host;
 import 'cases/stream_ambient_case.dart' as stream_ambient;
@@ -219,6 +220,7 @@ const _allCases = <String>{
   'source_label_case.dart',
   'source_move_case.dart',
   'source_picker_case.dart',
+  'startup_sync_gate_case.dart',
   'stream_agenda_case.dart',
   'stream_agenda_host_case.dart',
   'stream_ambient_case.dart',
@@ -369,6 +371,7 @@ void main() {
   group('source_label', source_label.main);
   group('source_move', source_move.main);
   group('source_picker', source_picker.main);
+  group('startup_sync_gate', startup_sync_gate.main);
   group('stream_agenda', stream_agenda.main);
   group('stream_agenda_host', stream_agenda_host.main);
   group('stream_ambient', stream_ambient.main);

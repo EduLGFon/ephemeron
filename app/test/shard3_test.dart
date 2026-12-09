@@ -240,6 +240,7 @@ const _allCases = <String>{
   'source_label_case.dart',
   'source_move_case.dart',
   'source_picker_case.dart',
+  'startup_sync_gate_case.dart',
   'stream_agenda_case.dart',
   'stream_agenda_host_case.dart',
   'stream_ambient_case.dart',
