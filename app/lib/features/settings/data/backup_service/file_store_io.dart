@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:path_provider/path_provider.dart';
+import '../../../../core/db/database_directory.dart';
 
 import 'backup_file_store.dart';
 import 'directory_fsync_io.dart';
@@ -17,8 +17,8 @@ class NativeBackupFileStore implements BackupFileStore {
   final Future<void> Function(Directory directory) _syncDirectory;
 
   Future<Directory> _backupDirectory() async {
-    final docs = directory ?? await getApplicationDocumentsDirectory();
-    final dir = Directory('${docs.path}/backups');
+    final base = directory ?? await resolveDatabaseDirectory();
+    final dir = Directory('${base.path}${Platform.pathSeparator}backups');
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
   }
@@ -31,11 +31,12 @@ class NativeBackupFileStore implements BackupFileStore {
   }) async {
     final dir = await _backupDirectory();
     final name = backupFileName(prefix, at);
-    var file = File('${dir.path}/$name');
+    final sep = Platform.pathSeparator;
+    var file = File('${dir.path}$sep$name');
     // Preserve every backup even when a clock has not advanced between writes.
     for (var suffix = 1; await file.exists(); suffix++) {
       file = File(
-        '${dir.path}/${name.substring(0, name.length - 5)}-$suffix.json',
+        '${dir.path}$sep${name.substring(0, name.length - 5)}-$suffix.json',
       );
     }
     final temporary = File('${file.path}.tmp');

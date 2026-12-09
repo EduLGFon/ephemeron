@@ -246,12 +246,14 @@ class MicrosoftAuth {
   Future<String?> _signInDesktopLoopback({required List<String> scopes}) async {
     HttpServer? server;
     try {
-      server = await HttpServer.bind('localhost', 0);
+      // Bind IPv4 loopback explicitly (RFC 8252). `localhost` may resolve
+      // to ::1 on Linux while the browser tries 127.0.0.1, or vice versa.
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     } catch (_) {
       throw MicrosoftAuthException('Could not start local sign-in server.');
     }
     final port = server.port;
-    final redirect = Uri.parse('http://localhost:$port');
+    final redirect = Uri.parse('http://127.0.0.1:$port');
     final state = _randomString(32);
     final grant = oauth2.AuthorizationCodeGrant(
       AppConfig.microsoftClientId,

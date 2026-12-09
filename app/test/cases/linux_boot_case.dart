@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:ephemeron/core/db/database_directory.dart';
 import 'package:ephemeron/core/power/power_saving_manager.dart';
+import 'package:ephemeron/features/settings/data/backup_service/directory_fsync_io.dart';
+import 'package:ephemeron/features/settings/data/backup_service/file_store_io.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -76,6 +78,26 @@ void main() {
       resolved.listSync().where((e) => e.path.endsWith('.ephemeron-writable')),
       isEmpty,
     );
+  });
+
+  test('backup file store writes under an explicit base directory', () async {
+    final store = NativeBackupFileStore(directory: root);
+    final file = await store.write(
+      prefix: 'ephemeron-backup',
+      raw: '{"version":1}',
+      at: DateTime.utc(2026, 1, 2),
+    );
+    expect(file.name, startsWith('ephemeron-backup-'));
+    expect(file.name, endsWith('.json'));
+    final listed = await store.listJson();
+    expect(listed.map((f) => f.name), contains(file.name));
+    expect(await store.read(file), '{"version":1}');
+    await store.delete(file);
+    expect(await store.listJson(), isEmpty);
+  });
+
+  test('directory fsync never throws without libc', () async {
+    await fsyncBackupDirectory(root);
   });
 
   test('battery dbus failure does not escape isLowBattery', () async {

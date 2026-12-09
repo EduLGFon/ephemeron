@@ -502,8 +502,9 @@ class OneDriveAppFolderClient implements CloudStorageClient {
     String? existingRemoteId,
   }) async {
     _ensureSize(bytes.length, maxCloudBackupBytes);
+    final encodedName = Uri.encodeComponent(name);
     final uri = Uri.parse(
-      '$_graphBase/me/drive/special/approot:/$name:/content',
+      '$_graphBase/me/drive/special/approot:/$encodedName:/content',
     );
     final res = await _request(
       'PUT',
@@ -561,8 +562,9 @@ class OneDriveAppFolderClient implements CloudStorageClient {
   }) async {
     _ensureSize(bytes.length, maxCloudAttachmentBytes);
     final safeName = _attachmentRemoteName(attachmentId, name);
+    final encodedName = Uri.encodeComponent(safeName);
     final uri = Uri.parse(
-      '$_graphBase/me/drive/special/approot:/$safeName:/content',
+      '$_graphBase/me/drive/special/approot:/$encodedName:/content',
     );
     final res = await _request(
       'PUT',

@@ -919,6 +919,77 @@ void main() {
     expect(seen!.queryParameters['alt'], 'media');
   });
 
+  test('OneDrive backup filename is encoded in the approot URL', () async {
+    Uri? seen;
+    final client = OneDriveAppFolderClient(
+      request: (method, uri, {headers, body, maxResponseBytes}) async {
+        seen = uri;
+        return CloudResponse(
+          statusCode: 200,
+          bodyBytes: Uint8List.fromList(
+            utf8.encode(
+              jsonEncode({
+                'id': 'r1',
+                'name': 'ephemeron-backup-a b.json',
+                'size': 3,
+                'lastModifiedDateTime': '2026-01-01T00:00:00Z',
+                'eTag': 'e',
+              }),
+            ),
+          ),
+        );
+      },
+    );
+    await client.uploadBackup(
+      name: 'ephemeron-backup-a b.json',
+      bytes: Uint8List.fromList(<int>[1, 2, 3]),
+    );
+    expect(seen, isNotNull);
+    // The filename segment between `approot:/` and `:/content` must be
+    // percent-encoded so spaces and `#?%` survive Graph routing on Linux,
+    // Windows, macOS, Android and iOS alike.
+    expect(
+      seen!.toString(),
+      contains('approot:/ephemeron-backup-a%20b.json:/content'),
+    );
+    expect(
+      seen!.toString(),
+      isNot(contains('approot:/ephemeron-backup-a b.json')),
+    );
+  });
+
+  test('OneDrive attachment filename is encoded in the approot URL', () async {
+    Uri? seen;
+    final client = OneDriveAppFolderClient(
+      request: (method, uri, {headers, body, maxResponseBytes}) async {
+        seen = uri;
+        return CloudResponse(
+          statusCode: 200,
+          bodyBytes: Uint8List.fromList(
+            utf8.encode(
+              jsonEncode({
+                'id': 'r2',
+                'name': 'ephemeron-attachment-x.bin',
+                'size': 1,
+                'eTag': 'e',
+              }),
+            ),
+          ),
+        );
+      },
+    );
+    await client.uploadAttachment(
+      attachmentId: 'a/b',
+      name: 'photo #.png',
+      bytes: Uint8List.fromList(<int>[1]),
+      mime: 'image/png',
+    );
+    expect(seen, isNotNull);
+    expect(seen!.toString(), contains('approot:/'));
+    expect(seen!.toString(), contains(':/content'));
+    expect(seen!.toString(), isNot(contains('#')));
+  });
+
   test('oversized content-length is rejected before buffering', () async {
     var streamConsumed = false;
     final stream =

@@ -13,15 +13,35 @@ typedef _MallocDart = Pointer<Void> Function(int);
 typedef _FreeNative = Void Function(Pointer<Void>);
 typedef _FreeDart = void Function(Pointer<Void>);
 
+/// Opens libc for directory fsync. Android links `libc.so`; glibc hosts
+/// expose `libc.so.6`, while musl/nix/snap hosts may only provide `libc.so`.
+/// Returns null when no candidate loads so the caller skips the hint.
+DynamicLibrary? _openLibc() {
+  if (Platform.isAndroid) {
+    try {
+      return DynamicLibrary.open('libc.so');
+    } catch (_) {
+      return null;
+    }
+  }
+  for (final name in <String>['libc.so.6', 'libc.so']) {
+    try {
+      return DynamicLibrary.open(name);
+    } catch (_) {
+      continue;
+    }
+  }
+  return null;
+}
+
 /// Best-effort directory durability after renaming a pre-restore snapshot.
 /// Dart's IO API can flush file contents but cannot fsync a directory. Linux
 /// and Android expose openat/fsync through libc; other IO targets skip it.
 Future<void> fsyncBackupDirectory(Directory directory) async {
   if (!Platform.isLinux && !Platform.isAndroid) return;
   try {
-    final lib = DynamicLibrary.open(
-      Platform.isAndroid ? 'libc.so' : 'libc.so.6',
-    );
+    final lib = _openLibc();
+    if (lib == null) return;
     final openAt = lib.lookupFunction<_OpenAtNative, _OpenAtDart>('openat');
     final fsync = lib.lookupFunction<_FsyncNative, _FsyncDart>('fsync');
     final close = lib.lookupFunction<_CloseNative, _CloseDart>('close');

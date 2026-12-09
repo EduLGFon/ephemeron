@@ -70,8 +70,11 @@ use the session bus.
 A writable documents directory is optional. The database directory resolver
 tries XDG documents, then the application support directory, then
 `<systemTemp>/ephemeron`, creating the chosen directory before opening the
-database. Battery status is not queried on Linux, so a missing UPower dbus
-service cannot raise an exception during startup.
+database. Local backup files live under `<base>/backups` on the same
+resolved base, so cloud startup backup (which runs after the local automatic
+backup) works on headless hosts too. Battery status is not queried on
+Linux, so a missing UPower dbus service cannot raise an exception during
+startup.
 
 ## Token storage on Linux
 

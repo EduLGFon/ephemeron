@@ -76,7 +76,9 @@ mixin _GoogleAuthSignIn on _GoogleAuthBase {
     int port = 0;
     for (var p = 8085; p <= 8095; p++) {
       try {
-        server = await HttpServer.bind('localhost', p);
+        // Bind IPv4 loopback explicitly (RFC 8252). `localhost` may resolve
+        // to ::1 on Linux while the browser tries 127.0.0.1, or vice versa.
+        server = await HttpServer.bind(InternetAddress.loopbackIPv4, p);
         port = p;
         break;
       } catch (_) {
@@ -86,7 +88,7 @@ mixin _GoogleAuthSignIn on _GoogleAuthBase {
     if (server == null) {
       throw GoogleAuthException('Could not start local sign-in server.');
     }
-    final redirectUri = 'http://localhost:$port';
+    final redirectUri = 'http://127.0.0.1:$port';
     final state = _randomString(32);
     final verifier = _randomString(64);
     final challenge = verifier;
@@ -127,8 +129,13 @@ mixin _GoogleAuthSignIn on _GoogleAuthBase {
 
     var browserOpened = false;
     try {
-      final launcher = await Process.run('xdg-open', [authUrl]);
-      browserOpened = launcher.exitCode == 0;
+      if (defaultTargetPlatform == TargetPlatform.windows) {
+        final launcher = await Process.run('cmd', ['/c', 'start', '', authUrl]);
+        browserOpened = launcher.exitCode == 0;
+      } else {
+        final launcher = await Process.run('xdg-open', [authUrl]);
+        browserOpened = launcher.exitCode == 0;
+      }
     } catch (_) {
       browserOpened = false;
     }
@@ -139,48 +146,61 @@ mixin _GoogleAuthSignIn on _GoogleAuthBase {
       throw GoogleAuthException('Could not open a browser for Google sign-in.');
     }
 
-    final code = await codeCompleter.future.timeout(const Duration(minutes: 5));
-    await server.close();
-
-    final tokenReq = await HttpClient().postUrl(
-      Uri.parse('https://oauth2.googleapis.com/token'),
-    );
-    tokenReq.headers.contentType = ContentType(
-      'application',
-      'x-www-form-urlencoded',
-    );
-    final body =
-        'code=${Uri.encodeQueryComponent(code)}'
-        '&client_id=${Uri.encodeQueryComponent(clientId)}'
-        '&client_secret=${Uri.encodeQueryComponent(clientSecret)}'
-        '&redirect_uri=${Uri.encodeQueryComponent(redirectUri)}'
-        '&grant_type=authorization_code'
-        '&code_verifier=${Uri.encodeQueryComponent(verifier)}';
-    tokenReq.write(body);
-    final tokenRes = await tokenReq.close();
-    final tokenBody = await tokenRes.transform(utf8.decoder).join();
-    if (tokenRes.statusCode != 200) {
-      throw GoogleAuthException('Token exchange failed.');
+    final String code;
+    try {
+      code = await codeCompleter.future.timeout(const Duration(minutes: 5));
+    } finally {
+      await server.close();
     }
-    final tokenJson = jsonDecode(tokenBody) as Map<String, dynamic>;
-    final accessToken = tokenJson['access_token'] as String;
-    final refreshToken = tokenJson['refresh_token'] as String?;
-    final expiresIn = (tokenJson['expires_in'] as num?)?.toInt() ?? 3600;
-    final idToken = tokenJson['id_token'] as String?;
 
+    final httpClient = HttpClient();
+    String accessToken;
+    String? refreshToken;
+    int expiresIn;
+    String? idToken;
     String? email;
     try {
-      final userReq = await HttpClient().getUrl(
-        Uri.parse('https://www.googleapis.com/oauth2/v3/userinfo'),
+      final tokenReq = await httpClient.postUrl(
+        Uri.parse('https://oauth2.googleapis.com/token'),
       );
-      userReq.headers.set('Authorization', 'Bearer $accessToken');
-      final userRes = await userReq.close();
-      final userBody = await userRes.transform(utf8.decoder).join();
-      if (userRes.statusCode == 200) {
-        final userJson = jsonDecode(userBody) as Map<String, dynamic>;
-        email = userJson['email'] as String?;
+      tokenReq.headers.contentType = ContentType(
+        'application',
+        'x-www-form-urlencoded',
+      );
+      final body =
+          'code=${Uri.encodeQueryComponent(code)}'
+          '&client_id=${Uri.encodeQueryComponent(clientId)}'
+          '&client_secret=${Uri.encodeQueryComponent(clientSecret)}'
+          '&redirect_uri=${Uri.encodeQueryComponent(redirectUri)}'
+          '&grant_type=authorization_code'
+          '&code_verifier=${Uri.encodeQueryComponent(verifier)}';
+      tokenReq.write(body);
+      final tokenRes = await tokenReq.close();
+      final tokenBody = await tokenRes.transform(utf8.decoder).join();
+      if (tokenRes.statusCode != 200) {
+        throw GoogleAuthException('Token exchange failed.');
       }
-    } catch (_) {}
+      final tokenJson = jsonDecode(tokenBody) as Map<String, dynamic>;
+      accessToken = tokenJson['access_token'] as String;
+      refreshToken = tokenJson['refresh_token'] as String?;
+      expiresIn = (tokenJson['expires_in'] as num?)?.toInt() ?? 3600;
+      idToken = tokenJson['id_token'] as String?;
+
+      try {
+        final userReq = await httpClient.getUrl(
+          Uri.parse('https://www.googleapis.com/oauth2/v3/userinfo'),
+        );
+        userReq.headers.set('Authorization', 'Bearer $accessToken');
+        final userRes = await userReq.close();
+        final userBody = await userRes.transform(utf8.decoder).join();
+        if (userRes.statusCode == 200) {
+          final userJson = jsonDecode(userBody) as Map<String, dynamic>;
+          email = userJson['email'] as String?;
+        }
+      } catch (_) {}
+    } finally {
+      httpClient.close(force: true);
+    }
     if (email == null && idToken != null) {
       final parts = idToken.split('.');
       if (parts.length == 3) {
