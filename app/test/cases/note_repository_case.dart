@@ -278,6 +278,29 @@ void main() {
   });
 
   test(
+    'searchNotes excludes a soft-deleted note matched only by tag relation',
+    () async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final trashed = await repo.createNote(
+        title: 'Archive',
+        body: 'no tag words appear here',
+      );
+      await repo.setNoteTags(trashed, ['zparchive']);
+      expect(
+        (await repo.searchNotes('zparchive')).map((h) => h.note.id),
+        contains(trashed),
+      );
+
+      await repo.trashNote(trashed);
+
+      expect(
+        (await repo.searchNotes('zparchive')).map((h) => h.note.id),
+        isNot(contains(trashed)),
+      );
+    },
+  );
+
+  test(
     'ensureDescriptionNote creates, updates, and clears the same note',
     () async {
       final repo = NoteRepository(db, attachmentDir: null);

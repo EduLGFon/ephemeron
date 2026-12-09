@@ -433,6 +433,45 @@ void main() {
     expect(fake.restoreCalls, 0);
   });
 
+  test('cloud restore maps SERVICE_DISABLED to providerDisabled', () {
+    expect(
+      cloudRestoreProblemFor(
+        const CloudStorageException(
+          CloudStorageErrorKind.auth,
+          '',
+          statusCode: 403,
+          reason: 'SERVICE_DISABLED',
+        ),
+      ),
+      CloudRestoreProblem.providerDisabled,
+    );
+    expect(
+      cloudRestoreProblemFor(
+        const CloudStorageException(
+          CloudStorageErrorKind.auth,
+          '',
+          statusCode: 403,
+        ),
+      ),
+      CloudRestoreProblem.auth,
+    );
+    expect(
+      cloudRestoreProblemFor(
+        const CloudStorageException(
+          CloudStorageErrorKind.invalidResponse,
+          '',
+          statusCode: 403,
+          reason: 'SERVICE_DISABLED',
+        ),
+      ),
+      CloudRestoreProblem.providerDisabled,
+    );
+    expect(
+      cloudRestoreMessage(CloudRestoreProblem.providerDisabled),
+      isNot(contains('ya29')),
+    );
+  });
+
   test(
     'production service reports a missing account without a client',
     () async {

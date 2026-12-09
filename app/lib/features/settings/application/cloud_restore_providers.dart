@@ -62,6 +62,28 @@ String cloudRestoreMessage(CloudRestoreProblem problem) => switch (problem) {
   CloudRestoreProblem.failed => 'Cloud backup restore failed.',
 };
 
+/// Maps a typed cloud failure to a restore problem. Kept top-level so the
+/// SERVICE_DISABLED classification can be verified without a live provider
+/// client.
+CloudRestoreProblem cloudRestoreProblemFor(CloudStorageException error) =>
+    switch (error.kind) {
+      CloudStorageErrorKind.auth =>
+        (error.statusCode == 403 && error.reason == 'SERVICE_DISABLED')
+            ? CloudRestoreProblem.providerDisabled
+            : CloudRestoreProblem.auth,
+      CloudStorageErrorKind.notFound => CloudRestoreProblem.empty,
+      CloudStorageErrorKind.tooLarge => CloudRestoreProblem.invalid,
+      CloudStorageErrorKind.network => CloudRestoreProblem.network,
+      CloudStorageErrorKind.server => CloudRestoreProblem.network,
+      CloudStorageErrorKind.invalidResponse =>
+        (error.statusCode == 403 && error.reason == 'SERVICE_DISABLED')
+            ? CloudRestoreProblem.providerDisabled
+            : (error.statusCode == 401 || error.statusCode == 403
+                  ? CloudRestoreProblem.auth
+                  : CloudRestoreProblem.invalid),
+      CloudStorageErrorKind.validation => CloudRestoreProblem.invalid,
+    };
+
 /// Injectable seam: widgets only list, preview, download and restore.
 abstract class CloudRestoreService {
   Future<CloudBackupListing> listLatest();
@@ -126,25 +148,6 @@ class CloudRestoreServiceImpl implements CloudRestoreService {
     );
   }
 
-  static CloudRestoreProblem _problem(CloudStorageException error) =>
-      switch (error.kind) {
-        CloudStorageErrorKind.auth =>
-          (error.statusCode == 403 && error.reason == 'SERVICE_DISABLED')
-              ? CloudRestoreProblem.providerDisabled
-              : CloudRestoreProblem.auth,
-        CloudStorageErrorKind.notFound => CloudRestoreProblem.empty,
-        CloudStorageErrorKind.tooLarge => CloudRestoreProblem.invalid,
-        CloudStorageErrorKind.network => CloudRestoreProblem.network,
-        CloudStorageErrorKind.server => CloudRestoreProblem.network,
-        CloudStorageErrorKind.invalidResponse =>
-          (error.statusCode == 403 && error.reason == 'SERVICE_DISABLED')
-              ? CloudRestoreProblem.providerDisabled
-              : (error.statusCode == 401 || error.statusCode == 403
-                    ? CloudRestoreProblem.auth
-                    : CloudRestoreProblem.invalid),
-        CloudStorageErrorKind.validation => CloudRestoreProblem.invalid,
-      };
-
   @override
   Future<CloudBackupListing> listLatest() async {
     try {
@@ -156,7 +159,7 @@ class CloudRestoreServiceImpl implements CloudRestoreService {
     } on CloudRestoreException catch (e) {
       return CloudBackupListing(problem: e.problem);
     } on CloudStorageException catch (e) {
-      return CloudBackupListing(problem: _problem(e));
+      return CloudBackupListing(problem: cloudRestoreProblemFor(e));
     } catch (_) {
       // Storage, plugin or token failures are never surfaced verbatim.
       return const CloudBackupListing(problem: CloudRestoreProblem.failed);
@@ -170,7 +173,7 @@ class CloudRestoreServiceImpl implements CloudRestoreService {
     } on CloudRestoreException {
       rethrow;
     } on CloudStorageException catch (e) {
-      throw CloudRestoreException(_problem(e));
+      throw CloudRestoreException(cloudRestoreProblemFor(e));
     } catch (_) {
       throw const CloudRestoreException(CloudRestoreProblem.failed);
     }

@@ -52,6 +52,11 @@ mixin _NoteCrudOps on _NoteRepositoryBase {
     bool syncEventNotes = true,
   }) async {
     final newBody = body?.call();
+    // Any call marks the note dirty and bumps updatedAt, even when the body
+    // text is unchanged: callers treat an explicit update as user intent.
+    // The tag no-churn guarantee is narrower: _syncBodyHashtags skips the
+    // relation write when the derived tag set is identical, so unchanged
+    // bodies do not rewrite noteTags rows.
     await (_db.update(_db.notes)..where((t) => t.id.equals(id))).write(
       NotesCompanion(
         title: title == null ? const Value.absent() : Value(title),
