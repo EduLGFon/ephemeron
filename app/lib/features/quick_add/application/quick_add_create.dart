@@ -142,12 +142,14 @@ class NoteCreateArgs {
     required this.title,
     this.body,
     this.folderId,
+    this.linkedEventId,
     required this.pinned,
   });
 
   final String title;
   final String? body;
   final String? folderId;
+  final String? linkedEventId;
   final bool pinned;
 }
 
@@ -298,6 +300,7 @@ NoteCreateArgs buildNoteArgs(NoteDraft draft) {
     title: draft.title.trim(),
     body: body.trim().isEmpty ? null : body,
     folderId: draft.folderId,
+    linkedEventId: draft.linkedEventId,
     pinned: draft.pinned,
   );
 }
@@ -465,6 +468,7 @@ Future<void> createNoteFromDraft(Ref ref, NoteDraft draft) async {
     title: args.title,
     body: args.body,
     folderId: args.folderId,
+    linkedEventId: args.linkedEventId,
   );
   if (args.pinned) await repo.setPinned(noteId, true);
 }

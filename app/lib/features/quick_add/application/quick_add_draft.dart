@@ -368,6 +368,7 @@ class NoteDraft extends QuickAddDraft {
     required this.title,
     required this.body,
     this.folderId,
+    this.linkedEventId,
     required this.pinned,
   });
 
@@ -378,6 +379,7 @@ class NoteDraft extends QuickAddDraft {
   final String title;
   final String body;
   final String? folderId;
+  final String? linkedEventId;
   final bool pinned;
 
   @override
@@ -387,6 +389,7 @@ class NoteDraft extends QuickAddDraft {
     String? title,
     String? body,
     Object? folderId = _unset,
+    Object? linkedEventId = _unset,
     bool? pinned,
   }) {
     return NoteDraft(
@@ -395,6 +398,9 @@ class NoteDraft extends QuickAddDraft {
       folderId: identical(folderId, _unset)
           ? this.folderId
           : folderId as String?,
+      linkedEventId: identical(linkedEventId, _unset)
+          ? this.linkedEventId
+          : linkedEventId as String?,
       pinned: pinned ?? this.pinned,
     );
   }

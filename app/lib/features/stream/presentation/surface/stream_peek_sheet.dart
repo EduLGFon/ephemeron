@@ -6,7 +6,6 @@ import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/ui/app_feedback.dart';
 import '../../../../core/ui/app_sheet.dart';
 import '../../../../core/ui/sheet_padding.dart';
 import '../../application/stream_day_mark.dart';
@@ -216,13 +215,6 @@ class _StreamPeekSheetState extends ConsumerState<StreamPeekSheet> {
         initialText: edit.notes,
         containerId: edit.listId,
         priority: _priorityForSave(target, edit),
-      );
-      final l = AppLocalizations.of(context);
-      AppFeedback.success();
-      showAppSnackBar(
-        context,
-        l.streamPeekSaved,
-        icon: Icons.check_circle_outline,
       );
       widget.onClose();
     } finally {

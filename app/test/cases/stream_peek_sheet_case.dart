@@ -202,7 +202,6 @@ void main() {
 
     expect(_request(tester)?.priority, 4);
     expect(find.byType(StreamPeekSheet), findsNothing);
-    expect(find.text(l.streamPeekSaved), findsOneWidget);
   });
 
   testWidgets('dirty close confirms and keep editing stays open', (

@@ -35,7 +35,22 @@ class SettingTile extends StatelessWidget {
       );
     }
 
-    final trailingWidgets = <Widget>[?valueWidget, ?trailing];
+    final trailingChild = valueWidget == null && trailing == null
+        ? null
+        : ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (valueWidget != null) Flexible(child: valueWidget),
+                if (valueWidget != null && trailing != null)
+                  const SizedBox(width: DsSpace.x8),
+                ?trailing,
+              ],
+            ),
+          );
 
     return ListTile(
       dense: true,
@@ -46,17 +61,7 @@ class SettingTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
       ),
-      trailing: trailingWidgets.isEmpty
-          ? null
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                for (int i = 0; i < trailingWidgets.length; i++) ...<Widget>[
-                  if (i > 0) const SizedBox(width: DsSpace.x8),
-                  trailingWidgets[i],
-                ],
-              ],
-            ),
+      trailing: trailingChild,
       onTap: onTap,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(DsRadius.r12),

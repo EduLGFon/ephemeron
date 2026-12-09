@@ -752,6 +752,12 @@ class QuickAddController extends Notifier<QuickAddState> {
     if (draft is TaskDraft && request.priority != null) {
       draft = draft.copyWith(priority: request.priority);
     }
+    // linked event for notes
+    if (draft is NoteDraft &&
+        request.linkedType == 'event' &&
+        request.linkedId != null) {
+      draft = draft.copyWith(linkedEventId: request.linkedId);
+    }
     // linkedType/linkedId for countdown
     if (draft is CountdownDraft) {
       if (request.linkedType != null) {

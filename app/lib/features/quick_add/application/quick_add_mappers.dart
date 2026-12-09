@@ -131,6 +131,7 @@ NoteDraft noteToDraft(Note note) {
     title: note.title,
     body: note.body ?? '',
     folderId: note.folderId,
+    linkedEventId: note.linkedEventId,
     pinned: note.pinned,
   );
 }

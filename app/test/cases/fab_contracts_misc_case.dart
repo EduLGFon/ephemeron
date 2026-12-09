@@ -1,4 +1,6 @@
+import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/habit_repository.dart';
+import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
@@ -200,6 +202,29 @@ void main() {
     expect(row.body, 'new body');
     expect(row.folderId, folderId);
     expect(row.pinned, isTrue);
+  });
+
+  test('note create attaches a linked event id', () async {
+    final h = newFabContractHarness();
+    final repo = EventRepository(h.db, OccurrenceRepository(h.db));
+    final cal = await repo.createCalendar('C');
+    final eventId = await repo.createEvent(
+      calendarId: cal,
+      title: 'E',
+      startUtc: DateTime.utc(2026, 3, 3, 9),
+      endUtc: DateTime.utc(2026, 3, 3, 10),
+    );
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.note,
+        initialTitle: 'Linked',
+        linkedType: 'event',
+        linkedId: eventId,
+      ),
+    );
+    expect(await h.ctrl.submit(), isTrue);
+    final note = (await h.db.select(h.db.notes).get()).single;
+    expect(note.linkedEventId, eventId);
   });
 
   test('parseInitialTitle applies tokens and keeps notes clean', () async {

@@ -582,6 +582,33 @@ void main() {
     expect(find.text('Name'), findsOneWidget);
   });
 
+  testWidgets('task layout renders at 2.5x and 3x text without overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final scale in const <double>[2.5, 3.0]) {
+      await tester.pumpWidget(
+        _host(
+          overrides: _baseOverrides(),
+          size: const Size(320, 480),
+          child: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: const TaskQuickAddLayout(maximized: true),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(TaskQuickAddLayout), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+  });
+
   testWidgets('remote checklist renders stored parity rows', (tester) async {
     final db = newTestDb();
     addTearDown(db.close);

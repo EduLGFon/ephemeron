@@ -382,7 +382,7 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
         Padding(
           padding: const EdgeInsets.only(top: DsSpace.x8),
           child: Text(
-            'Linked event will be prefilled; save creates the note (link attachment remains in event flow).',
+            'Linked to the event; saving attaches the note.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ),

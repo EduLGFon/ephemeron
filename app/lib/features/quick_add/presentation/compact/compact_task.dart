@@ -495,7 +495,7 @@ class _TitleRow extends ConsumerWidget {
         const SizedBox(width: DsSpace.x8),
         IconButton(
           key: const ValueKey<String>('fab-manage-lists'),
-          tooltip: 'Manage lists',
+          tooltip: l10n.fabManageLists,
           icon: const Icon(Icons.list_alt),
           onPressed: () => _manageLists(context, ref, lists, smartLists),
         ),
@@ -557,6 +557,7 @@ class _TitleRow extends ConsumerWidget {
     List<dynamic> lists,
     List<dynamic> smartLists,
   ) async {
+    final l = AppLocalizations.of(context);
     await showModalBottomSheet<void>(
       context: context,
       builder: (ctx) {
@@ -568,7 +569,7 @@ class _TitleRow extends ConsumerWidget {
               children: <Widget>[
                 ListTile(
                   leading: const Icon(Icons.add),
-                  title: const Text('New list'),
+                  title: Text(l.fabNewList),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     showCreateTaskListDialog(context, ref);
@@ -607,7 +608,7 @@ class _TitleRow extends ConsumerWidget {
                   ),
                 ListTile(
                   leading: const Icon(Icons.add),
-                  title: const Text('New smart list'),
+                  title: Text(l.fabNewSmartList),
                   onTap: () {
                     Navigator.of(ctx).pop();
                     showSmartListEditor(context);
