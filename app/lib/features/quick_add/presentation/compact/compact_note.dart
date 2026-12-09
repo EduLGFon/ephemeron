@@ -52,14 +52,12 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
     final body = draft is NoteDraft ? draft.body : '';
     _bodyController = MarkdownEditingController(text: body);
     _bodyFocusNode = FocusNode();
-    _bodyController.addListener(_onBodyControllerChanged);
     Future<void>.microtask(_maybeApplyLinkedEventPrefill);
   }
 
   @override
   void dispose() {
     _saveTimer?.cancel();
-    _bodyController.removeListener(_onBodyControllerChanged);
     _bodyController.dispose();
     _bodyFocusNode.dispose();
     super.dispose();
@@ -89,12 +87,6 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
           .read(quickAddControllerProvider.notifier)
           .updateDraft((d) => (d as NoteDraft).copyWith(title: title));
     }
-  }
-
-  void _onBodyControllerChanged() {
-    if (!mounted) return;
-    // When the markdown controller changes via toolbar actions we need to keep
-    // draft and autosave in sync.
   }
 
   void _syncBody(String body) {

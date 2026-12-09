@@ -42,8 +42,10 @@ class NoteEditStatusLine extends StatelessWidget {
         final label = switch (status) {
           NoteSaveStatus.idle => 'Autosave on',
           NoteSaveStatus.saving => 'Saving...',
-          NoteSaveStatus.saved when last != null =>
-            savedAgeLabel(last, now: DateTime.now()),
+          NoteSaveStatus.saved when last != null => savedAgeLabel(
+            last,
+            now: DateTime.now(),
+          ),
           NoteSaveStatus.saved => 'Saved',
           NoteSaveStatus.failed => 'Save failed',
         };
