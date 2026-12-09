@@ -14,6 +14,7 @@ enum CloudRestoreProblem {
   noAccount,
   empty,
   auth,
+  providerDisabled,
   network,
   invalid,
   failed,
@@ -54,6 +55,7 @@ String cloudRestoreMessage(CloudRestoreProblem problem) => switch (problem) {
   CloudRestoreProblem.empty => 'No cloud backup found in this account.',
   CloudRestoreProblem.auth =>
     'Cloud sign-in expired. Reconnect the account to restore.',
+  CloudRestoreProblem.providerDisabled => 'Cloud backup provider is disabled. Enable its API in the cloud project, then try again.',
   CloudRestoreProblem.network => 'Could not reach the cloud backup provider.',
   CloudRestoreProblem.invalid =>
     'The cloud backup is invalid and was not restored.',
@@ -126,15 +128,20 @@ class CloudRestoreServiceImpl implements CloudRestoreService {
 
   static CloudRestoreProblem _problem(CloudStorageException error) =>
       switch (error.kind) {
-        CloudStorageErrorKind.auth => CloudRestoreProblem.auth,
+        CloudStorageErrorKind.auth =>
+          (error.statusCode == 403 && error.reason == 'SERVICE_DISABLED')
+              ? CloudRestoreProblem.providerDisabled
+              : CloudRestoreProblem.auth,
         CloudStorageErrorKind.notFound => CloudRestoreProblem.empty,
         CloudStorageErrorKind.tooLarge => CloudRestoreProblem.invalid,
         CloudStorageErrorKind.network => CloudRestoreProblem.network,
         CloudStorageErrorKind.server => CloudRestoreProblem.network,
         CloudStorageErrorKind.invalidResponse =>
-          error.statusCode == 401 || error.statusCode == 403
-              ? CloudRestoreProblem.auth
-              : CloudRestoreProblem.invalid,
+          (error.statusCode == 403 && error.reason == 'SERVICE_DISABLED')
+              ? CloudRestoreProblem.providerDisabled
+              : (error.statusCode == 401 || error.statusCode == 403
+                    ? CloudRestoreProblem.auth
+                    : CloudRestoreProblem.invalid),
         CloudStorageErrorKind.validation => CloudRestoreProblem.invalid,
       };
 
