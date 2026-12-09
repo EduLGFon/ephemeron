@@ -417,7 +417,6 @@ class QuickAddController extends Notifier<QuickAddState> {
           draft = draft.copyWith(parentId: request.parentId);
         }
         state = state.copyWith(draft: draft);
-        return;
       }
       if (restored is Map && state.draft is EventDraft) {
         var draft = _eventDraftFromLegacy(state.draft as EventDraft, restored);
@@ -425,9 +424,10 @@ class QuickAddController extends Notifier<QuickAddState> {
           draft = draft.copyWith(calendarId: request.containerId);
         }
         state = state.copyWith(draft: draft);
-        return;
+      } else if (!(restored is Map &&
+          (state.draft is TaskDraft || state.draft is EventDraft))) {
+        throw const RestoredDraftUnsupported();
       }
-      throw const RestoredDraftUnsupported();
     }
     if (request.initialTitle != null) {
       state = state.copyWith(
@@ -808,16 +808,24 @@ class QuickAddController extends Notifier<QuickAddState> {
       }
       return true;
     } on SourceMoveException {
-      if (ref.mounted) { state = state.copyWith(busy: false, error: 'move_failed'); }
+      if (ref.mounted) {
+        state = state.copyWith(busy: false, error: 'move_failed');
+      }
       return false;
     } on EventReadOnlyException {
-      if (ref.mounted) { state = state.copyWith(busy: false, error: 'read_only'); }
+      if (ref.mounted) {
+        state = state.copyWith(busy: false, error: 'read_only');
+      }
       return false;
     } on EventConflictException {
-      if (ref.mounted) { state = state.copyWith(busy: false, error: 'conflict'); }
+      if (ref.mounted) {
+        state = state.copyWith(busy: false, error: 'conflict');
+      }
       return false;
     } on NoWritableCalendar {
-      if (ref.mounted) { state = state.copyWith(busy: false, error: 'no_calendar'); }
+      if (ref.mounted) {
+        state = state.copyWith(busy: false, error: 'no_calendar');
+      }
       return false;
     } catch (e) {
       final msg = e.toString();
@@ -826,7 +834,9 @@ class QuickAddController extends Notifier<QuickAddState> {
           : msg.contains('Invalid recurrence rule')
           ? 'invalid_rrule'
           : 'save_failed';
-      if (ref.mounted) { state = state.copyWith(busy: false, error: code); }
+      if (ref.mounted) {
+        state = state.copyWith(busy: false, error: code);
+      }
       return false;
     }
   }
