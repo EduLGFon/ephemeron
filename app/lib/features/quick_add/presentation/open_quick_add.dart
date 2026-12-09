@@ -227,3 +227,22 @@ void openQuickAddNoteCreateContext(
     ),
   );
 }
+
+
+/// Opens the pill in detail/action mode for an existing entity.
+void openQuickAddDetailContext(
+  BuildContext context, {
+  required QuickAddKind kind,
+  required String entityId,
+  int? occurrenceStartMs,
+}) {
+  _open(
+    context,
+    QuickCreateRequest(
+      kind: kind,
+      entityId: entityId,
+      occurrenceStartMs: occurrenceStartMs,
+      mode: QuickCreateMode.detail,
+    ),
+  );
+}

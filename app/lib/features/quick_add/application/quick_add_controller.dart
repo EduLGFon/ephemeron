@@ -42,6 +42,11 @@ class QuickAddController extends Notifier<QuickAddState> {
     );
   }
 
+  void enterEditMode() {
+    if (state.entityId == null) return;
+    state = state.copyWith(mode: QuickCreateMode.edit, isEdit: true);
+  }
+
   QuickAddKind get kind => state.kind;
 
   bool get canSubmit {
