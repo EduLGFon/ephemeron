@@ -7,15 +7,15 @@
 - [ ] Android device: alarm ring flow (audio/flashlight, cold/warm taps, Snooze/Dismiss/Open, Android 14+ no full-screen-intent permission, notifications-disabled missed, locked-device keyguard biometric, no minute-repeat re-alert).
 - [ ] Android device: 2026-11-16 alarm checks (no multi-ring after hibernation, overdue missed, long audio only on rendered RingScreen, >2-min active ring survives resume auto-snooze 10 min with toast, stale deliveries without fire time do not ring).
 - [ ] Android device: native notification Dismiss does not run Dart; next habit occurrence scheduled on next app open.
-- [ ] Android device: Google sign-in and runtime permissions (debug/release, decline path, device-calendar import/settings, reminder/alarm/exact-alarm/full-screen prompts). Owner: Google Cloud SHA-1, Calendar/Tasks APIs, Web serverClientId match.
+- [ ] Android device: Google sign-in and runtime permissions: Google calendars enumerate across multiple accounts and notification deny/allow priming verified on SM A556E; device-calendar import/settings, alarm/exact-alarm/full-screen prompts and the sign-in decline path remain. Owner: Google Cloud SHA-1, Calendar/Tasks APIs, Web serverClientId match.
 - [ ] Android device: multi-account silent restore (restart with 2+ granted accounts; no picker; each token used; revoked grant shows reconnect banner).
 - [ ] Owner: Microsoft web sign-in Entra SPA redirect registration for http://localhost:8080/auth.html (Android primary target).
 - [ ] Real-account checks: shared Google/Microsoft calendars, freeBusyReader, recurring exceptions moved/cancelled, Google single-occurrence edit/delete, multi-account restart + reconnect banner, device-calendar refresh, force-sync error paths.
 - [ ] Visual/a11y checks on device: themes, More command center, onboarding, quick add, search, calendar, tasks, notes/auth, habits/focus/countdowns, alarm ring navigation, matrix density/peek at 2.5x/3x text, notes grid perf, 320dp large-text layouts.
-- [ ] Android device perf/profile (new UI 2026-11-18): Today/Tasks/Calendar frame build/raster on mid-range 60Hz and 120Hz; cold/warm start and idle RAM; battery idle and during focus session. No numbers before run.
+- [ ] Android device perf/profile: cold start 336 ms / warm 0 ms and idle PSS ~250 MB measured on SM A556E (2026-12-09); Today/Tasks/Calendar frame build/raster and battery idle/focus still unmeasured (`gfxinfo` reports 0 frames for the Flutter renderer).
 - [ ] Android 12+ device: dynamic colour (accent changes, light/dark/AMOLED, null fallback).
 - [ ] Android device: denied states (notifications, exact alarms, full-screen intent) and Settings fix-it rows at 320dp/200%.
-- [ ] Device visual pass 320dp/200%: Calendar, Habits, Focus, Countdowns, Notes, Matrix, Search, Quick Add (focus rings, 48dp targets, keyboard/touch).
+- [ ] Device visual pass 320dp/200%: Habits/Today/Calendar inspected on SM A556E; readable, but card labels truncate, the Task FAB overlaps habit cards, and Calendar clips hour labels/all-day chips. Focus, Countdowns, Notes, Matrix, Search, Quick Add and the 2.5x/3x pass remain.
 - [ ] Android device: Stream opt-in direct-link/restore repeat check (widget tests already cover).
 - [ ] Platform builds not run on Linux host: iOS, macOS, Windows.
 - [ ] Owner: set GitHub Actions repository variable GOOGLE_WEB_CLIENT_ID (and GOOGLE_WEB_CLIENT_SECRET if used) for Pages Google sign-in.
@@ -62,7 +62,6 @@
 - [ ] OneNote ink editing deferred (ink remains read-only).
 - [ ] OneNote history/templates/password/sharing/search API surfaces deferred (API/product limits).
 - [ ] Microsoft To Do shared lists remain API-limited; no fake shared-list mutation parity.
-- [ ] Real-device cloud restore: latest cloud backup lists on RQCXA02094D (verified 2026-12-09); restore itself not run to avoid overwriting the current session. Verify restored rows and the pre-restore snapshot when safe.
 - [ ] Contacts import fails for every connected account (`[bg-sync] contacts ... failed`); verify Google People/Microsoft Contacts scopes on real accounts and reconnect accounts whose consent predates them.
 - [ ] Sync-parity UI affordance gaps: expose/confirm per-surface sync state and conflict affordances where still missing (review against real-device UX pass).
 
