@@ -115,6 +115,7 @@ const _allCases = <String>{
   'device_calendar_import_case.dart',
   'dirty_guard_case.dart',
   'ephemeron_brand_case.dart',
+  'event_editor_color_case.dart',
   'event_editor_time_case.dart',
   'event_rsvp_case.dart',
   'event_scope_case.dart',

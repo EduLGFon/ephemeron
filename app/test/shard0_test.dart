@@ -51,6 +51,7 @@ import 'cases/design_foundation_case.dart' as design_foundation;
 import 'cases/device_calendar_import_case.dart' as device_calendar_import;
 import 'cases/dirty_guard_case.dart' as dirty_guard;
 import 'cases/ephemeron_brand_case.dart' as ephemeron_brand;
+import 'cases/event_editor_color_case.dart' as event_editor_color;
 import 'cases/event_editor_time_case.dart' as event_editor_time;
 import 'cases/event_rsvp_case.dart' as event_rsvp;
 import 'cases/event_scope_case.dart' as event_scope;
@@ -115,6 +116,7 @@ const _allCases = <String>{
   'device_calendar_import_case.dart',
   'dirty_guard_case.dart',
   'ephemeron_brand_case.dart',
+  'event_editor_color_case.dart',
   'event_editor_time_case.dart',
   'event_rsvp_case.dart',
   'event_scope_case.dart',
@@ -411,6 +413,7 @@ void main() {
   group('device_calendar_import', device_calendar_import.main);
   group('dirty_guard', dirty_guard.main);
   group('ephemeron_brand', ephemeron_brand.main);
+  group('event_editor_color', event_editor_color.main);
   group('event_editor_time', event_editor_time.main);
   group('event_rsvp', event_rsvp.main);
   group('event_scope', event_scope.main);
