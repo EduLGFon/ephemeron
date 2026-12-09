@@ -12,8 +12,7 @@ import '../application/calendar_state.dart';
 import 'agenda_event_tile.dart';
 import 'calendar_error_banner.dart';
 import '../../quick_add/presentation/open_quick_add.dart';
-import 'event_details_sheet.dart';
-import 'task_action_sheet.dart';
+import '../../quick_add/application/quick_add_draft.dart' show QuickAddKind;
 import 'google_calendar_colors.dart';
 import 'habit_calendar_marker.dart';
 import 'timeline/timeline_utils.dart';
@@ -229,15 +228,24 @@ class _MonthViewState extends ConsumerState<MonthView> {
                       occurrence: o,
                       onTap: () {
                         if (o.sourceType == 'task') {
-                          showTaskActionSheet(
+                          openQuickAddDetailContext(
                             context,
-                            taskId: o.eventId,
-                            occurrenceDate: o.dayKey,
+                            kind: QuickAddKind.task,
+                            entityId: o.eventId,
+                            occurrenceStartMs: () {
+                              final p = o.dayKey.split('-');
+                              return DateTime.utc(
+                                int.parse(p[0]),
+                                int.parse(p[1]),
+                                int.parse(p[2]),
+                              ).millisecondsSinceEpoch;
+                            }(),
                           );
                         } else {
-                          showEventDetails(
+                          openQuickAddDetailContext(
                             context,
-                            o.eventId,
+                            kind: QuickAddKind.event,
+                            entityId: o.eventId,
                             occurrenceStartMs: o.startUtc,
                           );
                         }

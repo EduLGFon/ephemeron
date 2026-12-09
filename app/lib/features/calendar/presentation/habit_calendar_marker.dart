@@ -3,7 +3,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/habits/habit_calendar_entry.dart';
-import 'habit_action_sheet.dart';
+import '../../../domain/habits/date_key.dart';
+import '../../quick_add/application/quick_add_draft.dart' show QuickAddKind;
+import '../../quick_add/presentation/open_quick_add.dart';
 
 class HabitCalendarMarker extends StatelessWidget {
   const HabitCalendarMarker({
@@ -27,8 +29,18 @@ class HabitCalendarMarker extends StatelessWidget {
         ? scheme.primary
         : (skipped ? scheme.onSurfaceVariant : scheme.secondary);
     return InkWell(
-      onTap: () => showHabitActionSheet(context, entry),
-      onLongPress: () => showHabitActionSheet(context, entry),
+      onTap: () => openQuickAddDetailContext(
+        context,
+        kind: QuickAddKind.habit,
+        entityId: entry.habitId,
+        occurrenceStartMs: parseKey(entry.dayKey).millisecondsSinceEpoch,
+      ),
+      onLongPress: () => openQuickAddDetailContext(
+        context,
+        kind: QuickAddKind.habit,
+        entityId: entry.habitId,
+        occurrenceStartMs: parseKey(entry.dayKey).millisecondsSinceEpoch,
+      ),
       borderRadius: BorderRadius.circular(4),
       child: Container(
         height: compact ? 14 : 18,

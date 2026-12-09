@@ -9,7 +9,7 @@ import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/domain/planning/day_planner.dart';
 import 'package:ephemeron/features/calendar/application/calendar_cache_coordinator.dart';
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
-import 'package:ephemeron/features/calendar/presentation/task_action_sheet.dart';
+import 'package:ephemeron/features/quick_add/presentation/detail/task_detail_pane.dart';
 import 'package:ephemeron/features/today/application/today_plan.dart';
 import 'package:ephemeron/features/today/application/today_providers.dart';
 import 'package:ephemeron/features/today/presentation/today_strings.dart';
@@ -663,7 +663,7 @@ void main() {
     });
   });
 
-  group('TaskActionSheet schedule next free slot', () {
+  group('TaskDetailPane schedule next free slot', () {
     late AppDatabase sheetDb;
     setUpAll(() => sheetDb = newTestDb());
     setUp(() => resetTestDb(sheetDb));
@@ -714,21 +714,16 @@ void main() {
             ],
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: Builder(
-                builder: (ctx) => TextButton(
-                  onPressed: () => showTaskActionSheet(
-                    ctx,
-                    taskId: taskId,
-                    occurrenceDate: occurrenceDate,
-                  ),
-                  child: const Text('open'),
-                ),
+              body: TaskDetailPane(
+                taskId: taskId,
+                occurrenceDate: occurrenceDate,
+                onEdit: () {},
+                onClose: () {},
               ),
             ),
           ),
         ),
       );
-      await tester.tap(find.text('open'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
@@ -802,13 +797,25 @@ void main() {
               ),
             ],
             child: MaterialApp(
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: Builder(
-                  builder: (ctx) => TextButton(
-                    onPressed: () => showTaskActionSheet(
-                      ctx,
-                      taskId: 't1',
-                      occurrenceDate: '2026-11-18',
+                  builder: (context) => TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => Scaffold(
+                          body: TaskDetailPane(
+                            taskId: 't1',
+                            occurrenceDate: '2026-11-18',
+                            onEdit: () {},
+                            onClose: () {},
+                          ),
+                        ),
+                      ),
                     ),
                     child: const Text('open'),
                   ),
@@ -818,22 +825,21 @@ void main() {
           ),
         );
         await tester.tap(find.text('open'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+        expect(find.text('Schedule next free slot'), findsOneWidget);
 
         await tester.tap(find.text('Schedule next free slot'));
         await tester.pump();
-
-        await tester.tapAt(const Offset(20, 20));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(find.text('open'), findsOneWidget);
-
+        // Let the delayed occurrence read finish while the pane is on the stack.
         completer.complete(const <OccurrenceCacheData>[]);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(find.text('open'), findsOneWidget);
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        });
+        await tester.pumpAndSettle(const Duration(milliseconds: 200));
+
+        // The pane must close through its callback, not by popping the route:
+        // the underlying home page must never be revealed.
+        expect(find.text('open'), findsNothing);
       } finally {
         await tearDownSheet(tester);
       }

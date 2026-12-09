@@ -173,7 +173,11 @@ extension _AppShellSheetRestore on _AppShellState {
       } else if (sheet.startsWith('event_details:')) {
         final id = sheet.substring('event_details:'.length);
         if (!mounted) return;
-        await showEventDetails(context, id);
+        openQuickAddDetailContext(
+          context,
+          kind: QuickAddKind.event,
+          entityId: id,
+        );
       } else if (sheet == 'habit_new') {
         if (!mounted) return;
         openQuickAddHabitCreateContext(context, restoredDraft: draft);

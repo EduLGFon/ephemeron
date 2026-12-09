@@ -5,6 +5,7 @@ Future<void> _delete(
   WidgetRef ref,
   Event e, {
   int? occurrenceStartMs,
+  VoidCallback? onClose,
 }) async {
   final repo = ref.read(eventRepositoryProvider);
   final readOnly = await repo.isEventReadOnly(e);
@@ -37,7 +38,7 @@ Future<void> _delete(
         'Event deleted',
         onUndo: () => pending.cancel(opId),
       );
-      Navigator.of(context).pop();
+      onClose?.call();
     }
     return;
   }
@@ -71,7 +72,7 @@ Future<void> _delete(
           'Event deleted',
           onUndo: () => pending.cancel(opId),
         );
-        Navigator.of(context).pop();
+        onClose?.call();
       }
       return;
     }
@@ -105,6 +106,6 @@ Future<void> _delete(
       'Event deleted',
       onUndo: () => pending.cancel(opId),
     );
-    Navigator.of(context).pop();
+    onClose?.call();
   }
 }

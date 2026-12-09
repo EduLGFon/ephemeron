@@ -1,14 +1,17 @@
 part of '../event_details_sheet.dart';
 
 /// Event detail content: title, source, metadata, attendees and actions.
-class _EventDetailsBody extends ConsumerWidget {
-  const _EventDetailsBody({
+class EventDetailsBody extends ConsumerWidget {
+  const EventDetailsBody({
+    super.key,
     required this.event,
     required this.source,
     required this.readOnly,
     required this.onReload,
     this.occurrenceStartMs,
     this.descriptionNote,
+    this.onEdit,
+    this.onClose,
   });
 
   final Event event;
@@ -17,6 +20,8 @@ class _EventDetailsBody extends ConsumerWidget {
   final int? occurrenceStartMs;
   final VoidCallback onReload;
   final Note? descriptionNote;
+  final VoidCallback? onEdit;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -84,7 +89,7 @@ class _EventDetailsBody extends ConsumerWidget {
                           }
                         },
                       );
-                      Navigator.of(context).pop();
+                      onClose?.call();
                     },
             ),
             if (locked)
@@ -146,6 +151,10 @@ class _EventDetailsBody extends ConsumerWidget {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () async {
+                          if (onEdit != null) {
+                            onEdit!();
+                            return;
+                          }
                           openQuickAddEventEditContext(
                             context,
                             eventId: e.id,
@@ -164,6 +173,7 @@ class _EventDetailsBody extends ConsumerWidget {
                           ref,
                           e,
                           occurrenceStartMs: occurrenceStartMs,
+                          onClose: onClose,
                         ),
                         child: const Text('Delete'),
                       ),

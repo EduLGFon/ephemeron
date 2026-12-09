@@ -107,15 +107,24 @@ extension _TimelineViewBuild on _TimelineViewState {
                 ),
                 onTap: (o) {
                   if (o.sourceType == 'task') {
-                    showTaskActionSheet(
+                    openQuickAddDetailContext(
                       context,
-                      taskId: o.eventId,
-                      occurrenceDate: o.dayKey,
+                      kind: QuickAddKind.task,
+                      entityId: o.eventId,
+                      occurrenceStartMs: () {
+                        final p = o.dayKey.split('-');
+                        return DateTime.utc(
+                          int.parse(p[0]),
+                          int.parse(p[1]),
+                          int.parse(p[2]),
+                        ).millisecondsSinceEpoch;
+                      }(),
                     );
                   } else {
-                    showEventDetails(
+                    openQuickAddDetailContext(
                       context,
-                      o.eventId,
+                      kind: QuickAddKind.event,
+                      entityId: o.eventId,
                       occurrenceStartMs: o.startUtc,
                     );
                   }

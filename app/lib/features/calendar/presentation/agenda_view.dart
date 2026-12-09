@@ -12,9 +12,8 @@ import '../../../domain/habits/habit_calendar_entry.dart';
 import '../application/calendar_providers.dart';
 import '../application/calendar_state.dart';
 import '../../quick_add/presentation/open_quick_add.dart';
+import '../../quick_add/application/quick_add_draft.dart' show QuickAddKind;
 import 'agenda_event_tile.dart';
-import 'event_details_sheet.dart';
-import 'task_action_sheet.dart';
 import 'habit_calendar_marker.dart';
 
 class AgendaView extends ConsumerStatefulWidget {
@@ -181,15 +180,24 @@ class _AgendaViewState extends ConsumerState<AgendaView> {
               occurrence: o,
               onTap: () {
                 if (o.sourceType == 'task') {
-                  showTaskActionSheet(
+                  openQuickAddDetailContext(
                     context,
-                    taskId: o.eventId,
-                    occurrenceDate: o.dayKey,
+                    kind: QuickAddKind.task,
+                    entityId: o.eventId,
+                    occurrenceStartMs: () {
+                      final p = o.dayKey.split('-');
+                      return DateTime.utc(
+                        int.parse(p[0]),
+                        int.parse(p[1]),
+                        int.parse(p[2]),
+                      ).millisecondsSinceEpoch;
+                    }(),
                   );
                 } else {
-                  showEventDetails(
+                  openQuickAddDetailContext(
                     context,
-                    o.eventId,
+                    kind: QuickAddKind.event,
+                    entityId: o.eventId,
                     occurrenceStartMs: o.startUtc,
                   );
                 }

@@ -130,15 +130,24 @@ extension _TimelineViewGrid on _TimelineViewState {
                                                 : 0.0),
                                       onTap: () {
                                         if (o.sourceType == 'task') {
-                                          showTaskActionSheet(
+                                          openQuickAddDetailContext(
                                             context,
-                                            taskId: o.eventId,
-                                            occurrenceDate: o.dayKey,
+                                            kind: QuickAddKind.task,
+                                            entityId: o.eventId,
+                                            occurrenceStartMs: () {
+                                              final p = o.dayKey.split('-');
+                                              return DateTime.utc(
+                                                int.parse(p[0]),
+                                                int.parse(p[1]),
+                                                int.parse(p[2]),
+                                              ).millisecondsSinceEpoch;
+                                            }(),
                                           );
                                         } else {
-                                          showEventDetails(
+                                          openQuickAddDetailContext(
                                             context,
-                                            o.eventId,
+                                            kind: QuickAddKind.event,
+                                            entityId: o.eventId,
                                             occurrenceStartMs: o.startUtc,
                                           );
                                         }
@@ -175,8 +184,14 @@ extension _TimelineViewGrid on _TimelineViewState {
                                       hourHeight: hourHeight,
                                       placement:
                                           placements[timelineHabitItemId(h)],
-                                      onTap: () =>
-                                          showHabitActionSheet(context, h),
+                                      onTap: () => openQuickAddDetailContext(
+                                        context,
+                                        kind: QuickAddKind.habit,
+                                        entityId: h.habitId,
+                                        occurrenceStartMs: DateTime.parse(
+                                          '${h.dayKey}T00:00:00',
+                                        ).millisecondsSinceEpoch,
+                                      ),
                                     ),
                                   if (isSelecting)
                                     IgnorePointer(

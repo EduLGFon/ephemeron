@@ -10,13 +10,13 @@ import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/auth/application/auth_providers.dart';
-import 'package:ephemeron/features/calendar/presentation/event_details_sheet.dart';
 import 'package:ephemeron/features/notes/presentation/markdown_preview.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart'
     show QuickAddKind;
 import 'package:ephemeron/features/quick_add/application/quick_create_request.dart'
-    show QuickCreateMode;
+    show QuickCreateMode, QuickCreateRequest;
+import 'package:ephemeron/features/quick_add/presentation/detail/event_detail_pane.dart';
 import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart'
     show quickCreateRequestProvider;
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
@@ -101,22 +101,26 @@ Future<void> _openEventSheet(
       child: MaterialApp(
         home: Scaffold(
           body: Builder(
-            builder: (context) => Center(
-              child: ElevatedButton(
-                onPressed: () => showEventDetails(
-                  context,
-                  eventId,
+            builder: (context) => EventDetailPane(
+              eventId: eventId,
+              onEdit: () {
+                ProviderScope.containerOf(context, listen: false)
+                    .read(quickCreateRequestProvider.notifier)
+                    .state = QuickCreateRequest(
+                  kind: QuickAddKind.event,
+                  entityId: eventId,
                   occurrenceStartMs: occurrenceStartMs,
-                ),
-                child: const Text('Open event'),
-              ),
+                  mode: QuickCreateMode.edit,
+                );
+              },
+              onClose: () {},
+              occurrenceStartMs: occurrenceStartMs,
             ),
           ),
         ),
       ),
     ),
   );
-  await tester.tap(find.text('Open event'));
   await settle(tester);
 }
 
@@ -388,7 +392,8 @@ void main() {
 
     // Edit opens the FAB event pane as an occurrence edit request.
     final container = ProviderScope.containerOf(
-      tester.element(find.text('Open event')),
+      tester.element(find.byType(EventDetailPane)),
+      listen: false,
     );
     final req = container.read(quickCreateRequestProvider);
     expect(req, isNotNull);

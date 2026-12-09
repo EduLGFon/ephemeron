@@ -283,7 +283,14 @@ void main() {
     await tester.tap(find.text('Standup'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Edit'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TimelineView)),
+      listen: false,
+    );
+    final request = container.read(quickCreateRequestProvider);
+    expect(request?.kind, QuickAddKind.event);
+    expect(request?.entityId, 'e1');
+    expect(request?.mode, QuickCreateMode.detail);
     await _tearDown(tester, db);
   });
 
@@ -328,8 +335,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Edit'), findsOneWidget);
-    expect(find.text('Create'), findsNothing);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TimelineView)),
+      listen: false,
+    );
+    final request = container.read(quickCreateRequestProvider);
+    expect(request?.kind, QuickAddKind.event);
+    expect(request?.mode, QuickCreateMode.detail);
+    expect(request?.entityId != null, isTrue);
     await _tearDown(tester, db);
   });
 
