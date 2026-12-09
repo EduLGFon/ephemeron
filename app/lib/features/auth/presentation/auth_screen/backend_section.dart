@@ -225,7 +225,7 @@ class _BackendSectionState extends ConsumerState<_BackendSection> {
       } else {
         await notifier.signUp(_email.text.trim(), _password.text);
       }
-      await ref.read(backendSyncStatusProvider.notifier).syncNow();
+      await ref.read(syncAllProvider)();
       await ref.read(backendAutoSyncServiceProvider).reschedule();
     } on BackendApiException catch (e) {
       setState(() => _error = e.message);

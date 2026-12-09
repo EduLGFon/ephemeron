@@ -115,9 +115,13 @@ void main() {
   group('StreamCommandExecutor', () {
     late _FakeThemeNotifier theme;
     late _FakeSyncNotifier sync;
+    late int syncAllCalls;
+    bool syncAllThrows = false;
     late ProviderContainer container;
 
     setUp(() {
+      syncAllCalls = 0;
+      syncAllThrows = false;
       container = ProviderContainer(
         overrides: [
           streamThemeProvider.overrideWith(() {
@@ -127,6 +131,10 @@ void main() {
           syncStatusProvider.overrideWith(() {
             sync = _FakeSyncNotifier();
             return sync;
+          }),
+          syncAllProvider.overrideWithValue(() async {
+            syncAllCalls++;
+            if (syncAllThrows) throw StateError('sync failure');
           }),
         ],
       );
@@ -148,10 +156,12 @@ void main() {
       expect(theme.setModeCalls, StreamThemeMode.values.length);
     });
 
-    test('syncNow calls the sync notifier once', () async {
+    test('syncNow syncs everything via syncAll', () async {
+      container.read(syncStatusProvider.notifier);
       final result = await executor().execute(const StreamCommandSyncNow());
       expect(result, isA<StreamCommandHandled>());
-      expect(sync.syncCalls, 1);
+      expect(syncAllCalls, 1);
+      expect(sync.syncCalls, 0);
     });
 
     test('navigation intents return without side effects', () async {
@@ -189,7 +199,7 @@ void main() {
         isA<StreamCommandFailed>(),
       );
       container.read(syncStatusProvider.notifier);
-      sync.throwOnSync = true;
+      syncAllThrows = true;
       expect(
         await exec.execute(const StreamCommandSyncNow()),
         isA<StreamCommandFailed>(),

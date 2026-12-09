@@ -50,8 +50,9 @@ class AuthScreen extends ConsumerWidget {
   Future<void> _googleSignIn(BuildContext context, WidgetRef ref) async {
     try {
       await ref.read(googleAccountProvider.notifier).signIn(tasks: true);
-      // Sync starts right after sign-in, then auto-sync takes over.
-      await ref.read(syncStatusProvider.notifier).syncNow();
+      // Forced sync starts right after sign-in, then auto-sync takes over.
+      // Every forced sync covers all connected accounts plus cloud backup.
+      await ref.read(syncAllProvider)();
       await ref.read(googleAutoSyncServiceProvider).start();
     } on GoogleAuthException catch (e) {
       if (!context.mounted) return;

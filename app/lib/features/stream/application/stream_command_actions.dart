@@ -163,6 +163,6 @@ final streamCommandExecutorProvider = Provider<StreamCommandExecutor>((ref) {
   return StreamCommandExecutor(
     setThemeMode: (mode) =>
         ref.read(streamThemeProvider.notifier).setMode(mode),
-    syncNow: () => ref.read(syncStatusProvider.notifier).syncNow(),
+    syncNow: () => ref.read(syncAllProvider)(),
   );
 });

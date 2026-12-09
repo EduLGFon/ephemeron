@@ -39,7 +39,7 @@ class _WebGoogleButtonState extends ConsumerState<_WebGoogleButton> {
     try {
       await ref.read(googleAuthProvider).handleWebAccount(account);
       ref.read(googleAccountProvider.notifier).setSignedInEmail(account.email);
-      await ref.read(syncStatusProvider.notifier).syncNow();
+      await ref.read(syncAllProvider)();
       await ref.read(googleAutoSyncServiceProvider).start();
       AppFeedback.success();
     } catch (e) {

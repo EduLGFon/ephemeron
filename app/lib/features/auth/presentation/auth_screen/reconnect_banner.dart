@@ -68,7 +68,7 @@ Future<void> reconnectGoogleAccount(
         .read(googleReconnectNeededProvider.notifier)
         .set(ref.read(googleReconsentAccountsProvider).isNotEmpty);
     ref.invalidate(accountHealthProvider);
-    await ref.read(syncStatusProvider.notifier).syncNow();
+    await ref.read(syncAllProvider)();
     await ref.read(googleAutoSyncServiceProvider).start();
     if (!context.mounted) return;
     AppFeedback.success();
