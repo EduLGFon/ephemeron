@@ -21,10 +21,11 @@ import '../../../core/ui/app_skeleton.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../features/calendar/application/calendar_cache_coordinator.dart';
 import '../../../features/calendar/presentation/event_details_sheet.dart';
-import '../../../features/calendar/presentation/task_action_sheet.dart';
 import '../../../features/habits/application/habits_providers.dart';
 import '../../../features/tasks/application/tasks_providers.dart';
 import '../../../features/quick_add/presentation/open_quick_add.dart';
+import '../../../features/quick_add/application/quick_add_draft.dart'
+    show QuickAddKind;
 import '../../../domain/habits/habit_calendar_entry.dart';
 import '../application/today_plan.dart';
 import '../application/today_providers.dart';
@@ -391,10 +392,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   Future<void> _openTask(Task task) async {
-    await showTaskActionSheet(
+    openQuickAddDetailContext(
       context,
-      taskId: task.id,
-      occurrenceDate: ref.read(todayKeyProvider),
+      kind: QuickAddKind.task,
+      entityId: task.id,
     );
   }
 

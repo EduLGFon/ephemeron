@@ -33,12 +33,12 @@ mixin _TaskRowActions on ConsumerWidget {
   }
 
   Future<void> _showActionSheet(BuildContext context, WidgetRef ref) {
-    final repo = ref.read(taskRepositoryProvider);
-    return showTaskActionSheet(
+    openQuickAddDetailContext(
       context,
-      taskId: task.id,
-      occurrenceDate: repo.currentTaskOccurrenceKey(task),
+      kind: QuickAddKind.task,
+      entityId: task.id,
     );
+    return Future.value();
   }
 
   Future<void> _showRowActions(BuildContext context, WidgetRef ref) async {

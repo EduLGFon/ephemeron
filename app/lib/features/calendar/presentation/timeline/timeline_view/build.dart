@@ -107,10 +107,10 @@ extension _TimelineViewBuild on _TimelineViewState {
                 ),
                 onTap: (o) {
                   if (o.sourceType == 'task') {
-                    showTaskActionSheet(
+                    openQuickAddDetailContext(
                       context,
-                      taskId: o.eventId,
-                      occurrenceDate: o.dayKey,
+                      kind: QuickAddKind.task,
+                      entityId: o.eventId,
                     );
                   } else {
                     showEventDetails(

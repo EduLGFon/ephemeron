@@ -228,7 +228,6 @@ void openQuickAddNoteCreateContext(
   );
 }
 
-
 /// Opens the pill in detail/action mode for an existing entity.
 void openQuickAddDetailContext(
   BuildContext context, {

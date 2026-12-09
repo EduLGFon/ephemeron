@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
-import 'package:ephemeron/features/calendar/presentation/task_action_sheet.dart';
+import 'package:ephemeron/features/quick_add/presentation/detail/task_detail_pane.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,21 +62,16 @@ Future<void> _pumpSheet(
           child: child!,
         ),
         home: Scaffold(
-          body: Builder(
-            builder: (ctx) => TextButton(
-              onPressed: () => showTaskActionSheet(
-                ctx,
-                taskId: taskId,
-                occurrenceDate: occurrenceDate,
-              ),
-              child: const Text('open'),
-            ),
+          body: TaskDetailPane(
+            taskId: taskId,
+            occurrenceDate: occurrenceDate,
+            onEdit: () {},
+            onClose: () {},
           ),
         ),
       ),
     ),
   );
-  await tester.tap(find.text('open'));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
   await tester.pump();

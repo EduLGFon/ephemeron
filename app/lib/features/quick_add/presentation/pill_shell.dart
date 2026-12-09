@@ -21,6 +21,7 @@ import 'compact/compact_event.dart';
 import 'compact/compact_habit.dart';
 import 'compact/compact_note.dart';
 import 'compact/compact_task.dart';
+import 'detail/task_detail_pane.dart';
 import 'quick_add_pill.dart';
 import 'summary.dart';
 import 'widgets/type_segmented_control.dart';
@@ -456,13 +457,27 @@ class _PillShellState extends ConsumerState<PillShell>
                                         padding: const EdgeInsets.all(
                                           DsSpace.x16,
                                         ),
-                                        child: _layoutFor(
-                                          state.kind,
-                                          maximized,
-                                        ),
+                                        child:
+                                            (state.mode ==
+                                                    QuickCreateMode.detail &&
+                                                state.kind ==
+                                                    QuickAddKind.task &&
+                                                state.entityId != null)
+                                            ? TaskDetailPane(
+                                                taskId: state.entityId!,
+                                                onEdit: () => ref
+                                                    .read(
+                                                      quickAddControllerProvider
+                                                          .notifier,
+                                                    )
+                                                    .enterEditMode(),
+                                                onClose: _close,
+                                              )
+                                            : _layoutFor(state.kind, maximized),
                                       ),
                                     ),
-                                    if (!maximized)
+                                    if (!maximized &&
+                                        state.mode != QuickCreateMode.detail)
                                       Padding(
                                         padding: const EdgeInsets.all(
                                           DsSpace.x8,

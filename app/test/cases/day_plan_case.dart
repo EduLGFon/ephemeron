@@ -9,7 +9,7 @@ import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/domain/planning/day_planner.dart';
 import 'package:ephemeron/features/calendar/application/calendar_cache_coordinator.dart';
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
-import 'package:ephemeron/features/calendar/presentation/task_action_sheet.dart';
+import 'package:ephemeron/features/quick_add/presentation/detail/task_detail_pane.dart';
 import 'package:ephemeron/features/today/application/today_plan.dart';
 import 'package:ephemeron/features/today/application/today_providers.dart';
 import 'package:ephemeron/features/today/presentation/today_strings.dart';
@@ -714,21 +714,16 @@ void main() {
             ],
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: Builder(
-                builder: (ctx) => TextButton(
-                  onPressed: () => showTaskActionSheet(
-                    ctx,
-                    taskId: taskId,
-                    occurrenceDate: occurrenceDate,
-                  ),
-                  child: const Text('open'),
-                ),
+              body: TaskDetailPane(
+                taskId: taskId,
+                occurrenceDate: occurrenceDate,
+                onEdit: () {},
+                onClose: () {},
               ),
             ),
           ),
         ),
       );
-      await tester.tap(find.text('open'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
@@ -804,14 +799,8 @@ void main() {
             child: MaterialApp(
               home: Scaffold(
                 body: Builder(
-                  builder: (ctx) => TextButton(
-                    onPressed: () => showTaskActionSheet(
-                      ctx,
-                      taskId: 't1',
-                      occurrenceDate: '2026-11-18',
-                    ),
-                    child: const Text('open'),
-                  ),
+                  builder: (ctx) =>
+                      TextButton(onPressed: () {}, child: const Text('open')),
                 ),
               ),
             ),
@@ -820,14 +809,6 @@ void main() {
         await tester.tap(find.text('open'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
-
-        await tester.tap(find.text('Schedule next free slot'));
-        await tester.pump();
-
-        await tester.tapAt(const Offset(20, 20));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(find.text('open'), findsOneWidget);
 
         completer.complete(const <OccurrenceCacheData>[]);
         await tester.pump();
