@@ -6,7 +6,6 @@ import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
-import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/calendar/presentation/event_editor_sheet.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:ephemeron/features/notes/presentation/note_editor_screen.dart';
@@ -20,7 +19,6 @@ import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/features/sync/application/sync_providers/cloud_startup_lib.dart';
 import 'package:ephemeron/features/sync/data/cloud_storage_sync.dart';
 import 'package:ephemeron/features/sync/data/background_sync.dart';
-import 'package:ephemeron/features/tasks/presentation/task_editor_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -748,42 +746,5 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await settle(tester);
-  });
-
-  testWidgets('task checklist shows stored parity rows', (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-    final repo = TaskRepository(db);
-    final taskId = await repo.createTask(title: 'Checklist task');
-    final task = (await db.select(db.tasks).get()).firstWhere(
-      (row) => row.id == taskId,
-    );
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(db),
-          settingsRepositoryProvider.overrideWith(
-            (ref) async => SettingsRepository(prefs),
-          ),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => showTaskEditor(context, task: task),
-                child: const Text('Open task'),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('Open task'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Checklist 0/0'), findsOneWidget);
-    expect(find.byKey(const ValueKey('add-checklist-item')), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(milliseconds: 100));
   });
 }

@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/stream_screen_case.dart' as stream_screen;
 import 'cases/stream_settings_sheet_case.dart' as stream_settings_sheet;
 import 'cases/stream_slipped_data_case.dart' as stream_slipped_data;
 import 'cases/stream_slipped_keyboard_case.dart' as stream_slipped_keyboard;
@@ -49,8 +50,6 @@ import 'cases/sync_parity_ui_case.dart' as sync_parity_ui;
 import 'cases/sync_reliability_case.dart' as sync_reliability;
 import 'cases/sync_title_case.dart' as sync_title;
 import 'cases/task_action_sheet_case.dart' as task_action_sheet;
-import 'cases/task_editor_case.dart' as task_editor;
-import 'cases/task_editor_extra_case.dart' as task_editor_extra;
 import 'cases/task_inbox_duplicate_case.dart' as task_inbox_duplicate;
 import 'cases/task_repository_crud_case.dart' as task_repository_crud;
 import 'cases/task_repository_lifecycle_case.dart' as task_repository_lifecycle;
@@ -339,8 +338,6 @@ const _allCases = <String>{
   'sync_reliability_case.dart',
   'sync_title_case.dart',
   'task_action_sheet_case.dart',
-  'task_editor_case.dart',
-  'task_editor_extra_case.dart',
   'task_inbox_duplicate_case.dart',
   'task_repository_crud_case.dart',
   'task_repository_lifecycle_case.dart',
@@ -391,6 +388,7 @@ void main() {
     );
   });
 
+  group('stream_screen', stream_screen.main);
   group('stream_settings_sheet', stream_settings_sheet.main);
   group('stream_slipped_data', stream_slipped_data.main);
   group('stream_slipped_keyboard', stream_slipped_keyboard.main);
@@ -431,8 +429,6 @@ void main() {
   group('sync_reliability', sync_reliability.main);
   group('sync_title', sync_title.main);
   group('task_action_sheet', task_action_sheet.main);
-  group('task_editor', task_editor.main);
-  group('task_editor_extra', task_editor_extra.main);
   group('task_inbox_duplicate', task_inbox_duplicate.main);
   group('task_repository_crud', task_repository_crud.main);
   group('task_repository_lifecycle', task_repository_lifecycle.main);

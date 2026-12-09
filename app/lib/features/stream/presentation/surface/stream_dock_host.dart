@@ -11,7 +11,7 @@ import 'package:ephemeron/l10n/src/app_localizations.dart';
 import '../../../../core/ui/app_feedback.dart';
 import '../../../../core/ui/app_sheet.dart';
 import '../../../tasks/application/tasks_providers.dart' show openTasksProvider;
-import '../../../tasks/presentation/task_editor_sheet.dart' show showTaskEditor;
+import '../../../quick_add/presentation/open_quick_add.dart';
 import '../../application/stream_capture_actions.dart';
 import '../../application/stream_tray.dart';
 import '../../capture/capture_parser.dart' show CaptureDraft, CaptureLocale;
@@ -122,7 +122,7 @@ class StreamDockHost extends ConsumerWidget {
         ?.where((task) => task.id == id)
         .firstOrNull;
     if (task != null) {
-      unawaited(showTaskEditor(context, task: task));
+      openQuickAddTaskEditContext(context, taskId: task.id);
       return;
     }
     final router = GoRouter.maybeOf(context);

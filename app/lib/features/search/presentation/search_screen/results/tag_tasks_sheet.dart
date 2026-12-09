@@ -56,7 +56,8 @@ class _TagTasksSheet extends ConsumerWidget {
                   return _ResultRow(
                     icon: Icons.checklist_outlined,
                     title: task.title,
-                    onTap: () => showTaskEditor(context, task: task),
+                    onTap: () =>
+                        openQuickAddTaskEditContext(context, taskId: task.id),
                   );
                 },
               );

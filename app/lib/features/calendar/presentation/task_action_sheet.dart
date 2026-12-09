@@ -12,7 +12,7 @@ import '../../../core/db/db_provider.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../data/repositories/task_repository.dart';
 import '../../tasks/application/tasks_providers.dart';
-import '../../tasks/presentation/task_editor_sheet.dart';
+import '../../quick_add/presentation/open_quick_add.dart';
 import '../../today/application/today_plan.dart';
 import '../../today/presentation/today_strings.dart';
 import '../../calendar/application/calendar_providers.dart';

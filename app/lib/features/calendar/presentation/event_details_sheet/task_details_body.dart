@@ -71,7 +71,10 @@ class _TaskDetailsBody extends ConsumerWidget {
                           ? null
                           : () {
                               Navigator.of(context).pop();
-                              showTaskEditor(context, task: t);
+                              openQuickAddTaskEditContext(
+                                context,
+                                taskId: t.id,
+                              );
                             },
                       child: const Text('Edit'),
                     ),

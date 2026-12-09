@@ -12,7 +12,7 @@ import '../../../core/ui/app_feedback.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../domain/tasks/eisenhower.dart';
 import '../application/tasks_providers.dart';
-import 'task_editor_sheet.dart';
+import '../../quick_add/presentation/open_quick_add.dart';
 
 class MatrixTaskRow extends ConsumerWidget {
   const MatrixTaskRow({super.key, required this.task, required this.draggable});
@@ -49,7 +49,7 @@ class _MatrixTaskRowContent extends ConsumerWidget {
       priority: visualPriority(task.priority),
       overdue: _isLate(),
       dense: true,
-      onTap: () => showTaskEditor(context, task: task),
+      onTap: () => openQuickAddTaskEditContext(context, taskId: task.id),
       onToggle: () => _complete(context, ref),
     );
   }

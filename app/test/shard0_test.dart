@@ -71,8 +71,6 @@ import 'cases/fab_prim_pickers_case.dart' as fab_prim_pickers;
 import 'cases/fab_prim_tokens_case.dart' as fab_prim_tokens;
 import 'cases/fab_prim_wheels_case.dart' as fab_prim_wheels;
 import 'cases/fab_shell_case.dart' as fab_shell;
-import 'cases/fab_state_case.dart' as fab_state;
-import 'cases/fab_task_case.dart' as fab_task;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -321,8 +319,6 @@ const _allCases = <String>{
   'sync_reliability_case.dart',
   'sync_title_case.dart',
   'task_action_sheet_case.dart',
-  'task_editor_case.dart',
-  'task_editor_extra_case.dart',
   'task_inbox_duplicate_case.dart',
   'task_repository_crud_case.dart',
   'task_repository_lifecycle_case.dart',
@@ -435,8 +431,6 @@ void main() {
   group('fab_prim_tokens', fab_prim_tokens.main);
   group('fab_prim_wheels', fab_prim_wheels.main);
   group('fab_shell', fab_shell.main);
-  group('fab_state', fab_state.main);
-  group('fab_task', fab_task.main);
 }
 
 Set<String> _caseFilesOnDisk() {

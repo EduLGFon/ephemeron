@@ -221,7 +221,7 @@ mixin _TaskActionSheetSections
                     title: Text(s.title),
                     onTap: () {
                       Navigator.of(context).pop();
-                      showTaskEditor(context, task: s);
+                      openQuickAddTaskEditContext(context, taskId: s.id);
                     },
                   );
                 },

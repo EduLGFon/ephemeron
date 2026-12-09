@@ -36,7 +36,7 @@ import '../../features/sync/application/pending_operations.dart';
 import '../../features/sync/application/sync_providers.dart';
 import '../../features/sync/presentation/sync_reconnect_banner.dart';
 import '../../features/tasks/presentation/quick_add_sheet.dart';
-import '../../features/tasks/presentation/task_editor_sheet.dart';
+import '../../features/quick_add/presentation/open_quick_add.dart';
 import '../../data/services/home_widget_data_binder.dart';
 import '../../data/services/week_widget_options.dart';
 import '../../data/services/week_calendar_data.dart';
