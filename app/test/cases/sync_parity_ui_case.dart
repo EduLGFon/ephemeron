@@ -14,10 +14,10 @@ import 'package:ephemeron/features/quick_add/application/quick_add_controller.da
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_event.dart';
+import 'package:ephemeron/features/quick_add/presentation/compact/compact_note.dart';
 import 'package:ephemeron/features/quick_add/presentation/event_edit/categories_field.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:ephemeron/features/notes/presentation/note_editor_screen.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
 import 'package:ephemeron/features/settings/data/backup_service.dart';
@@ -703,9 +703,35 @@ void main() {
           ),
           attachmentStoreProvider.overrideWithValue(AsyncValue.data('memory')),
         ],
-        child: MaterialApp(home: NoteEditorScreen(noteId: noteId)),
+        child: MaterialApp(
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: NoteQuickAddLayout(maximized: true),
+            ),
+          ),
+        ),
       ),
     );
+    await settle(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NoteQuickAddLayout)),
+    );
+    await container
+        .read(quickAddControllerProvider.notifier)
+        .open(
+          QuickCreateRequest(
+            kind: QuickAddKind.note,
+            entityId: noteId,
+            mode: QuickCreateMode.edit,
+          ),
+        );
+    await tester.pump();
+    await tester.pump();
     await settle(tester);
     expect(
       find.byKey(const ValueKey('attachment-sync-sync-attachment-1')),

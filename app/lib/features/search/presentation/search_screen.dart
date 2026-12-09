@@ -28,7 +28,6 @@ import 'package:ephemeron/domain/search/search_query.dart';
 import 'package:ephemeron/domain/sources/source_label.dart';
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/calendar/presentation/event_details_sheet.dart';
-import 'package:ephemeron/features/notes/presentation/note_editor_screen.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/features/quick_add/presentation/open_quick_add.dart';

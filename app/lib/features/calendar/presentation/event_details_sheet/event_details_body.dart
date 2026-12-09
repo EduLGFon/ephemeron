@@ -181,10 +181,10 @@ class _EventDetailsBody extends ConsumerWidget {
                     linkedEventId: e.id,
                   );
                   if (!context.mounted) return;
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => NoteEditorScreen(noteId: id),
-                    ),
+                  openQuickAddNoteEditContext(
+                    context,
+                    noteId: id,
+                    linkedEventId: e.id,
                   );
                   if (context.mounted) onReload();
                 },

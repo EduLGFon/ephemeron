@@ -11,6 +11,9 @@ import 'package:ephemeron/features/calendar/application/calendar_providers.dart'
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
 import 'package:ephemeron/features/tasks/presentation/quick_add_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -459,7 +462,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Quick add'), findsNothing);
-    expect(find.text('No calendar event'), findsOneWidget);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold)),
+      listen: false,
+    );
+    final request = container.read(quickCreateRequestProvider);
+    expect(request?.kind, QuickAddKind.event);
+    expect(request?.mode, QuickCreateMode.create);
+    expect(request?.initialTitle, 'No calendar event');
     expect(await db.select(db.events).get(), isEmpty);
 
     await _dispose(tester);

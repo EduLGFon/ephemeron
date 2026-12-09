@@ -7,6 +7,8 @@ import 'package:ephemeron/features/quick_add/application/quick_add_controller.da
 import 'package:ephemeron/features/quick_add/application/quick_add_create.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_note.dart';
+import 'package:ephemeron/features/quick_add/presentation/open_quick_add.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
 import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
@@ -576,6 +578,56 @@ void main() {
       expect(notes.map((n) => n.title), contains('Orig (copy)'));
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('note helpers set typed FAB edit requests', (tester) async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final noteId = await repo.createNote(title: 'Tap me');
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: <Override>[appDatabaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => ListView(
+                children: <Widget>[
+                  TextButton(
+                    onPressed: () =>
+                        openQuickAddNoteEditContext(context, noteId: noteId),
+                    child: const Text('Open note'),
+                  ),
+                  TextButton(
+                    onPressed: () => openQuickAddNoteEditContext(
+                      context,
+                      noteId: noteId,
+                      linkedEventId: 'ev1',
+                    ),
+                    child: const Text('Open linked note'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.text('Open note')),
+        listen: false,
+      );
+
+      await tester.tap(find.text('Open note'));
+      await tester.pump();
+      var request = container.read(quickCreateRequestProvider);
+      expect(request?.kind, QuickAddKind.note);
+      expect(request?.entityId, noteId);
+      expect(request?.mode, QuickCreateMode.edit);
+      expect(request?.linkedType, isNull);
+
+      await tester.tap(find.text('Open linked note'));
+      await tester.pump();
+      request = container.read(quickCreateRequestProvider);
+      expect(request?.entityId, noteId);
+      expect(request?.linkedType, 'event');
+      expect(request?.linkedId, 'ev1');
     });
   });
 }

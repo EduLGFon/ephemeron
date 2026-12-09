@@ -225,11 +225,8 @@ class _Results extends ConsumerWidget {
             icon: Icons.note_outlined,
             title: h.note.title.isEmpty ? strings.noTitle : h.note.title,
             subtitle: _SnippetLine(snippet: h.snippet, query: highlight),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => NoteEditorScreen(noteId: h.note.id),
-              ),
-            ),
+            onTap: () =>
+                openQuickAddNoteEditContext(context, noteId: h.note.id),
           ),
         ),
       );

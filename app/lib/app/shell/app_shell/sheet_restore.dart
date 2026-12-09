@@ -178,9 +178,7 @@ extension _AppShellSheetRestore on _AppShellState {
         final id = sheet.substring('note:'.length);
         final exists = await _noteExists(id);
         if (!exists || !mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => NoteEditorScreen(noteId: id)),
-        );
+        openQuickAddNoteEditContext(context, noteId: id);
       }
     } catch (_) {}
   }

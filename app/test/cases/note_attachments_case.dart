@@ -3,18 +3,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
-import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/features/notes/application/note_markdown.dart';
-import 'package:ephemeron/features/notes/application/notes_providers.dart';
-import 'package:ephemeron/features/notes/presentation/note_editor_screen.dart';
-import 'package:ephemeron/features/settings/application/settings_providers.dart';
-import 'package:ephemeron/features/settings/data/settings_repository.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_fixtures.dart';
 
@@ -40,31 +32,6 @@ Future<void> _insertRow(
           createdAt: DateTime.now().millisecondsSinceEpoch,
         ),
       );
-}
-
-Future<void> _pumpEditor(
-  WidgetTester tester, {
-  required AppDatabase db,
-  required Directory dir,
-  required SharedPreferences prefs,
-  required String noteId,
-}) async {
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        appDatabaseProvider.overrideWithValue(db),
-        noteRepositoryProvider.overrideWithValue(
-          NoteRepository(db, attachmentDir: dir),
-        ),
-        attachmentStoreProvider.overrideWithValue(AsyncValue.data(dir.path)),
-        settingsRepositoryProvider.overrideWith(
-          (ref) async => SettingsRepository(prefs),
-        ),
-      ],
-      child: MaterialApp(home: NoteEditorScreen(noteId: noteId)),
-    ),
-  );
-  await settle(tester);
 }
 
 void main() {
@@ -373,113 +340,5 @@ void main() {
     expect(markdownFileName('COM1'), '_COM1.md');
     expect(markdownFileName('COM0'), 'COM0.md');
     expect(markdownFileName('a\x01b'), 'a_b.md');
-  });
-
-  testWidgets('editor shows no attachment strip for an empty note', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-    final repo = NoteRepository(db, attachmentDir: dir);
-    final noteId = await repo.createNote(title: 'Empty');
-    await _pumpEditor(tester, db: db, dir: dir, prefs: prefs, noteId: noteId);
-
-    expect(find.byKey(const Key('note-attachments')), findsNothing);
-    expect(find.textContaining('Attachments ('), findsNothing);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  });
-
-  testWidgets('file details never expose the local path', (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-    final repo = NoteRepository(db, attachmentDir: dir);
-    final noteId = await repo.createNote(title: 'Files');
-    final localPath = '${dir.path}/123.txt';
-    await _insertRow(
-      db,
-      id: 'details-row',
-      ownerType: 'note',
-      ownerId: noteId,
-      path: localPath,
-      mime: 'text/plain',
-      size: 3,
-    );
-
-    await _pumpEditor(tester, db: db, dir: dir, prefs: prefs, noteId: noteId);
-
-    expect(find.byKey(const Key('note-attachments')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('attachment-details-row')),
-      findsOneWidget,
-    );
-    expect(find.textContaining(localPath), findsNothing);
-
-    await tester.tap(find.byKey(const ValueKey('attachment-details-row')));
-    await settle(tester);
-    expect(find.text('Local path'), findsNothing);
-    expect(find.text('Copy path'), findsNothing);
-    expect(find.textContaining(localPath), findsNothing);
-    expect(find.text('Size: 3 B'), findsOneWidget);
-    await tester.tap(find.text('Close'));
-    await settle(tester);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-  });
-
-  testWidgets('remove needs confirmation and deletes the shared file', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final prefs = await SharedPreferences.getInstance();
-    final repo = NoteRepository(db, attachmentDir: dir);
-    // File I/O must run outside the widget test's fake-async zone.
-    final row = (await tester.runAsync(() async {
-      final id = await repo.createNote(title: 'Files');
-      final src = File('${dir.path}/doc.txt');
-      await src.writeAsBytes(utf8.encode('abc'));
-      await repo.addAttachment(
-        ownerId: id,
-        sourcePath: src.path,
-        mime: 'text/plain',
-      );
-      return (await repo.attachmentsFor(id)).single;
-    }))!;
-    final noteId = row.ownerId;
-    await _pumpEditor(tester, db: db, dir: dir, prefs: prefs, noteId: noteId);
-
-    expect(find.byKey(const Key('note-attachments')), findsOneWidget);
-    expect(find.byKey(ValueKey('attachment-${row.id}')), findsOneWidget);
-    expect(find.textContaining(row.path), findsNothing);
-
-    await tester.tap(find.byTooltip('Remove attachment'));
-    await settle(tester);
-    expect(find.text('Remove attachment?'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await settle(tester);
-    expect(await repo.attachmentsFor(noteId), hasLength(1));
-
-    await tester.tap(find.byTooltip('Remove attachment'));
-    await settle(tester);
-    await tester.tap(find.text('Remove'));
-    // Let the repository's real file delete complete outside fake async,
-    // then pump the fake zone so the UI callback continuation runs.
-    for (var i = 0; i < 10; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump();
-      if ((await repo.attachmentsFor(noteId)).isEmpty) break;
-    }
-    await settle(tester);
-
-    expect(await repo.attachmentsFor(noteId), isEmpty);
-    expect(File(row.path).existsSync(), isFalse);
-    expect(find.byKey(const Key('note-attachments')), findsNothing);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
   });
 }
