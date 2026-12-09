@@ -200,7 +200,7 @@ mixin _NoteCrudOps on _NoteRepositoryBase {
   }
 
   // Tags. Notes share the Tags table with tasks; the note relation is local
-  // only (notes are not backend-synced), so no outbox row is queued.
+  // only, so no outbox row is queued.
 
   Future<String> ensureTag(String name, {String? color}) =>
       ensureTagRow(_db, name, color: color);

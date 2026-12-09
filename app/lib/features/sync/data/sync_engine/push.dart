@@ -13,8 +13,8 @@ extension on SyncEngine {
             .get();
     var done = 0;
     for (final op in ops) {
-      // Backend-owned entities (habits, focus) have their own engine and
-      // cursors; the Google engine must leave their outbox rows alone.
+      // Habits and focus sync via cloud backup snapshots, not the outbox;
+      // the Google engine only pushes its own entities.
       if (!SyncEngine._isGoogleEntity(op.entity)) continue;
       // Multi-account: a row stamped with another signed-in account is
       // left due for that account's loop. Never push it under this token:

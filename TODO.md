@@ -26,13 +26,11 @@
 - [ ] Owner/macOS+Xcode: iOS home-screen widgets (WidgetKit extension, App Group, signing, SwiftUI; docs/IOS_WIDGETS.md) and Critical Alerts entitlement + App Store Connect request.
 
 ### Blocked / follow-up
-- [ ] Microsoft calendar has no automatic sync: the foreground auto tick gates on Google accounts and the headless calendar/tasks surface covers Google+backend only, so Microsoft syncs on manual sync-all / post-auth flows. Decide whether ticks and headless should cover Microsoft accounts.
 - [ ] FAB title-field draft sync + Advanced-screen automation blockers (found 2026-12-09 on SM A556E, release build): (a) `TokenizedTitleField` skips `setPlainTitle`/`commitText` while the IME composing region is valid, so adb-driven text (bulk `input text` and injected key events via Gboard) never reaches `draft.title` and Create stays disabled with no feedback; (b) tapping a task row opened a create-mode sheet (button still `Create Task`) instead of edit; (c) the Advanced settings body exposes no semantics to uiautomator, so Stream/widgets rows cannot be driven or TalkBack-reached. Task creation works (3 probe tasks created/synced, then deleted; deletions pushed, ops=0). Needs human-typed repro + debug-log follow-up before the live alarm-ring E2E can run.
 - [ ] Test artifact left on device 2026-12-09: empty local calendar `ring cal` (visibility OFF; no in-app delete UI exists for local calendars). Owner: delete if a removal path is added, else ignore.
 - [ ] Stale orchestration branches not merged into master: `orch/microsoft-sync-closeout/t3-20261204-115906` (its unique commit is already cherry-equivalent to `a509fb66`) and `orch/microsoft-sync-full/u8-20261204-100158` (superseded Dec-4 docs that contradict the default-on OneNote policy). Owner: delete after review. Reason: merging would duplicate history or reintroduce outdated docs.
 - [ ] Linux token sharing for background sync: blocked on an owner-approved secret-sharing design; no insecure fallback.
 - [ ] Google Calendar incremental sync 410 on primary calendar: REPRODUCED on real account 2026-12-09 (`calendar pull failed status=410 kind=not_found`, full pull of 280 events follows, syncNow ok). Remaining: confirm the sync-token reset persists and no event loss on the affected calendar.
-- [ ] Backend deploy hardening (reverse-proxy client_max_body_size ~1MB, strip/overwrite X-Forwarded-For, run API as non-root with least-privilege deno flags): deploy owner.
 - [ ] Ephemeron domains rollout (u10d): owner DNS/hosting steps pending (Cloudflare records, Pages custom domain, tunnel/route for api, OAuth console origins).
 - [ ] Docker image build unverified: docker daemon/sudo unavailable.
 - [ ] Web cold-boot hash deep links (/#/tasks) overridden by router initialLocation/session restore: follow up only if bookmarks must survive reload (product decision).
@@ -51,8 +49,8 @@
 - [ ] Do not run release build while flutter run active (both rewrite GeneratedPluginRegistrant.java).
 - [ ] Alarm missed history retained 24 h only.
 - [ ] Full-screen alarm audio confined to visible RingScreen; if screen cannot open, alarm becomes missed.
-- [ ] Linked countdowns local-only; not sent to backend.
-- [ ] Note tags are local-only and derived from body hashtags: notes are not backend-synced (backend engine covers habits/focus; note sync is OneNote-only), so note tags have no outbox/sync path. Tags come from #tags in the note body (no separate tag editor); editing the body re-derives them.
+- [ ] Linked countdowns local-only; included in cloud backup snapshots only.
+- [ ] Note tags are local-only and derived from body hashtags: note sync is OneNote-only, so note tags have no outbox/sync path. Tags come from #tags in the note body (no separate tag editor); editing the body re-derives them.
 - [ ] Habit statistics use local logs; weekly-target stats show current week only.
 - [ ] Three plugins still apply Kotlin Gradle Plugin (flutter_web_auth_2, home_widget, workmanager_android): upstream.
 - [ ] Generated l10n header ignores deprecated_member_use; revisit when generator migrates.

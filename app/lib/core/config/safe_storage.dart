@@ -449,30 +449,6 @@ class SafeSecureStorage {
     );
   }
 
-  // Backend helpers (single account).
-  static const _kBackendAccess = 'backend.accessToken';
-  static const _kBackendRefresh = 'backend.refreshToken';
-
-  Future<void> saveBackendTokens({
-    required String accessToken,
-    String? refreshToken,
-  }) async {
-    await _store.write(_kBackendAccess, accessToken);
-    if (refreshToken != null) {
-      await _store.write(_kBackendRefresh, refreshToken);
-    }
-  }
-
-  Future<String?> get backendAccessToken => _store.read(_kBackendAccess);
-  Future<String?> get backendRefreshToken => _store.read(_kBackendRefresh);
-  Future<void> saveBackendRefresh(String token) =>
-      _store.write(_kBackendRefresh, token);
-
-  Future<void> clearBackend() async {
-    await _store.delete(_kBackendAccess);
-    await _store.delete(_kBackendRefresh);
-  }
-
   Future<void> clearGoogle() async {
     final accs = await googleAccounts();
     for (final a in accs) {

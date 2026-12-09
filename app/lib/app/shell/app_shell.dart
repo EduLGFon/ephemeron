@@ -131,10 +131,10 @@ class _AppShellState extends ConsumerState<AppShell>
     if (!mounted) return;
     // Apply destructive operations left pending by a previous session.
     ref.read(pendingOperationsProvider);
-    // Restart the persisted auto-sync schedule on every launch.
+    // Restart the persisted auto-sync schedules on every launch.
     Future.microtask(() => ref.read(googleAutoSyncServiceProvider).start());
     Future.microtask(
-      () => ref.read(backendAutoSyncServiceProvider).reschedule(),
+      () => ref.read(microsoftAutoSyncServiceProvider).start(),
     );
     // Rebuild the alarm window on every app open (rolling 48 h + 60).
     Future.microtask(() async {

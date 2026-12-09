@@ -19,20 +19,18 @@ _json_value() {
 }
 
 # write_flutter_defines <output.json>
-# Adds BACKEND_BASE_URL when it is exported. Empty values are omitted so an
-# unconfigured platform degrades to "sign-in not configured" instead of
-# silently using a stale client.
+# Empty values are omitted so an unconfigured platform degrades to
+# "sign-in not configured" instead of silently using a stale client.
 write_flutter_defines() {
   local out="$1"
   local root="${EPHEMERON_ROOT:-$_ephemeron_defines_root}"
-  local android web web_secret linux linux_secret backend
+  local android web web_secret linux linux_secret
 
   android="${GOOGLE_ANDROID_CLIENT_ID:-$(_json_value "$root/env/android.json" '.installed.client_id')}"
   web="${GOOGLE_WEB_CLIENT_ID:-$(_json_value "$root/env/web.json" '.web.client_id')}"
   web_secret="${GOOGLE_WEB_CLIENT_SECRET:-$(_json_value "$root/env/web.json" '.web.client_secret')}"
   linux="${GOOGLE_LINUX_CLIENT_ID:-$(_json_value "$root/env/linux.json" '.installed.client_id')}"
   linux_secret="${GOOGLE_LINUX_CLIENT_SECRET:-$(_json_value "$root/env/linux.json" '.installed.client_secret')}"
-  backend="${BACKEND_BASE_URL:-}"
 
   mkdir -p "$(dirname "$out")"
   umask 077
@@ -42,14 +40,12 @@ write_flutter_defines() {
     --arg web_secret "$web_secret" \
     --arg linux "$linux" \
     --arg linux_secret "$linux_secret" \
-    --arg backend "$backend" \
     '{
       GOOGLE_ANDROID_CLIENT_ID: $android,
       GOOGLE_WEB_CLIENT_ID: $web,
       GOOGLE_WEB_CLIENT_SECRET: $web_secret,
       GOOGLE_LINUX_CLIENT_ID: $linux,
-      GOOGLE_LINUX_CLIENT_SECRET: $linux_secret,
-      BACKEND_BASE_URL: $backend
+      GOOGLE_LINUX_CLIENT_SECRET: $linux_secret
     } | with_entries(select(.value != ""))' > "$out"
 }
 

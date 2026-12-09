@@ -1,11 +1,10 @@
-// Sign-in screen: Google (consent-first, works-without-account) plus
-// backend email account for habits/focus sync. Google data never
-// touches the backend; the backend only stores habits and focus sessions.
+// Sign-in screen: Google and Microsoft accounts (consent-first,
+// works-without-account). Habits and focus sync through encrypted cloud
+// backups; no custom server is involved.
 //
 // Split across `part` files under `auth_screen/` (U10b); this file is the
 // stable public entry point.
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,16 +12,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:google_sign_in_web/web_only.dart'
     if (dart.library.io) 'google_signin_web_stub.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../../core/config/app_config.dart';
-import '../../../core/db/db_provider.dart';
 import '../../../core/ui/app_feedback.dart';
 import '../../../core/ui/app_motion.dart';
-import '../../../data/remote/backend_api_client.dart';
-import '../../settings/data/backup_service.dart';
 import '../../sync/application/sync_providers.dart';
-import '../../sync/data/sync_engine.dart';
 import '../application/auth_providers.dart';
 import '../data/google_auth.dart';
 import '../data/microsoft_auth.dart';
@@ -30,7 +24,6 @@ import '../domain/account_email.dart';
 import 'account_health_dot.dart';
 
 part 'auth_screen/reconnect_banner.dart';
-part 'auth_screen/backend_section.dart';
 part 'auth_screen/web_google_button.dart';
 part 'auth_screen/microsoft_section.dart';
 
@@ -182,8 +175,6 @@ class AuthScreen extends ConsumerWidget {
           ),
           const Divider(height: 32),
           const _MicrosoftSection(),
-          const Divider(height: 32),
-          const _BackendSection(),
         ],
       ),
     );

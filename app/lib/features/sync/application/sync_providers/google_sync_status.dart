@@ -20,8 +20,7 @@ class GoogleReconsentAccounts extends Notifier<List<String>> {
 }
 
 /// Highest-priority Google or Microsoft failure from the last sync run. Null
-/// means no such issue. Backend failures are tracked separately so they never
-/// raise a Google reconnect prompt.
+/// means no such issue.
 final syncIssueProvider = NotifierProvider<SyncIssueNotifier, SyncErrorKind?>(
   SyncIssueNotifier.new,
 );

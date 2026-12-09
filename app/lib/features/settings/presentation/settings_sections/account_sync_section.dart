@@ -48,10 +48,10 @@ List<Widget> _accountSyncSection(
           onChanged: state._setSyncInterval,
         ),
         _SettingsPickerRow<int>(
-          key: const ValueKey('settings-backend-sync-interval'),
-          title: strings.backendSyncIntervalTitle,
-          help: strings.backendSyncIntervalHelp,
-          value: state._backendSyncIntervalMin,
+          key: const ValueKey('settings-microsoft-sync-interval'),
+          title: strings.microsoftSyncIntervalTitle,
+          help: strings.microsoftSyncIntervalHelp,
+          value: state._microsoftSyncIntervalMin,
           items: <DropdownMenuItem<int>>[
             DropdownMenuItem(value: 0, child: Text(strings.manual)),
             DropdownMenuItem(value: 15, child: Text(strings.minutes(15))),
@@ -59,7 +59,7 @@ List<Widget> _accountSyncSection(
             DropdownMenuItem(value: 60, child: Text(strings.oneHour)),
             DropdownMenuItem(value: 120, child: Text(strings.twoHours)),
           ],
-          onChanged: state._setBackendSyncInterval,
+          onChanged: state._setMicrosoftSyncInterval,
         ),
         _SettingsRow(
           key: const ValueKey('settings-calendars'),
@@ -221,7 +221,6 @@ class _LastSyncTile extends ConsumerWidget {
         AppFeedback.error();
         final reconsentGoogle = ref.read(googleReconsentAccountsProvider);
         final reconsentMs = ref.read(microsoftReconsentAccountsProvider);
-        final backendStatus = ref.read(backendSyncStatusProvider);
         final issue = ref.read(syncIssueProvider);
         if (reconsentGoogle.isNotEmpty) {
           showErrorSnackBar(context, syncIssueMessage(SyncErrorKind.auth));
@@ -229,9 +228,6 @@ class _LastSyncTile extends ConsumerWidget {
           showErrorSnackBar(context, strings.syncAccountAttention);
         } else if (issue != null) {
           showErrorSnackBar(context, syncIssueMessage(issue));
-        } else if (ref.read(syncStatusProvider) == SyncStatus.synced &&
-            backendStatus == SyncStatus.error) {
-          showErrorSnackBar(context, strings.syncBackendFailed);
         } else {
           showErrorSnackBar(context, syncIssueMessage(null));
         }

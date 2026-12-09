@@ -1,7 +1,6 @@
 // Notes: nested folders, Markdown bodies, event links, overflow notes,
 // FTS5 search, attachments. Offline-first/local; note sync is OneNote-only
-// when configured. Backend sync engine covers habits/focus only, so notes
-// (and note tags) are not backend-synced.
+// when configured.
 import 'dart:io';
 
 import 'package:drift/drift.dart';

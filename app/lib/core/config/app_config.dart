@@ -69,11 +69,6 @@ class AppConfig {
   static const String driveApiBase = 'https://www.googleapis.com/drive/v3';
   static const String driveUploadApiBase =
       'https://www.googleapis.com/upload/drive/v3';
-  static const String backendBaseUrl = String.fromEnvironment(
-    'BACKEND_BASE_URL',
-    defaultValue: '',
-  );
-
   // Microsoft (Entra ID / Graph). Public client; PKCE required, no secret.
   static const String microsoftClientId = String.fromEnvironment(
     'MICROSOFT_CLIENT_ID',
@@ -112,5 +107,6 @@ class AppConfig {
   static const String microsoftGraphBase = 'https://graph.microsoft.com/v1.0';
 
   static const int syncIntervalMin = 30;
+  static const int microsoftSyncIntervalMin = 30;
   static const int syncDebounceSec = 5;
 }

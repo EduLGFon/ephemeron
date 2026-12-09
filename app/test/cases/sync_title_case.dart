@@ -14,14 +14,6 @@ class _FakeSyncStatusNotifier extends SyncStatusNotifier {
   SyncStatus build() => _status;
 }
 
-class _FakeBackendSyncStatusNotifier extends BackendSyncStatusNotifier {
-  _FakeBackendSyncStatusNotifier(this._status);
-  final SyncStatus _status;
-
-  @override
-  SyncStatus build() => _status;
-}
-
 void main() {
   testWidgets('shows spinner only while syncing', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -66,32 +58,6 @@ void main() {
 
     expect(find.text('Calendar'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
-
-    await tester.pumpWidget(Container());
-    await tester.pump();
-  });
-
-  testWidgets('shows spinner for backend-only syncing state', (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          syncStatusProvider.overrideWith(
-            () => _FakeSyncStatusNotifier(SyncStatus.synced),
-          ),
-          backendSyncStatusProvider.overrideWith(
-            () => _FakeBackendSyncStatusNotifier(SyncStatus.syncing),
-          ),
-        ],
-        child: const MaterialApp(
-          home: Scaffold(body: SyncTitle(text: 'Calendar')),
-        ),
-      ),
-    );
-    await tester.pump();
-
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     await tester.pumpWidget(Container());
     await tester.pump();

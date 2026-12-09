@@ -1,6 +1,6 @@
 /// Stream header sync state derived from the combined sync status. The Stream
 /// surface does not own a sync source; this only translates the existing
-/// Google/Microsoft plus backend status into the header's four states.
+/// Google/Microsoft status into the header's four states.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,8 +18,8 @@ StreamSyncStatus streamSyncStatusFromSync(SyncStatus status) =>
       SyncStatus.error => StreamSyncStatus.attention,
     };
 
-/// Live header status. Watches the existing combined status so a backend or
-/// Google sync change updates the dot without a new sync source.
+/// Live header status. Watches the existing combined status so a provider
+/// sync change updates the dot without a new sync source.
 final streamSyncStatusProvider = Provider<StreamSyncStatus>((ref) {
   return streamSyncStatusFromSync(ref.watch(combinedSyncStatusProvider));
 });

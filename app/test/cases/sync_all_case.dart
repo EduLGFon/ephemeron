@@ -1,7 +1,4 @@
-import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
-import 'package:ephemeron/features/auth/application/auth_providers.dart';
-import 'package:ephemeron/features/auth/data/backend_auth.dart';
 import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
 import 'package:ephemeron/features/sync/data/sync_engine.dart';
@@ -18,27 +15,6 @@ class _FakeSyncStatusNotifier extends SyncStatusNotifier {
   SyncStatus build() => _status;
 }
 
-class _FakeBackendSyncStatusNotifier extends BackendSyncStatusNotifier {
-  _FakeBackendSyncStatusNotifier(this._status);
-  final SyncStatus _status;
-
-  @override
-  SyncStatus build() => _status;
-}
-
-class _RestoringBackendAuth extends BackendAuth {
-  bool _signedIn = false;
-
-  @override
-  bool get isSignedIn => _signedIn;
-
-  @override
-  Future<String?> restore() async {
-    _signedIn = true;
-    return 'user@example.com';
-  }
-}
-
 late AppDatabase db;
 
 void main() {
@@ -49,44 +25,21 @@ void main() {
   setUp(() async {
     await resetTestDb(db);
   });
-  test('combinedSyncStatusProvider precedence', () {
-    SyncStatus check(SyncStatus g, SyncStatus b) {
+  test('combinedSyncStatusProvider mirrors the provider sync status', () {
+    SyncStatus check(SyncStatus status) {
       final container = ProviderContainer(
         overrides: [
-          syncStatusProvider.overrideWith(() => _FakeSyncStatusNotifier(g)),
-          backendSyncStatusProvider.overrideWith(
-            () => _FakeBackendSyncStatusNotifier(b),
-          ),
+          syncStatusProvider.overrideWith(() => _FakeSyncStatusNotifier(status)),
         ],
       );
       addTearDown(container.dispose);
       return container.read(combinedSyncStatusProvider);
     }
 
-    expect(check(SyncStatus.syncing, SyncStatus.synced), SyncStatus.syncing);
-    expect(check(SyncStatus.synced, SyncStatus.syncing), SyncStatus.syncing);
-    expect(check(SyncStatus.error, SyncStatus.synced), SyncStatus.error);
-    expect(check(SyncStatus.synced, SyncStatus.error), SyncStatus.error);
-    expect(check(SyncStatus.synced, SyncStatus.offline), SyncStatus.synced);
-    expect(check(SyncStatus.offline, SyncStatus.synced), SyncStatus.synced);
-    expect(check(SyncStatus.offline, SyncStatus.offline), SyncStatus.offline);
-  });
-
-  test('BackendSyncStatusNotifier.syncNow restores before syncing', () async {
-    final auth = _RestoringBackendAuth();
-
-    final container = ProviderContainer(
-      overrides: [
-        appDatabaseProvider.overrideWithValue(db),
-        backendAuthProvider.overrideWithValue(auth),
-      ],
-    );
-    addTearDown(container.dispose);
-
-    await container.read(backendSyncStatusProvider.notifier).syncNow();
-
-    expect(auth.isSignedIn, isTrue);
-    expect(container.read(backendSyncStatusProvider), SyncStatus.offline);
+    expect(check(SyncStatus.syncing), SyncStatus.syncing);
+    expect(check(SyncStatus.error), SyncStatus.error);
+    expect(check(SyncStatus.synced), SyncStatus.synced);
+    expect(check(SyncStatus.offline), SyncStatus.offline);
   });
 
   test('microsoftFailureKind classifies escaped Graph failures', () {

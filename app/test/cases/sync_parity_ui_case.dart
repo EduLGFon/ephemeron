@@ -542,7 +542,7 @@ void main() {
   test('one disabled surface does not cancel other background tasks', () {
     final intervals = resolveBackgroundSyncIntervals(
       googleIntervalMin: 0,
-      backendIntervalMin: 0,
+      microsoftIntervalMin: 0,
     );
     final plan = backgroundSyncPlan(intervals);
     expect(plan, hasLength(4));
@@ -567,14 +567,14 @@ void main() {
       'ephemeron-cloud-backup',
     );
 
-    // A manual Google timer alone must not stop the backend headless task.
-    final backendOnly = resolveBackgroundSyncIntervals(
+    // A manual Google timer alone must not stop the Microsoft headless task.
+    final microsoftOnly = resolveBackgroundSyncIntervals(
       googleIntervalMin: 0,
-      backendIntervalMin: 30,
+      microsoftIntervalMin: 30,
     );
-    expect(backendOnly.calendarTasks, 30);
+    expect(microsoftOnly.calendarTasks, 30);
     expect(
-      backgroundSyncPlan(backendOnly).where((e) => e.intervalMin <= 0),
+      backgroundSyncPlan(microsoftOnly).where((e) => e.intervalMin <= 0),
       isEmpty,
     );
   });

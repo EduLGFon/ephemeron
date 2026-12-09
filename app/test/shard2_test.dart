@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
 import 'cases/shell_shortcut_order_case.dart' as shell_shortcut_order;
 import 'cases/smart_filter_case.dart' as smart_filter;
 import 'cases/source_label_case.dart' as source_label;
@@ -82,8 +83,6 @@ const _allCases = <String>{
   'app_lock_case.dart',
   'app_motion_case.dart',
   'auth_screen_case.dart',
-  'backend_auth_case.dart',
-  'backend_sync_case.dart',
   'backup_case.dart',
   'boot_screen_case.dart',
   'calendar_atomic_load_case.dart',
@@ -169,6 +168,7 @@ const _allCases = <String>{
   'matrix_layout_case.dart',
   'matrix_planned_case.dart',
   'microsoft_auth_case.dart',
+  'microsoft_auto_sync_case.dart',
   'microsoft_calendar_parity_case.dart',
   'microsoft_events_two_way_case.dart',
   'microsoft_graph_case.dart',
@@ -366,6 +366,7 @@ void main() {
     );
   });
 
+  group('shared_calendar_dedupe', shared_calendar_dedupe.main);
   group('shell_shortcut_order', shell_shortcut_order.main);
   group('smart_filter', smart_filter.main);
   group('source_label', source_label.main);

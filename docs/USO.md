@@ -3,7 +3,7 @@
 Docs tecnicas: docs/ARCHITECTURE.md, docs/PRIVACY.md, docs/SECURITY_REVIEW.md.
 
 ## 1. Introducao
-App de produtividade offline-first: calendario, tarefas, habitos, contagens regressivas, foco, notas e listas em um app rapido. Tudo funciona sem conta. Sincronizacao (Google e conta de e-mail) opcional.
+App de produtividade offline-first: calendario, tarefas, habitos, contagens regressivas, foco, notas e listas em um app rapido. Tudo funciona sem conta. Sincronizacao (Google/Microsoft) opcional.
 Plataformas: Android (max), Linux e Web (medio), Windows (baixo), iOS e macOS (suportados).
 
 ## 2. Navegacao e interface
@@ -13,7 +13,7 @@ Sete secoes: Calendario, Tarefas, Matriz, Habitos, Contagens, Foco, Notas. Barra
 Primeira execucao: 3 paginas (Pular sempre disponivel):
 1. "Seu tempo, offline primeiro" - tudo funciona sem conta.
 2. "Alarmes que tocam" - ao criar primeiro lembrete pede permissao de notificacao e alarme exato; teste de alarme em Ajustes.
-3. "Sincronizar e opcional" - conectar Google para sincronizar calendario/tarefas, ou criar conta de e-mail para habitos/foco. Dados do Google nunca tocam servidor. Pule para ficar local.
+3. "Sincronizar e opcional" - conectar Google/Microsoft para sincronizar calendario/tarefas; habitos e foco vao no backup criptografado na nuvem. Pule para ficar local.
 Permissoes pedidas no momento de uso.
 
 ## 4. Calendario
@@ -54,12 +54,12 @@ Agendamento vinculado a lembretes/tarefas/foco, janela rolante (48 h + 60 futuro
 Um campo de busca em tarefas, eventos, notas, habitos, contagens e tags. Filtros por tipo (chips): Tudo, Tarefas, Eventos, Notas, Habitos, Contagens, Tags. Resultados agrupados com contagem; linhas so exibicao (navegacao profunda em versao futura).
 
 ## 12. Sincronizacao
-Google (Calendario e Tarefas): login (consent-first), funciona sem conta; escopos incrementais (Calendar e depois Tasks). Sync bidirecional com outbox, backoff com jitter, tratamento 410/401/403/429 com Retry-After. Mapeamento preserva campos locais (alarmPreset, colorId, dueTime, prioridade, rrule). Chip de status: Sincronizado/Sincronizando/Offline/Erro. Gatilhos: tocar no titulo de Calendario, Tarefas ou Matriz sincroniza agora e reinicia contagem; intervalo automatico configuravel (Desligado, 15 min, 30 min, 1 h, 2 h). Lista de alteracoes que falharam com Repetir/Descartar. Dados do Google vao direto do app para Google; nunca tocam servidor. Mudancas de conta/calendario/lista otimistas. Mesma conta push usa mover; entre contas cria no destino e apaga origem quando ambas conectadas.
+Google (Calendario e Tarefas): login (consent-first), funciona sem conta; escopos incrementais (Calendar e depois Tasks). Sync bidirecional com outbox, backoff com jitter, tratamento 410/401/403/429 com Retry-After. Mapeamento preserva campos locais (alarmPreset, colorId, dueTime, prioridade, rrule). Chip de status: Sincronizado/Sincronizando/Offline/Erro. Gatilhos: tocar no titulo de Calendario, Tarefas ou Matriz sincroniza agora e reinicia contagem; intervalo automatico configuravel (Desligado, 15 min, 30 min, 1 h, 2 h). Lista de alteracoes que falharam com Repetir/Descartar. Dados do Google vao direto do app para o Google; nao ha servidor proprio. Mudancas de conta/calendario/lista otimistas. Mesma conta push usa mover; entre contas cria no destino e apaga origem quando ambas conectadas.
 
-Conta de e-mail (backend, opcional): criar conta ou entrar (e-mail + senha 8+). Sincroniza apenas habitos e sessoes de foco entre dispositivos. Calendario, tarefas, notas permanecem no dispositivo. Sincronizar agora, sair, Excluir dados remotos (remove habitos/foco do servidor; dados locais permanecem).
+Microsoft (Calendario e To Do): entrar com conta Microsoft; sincronizacao bidirecional com intervalo automatico proprio. Habitos e sessoes de foco sincronizam via backup criptografado na nuvem (Drive/OneDrive), sem servidor proprio.
 
 ## 13. Ajustes
-Grupos: Aparência (brilho claro/escuro/AMOLED, cor primaria 10 presets + hex, cor de fundo 6 presets + hex, idioma sistema/ingles/portugues; opcao ativa com marca de selecao); Comportamento e acessibilidade (modo economia auto/sempre ligado/sempre desligado, reduzir animacoes, haptics); Conta e sincronizacao (conta Google/backend, intervalo Google 0/15/30/60/120 min, intervalo habitos/foco); Seguranca (bloqueio biometrico); Dados e widgets (backup e home-screen widgets); Navegacao (reordenar secoes).
+Grupos: Aparência (brilho claro/escuro/AMOLED, cor primaria 10 presets + hex, cor de fundo 6 presets + hex, idioma sistema/ingles/portugues; opcao ativa com marca de selecao); Comportamento e acessibilidade (modo economia auto/sempre ligado/sempre desligado, reduzir animacoes, haptics); Conta e sincronizacao (contas Google/Microsoft, intervalos Google e Microsoft 0/15/30/60/120 min); Seguranca (bloqueio biometrico); Dados e widgets (backup e home-screen widgets); Navegacao (reordenar secoes).
 
 Backup: Exportar gera ephemeron-backup-<timestamp>.json com 21 tabelas, validado e transacional. Anexos (bytes) nao incluidos. Restaurar: selecionar arquivo da lista e confirmar. Indisponivel na Web ("File backups are not available on web yet.").
 
@@ -67,7 +67,7 @@ Backup: Exportar gera ephemeron-backup-<timestamp>.json com 21 tabelas, validado
 Web: alarmes indisponiveis; backups de arquivo indisponiveis; Drift via WASM/IndexedDB (dados persistem). Desktop (Linux/macOS/Windows): notificacoes apenas enquanto app aberto; configurar caminhos de som por SO. Android: funcionalidade completa incluindo alarmes e recuperacao apos reboot. Sem SDK/dispositivo: matriz de alarmes em dispositivos fisicos, benchmark de bateria 24 h, auditoria de tamanho nao verificados (TODO.md).
 
 ## 15. Privacidade e seguranca (resumo)
-Eventos, tarefas, notas, contagens e etiquetas nunca saem do dispositivo, exceto na sincronizacao com Google (direto do app para servidores do Google). Servidor armazena apenas e-mail, hash da senha, habitos, registros de habitos e sessoes de foco (com conta de e-mail). Tokens em armazenamento seguro (keystore); nunca em SharedPreferences, logs ou backups. Sem analytics, anuncios ou coleta de localizacao. Sem rastreamento. Exportar dados via Ajustes > Backup; excluir dados remotos via Conta > Excluir dados remotos. Detalhes: docs/PRIVACY.md, docs/SECURITY_REVIEW.md.
+Eventos, tarefas, notas, contagens e etiquetas nunca saem do dispositivo, exceto na sincronizacao com Google/Microsoft (direto do app para os servidores do provedor) e no backup criptografado na nuvem (que inclui habitos e foco). Tokens em armazenamento seguro (keystore); nunca em SharedPreferences, logs ou backups. Sem analytics, anuncios ou coleta de localizacao. Sem rastreamento. Exportar dados via Ajustes > Backup. Detalhes: docs/PRIVACY.md, docs/SECURITY_REVIEW.md.
 
 ## 16. Mapa da documentacao
 - ARCHITECTURE.md: arquitetura e especificacao.
@@ -76,4 +76,3 @@ Eventos, tarefas, notas, contagens e etiquetas nunca saem do dispositivo, exceto
 - TODO.md: pendencias e limites de ambiente.
 - DECISIONS.md: decisoes de implementacao.
 - Phase status: git history.
-- server/README.md: setup do backend.

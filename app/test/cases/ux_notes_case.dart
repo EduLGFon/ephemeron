@@ -2,9 +2,6 @@ import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/design/components/app_fields.dart';
 import 'package:ephemeron/core/design/components/app_headers.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
-import 'package:ephemeron/features/auth/application/auth_providers.dart';
-import 'package:ephemeron/features/auth/data/backend_auth.dart';
-import 'package:ephemeron/features/auth/presentation/auth_screen.dart';
 import 'package:ephemeron/features/notes/presentation/notes_screen.dart';
 import 'package:ephemeron/features/quick_add/presentation/note_edit/note_edit_status.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
@@ -14,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'backend_auth_case.dart' show FakeBackend, MemoryTokenStore;
 
 import '../support/test_fixtures.dart';
 
@@ -195,39 +191,4 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('password visibility toggle updates the obscure flag', (
-    tester,
-  ) async {
-    final auth = BackendAuth(
-      client: FakeBackend(),
-      tokenStore: MemoryTokenStore(),
-    );
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(db),
-          backendAuthProvider.overrideWithValue(auth),
-        ],
-        child: const MaterialApp(home: AuthScreen()),
-      ),
-    );
-    await tester.pump();
-
-    final password = find.widgetWithText(TextField, 'Password (8+ characters)');
-    expect(tester.widget<TextField>(password).obscureText, isTrue);
-    expect(find.byTooltip('Show password'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('password-visibility-toggle')));
-    await tester.pump();
-
-    expect(tester.widget<TextField>(password).obscureText, isFalse);
-    expect(find.byTooltip('Hide password'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('password-visibility-toggle')));
-    await tester.pump();
-    expect(tester.widget<TextField>(password).obscureText, isTrue);
-
-    await tester.pumpWidget(Container());
-    await tester.pump(const Duration(milliseconds: 1));
-  });
 }

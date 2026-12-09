@@ -97,8 +97,6 @@ void main() {
       expect(await s.googleAccessToken, isNull);
       expect(await s.googleRefreshToken, isNull);
       expect(await s.googleExpiryMs, isNull);
-      expect(await s.backendAccessToken, isNull);
-      expect(await s.backendRefreshToken, isNull);
       expect(await s.microsoftAccounts(), isEmpty);
       expect(await s.microsoftActiveAccount(), isNull);
       expect(await s.microsoftAccessTokenFor('a@example.com'), isNull);
@@ -114,7 +112,6 @@ void main() {
         expiryMs: 123,
       );
       await s.saveGoogleUserIdFor(account: 'a@example.com', userId: 'u1');
-      await s.saveBackendTokens(accessToken: 'bA', refreshToken: 'bR');
       await s.saveMicrosoftAccounts(['a@example.com']);
       await s.saveMicrosoftTokensFor(
         account: 'a@example.com',
@@ -126,14 +123,11 @@ void main() {
       // In-session reads see memory only.
       expect(await s.googleAccounts(), ['a@example.com']);
       expect(await s.googleAccessTokenFor('a@example.com'), 'AT');
-      expect(await s.backendAccessToken, 'bA');
       expect(await s.microsoftAccounts(), ['a@example.com']);
 
       // Clears work on memory.
       await s.clearGoogleFor('a@example.com');
       expect(await s.googleAccessTokenFor('a@example.com'), isNull);
-      await s.clearBackend();
-      expect(await s.backendAccessToken, isNull);
       await s.clearMicrosoft();
       expect(await s.microsoftAccounts(), isEmpty);
 
@@ -156,7 +150,6 @@ void main() {
       });
       final fake = FakeFlutterSecureStorage()
         ..values['google.accounts'] = 'stale@example.com'
-        ..values['backend.accessToken'] = 'seeded'
         ..values['google.seeded@example.com.accessToken'] = 'seeded-token';
       final s = SafeSecureStorage(storage: fake);
 
@@ -166,7 +159,6 @@ void main() {
       expect(await s.microsoftActiveAccount(), 'ms@example.com');
 
       // Secrets and non-account identifiers are never read from disk.
-      expect(await s.backendAccessToken, isNull);
       expect(await s.googleAccessTokenFor('seeded@example.com'), isNull);
       expect(fake.totalCalls, 0);
     });
@@ -310,15 +302,6 @@ void main() {
 
       await s.saveGoogleUserIdFor(account: 'a@example.com', userId: 'u1');
       expect(await s.googleUserIdFor('a@example.com'), 'u1');
-
-      await s.saveBackendTokens(accessToken: 'bA', refreshToken: 'bR');
-      expect(await s.backendAccessToken, 'bA');
-      expect(await s.backendRefreshToken, 'bR');
-      await s.saveBackendRefresh('bR2');
-      expect(await s.backendRefreshToken, 'bR2');
-      await s.clearBackend();
-      expect(await s.backendAccessToken, isNull);
-      expect(await s.backendRefreshToken, isNull);
 
       await s.saveMicrosoftAccounts(['a@example.com']);
       expect(await s.microsoftAccounts(), ['a@example.com']);
@@ -467,19 +450,6 @@ void main() {
       expect(fake.readLog, contains('google.$acc.expiryMs'));
       expect(fake.readLog, contains('google.$acc.userId'));
     });
-
-    test(
-      'backend keys are backend.accessToken / backend.refreshToken',
-      () async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.android;
-        final fake = FakeFlutterSecureStorage();
-        final s = SafeSecureStorage(storage: fake);
-
-        await s.saveBackendTokens(accessToken: 'bA', refreshToken: 'bR');
-        expect(fake.values['backend.accessToken'], 'bA');
-        expect(fake.values['backend.refreshToken'], 'bR');
-      },
-    );
 
     test('Microsoft keys mirror Google under microsoft.*', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;

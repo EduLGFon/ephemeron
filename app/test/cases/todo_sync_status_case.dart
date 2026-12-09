@@ -27,15 +27,6 @@ class _FixedSyncStatusNotifier extends SyncStatusNotifier {
   SyncStatus build() => value;
 }
 
-class _FixedBackendSyncStatusNotifier extends BackendSyncStatusNotifier {
-  _FixedBackendSyncStatusNotifier(this.value);
-
-  final SyncStatus value;
-
-  @override
-  SyncStatus build() => value;
-}
-
 class _FakeGoogleAuth extends GoogleAuth {
   _FakeGoogleAuth({required List<String> accounts, required this.tokenFor})
     : accountList = [...accounts];
@@ -122,15 +113,12 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  test('combined status precedence across Google and backend', () {
-    SyncStatus check(SyncStatus google, SyncStatus backend) {
+  test('combined status mirrors the provider sync status', () {
+    SyncStatus check(SyncStatus status) {
       final container = ProviderContainer(
         overrides: [
           syncStatusProvider.overrideWith(
-            () => _FixedSyncStatusNotifier(google),
-          ),
-          backendSyncStatusProvider.overrideWith(
-            () => _FixedBackendSyncStatusNotifier(backend),
+            () => _FixedSyncStatusNotifier(status),
           ),
         ],
       );
@@ -138,19 +126,10 @@ void main() {
       return container.read(combinedSyncStatusProvider);
     }
 
-    expect(check(SyncStatus.synced, SyncStatus.synced), SyncStatus.synced);
-    expect(check(SyncStatus.offline, SyncStatus.synced), SyncStatus.synced);
-    expect(check(SyncStatus.synced, SyncStatus.offline), SyncStatus.synced);
-    expect(check(SyncStatus.offline, SyncStatus.offline), SyncStatus.offline);
-    expect(check(SyncStatus.error, SyncStatus.synced), SyncStatus.error);
-    expect(check(SyncStatus.synced, SyncStatus.error), SyncStatus.error);
-    expect(check(SyncStatus.error, SyncStatus.offline), SyncStatus.error);
-    expect(check(SyncStatus.syncing, SyncStatus.synced), SyncStatus.syncing);
-    expect(check(SyncStatus.synced, SyncStatus.syncing), SyncStatus.syncing);
-    expect(check(SyncStatus.syncing, SyncStatus.offline), SyncStatus.syncing);
-    // The implementation gives an in-flight sync priority over a previous
-    // error so the spinner stays visible while retrying.
-    expect(check(SyncStatus.error, SyncStatus.syncing), SyncStatus.syncing);
+    expect(check(SyncStatus.synced), SyncStatus.synced);
+    expect(check(SyncStatus.offline), SyncStatus.offline);
+    expect(check(SyncStatus.error), SyncStatus.error);
+    expect(check(SyncStatus.syncing), SyncStatus.syncing);
   });
 
   test('syncIssueMessage covers every kind and the no-issue state', () {

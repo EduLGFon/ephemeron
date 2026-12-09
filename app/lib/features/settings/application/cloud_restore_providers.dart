@@ -1,5 +1,5 @@
 // Cloud restore: read-only path from Google Drive appDataFolder or OneDrive
-// AppRoot. No upload consent, no backend, no token or payload in error text.
+// AppRoot. No upload consent, no token or payload in error text.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/db_provider.dart';

@@ -5,14 +5,10 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/mappers/google_mappers.dart';
-import 'package:ephemeron/data/remote/backend_api_client.dart';
-import 'package:ephemeron/data/remote/backend_sync_api.dart';
 import 'package:ephemeron/data/repositories/contacts_repository.dart';
 import 'package:ephemeron/domain/microsoft/microsoft_graph_models.dart';
-import 'package:ephemeron/features/auth/data/backend_auth.dart';
 import 'package:ephemeron/features/settings/data/backup_service.dart';
 import 'package:ephemeron/features/settings/data/backup_service/file_store_io.dart';
-import 'package:ephemeron/features/sync/data/backend_sync_engine.dart';
 import 'package:ephemeron/features/sync/data/cloud_storage_sync.dart';
 import 'package:ephemeron/features/sync/data/contacts_sync.dart';
 import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
@@ -188,76 +184,6 @@ class _FakeCloudStorageClient implements CloudStorageClient {
     backupBytes[remoteId] = Uint8List.fromList(bytes);
     return entry;
   }
-}
-
-class _FakeBackendSyncServer implements BackendSyncApi {
-  List<Map<String, dynamic>> pushedHabits = [];
-  List<Map<String, dynamic>> pushedLogs = [];
-  List<Map<String, dynamic>> pushedFocus = [];
-
-  @override
-  Future<void> push({
-    required List<Map<String, dynamic>> habits,
-    required List<Map<String, dynamic>> habitLogs,
-    required List<Map<String, dynamic>> focusSessions,
-  }) async {
-    pushedHabits.addAll(habits);
-    pushedLogs.addAll(habitLogs);
-    pushedFocus.addAll(focusSessions);
-  }
-
-  @override
-  Future<BackendPull> pull(int sinceMs) async {
-    return BackendPull(
-      habits: const [],
-      habitLogs: const [],
-      focusSessions: const [],
-    );
-  }
-}
-
-class _FakeAuthBackend implements BackendApiClient {
-  @override
-  Future<BackendSession> login(String email, String password) async =>
-      BackendSession(
-        email: email,
-        accessToken: 'a',
-        refreshToken: 'r',
-        expiresAtMs: DateTime.now().millisecondsSinceEpoch + 900000,
-      );
-
-  @override
-  Future<BackendSession> refresh(String refreshToken) async => BackendSession(
-    email: 'u@example.com',
-    accessToken: 'a2',
-    refreshToken: 'r2',
-    expiresAtMs: DateTime.now().millisecondsSinceEpoch + 900000,
-  );
-
-  @override
-  Future<BackendSession> register(String email, String password) async =>
-      BackendSession(
-        email: email,
-        accessToken: 'a',
-        refreshToken: 'r',
-        expiresAtMs: DateTime.now().millisecondsSinceEpoch + 900000,
-      );
-
-  @override
-  Future<void> logout(String refreshToken) async {}
-
-  @override
-  Future<void> deleteAccount(String accessToken) async {}
-}
-
-class _MemoryTokenStore implements BackendTokenStore {
-  String? token = 'refresh';
-  @override
-  Future<void> saveRefresh(String token) async => this.token = token;
-  @override
-  Future<String?> readRefresh() async => token;
-  @override
-  Future<void> clear() async => token = null;
 }
 
 void main() {
@@ -725,63 +651,5 @@ void main() {
       expect(roundTrip, contains('one:inkDrawing'));
       expect(roundTrip, contains('stroke-data'));
     });
-
-    test(
-      'backend boundary carries only habits/focus/habitLogs, no PII payloads',
-      () async {
-        final db = _db();
-        addTearDown(db.close);
-        final server = _FakeBackendSyncServer();
-        final auth = BackendAuth(
-          client: _FakeAuthBackend(),
-          tokenStore: _MemoryTokenStore()..token = 'refresh',
-        );
-        final engine = BackendSyncEngine(db, auth, apiFactory: (_) => server);
-
-        final now = DateTime.utc(2026, 1, 1).millisecondsSinceEpoch;
-        await db
-            .into(db.habits)
-            .insert(
-              HabitsCompanion.insert(
-                id: 'h1',
-                name: 'Read',
-                createdAt: now,
-                updatedAt: now,
-                dirty: const Value(true),
-              ),
-            );
-        await db
-            .into(db.focusSessions)
-            .insert(
-              FocusSessionsCompanion.insert(
-                id: 'f1',
-                startUtc: now,
-                endUtc: Value(now + 1000),
-                createdAt: now,
-                updatedAt: now,
-              ),
-            );
-
-        await engine.syncNow();
-
-        expect(server.pushedHabits.length, 1);
-        expect(server.pushedFocus.length, 1);
-        expect(server.pushedLogs, isA<List<Map<String, dynamic>>>());
-
-        final allMaps = [
-          ...server.pushedHabits,
-          ...server.pushedLogs,
-          ...server.pushedFocus,
-        ];
-        final encoded = jsonEncode(allMaps);
-        expect(encoded.contains('accessToken'), isFalse);
-        expect(encoded.contains('refreshToken'), isFalse);
-        expect(encoded.contains('Authorization'), isFalse);
-        expect(encoded.contains('alice@example.com'), isFalse);
-        expect(encoded.contains('people/c1'), isFalse);
-        expect(encoded.contains('calendar'), isFalse);
-        expect(encoded.contains('contact'), isFalse);
-      },
-    );
   });
 }

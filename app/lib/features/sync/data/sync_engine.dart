@@ -75,8 +75,8 @@ class SyncStateLease {
 
   final AppDatabase _db;
 
-  /// Distinct keys let Google/Microsoft and backend sync run concurrently in
-  /// the foreground (disjoint tables) while still blocking their matching
+  /// Distinct keys let Google/Microsoft syncs run concurrently in the
+  /// foreground (disjoint tables) while still blocking their matching
   /// headless run.
   final String key;
 

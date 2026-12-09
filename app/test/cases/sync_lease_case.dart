@@ -48,11 +48,11 @@ void main() {
     final lease1 = SyncLease(db1);
     final lease2 = SyncLease(db2);
 
-    expect(await lease1.tryAcquire('backend'), isTrue);
-    await lease1.release('backend');
-    expect(await lease2.tryAcquire('backend'), isTrue);
+    expect(await lease1.tryAcquire('microsoft'), isTrue);
+    await lease1.release('microsoft');
+    expect(await lease2.tryAcquire('microsoft'), isTrue);
 
-    await lease2.release('backend');
+    await lease2.release('microsoft');
   });
 
   test('expired lease is stealable', () async {

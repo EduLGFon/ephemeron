@@ -1,4 +1,4 @@
-// Habits, sections, logs. Local-first; habits sync via backend changesets.
+// Habits, sections, logs. Local-first; habits sync via cloud backup snapshots.
 import 'package:drift/drift.dart';
 import 'package:ephemeron/core/ids/ids.dart';
 import 'package:ephemeron/core/search/sanitize.dart';

@@ -44,6 +44,7 @@ import 'cases/matrix_case.dart' as matrix;
 import 'cases/matrix_layout_case.dart' as matrix_layout;
 import 'cases/matrix_planned_case.dart' as matrix_planned;
 import 'cases/microsoft_auth_case.dart' as microsoft_auth;
+import 'cases/microsoft_auto_sync_case.dart' as microsoft_auto_sync;
 import 'cases/microsoft_calendar_parity_case.dart' as microsoft_calendar_parity;
 import 'cases/microsoft_events_two_way_case.dart' as microsoft_events_two_way;
 import 'cases/microsoft_graph_case.dart' as microsoft_graph;
@@ -91,7 +92,6 @@ import 'cases/session_restore_case.dart' as session_restore;
 import 'cases/settings_case.dart' as settings;
 import 'cases/settings_screen_case.dart' as settings_screen;
 import 'cases/settings_sync_status_case.dart' as settings_sync_status;
-import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -105,8 +105,6 @@ const _allCases = <String>{
   'app_lock_case.dart',
   'app_motion_case.dart',
   'auth_screen_case.dart',
-  'backend_auth_case.dart',
-  'backend_sync_case.dart',
   'backup_case.dart',
   'boot_screen_case.dart',
   'calendar_atomic_load_case.dart',
@@ -192,6 +190,7 @@ const _allCases = <String>{
   'matrix_layout_case.dart',
   'matrix_planned_case.dart',
   'microsoft_auth_case.dart',
+  'microsoft_auto_sync_case.dart',
   'microsoft_calendar_parity_case.dart',
   'microsoft_events_two_way_case.dart',
   'microsoft_graph_case.dart',
@@ -425,6 +424,7 @@ void main() {
   group('matrix_layout', matrix_layout.main);
   group('matrix_planned', matrix_planned.main);
   group('microsoft_auth', microsoft_auth.main);
+  group('microsoft_auto_sync', microsoft_auto_sync.main);
   group('microsoft_calendar_parity', microsoft_calendar_parity.main);
   group('microsoft_events_two_way', microsoft_events_two_way.main);
   group('microsoft_graph', microsoft_graph.main);
@@ -470,7 +470,6 @@ void main() {
   group('settings', settings.main);
   group('settings_screen', settings_screen.main);
   group('settings_sync_status', settings_sync_status.main);
-  group('shared_calendar_dedupe', shared_calendar_dedupe.main);
 }
 
 Set<String> _caseFilesOnDisk() {

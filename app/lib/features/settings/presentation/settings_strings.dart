@@ -60,9 +60,9 @@ class SettingsStrings {
   String get googleSyncIntervalHelp =>
       'Sync starts after sign-in. Pull to refresh or tap the sync action to '
       'sync now and restart the countdown.';
-  String get backendSyncIntervalTitle => 'Habits and focus auto-sync';
-  String get backendSyncIntervalHelp =>
-      'Periodic sync of habits and focus sessions. Manual when off.';
+  String get microsoftSyncIntervalTitle => 'Microsoft auto-sync interval';
+  String get microsoftSyncIntervalHelp =>
+      'Sync starts after sign-in. Manual when off.';
   String get calendarsTitle => 'Calendars';
   String get calendarsSubtitle =>
       'Choose visible calendars, defaults and device import.';
@@ -106,8 +106,6 @@ class SettingsStrings {
       'Offline. Changes are queued and will sync when you reconnect.';
   String get syncAccountAttention =>
       'Sync needs attention. Reconnect your account.';
-  String get syncBackendFailed =>
-      'Calendar sync complete. Habits/focus sync failed.';
   String get syncStillRunning => 'Sync is still running';
   String get off => 'Off';
   String get manual => 'Manual';

@@ -34,7 +34,6 @@ jobs:
         env:
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
           GOOGLE_WEB_CLIENT_SECRET: ${{ secrets.GOOGLE_WEB_CLIENT_SECRET }}
-          BACKEND_BASE_URL: https://api-ephemeron.spotnik.space
         run: tools/build.sh web --base-href /
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5

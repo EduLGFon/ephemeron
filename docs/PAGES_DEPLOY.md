@@ -1,6 +1,6 @@
 # GitHub Pages deployment for https://ephemeron.spotnik.space
 
-Automated workflow: .github/workflows/pages.yml (triggers on push to master and manual dispatch). Builds Flutter web release with BACKEND_BASE_URL=https://api-ephemeron.spotnik.space, deploys via actions/deploy-pages.
+Automated workflow: .github/workflows/pages.yml (triggers on push to master and manual dispatch). Builds Flutter web release, deploys via actions/deploy-pages.
 
 ## Repo already provides
 - app/web/CNAME contains ephemeron.spotnik.space (custom domain carried in artifact).
@@ -23,7 +23,6 @@ app/lib/data/drift/app_database.dart opens DB via driftDatabase with DriftWebOpt
 2. DNS for ephemeron.spotnik.space: CNAME to edulgfon.github.io (or Pages target), or A/AAAA records GitHub documents. Wait for verification + HTTPS cert.
 3. Google Cloud Console: Authorized JS origin https://ephemeron.spotnik.space; OAuth consent screen test users if in testing; Calendar API and Tasks API enabled.
 4. Microsoft Entra: register the SPA redirect URI for the deployed origin `https://ephemeron.spotnik.space/auth.html` (replace the localhost redirect URI `http://localhost:8080/auth.html`). For Pages builds pass `--dart-define=MICROSOFT_WEB_REDIRECT_URI=https://ephemeron.spotnik.space/auth.html`; the app default `microsoftWebRedirectUri` is the localhost value. `app/web/auth.html` is the web auth callback asset and must be present in the build output.
-5. Backend API https://api-ephemeron.spotnik.space live with CORS from https://ephemeron.spotnik.space.
 
 ## Verification
 - Workflow YAML parses: python3 -c "import yaml; yaml.safe_load(open('.github/workflows/pages.yml'))".

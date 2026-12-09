@@ -23,7 +23,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/db/db_provider.dart';
-import '../../../data/remote/backend_sync_api.dart';
 import '../../../data/remote/google_api_client.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../auth/domain/account_email.dart';
@@ -37,13 +36,12 @@ import '../../../core/power/power_saving_manager.dart';
 import '../data/background_sync.dart';
 import 'sync_providers/cloud_startup_lib.dart';
 import '../data/sync_lease.dart';
-import '../data/backend_sync_engine.dart';
 import '../data/google_account_sync.dart';
 import '../data/sync_engine.dart';
 
 part 'sync_providers/google_sync_status.dart';
 part 'sync_providers/google_auto_sync.dart';
-part 'sync_providers/backend_sync.dart';
+part 'sync_providers/microsoft_auto_sync.dart';
 part 'sync_providers/account_health.dart';
 
 final googleApiClientProvider = Provider<GoogleApiClient>((ref) {
@@ -90,12 +88,12 @@ final backgroundSyncSchedulerProvider =
 
 class BackgroundSyncScheduler extends Notifier<BackgroundSyncIntervals> {
   int _googleIntervalMin = AppConfig.syncIntervalMin;
-  int _backendIntervalMin = 0;
+  int _microsoftIntervalMin = AppConfig.microsoftSyncIntervalMin;
 
   @override
   BackgroundSyncIntervals build() => resolveBackgroundSyncIntervals(
     googleIntervalMin: _googleIntervalMin,
-    backendIntervalMin: _backendIntervalMin,
+    microsoftIntervalMin: _microsoftIntervalMin,
   );
 
   void setGoogleIntervalMin(int minutes) {
@@ -103,40 +101,27 @@ class BackgroundSyncScheduler extends Notifier<BackgroundSyncIntervals> {
     _publish();
   }
 
-  void setBackendIntervalMin(int minutes) {
-    _backendIntervalMin = minutes;
+  void setMicrosoftIntervalMin(int minutes) {
+    _microsoftIntervalMin = minutes;
     _publish();
   }
 
   void _publish() {
     state = resolveBackgroundSyncIntervals(
       googleIntervalMin: _googleIntervalMin,
-      backendIntervalMin: _backendIntervalMin,
+      microsoftIntervalMin: _microsoftIntervalMin,
     );
     unawaited(BackgroundSync.reschedule(state));
   }
 }
 
-/// Combined status across Google/Microsoft (`syncStatusProvider`) and backend
-/// (`backendSyncStatusProvider`) syncs. Syncing/error take precedence; a synced
-/// side wins over an offline side so a signed-out backend does not make the
-/// app look offline when Google is fine.
+/// Combined provider status. `syncStatusProvider` already covers Google and
+/// Microsoft; this alias keeps header/title call sites stable.
 final combinedSyncStatusProvider = Provider<SyncStatus>((ref) {
-  final google = ref.watch(syncStatusProvider);
-  final backend = ref.watch(backendSyncStatusProvider);
-  if (google == SyncStatus.syncing || backend == SyncStatus.syncing) {
-    return SyncStatus.syncing;
-  }
-  if (google == SyncStatus.error || backend == SyncStatus.error) {
-    return SyncStatus.error;
-  }
-  if (google == SyncStatus.synced || backend == SyncStatus.synced) {
-    return SyncStatus.synced;
-  }
-  return SyncStatus.offline;
+  return ref.watch(syncStatusProvider);
 });
 
-/// Manual sync-all action (title tap): starts Google/Microsoft and backend
+/// Manual sync-all action (title tap): starts Google and Microsoft provider
 /// syncs concurrently, then reschedules both countdowns, then forces a
 /// cloud backup upload so a forced sync syncs everything. Opt-out still
 /// wins: without consent no upload happens and no token is read.
@@ -144,7 +129,7 @@ final syncAllProvider = Provider<Future<void> Function()>((ref) {
   return () async {
     await Future.wait<void>([
       ref.read(googleAutoSyncServiceProvider).syncNowAndReschedule(),
-      ref.read(backendAutoSyncServiceProvider).syncNowAndReschedule(),
+      ref.read(microsoftAutoSyncServiceProvider).syncNowAndReschedule(),
     ]);
     await runCloudBackupAfterSync(ref, force: true);
   };

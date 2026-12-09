@@ -4,7 +4,7 @@
 // a WorkManager worker running in a separate isolate, so two runners can
 // overlap on the same Drift database. A row in `sync_locks` is visible to every
 // connection to that SQLite file and acts as a lease keyed by engine name
-// (`google`, `microsoft`, `backend`).
+// (`google`, `microsoft`).
 //
 // The lease is scheduling only: it never changes retries, backoff, auth handling,
 // or user data. Expired leases are stealable so a killed owner cannot block the

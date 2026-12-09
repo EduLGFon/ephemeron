@@ -328,11 +328,12 @@ class SettingsRepository {
   bool get focusDnd => _prefs.getBool(_kFocusDnd) ?? false;
   Future<void> setFocusDnd(bool v) => _prefs.setBool(_kFocusDnd, v);
 
-  /// Backend habits/focus auto-sync interval in minutes. 0 means manual.
-  static const _kBackendSyncInterval = 'sync.backendIntervalMin';
-  int get backendSyncIntervalMin => _prefs.getInt(_kBackendSyncInterval) ?? 0;
-  Future<void> setBackendSyncIntervalMin(int v) =>
-      _prefs.setInt(_kBackendSyncInterval, v);
+  /// Microsoft provider auto-sync interval in minutes. 0 means manual.
+  static const _kMicrosoftSyncInterval = 'sync.microsoftIntervalMin';
+  int get microsoftSyncIntervalMin =>
+      _prefs.getInt(_kMicrosoftSyncInterval) ?? 30;
+  Future<void> setMicrosoftSyncIntervalMin(int v) =>
+      _prefs.setInt(_kMicrosoftSyncInterval, v);
 
   /// Optional biometric app lock (PLAN 8.4). Gate only, no datasegregation change.
   static const _kBiometricLock = 'security.biometricLock';

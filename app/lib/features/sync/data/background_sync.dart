@@ -2,9 +2,8 @@
 // Foreground auto-sync stops when the OS kills the app; this registers a
 // constrained periodic task (network connected, battery not low) that runs
 // headless: it reopens the Drift database, restores stored credentials from
-// the keystore, and runs the Google + backend engines best-effort.
-// Google data still never touches the backend: the two engines share only
-// the local database handle.
+// the keystore, and runs the Google + Microsoft engines best-effort.
+// The two engines share only the local database handle.
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
@@ -12,14 +11,12 @@ import 'package:workmanager/workmanager.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/config/safe_storage.dart';
 import '../../../data/drift/app_database.dart';
-import '../../../data/remote/backend_sync_api.dart';
 import '../../../data/services/headless_widget_push.dart';
-import '../../auth/data/backend_auth.dart';
 import '../../auth/data/google_auth.dart';
 import '../../auth/data/microsoft_auth.dart';
 import '../../settings/data/backup_service.dart';
 import '../../settings/data/settings_repository.dart';
-import 'backend_sync_engine.dart';
+import 'microsoft_sync_engine.dart';
 import 'cloud_storage_sync.dart';
 import 'contacts_sync.dart';
 import 'microsoft_graph_client.dart';
@@ -33,8 +30,8 @@ const _oneNoteTaskName = 'ephemeron-onenote-sync';
 const _cloudBackupTaskName = 'ephemeron-cloud-backup';
 
 /// Every periodic task registered by [BackgroundSync.reschedule]. The main
-/// task keeps calendar/tasks + backend sync; the others are opt-in surfaces
-/// that must still run headless after the UI process is killed.
+/// task keeps Google + Microsoft calendar/tasks sync; the others are opt-in
+/// surfaces that must still run headless after the UI process is killed.
 const backgroundSyncTaskNames = <String>[
   _taskName,
   _contactsTaskName,
@@ -107,18 +104,18 @@ int _sharedIntervalMin(int first, int second) {
   return first < second ? first : second;
 }
 
-/// Google and backend share the calendar/tasks runner, so that runner stays
+/// Google and Microsoft share the calendar/tasks runner, so that runner stays
 /// alive while either provider is enabled. Contacts, OneNote and cloud backup
 /// have independent schedules: one provider going manual never cancels them.
 BackgroundSyncIntervals resolveBackgroundSyncIntervals({
   required int googleIntervalMin,
-  required int backendIntervalMin,
+  required int microsoftIntervalMin,
 }) {
   final base = AppConfig.syncIntervalMin > 0
       ? AppConfig.syncIntervalMin
       : _minIntervalMin;
   return BackgroundSyncIntervals(
-    calendarTasks: _sharedIntervalMin(googleIntervalMin, backendIntervalMin),
+    calendarTasks: _sharedIntervalMin(googleIntervalMin, microsoftIntervalMin),
     contacts: base,
     oneNote: base,
     cloudBackup: base,
@@ -208,20 +205,36 @@ Future<void> _syncCalendarAndTasksHeadless(AppDatabase db) async {
       await googleLease.release('google');
     }
   }
-  final backendAuth = BackendAuth();
-  await backendAuth.restore();
-  if (backendAuth.isSignedIn && AppConfig.backendBaseUrl.isNotEmpty) {
-    final backendLease = SyncLease(db);
-    if (await backendLease.tryAcquire('backend')) {
+  final microsoft = MicrosoftAuth();
+  try {
+    await microsoft.restore();
+  } catch (e) {
+    debugPrint('[bg-sync] microsoft restore type=${e.runtimeType}');
+  }
+  final msAccounts = microsoft.accounts;
+  if (msAccounts.isNotEmpty) {
+    final msLease = SyncLease(db);
+    if (await msLease.tryAcquire('microsoft')) {
       try {
-        final backend = BackendSyncEngine(
-          db,
-          backendAuth,
-          apiFactory: (token) => HttpBackendSyncApi(accessToken: token),
-        );
-        await backend.syncNow();
+        for (final account in msAccounts) {
+          try {
+            await microsoft.setActiveAccount(account);
+            final client = HttpMicrosoftGraphClient(
+              accessToken: () => microsoft.accessTokenFor(account),
+            );
+            final engine = MicrosoftSyncEngine(
+              db,
+              client,
+              account,
+              signedInAccounts: msAccounts,
+            );
+            await engine.syncNow();
+          } catch (e) {
+            debugPrint('[bg-sync] microsoft failed type=${e.runtimeType}');
+          }
+        }
       } finally {
-        await backendLease.release('backend');
+        await msLease.release('microsoft');
       }
     }
   }

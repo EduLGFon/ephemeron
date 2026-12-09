@@ -20,7 +20,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _biometricLock = false;
   bool _biometricSupported = false;
   int _syncIntervalMin = 30;
-  int _backendSyncIntervalMin = 0;
+  int _microsoftSyncIntervalMin = 30;
   bool _streamEnabled = false;
   bool _dynamicColor = false;
   String _uiDensity = 'comfortable';
@@ -88,7 +88,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _taskDueTomorrowReminder = repo.taskDueTomorrowReminder;
       _biometricLock = repo.biometricLock;
       _syncIntervalMin = repo.syncIntervalMin;
-      _backendSyncIntervalMin = repo.backendSyncIntervalMin;
+      _microsoftSyncIntervalMin = repo.microsoftSyncIntervalMin;
       _streamEnabled = repo.streamEnabled;
       _dynamicColor = repo.dynamicColor;
       _uiDensity = repo.uiDensity;
@@ -218,10 +218,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await ref.read(googleAutoSyncServiceProvider).reschedule();
   }
 
-  Future<void> _setBackendSyncInterval(int minutes) async {
-    setState(() => _backendSyncIntervalMin = minutes);
-    await _persist((r) => r.setBackendSyncIntervalMin(minutes));
-    await ref.read(backendAutoSyncServiceProvider).reschedule();
+  Future<void> _setMicrosoftSyncInterval(int minutes) async {
+    setState(() => _microsoftSyncIntervalMin = minutes);
+    await _persist((r) => r.setMicrosoftSyncIntervalMin(minutes));
+    await ref.read(microsoftAutoSyncServiceProvider).reschedule();
   }
 
   Future<void> _setStreamEnabled(bool value) async {
