@@ -4,10 +4,15 @@ import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
+import 'package:ephemeron/features/quick_add/presentation/pill_shell.dart';
 import 'package:ephemeron/features/sync/application/pending_operations.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fab_contracts_support.dart';
+
+AppLocalizations _l10n() => lookupAppLocalizations(const Locale('en'));
 
 Future<String> _list(
   AppDatabase db,
@@ -43,7 +48,10 @@ void main() {
       );
 
       expect(await h.ctrl.submit(), isFalse);
-      expect(h.container.read(quickAddControllerProvider).error, 'save_failed');
+      final l10n = _l10n();
+      final state = h.container.read(quickAddControllerProvider);
+      expect(state.error, 'invalid_planned_end');
+      expect(fabErrorMessage(l10n, state.error), l10n.fabInvalidPlannedEnd);
       expect(await h.db.select(h.db.tasks).get(), isEmpty);
     },
   );
@@ -69,7 +77,10 @@ void main() {
       );
 
       expect(await h.ctrl.submit(), isFalse);
-      expect(h.container.read(quickAddControllerProvider).error, 'save_failed');
+      final l10n = _l10n();
+      final state = h.container.read(quickAddControllerProvider);
+      expect(state.error, 'invalid_planned_end');
+      expect(fabErrorMessage(l10n, state.error), l10n.fabInvalidPlannedEnd);
       final row = await (h.db.select(
         h.db.tasks,
       )..where((t) => t.id.equals(id))).getSingle();
@@ -83,7 +94,10 @@ void main() {
     h.ctrl.updateDraft((d) => (d as TaskDraft).copyWith(rrule: 'NOT AN RRULE'));
 
     expect(await h.ctrl.submit(), isFalse);
-    expect(h.container.read(quickAddControllerProvider).error, 'save_failed');
+    final l10n = _l10n();
+    final state = h.container.read(quickAddControllerProvider);
+    expect(state.error, 'invalid_rrule');
+    expect(fabErrorMessage(l10n, state.error), l10n.fabInvalidRrule);
     expect(await h.db.select(h.db.tasks).get(), isEmpty);
   });
 
@@ -101,7 +115,10 @@ void main() {
     h.ctrl.updateDraft((d) => (d as TaskDraft).copyWith(rrule: 'FREQ=NOPE'));
 
     expect(await h.ctrl.submit(), isFalse);
-    expect(h.container.read(quickAddControllerProvider).error, 'save_failed');
+    final l10n = _l10n();
+    final state = h.container.read(quickAddControllerProvider);
+    expect(state.error, 'invalid_rrule');
+    expect(fabErrorMessage(l10n, state.error), l10n.fabInvalidRrule);
     final row = await (h.db.select(
       h.db.tasks,
     )..where((t) => t.id.equals(id))).getSingle();
