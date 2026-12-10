@@ -479,6 +479,110 @@ void main() {
     },
   );
 
+  test('cloud failure detail is sanitized to kind and status', () {
+    expect(
+      cloudFailureDetail(
+        const CloudStorageException(
+          CloudStorageErrorKind.auth,
+          'secret token in message',
+          statusCode: 403,
+        ),
+      ),
+      'auth(403)',
+    );
+    expect(
+      cloudFailureDetail(
+        const CloudStorageException(
+          CloudStorageErrorKind.auth,
+          'secret token in message',
+          statusCode: 403,
+          reason: 'insufficientPermissions',
+        ),
+      ),
+      'auth(403,insufficientPermissions)',
+    );
+    expect(
+      cloudFailureDetail(
+        const CloudStorageException(
+          CloudStorageErrorKind.auth,
+          'secret token in message',
+          reason: 'SERVICE_DISABLED',
+        ),
+      ),
+      'auth(SERVICE_DISABLED)',
+    );
+    expect(
+      cloudFailureDetail(
+        const CloudStorageException(
+          CloudStorageErrorKind.network,
+          'secret token in message',
+        ),
+      ),
+      'network',
+    );
+    expect(
+      cloudFailureDetail(
+        const CloudStorageException(
+          CloudStorageErrorKind.server,
+          'secret token in message',
+          statusCode: 503,
+        ),
+      ),
+      'server(503)',
+    );
+    expect(cloudFailureDetail(StateError('secret token')), 'StateError');
+    expect(
+      cloudFailureDetail(
+        const CloudStorageException(
+          CloudStorageErrorKind.auth,
+          'someone@example.com',
+          statusCode: 401,
+        ),
+      ),
+      isNot(contains('@')),
+    );
+  });
+
+  test('cloud upload failure log carries only the sanitized class', () {
+    final logs = <String>[];
+    final original = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) {
+      if (message != null) logs.add(message);
+    };
+    addTearDown(() => debugPrint = original);
+
+    logCloudUploadFailure(
+      const CloudStorageException(
+        CloudStorageErrorKind.auth,
+        'token=secret account=someone@example.com',
+        statusCode: 403,
+      ),
+    );
+    expect(
+      logs.single,
+      '[cloud-backup] upload failed kind=auth status=403 reason=null',
+    );
+
+    logCloudUploadFailure(
+      const CloudStorageException(
+        CloudStorageErrorKind.auth,
+        'token=secret account=someone@example.com',
+        statusCode: 403,
+        reason: 'SERVICE_DISABLED',
+      ),
+    );
+    expect(
+      logs.last,
+      '[cloud-backup] upload failed kind=auth status=403'
+      ' reason=SERVICE_DISABLED',
+    );
+
+    logCloudUploadFailure(StateError('secret token'));
+    expect(logs.last, '[cloud-backup] upload failed type=StateError');
+    expect(logs.join('\n'), isNot(contains('secret')));
+    expect(logs.join('\n'), isNot(contains('@')));
+  });
+
   test('upload failure is swallowed into a non-personal status', () async {
     final prefs = await SharedPreferences.getInstance();
     final service = BackupService(
