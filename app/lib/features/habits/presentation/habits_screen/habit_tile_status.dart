@@ -57,6 +57,40 @@ String _stepLabel(Habit habit) {
       : step.toString();
 }
 
+/// Shared 1-second ticker for habit live displays. A single OS timer serves
+/// all active listeners (live focus rows and running habit timers) so tiles do
+/// not each poll independently.
+class _HabitSecondTicker {
+  _HabitSecondTicker._();
+
+  static final _HabitSecondTicker instance = _HabitSecondTicker._();
+
+  final ValueNotifier<int> nowMs = ValueNotifier<int>(_nowMs());
+  Timer? _timer;
+  int _refs = 0;
+
+  static int _nowMs() => DateTime.now().toUtc().millisecondsSinceEpoch;
+
+  void acquire() {
+    _refs++;
+    if (_refs == 1) {
+      nowMs.value = _nowMs();
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        nowMs.value = _nowMs();
+      });
+    }
+  }
+
+  void release() {
+    _refs--;
+    if (_refs <= 0) {
+      _refs = 0;
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+}
+
 /// Rebuilds only its own row while a linked focus/stopwatch session runs.
 class _LiveHabitTile extends StatefulWidget {
   const _LiveHabitTile({
@@ -78,31 +112,22 @@ class _LiveHabitTile extends StatefulWidget {
 }
 
 class _LiveHabitTileState extends State<_LiveHabitTile> {
-  final ValueNotifier<int> _now = ValueNotifier<int>(
-    DateTime.now().toUtc().millisecondsSinceEpoch,
-  );
-  Timer? _ticker;
-
   @override
   void initState() {
     super.initState();
-    _ticker = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => _now.value = DateTime.now().toUtc().millisecondsSinceEpoch,
-    );
+    _HabitSecondTicker.instance.acquire();
   }
 
   @override
   void dispose() {
-    _ticker?.cancel();
-    _now.dispose();
+    _HabitSecondTicker.instance.release();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
-      valueListenable: _now,
+      valueListenable: _HabitSecondTicker.instance.nowMs,
       builder: (context, now, _) {
         final amount = liveHabitAmount(
           habitId: widget.habit.id,

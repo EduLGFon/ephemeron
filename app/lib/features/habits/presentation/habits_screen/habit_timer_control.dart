@@ -24,10 +24,10 @@ class _HabitTimerControl extends StatefulWidget {
 }
 
 class _HabitTimerControlState extends State<_HabitTimerControl> {
-  Timer? _timer;
   final ValueNotifier<Duration> _elapsed = ValueNotifier<Duration>(
     Duration.zero,
   );
+  bool _tickerHeld = false;
 
   @override
   void initState() {
@@ -39,7 +39,7 @@ class _HabitTimerControlState extends State<_HabitTimerControl> {
   @override
   void dispose() {
     widget.store.active.removeListener(_onActiveChanged);
-    _timer?.cancel();
+    _releaseTicker();
     _elapsed.dispose();
     super.dispose();
   }
@@ -47,17 +47,28 @@ class _HabitTimerControlState extends State<_HabitTimerControl> {
   void _onActiveChanged() => _sync();
 
   void _sync() {
-    _timer?.cancel();
     final active = widget.store.active.value;
     if (active != null && active.habitId == widget.habit.id) {
       _updateElapsed();
-      _timer = Timer.periodic(
-        const Duration(seconds: 1),
-        (_) => _updateElapsed(),
-      );
+      _acquireTicker();
     } else {
+      _releaseTicker();
       _elapsed.value = Duration.zero;
     }
+  }
+
+  void _acquireTicker() {
+    if (_tickerHeld) return;
+    _HabitSecondTicker.instance.nowMs.addListener(_updateElapsed);
+    _HabitSecondTicker.instance.acquire();
+    _tickerHeld = true;
+  }
+
+  void _releaseTicker() {
+    if (!_tickerHeld) return;
+    _HabitSecondTicker.instance.nowMs.removeListener(_updateElapsed);
+    _HabitSecondTicker.instance.release();
+    _tickerHeld = false;
   }
 
   void _updateElapsed() {
