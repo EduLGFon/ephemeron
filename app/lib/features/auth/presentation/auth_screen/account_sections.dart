@@ -313,6 +313,25 @@ class ConnectAccountButton extends ConsumerWidget {
 
 enum _ConnectChoice { google, microsoft }
 
+/// Static notice for the connect-account chooser when Microsoft sign-in is
+/// not configured for this build. [configured] defaults to the compiled
+/// client id; tests pass false to cover the unconfigured copy.
+class MicrosoftUnconfiguredNotice extends StatelessWidget {
+  const MicrosoftUnconfiguredNotice({super.key, this.configured});
+
+  final bool? configured;
+
+  @override
+  Widget build(BuildContext context) {
+    final isConfigured = configured ?? AppConfig.microsoftClientId.isNotEmpty;
+    if (isConfigured) return const SizedBox.shrink();
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Text('Microsoft sign-in is not configured for this build.'),
+    );
+  }
+}
+
 /// Lets the user pick a provider, then runs its sign-in flow. The web
 /// Google sign-in needs its rendered button, so on web the dialog embeds
 /// it instead of a tap row.
@@ -349,6 +368,7 @@ Future<void> showConnectAccountOptions(
             onTap: () =>
                 Navigator.of(dialogContext).pop(_ConnectChoice.microsoft),
           ),
+          const MicrosoftUnconfiguredNotice(),
         ],
       ),
     ),

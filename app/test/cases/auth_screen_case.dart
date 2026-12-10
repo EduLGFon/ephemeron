@@ -466,4 +466,47 @@ void main() {
     await tester.pumpWidget(Container());
     await tester.pump();
   });
+
+  testWidgets('msft notice shows only when client id is absent', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: MicrosoftUnconfiguredNotice(configured: false)),
+      ),
+    );
+    await tester.pump();
+    expect(
+      find.textContaining('not configured for this build'),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: MicrosoftUnconfiguredNotice())),
+    );
+    await tester.pump();
+    expect(find.textContaining('not configured for this build'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('chooser hides msft notice when client id configured', (
+    tester,
+  ) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: AuthScreen()),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Connect account'));
+    await tester.pump();
+    await settle(tester);
+    expect(find.byKey(const ValueKey('connect-microsoft')), findsOneWidget);
+    expect(find.textContaining('not configured for this build'), findsNothing);
+    await db.close();
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
 }
