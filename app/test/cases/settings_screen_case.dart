@@ -101,6 +101,27 @@ void _setViewport(
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
+Future<void> _pumpAccountSync(
+  WidgetTester tester, {
+  List overrides = const [],
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: overrides.cast(),
+      child: MaterialApp(
+        theme: _theme(),
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const AccountSyncScreen(),
+      ),
+    ),
+  );
+  await settle(tester);
+}
+
 Future<void> _pumpSettings(
   WidgetTester tester, {
   List overrides = const [],
@@ -621,7 +642,10 @@ void main() {
     await _pumpSettings(tester);
 
     // Main page sections/capabilities.
-    expect(find.byKey(const ValueKey('settings-accounts')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings-accounts-sync')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const ValueKey('settings-notification-permission')),
       findsOneWidget,
@@ -845,7 +869,7 @@ void main() {
     tester,
   ) async {
     _setViewport(tester);
-    await _pumpSettings(
+    await _pumpAccountSync(
       tester,
       overrides: [
         cloudBackupConsentProvider.overrideWith((ref) async => true),
@@ -985,7 +1009,7 @@ void main() {
     tester,
   ) async {
     _setViewport(tester);
-    await _pumpSettings(
+    await _pumpAccountSync(
       tester,
       overrides: [
         accountHealthProvider.overrideWith(
@@ -1016,7 +1040,7 @@ void main() {
     tester,
   ) async {
     _setViewport(tester);
-    await _pumpSettings(
+    await _pumpAccountSync(
       tester,
       overrides: [
         accountHealthProvider.overrideWith(
@@ -1036,5 +1060,40 @@ void main() {
       find.byKey(const ValueKey('settings-accounts-health')),
     );
     expect(dot.health, AccountHealth.healthy);
+  });
+
+  testWidgets('accounts entry opens the dedicated accounts and sync screen', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await _pumpSettings(tester);
+    expect(
+      find.byKey(const ValueKey('settings-accounts-sync')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('settings-accounts')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('settings-accounts-sync')));
+    await settle(tester);
+
+    expect(find.byKey(const ValueKey('account-sync-back')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings-accounts')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('settings-google-sync-interval')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('settings-microsoft-sync-interval')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('account-sync-back')));
+    await settle(tester);
+    expect(
+      find.byKey(const ValueKey('settings-accounts-sync')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 }

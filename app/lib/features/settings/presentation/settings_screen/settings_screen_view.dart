@@ -63,7 +63,11 @@ List<Widget> _mainSettingsSections(
       'account google microsoft sign in sync reconnect interval last sync '
       'issues calendar calendars lists tasks',
     ))
-      ..._accountSyncSection(state, strings, needsReconnect: needsReconnect),
+      ..._accountSyncEntrySection(
+        state.context,
+        strings,
+        needsReconnect: needsReconnect,
+      ),
     if (state._sectionMatches(
       strings.notificationsTitle,
       'notifications permission alarm exact due tomorrow dnd do not disturb '

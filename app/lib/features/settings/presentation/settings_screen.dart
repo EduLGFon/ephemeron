@@ -40,6 +40,7 @@ import 'settings_strings.dart';
 import 'shared_calendars_screen.dart';
 
 part 'settings_screen/settings_screen_state.dart';
+part 'settings_screen/account_sync_screen.dart';
 part 'settings_screen/settings_screen_view.dart';
 part 'settings_sections/settings_rows.dart';
 part 'settings_sections/settings_choices.dart';

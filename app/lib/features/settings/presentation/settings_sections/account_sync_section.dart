@@ -1,9 +1,13 @@
 part of '../settings_screen.dart';
 
 List<Widget> _accountSyncSection(
-  _SettingsScreenState state,
+  BuildContext context,
   SettingsStrings strings, {
   required bool needsReconnect,
+  required int syncIntervalMin,
+  required int microsoftSyncIntervalMin,
+  required Future<void> Function(int) onSyncInterval,
+  required Future<void> Function(int) onMicrosoftSyncInterval,
 }) {
   final sections = <Widget>[
     SectionTitle(
@@ -19,7 +23,7 @@ List<Widget> _accountSyncSection(
             icon: Icons.warning_amber_rounded,
             title: strings.reconnectTitle,
             subtitle: strings.reconnectSubtitle,
-            onTap: () => _push(state.context, const AuthScreen()),
+            onTap: () => _push(context, const AuthScreen()),
           ),
         _LastSyncTile(strings: strings),
         const _CloudBackupStatusTile(),
@@ -31,13 +35,13 @@ List<Widget> _accountSyncSection(
           icon: Icons.report_outlined,
           title: strings.syncIssuesTitle,
           subtitle: strings.syncIssuesSubtitle,
-          onTap: () => _push(state.context, const SyncIssuesScreen()),
+          onTap: () => _push(context, const SyncIssuesScreen()),
         ),
         _SettingsPickerRow<int>(
           key: const ValueKey('settings-google-sync-interval'),
           title: strings.googleSyncIntervalTitle,
           help: strings.googleSyncIntervalHelp,
-          value: state._syncIntervalMin,
+          value: syncIntervalMin,
           items: <DropdownMenuItem<int>>[
             DropdownMenuItem(value: 0, child: Text(strings.off)),
             DropdownMenuItem(value: 15, child: Text(strings.minutes(15))),
@@ -45,13 +49,13 @@ List<Widget> _accountSyncSection(
             DropdownMenuItem(value: 60, child: Text(strings.oneHour)),
             DropdownMenuItem(value: 120, child: Text(strings.twoHours)),
           ],
-          onChanged: state._setSyncInterval,
+          onChanged: onSyncInterval,
         ),
         _SettingsPickerRow<int>(
           key: const ValueKey('settings-microsoft-sync-interval'),
           title: strings.microsoftSyncIntervalTitle,
           help: strings.microsoftSyncIntervalHelp,
-          value: state._microsoftSyncIntervalMin,
+          value: microsoftSyncIntervalMin,
           items: <DropdownMenuItem<int>>[
             DropdownMenuItem(value: 0, child: Text(strings.manual)),
             DropdownMenuItem(value: 15, child: Text(strings.minutes(15))),
@@ -59,28 +63,63 @@ List<Widget> _accountSyncSection(
             DropdownMenuItem(value: 60, child: Text(strings.oneHour)),
             DropdownMenuItem(value: 120, child: Text(strings.twoHours)),
           ],
-          onChanged: state._setMicrosoftSyncInterval,
+          onChanged: onMicrosoftSyncInterval,
         ),
         _SettingsRow(
           key: const ValueKey('settings-calendars'),
           icon: Icons.calendar_month_outlined,
           title: strings.calendarsTitle,
           subtitle: strings.calendarsSubtitle,
-          onTap: () => _push(state.context, const CalendarSettingsScreen()),
+          onTap: () => _push(context, const CalendarSettingsScreen()),
         ),
         _SettingsRow(
           key: const ValueKey('settings-lists'),
           icon: Icons.checklist_outlined,
           title: strings.listsTitle,
           subtitle: strings.listsSubtitle,
-          onTap: () => _push(state.context, const TaskListsScreen()),
+          onTap: () => _push(context, const TaskListsScreen()),
         ),
         _SettingsRow(
           key: const ValueKey('settings-shared-calendars'),
           icon: Icons.people_outline,
           title: strings.sharedCalendarsTitle,
           subtitle: strings.sharedCalendarsSubtitle,
-          onTap: () => _push(state.context, const SharedCalendarsScreen()),
+          onTap: () => _push(context, const SharedCalendarsScreen()),
+        ),
+      ],
+    ),
+  ];
+  _sectionGap(sections);
+  return sections;
+}
+
+/// Single entry row on the Settings hub. Every account and sync control
+/// lives on the dedicated Accounts & sync screen.
+List<Widget> _accountSyncEntrySection(
+  BuildContext context,
+  SettingsStrings strings, {
+  required bool needsReconnect,
+}) {
+  final sections = <Widget>[
+    SectionTitle(
+      title: strings.accountSyncTitle,
+      description: strings.accountSyncDescription,
+    ),
+    _SettingsGroup(
+      children: <Widget>[
+        _SettingsRow(
+          key: const ValueKey('settings-accounts-sync'),
+          icon: Icons.person_outline,
+          title: strings.accountSyncTitle,
+          subtitle: needsReconnect
+              ? strings.reconnectSubtitle
+              : strings.accountSyncDescription,
+          trailing: Icon(
+            Icons.chevron_right,
+            size: DsIcon.md,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          onTap: () => _push(context, const AccountSyncScreen()),
         ),
       ],
     ),

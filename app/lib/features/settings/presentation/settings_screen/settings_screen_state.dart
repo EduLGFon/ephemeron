@@ -19,8 +19,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _taskDueTomorrowReminder = true;
   bool _biometricLock = false;
   bool _biometricSupported = false;
-  int _syncIntervalMin = 30;
-  int _microsoftSyncIntervalMin = 30;
   bool _streamEnabled = false;
   bool _dynamicColor = false;
   String _uiDensity = 'comfortable';
@@ -87,8 +85,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _haptics = repo.haptics;
       _taskDueTomorrowReminder = repo.taskDueTomorrowReminder;
       _biometricLock = repo.biometricLock;
-      _syncIntervalMin = repo.syncIntervalMin;
-      _microsoftSyncIntervalMin = repo.microsoftSyncIntervalMin;
       _streamEnabled = repo.streamEnabled;
       _dynamicColor = repo.dynamicColor;
       _uiDensity = repo.uiDensity;
@@ -210,18 +206,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(AppLock.describeError(e))));
     }
-  }
-
-  Future<void> _setSyncInterval(int minutes) async {
-    setState(() => _syncIntervalMin = minutes);
-    await _persist((r) => r.setSyncIntervalMin(minutes));
-    await ref.read(googleAutoSyncServiceProvider).reschedule();
-  }
-
-  Future<void> _setMicrosoftSyncInterval(int minutes) async {
-    setState(() => _microsoftSyncIntervalMin = minutes);
-    await _persist((r) => r.setMicrosoftSyncIntervalMin(minutes));
-    await ref.read(microsoftAutoSyncServiceProvider).reschedule();
   }
 
   Future<void> _setStreamEnabled(bool value) async {

@@ -59,7 +59,7 @@ Google (Calendario e Tarefas): login (consent-first), funciona sem conta; escopo
 Microsoft (Calendario e To Do): entrar com conta Microsoft; sincronizacao bidirecional com intervalo automatico proprio. Habitos e sessoes de foco sincronizam via backup criptografado na nuvem (Drive/OneDrive), sem servidor proprio.
 
 ## 13. Ajustes
-Grupos: Aparência (brilho claro/escuro/AMOLED, cor primaria 10 presets + hex, cor de fundo 6 presets + hex, idioma sistema/ingles/portugues; opcao ativa com marca de selecao); Comportamento e acessibilidade (modo economia auto/sempre ligado/sempre desligado, reduzir animacoes, haptics); Conta e sincronizacao (contas Google/Microsoft, intervalos Google e Microsoft 0/15/30/60/120 min); Seguranca (bloqueio biometrico); Dados e widgets (backup e home-screen widgets); Navegacao (reordenar secoes).
+Grupos: Aparência (brilho claro/escuro/AMOLED, cor primaria 10 presets + hex, cor de fundo 6 presets + hex, idioma sistema/ingles/portugues; opcao ativa com marca de selecao); Comportamento e acessibilidade (modo economia auto/sempre ligado/sempre desligado, reduzir animacoes, haptics); Conta e sincronizacao (tela dedicada: contas Google/Microsoft, intervalos Google e Microsoft 0/15/30/60/120 min); Seguranca (bloqueio biometrico); Dados e widgets (backup e home-screen widgets); Navegacao (reordenar secoes).
 
 Backup: Exportar gera ephemeron-backup-<timestamp>.json com 21 tabelas, validado e transacional. Anexos (bytes) nao incluidos. Restaurar: selecionar arquivo da lista e confirmar. Indisponivel na Web ("File backups are not available on web yet.").
 
