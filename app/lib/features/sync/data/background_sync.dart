@@ -205,7 +205,36 @@ Future<void> _syncCalendarAndTasksHeadless(AppDatabase db) async {
       await googleLease.release('google');
     }
   }
-  final microsoft = MicrosoftAuth();
+  await syncMicrosoftCalendarAndTasksHeadless(db);
+  try {
+    await pushAllHeadlessWidgets(db);
+  } catch (_) {}
+}
+
+/// Headless Microsoft calendar/tasks sync. Each account is isolated: the
+/// active account is set per account, the Graph client closes over that
+/// account's token callback, and one account's failure never cancels the
+/// others. The `microsoft` lease guards concurrent headless runners.
+/// Production passes no doubles; tests inject [auth], [clientFactory] and
+/// [engineFactory] to cover the credential/engine path without network.
+@visibleForTesting
+Future<void> syncMicrosoftCalendarAndTasksHeadless(
+  AppDatabase db, {
+  MicrosoftAuth? auth,
+  MicrosoftGraphClient Function(
+    Future<String?> Function() accessToken,
+    String account,
+  )?
+  clientFactory,
+  MicrosoftSyncEngine Function(
+    AppDatabase db,
+    MicrosoftGraphClient client,
+    String account,
+    List<String> signedInAccounts,
+  )?
+  engineFactory,
+}) async {
+  final microsoft = auth ?? MicrosoftAuth();
   try {
     await microsoft.restore();
   } catch (e) {
@@ -219,15 +248,22 @@ Future<void> _syncCalendarAndTasksHeadless(AppDatabase db) async {
         for (final account in msAccounts) {
           try {
             await microsoft.setActiveAccount(account);
-            final client = HttpMicrosoftGraphClient(
-              accessToken: () => microsoft.accessTokenFor(account),
-            );
-            final engine = MicrosoftSyncEngine(
-              db,
-              client,
-              account,
-              signedInAccounts: msAccounts,
-            );
+            final client = clientFactory != null
+                ? clientFactory(
+                    () => microsoft.accessTokenFor(account),
+                    account,
+                  )
+                : HttpMicrosoftGraphClient(
+                    accessToken: () => microsoft.accessTokenFor(account),
+                  );
+            final engine = engineFactory != null
+                ? engineFactory(db, client, account, msAccounts)
+                : MicrosoftSyncEngine(
+                    db,
+                    client,
+                    account,
+                    signedInAccounts: msAccounts,
+                  );
             await engine.syncNow();
           } catch (e) {
             debugPrint('[bg-sync] microsoft failed type=${e.runtimeType}');
@@ -238,9 +274,6 @@ Future<void> _syncCalendarAndTasksHeadless(AppDatabase db) async {
       }
     }
   }
-  try {
-    await pushAllHeadlessWidgets(db);
-  } catch (_) {}
 }
 
 Future<void> _syncContactsHeadless(AppDatabase db) async {

@@ -262,6 +262,7 @@ class SafeSecureStorage {
       _resolution ??= _resolve(probe);
 
   static Future<void> _resolve(LinuxSecretBackendProbe? probe) async {
+    await _clearLegacyBackendOnce();
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.linux) return;
     try {
       _linuxBackend = await (probe ?? const LinuxSecretBackendProbe())
@@ -277,6 +278,7 @@ class SafeSecureStorage {
     assert(() {
       _resolution = null;
       _linuxBackend = LinuxSecretBackend.memory;
+      _legacyBackendCleaned = false;
       return true;
     }());
   }
@@ -335,6 +337,40 @@ class SafeSecureStorage {
   /// in-memory store is in use (Linux desktop or forced). Account
   /// identifiers may still be mirrored to SharedPreferences in that mode.
   bool get isPersistent => !_memoryOnly;
+
+  /// Legacy keys from the erased custom backend (single-account tokens).
+  /// The backend helpers were deleted with the erasure, but stored values
+  /// survive in the platform keyring until removed.
+  static const _legacyBackendAccess = 'backend.accessToken';
+  static const _legacyBackendRefresh = 'backend.refreshToken';
+
+  static bool _legacyBackendCleaned = false;
+
+  /// One-time migration deleting credentials left by the erased custom
+  /// backend. Deletes through this instance's store; callers pass a
+  /// keyring-backed instance so stale values are removed where they live.
+  /// Never throws: a stale credential must not fail startup or a test.
+  Future<void> clearLegacyBackendTokens() async {
+    for (final key in <String>[_legacyBackendAccess, _legacyBackendRefresh]) {
+      try {
+        await _store.delete(key);
+      } catch (_) {
+        // Best effort only.
+      }
+    }
+  }
+
+  /// Runs [clearLegacyBackendTokens] once per process against the real
+  /// keyring store. Memory stores are process-local and need no cleanup.
+  static Future<void> _clearLegacyBackendOnce() async {
+    if (_legacyBackendCleaned) return;
+    _legacyBackendCleaned = true;
+    try {
+      await SafeSecureStorage._(memoryOnly: false).clearLegacyBackendTokens();
+    } catch (_) {
+      // Best effort only.
+    }
+  }
 
   static const _kAccounts = 'google.accounts';
   String _a(String account, String key) => 'google.$account.$key';

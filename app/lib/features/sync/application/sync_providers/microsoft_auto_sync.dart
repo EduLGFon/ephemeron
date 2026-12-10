@@ -51,13 +51,20 @@ class MicrosoftAutoSyncService {
 
   Future<void> _tick() async {
     if (_ref.read(microsoftAuthProvider).accounts.isEmpty) return;
-    await _ref.read(syncStatusProvider.notifier).syncNow();
+    // Scoped to Microsoft: a manual Google interval must not be overridden
+    // by the Microsoft cadence. Google state is left untouched.
+    await _ref.read(syncStatusProvider.notifier).syncNow(includeGoogle: false);
     // Throttled: uploads only when a fresh local automatic backup is due.
     // Explicit opt-out wins inside; failures never escape the tick.
     try {
       await runCloudBackupAfterSync(_ref);
     } catch (_) {}
   }
+
+  /// Test-only entry to the periodic tick. Production ticks come from the
+  /// timer armed in [reschedule].
+  @visibleForTesting
+  Future<void> debugTick() => _tick();
 
   Future<void> syncNowAndReschedule() async {
     await _ref.read(syncStatusProvider.notifier).syncNow();

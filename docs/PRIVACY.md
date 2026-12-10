@@ -32,9 +32,9 @@ Retention and deletion: sign-out removes that account's tokens and entry. Cleari
 
 No tracking: no analytics, advertising, or crash-reporting SDKs. No location, Bluetooth, or sensor data.
 
-Rights (LGPD): export data (Settings > Backup); request deletion (Settings > Account > Delete remote data removes habits/focus from server). Add DPO contact before release.
+Rights (LGPD): export data (Settings > Backup); request deletion (sign-out removes that account's tokens and entry; provider-held cloud backups are deleted from the provider). Add DPO contact before release.
 
-Retention: local data until deleted. Server habit/focus data deleted on account deletion.
+Retention: local data until deleted. There is no Ephemeron server copy; habits/focus travel only in provider-held cloud backup snapshots.
 
 ## Portugues (resumo)
 

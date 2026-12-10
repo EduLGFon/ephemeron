@@ -128,17 +128,24 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
   @override
   SyncStatus build() => SyncStatus.synced;
 
-  Future<void> syncNow() async {
+  /// Manual sync. When [includeGoogle] is false only the Microsoft side
+  /// runs: the Microsoft auto-sync tick uses this so a manual Google
+  /// interval is never overridden by the Microsoft cadence. Google state
+  /// (accounts restore, reconsent marks, reconnect flag) is left untouched
+  /// in that mode.
+  Future<void> syncNow({bool includeGoogle = true}) async {
     if (_running) return;
     _running = true;
     debugPrint('[sync] notifier syncNow start');
     state = SyncStatus.syncing;
     try {
       final googleAuth = ref.read(googleAuthProvider);
-      if (googleAuth.accounts.isEmpty) {
+      if (includeGoogle && googleAuth.accounts.isEmpty) {
         await googleAuth.restore();
       }
-      final googleAccounts = googleAuth.accounts;
+      final googleAccounts = includeGoogle
+          ? googleAuth.accounts
+          : const <String>[];
       final msAuth = ref.read(microsoftAuthProvider);
       await msAuth.restore();
       final msAccounts = msAuth.accounts;
@@ -146,8 +153,10 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
         debugPrint('[sync] not signed in: offline');
         state = SyncStatus.offline;
         ref.read(syncIssueProvider.notifier).set(null);
-        ref.read(googleReconsentAccountsProvider.notifier).set(const []);
-        await ref.read(googleReconnectNeededProvider.notifier).set(false);
+        if (includeGoogle) {
+          ref.read(googleReconsentAccountsProvider.notifier).set(const []);
+          await ref.read(googleReconnectNeededProvider.notifier).set(false);
+        }
         return;
       }
       bool anyAttempted = false;
@@ -160,7 +169,7 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
       final needReconnectGoogle = <String>[];
       bool googleAttempted = false;
       bool googleUnavailable = false;
-      if (googleAccounts.isNotEmpty) {
+      if (includeGoogle && googleAccounts.isNotEmpty) {
         final db = ref.read(appDatabaseProvider);
         final googleLease = SyncLease(db);
         if (await googleLease.tryAcquire('google')) {
@@ -249,7 +258,7 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
         } else {
           debugPrint('[sync] google sync skipped: lease busy');
         }
-      } else {
+      } else if (includeGoogle) {
         ref.read(syncIssueProvider.notifier).set(null);
         ref.read(googleReconsentAccountsProvider.notifier).set(const []);
         await ref.read(googleReconnectNeededProvider.notifier).set(false);
