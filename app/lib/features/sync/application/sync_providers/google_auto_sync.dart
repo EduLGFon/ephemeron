@@ -13,6 +13,7 @@ class GoogleAutoSyncService {
 
   final Ref _ref;
   Timer? _timer;
+  int _armedIntervalMin = -1;
 
   /// Starts (or restarts) the schedule from the persisted interval.
   /// Startup must never fail because a platform channel is unavailable.
@@ -24,7 +25,25 @@ class GoogleAutoSyncService {
     }
   }
 
+  /// Applies the persisted interval. A repeated call with the same
+  /// interval keeps the single timer instead of churning it.
   Future<void> reschedule() async {
+    final intervalMin = await _resolveIntervalMin();
+    _applyInterval(intervalMin);
+  }
+
+  /// Manual sync (title tap): sync now, then restart the auto countdown.
+  Future<void> syncNowAndReschedule() async {
+    await _ref.read(syncStatusProvider.notifier).syncNow();
+    await _restartCountdown();
+  }
+
+  Future<void> _restartCountdown() async {
+    final intervalMin = await _resolveIntervalMin();
+    _applyInterval(intervalMin, restart: true);
+  }
+
+  Future<int> _resolveIntervalMin() async {
     int intervalMin = AppConfig.syncIntervalMin;
     try {
       final repo = await _ref.read(settingsRepositoryProvider.future);
@@ -40,8 +59,17 @@ class GoogleAutoSyncService {
     } catch (_) {
       // Prefs unavailable: fall back to the compiled default.
     }
+    return intervalMin;
+  }
+
+  void _applyInterval(int intervalMin, {bool restart = false}) {
+    if (!restart && _timer != null && _armedIntervalMin == intervalMin) {
+      // Dedupe: the schedule is unchanged, keep the single timer.
+      return;
+    }
     _timer?.cancel();
     _timer = null;
+    _armedIntervalMin = intervalMin;
     debugPrint('[sync] auto-sync reschedule intervalMin=$intervalMin');
     // Only this provider's schedule changes. The shared scheduler keeps the
     // contacts, OneNote and cloud tasks alive when Google goes manual.
@@ -56,6 +84,9 @@ class GoogleAutoSyncService {
     _timer = Timer.periodic(Duration(minutes: intervalMin), (_) => _tick());
   }
 
+  /// Whether the periodic tick timer is currently armed.
+  bool get isArmed => _timer != null;
+
   Future<void> _tick() async {
     debugPrint('[sync] auto-sync tick');
     if (_ref.read(googleAuthProvider).accounts.isEmpty) {
@@ -68,12 +99,6 @@ class GoogleAutoSyncService {
     try {
       await runCloudBackupAfterSync(_ref);
     } catch (_) {}
-  }
-
-  /// Manual sync (title tap): sync now, then restart the auto countdown.
-  Future<void> syncNowAndReschedule() async {
-    await _ref.read(syncStatusProvider.notifier).syncNow();
-    await reschedule();
   }
 
   void dispose() {

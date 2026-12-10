@@ -18,10 +18,18 @@ class MicrosoftAutoSyncService {
 
   final Ref _ref;
   Timer? _timer;
+  int _armedIntervalMin = -1;
 
   Future<void> start() => reschedule();
 
+  /// Applies the persisted interval. A repeated call with the same
+  /// interval keeps the single timer instead of churning it.
   Future<void> reschedule() async {
+    final intervalMin = await _resolveIntervalMin();
+    _applyInterval(intervalMin);
+  }
+
+  Future<int> _resolveIntervalMin() async {
     int intervalMin = AppConfig.microsoftSyncIntervalMin;
     try {
       final repo = await _ref.read(settingsRepositoryProvider.future);
@@ -36,8 +44,17 @@ class MicrosoftAutoSyncService {
     } catch (_) {
       // Prefs unavailable: stay on the compiled default.
     }
+    return intervalMin;
+  }
+
+  void _applyInterval(int intervalMin, {bool restart = false}) {
+    if (!restart && _timer != null && _armedIntervalMin == intervalMin) {
+      // Dedupe: the schedule is unchanged, keep the single timer.
+      return;
+    }
     _timer?.cancel();
     _timer = null;
+    _armedIntervalMin = intervalMin;
     try {
       _ref
           .read(backgroundSyncSchedulerProvider.notifier)
@@ -49,8 +66,19 @@ class MicrosoftAutoSyncService {
     _timer = Timer.periodic(Duration(minutes: intervalMin), (_) => _tick());
   }
 
+  /// Whether the periodic tick timer is currently armed.
+  bool get isArmed => _timer != null;
+
   Future<void> _tick() async {
     if (_ref.read(microsoftAuthProvider).accounts.isEmpty) return;
+    // The Google auto-sync tick already runs a full (Google + Microsoft)
+    // sync through the shared syncNow; a Microsoft-only sync here would
+    // duplicate it whenever the Google schedule is armed and Google is
+    // signed in (the Google tick covers Microsoft only in that case).
+    final googleArmed = _ref.read(googleAutoSyncServiceProvider).isArmed;
+    if (googleArmed && _ref.read(googleAuthProvider).accounts.isNotEmpty) {
+      return;
+    }
     // Scoped to Microsoft: a manual Google interval must not be overridden
     // by the Microsoft cadence. Google state is left untouched.
     await _ref.read(syncStatusProvider.notifier).syncNow(includeGoogle: false);
@@ -66,9 +94,15 @@ class MicrosoftAutoSyncService {
   @visibleForTesting
   Future<void> debugTick() => _tick();
 
+  /// Manual sync (title tap): sync now, then restart the auto countdown.
   Future<void> syncNowAndReschedule() async {
     await _ref.read(syncStatusProvider.notifier).syncNow();
-    await reschedule();
+    await _restartCountdown();
+  }
+
+  Future<void> _restartCountdown() async {
+    final intervalMin = await _resolveIntervalMin();
+    _applyInterval(intervalMin, restart: true);
   }
 
   void dispose() {
