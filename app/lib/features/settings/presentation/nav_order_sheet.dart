@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/shell/destinations.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
 import '../../../core/design/components/app_buttons.dart';
 import '../../../core/design/components/app_overlays.dart';
 import '../../../core/design/tokens.dart';
@@ -51,7 +52,7 @@ Future<void> showNavOrderSheet(
                       for (var i = 0; i < current.length; i++)
                         ListTile(
                           key: ValueKey('nav-order-item-${current[i]}'),
-                          title: Text(AppDestination.byId(current[i]).title),
+                          title: Text(_destLabel(ctx, AppDestination.byId(current[i]))),
                           trailing: ReorderableDragStartListener(
                             index: i,
                             child: Semantics(
@@ -107,4 +108,31 @@ Future<void> showNavOrderSheet(
       ),
     ),
   );
+}
+
+
+String _destLabel(BuildContext context, AppDestination d) {
+  final loc = Localizations.of<AppLocalizations>(context, AppLocalizations);
+  switch (d.id) {
+    case 0:
+      return loc?.streamCommandToday ?? d.title;
+    case 1:
+      return loc?.searchTasks ?? d.title;
+    case 2:
+      return loc?.streamLauncherCalendar ?? d.title;
+    case 3:
+      return loc?.searchHabits ?? d.title;
+    case 4:
+      return loc?.streamLauncherFocus ?? d.title;
+    case 5:
+      return loc?.searchCountdowns ?? d.title;
+    case 6:
+      return loc?.searchNotes ?? d.title;
+    case 7:
+      return loc?.streamLauncherMatrix ?? d.title;
+    case 8:
+      return loc?.destinationStream ?? d.title;
+    default:
+      return d.title;
+  }
 }
