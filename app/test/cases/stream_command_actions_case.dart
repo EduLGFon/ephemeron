@@ -1,11 +1,16 @@
+import 'package:ephemeron/features/auth/application/auth_providers.dart';
+import 'package:ephemeron/features/auth/presentation/auth_screen.dart';
 import 'package:ephemeron/features/stream/application/stream_command_actions.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ephemeron/features/stream/application/stream_theme_provider.dart';
 import 'package:ephemeron/features/stream/design/stream_theme_mode.dart';
 import 'package:ephemeron/features/stream/presentation/commands/command_parser.dart';
 import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/features/sync/data/sync_engine.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeThemeNotifier extends StreamThemeNotifier {
   int setModeCalls = 0;
@@ -31,9 +36,19 @@ class _FakeSyncNotifier extends SyncStatusNotifier {
   SyncStatus build() => SyncStatus.synced;
 
   @override
-  Future<void> syncNow() async {
+  Future<void> syncNow({bool includeGoogle = true}) async {
     syncCalls++;
     if (throwOnSync) throw StateError('sync failure');
+  }
+}
+
+class _FakeGoogleAccountNotifier extends GoogleAccountNotifier {
+  @override
+  String? build() => 'user@example.com';
+
+  @override
+  Future<void> signIn({bool tasks = true}) async {
+    state = 'user@example.com';
   }
 }
 
@@ -188,6 +203,53 @@ void main() {
       }
       expect(theme.setModeCalls, 0);
       expect(sync.syncCalls, 0);
+    });
+
+    testWidgets('google sign-in entry point syncs everything via syncAll', (
+      tester,
+    ) async {
+      // Manual Google interval: the post-sign-in auto-sync start must not
+      // create a periodic timer (a pending timer fails the widget test).
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'sync.intervalMin': 0,
+      });
+      // Linux short-circuits the battery plugin (its channel never resolves
+      // in widget tests) and the headless scheduler no-op.
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      var syncAllCalls = 0;
+      final container = ProviderContainer(
+        overrides: [
+          googleAccountProvider.overrideWith(_FakeGoogleAccountNotifier.new),
+          syncAllProvider.overrideWithValue(() async {
+            syncAllCalls++;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      late BuildContext capturedContext;
+      late WidgetRef capturedRef;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) {
+                  capturedContext = context;
+                  capturedRef = ref;
+                  return const SizedBox();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await signInWithGoogleAccount(capturedContext, capturedRef);
+      await tester.pump();
+      expect(syncAllCalls, 1);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(Container());
     });
 
     test('side-effect errors map to a typed failure', () async {
