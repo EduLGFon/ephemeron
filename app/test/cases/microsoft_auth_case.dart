@@ -107,6 +107,19 @@ void main() {
     SafeSecureStorage.debugResetBackend();
   });
 
+  test(
+    'desktop loopback advertises the registered localhost host, any port',
+    () {
+      for (final port in [1234, 8085, 54321]) {
+        final uri = desktopLoopbackRedirectUri(port);
+        expect(uri.scheme, 'http');
+        expect(uri.host, 'localhost');
+        expect(uri.port, port);
+        expect(uri.toString(), 'http://localhost:$port');
+      }
+    },
+  );
+
   test('sign-in success persists token and account', () async {
     final storage = FakeStorage();
     final client = MockClient((req) async {

@@ -21,6 +21,15 @@ class MicrosoftAuthException implements Exception {
   String toString() => 'MicrosoftAuthException: $message';
 }
 
+/// Loopback redirect advertised to Entra for desktop sign-in. Must stay
+/// `http://localhost` (any ephemeral port): Entra matches the redirect URI
+/// against the registered value, and the app registration whitelists the
+/// `localhost` host form, not `127.0.0.1`. The socket itself still binds
+/// IPv4 loopback; browsers resolve `localhost` to 127.0.0.1 via hosts.
+/// Requires `http://localhost` in the Entra app registration.
+Uri desktopLoopbackRedirectUri(int port) =>
+    Uri(scheme: 'http', host: 'localhost', port: port);
+
 typedef MicrosoftWebLauncher = Future<String> Function(
   String url,
   String callbackUrlScheme,
@@ -248,12 +257,14 @@ class MicrosoftAuth {
     try {
       // Bind IPv4 loopback explicitly (RFC 8252). `localhost` may resolve
       // to ::1 on Linux while the browser tries 127.0.0.1, or vice versa.
+      // The advertised redirect stays `http://localhost` regardless: that
+      // is the host form Entra matches against the registration.
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     } catch (_) {
       throw MicrosoftAuthException('Could not start local sign-in server.');
     }
     final port = server.port;
-    final redirect = Uri.parse('http://127.0.0.1:$port');
+    final redirect = desktopLoopbackRedirectUri(port);
     final state = _randomString(32);
     final grant = oauth2.AuthorizationCodeGrant(
       AppConfig.microsoftClientId,
