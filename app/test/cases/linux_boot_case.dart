@@ -1,4 +1,5 @@
 // Linux startup hardening: database directory fallback and battery errors.
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ephemeron/core/db/database_directory.dart';
@@ -105,6 +106,41 @@ void main() {
     // A missing directory fails the native open; the hint is skipped and the
     // snapshot path never throws.
     await fsyncBackupDirectory(Directory('${root.path}/gone'));
+  });
+
+  test('directory fsync falls back across libc candidates', () async {
+    final attempted = <String>[];
+    await fsyncBackupDirectory(
+      root,
+      libraryOpener: (name) {
+        attempted.add(name);
+        if (name == 'libc.so.6') throw StateError('no glibc here');
+        return DynamicLibrary.open(name);
+      },
+    );
+    expect(
+      attempted,
+      Platform.isAndroid
+          ? <String>['libc.so']
+          : <String>['libc.so.6', 'libc.so'],
+    );
+  });
+
+  test('directory fsync skips the hint when no libc candidate loads', () async {
+    final attempted = <String>[];
+    await fsyncBackupDirectory(
+      root,
+      libraryOpener: (name) {
+        attempted.add(name);
+        throw StateError('no libc at all');
+      },
+    );
+    expect(
+      attempted,
+      Platform.isAndroid
+          ? <String>['libc.so']
+          : <String>['libc.so.6', 'libc.so'],
+    );
   });
 
   test(
