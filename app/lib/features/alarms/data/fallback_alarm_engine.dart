@@ -98,7 +98,8 @@ class _AlarmListenerState extends ConsumerState<AlarmListener>
     } catch (_) {
       return;
     }
-    if (due.isEmpty || !mounted) {
+    if (!mounted) return; // disposed: touch nothing, schedule nothing
+    if (due.isEmpty) {
       // No due alarms — back off the poll interval
       _updatePollInterval(alarmsFound: false);
       return;
@@ -162,14 +163,21 @@ class _AlarmListenerState extends ConsumerState<AlarmListener>
   }
 
   /// Back off poll interval when no alarms are due, reset when alarms found.
+  ///
+  /// The repository exposes no cheap "next upcoming alarm" query, so the
+  /// backoff is capped at 60 s to ensure no alarm is detected more than
+  /// ~60 s late (see finding u6-alarm-1). If a next-due API is added later,
+  /// cap by min(backoff, nextDueAt - now) instead.
   void _updatePollInterval({required bool alarmsFound}) {
     if (alarmsFound) {
       _pollSeconds = 20;
     } else {
-      // Exponential back off: 20s -> 60s -> 5min -> 30min, capped
-      _pollSeconds = _pollSeconds < 30 * 60 ? _pollSeconds * 3 : _pollSeconds;
+      // Exponential back off capped at 60s (no next-due API available).
+      _pollSeconds = _pollSeconds < 60 ? _pollSeconds * 3 : 60;
+      if (_pollSeconds > 60) _pollSeconds = 60;
     }
     _poll?.cancel();
+    if (!mounted) return;
     _poll = Timer.periodic(Duration(seconds: _pollSeconds), (_) => _check());
   }
 
