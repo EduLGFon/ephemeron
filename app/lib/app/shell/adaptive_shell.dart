@@ -2,6 +2,7 @@
 // whole navigation chrome, publishes it through AppLayoutScope, and never
 // re-measures inside branch screens. On large screens as many destination
 // buttons as fit are shown; the rest move to the More overflow.
+import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,8 +52,8 @@ class _FabScrollAware extends ConsumerWidget {
   }
 }
 
-/// Adaptive navigation bar for switching between screens. [name] names the
-/// bar for assistive technology; every destination keeps its own label.
+/// Adaptive navigation bar for switching between screens. The bar is named
+/// for assistive technology; every destination keeps its own label.
 class AdaptiveShell extends StatelessWidget {
   const AdaptiveShell({
     super.key,
@@ -66,9 +67,6 @@ class AdaptiveShell extends StatelessWidget {
     required this.onSettings,
     this.onSearch,
   });
-
-  /// Semantic name of the navigation bar.
-  static const String name = 'Screens bar';
 
   final int currentIndex;
   final Widget content;
@@ -135,8 +133,8 @@ class AdaptiveShell extends StatelessWidget {
     );
   }
 
-  Widget _nameBar(Widget child) => Semantics(
-    label: name,
+  Widget _nameBar(BuildContext context, Widget child) => Semantics(
+    label: AppLocalizations.of(context).shellScreensBar,
     container: true,
     explicitChildNodes: true,
     child: child,
@@ -147,6 +145,7 @@ class AdaptiveShell extends StatelessWidget {
     BoxConstraints constraints,
     bool routeCurrent,
   ) {
+    final l10n = AppLocalizations.of(context);
     final slot = _primarySlot;
     // Six destinations on a narrow screen or with large text cannot fit their
     // labels: hide them instead of wrapping or clipping. The destinations keep
@@ -164,6 +163,7 @@ class AdaptiveShell extends StatelessWidget {
       // NavigationBar wraps its content in a bottom SafeArea, so the selection
       // indicator stays above the system gesture inset.
       bottomNavigationBar: _nameBar(
+        context,
         NavigationBar(
           labelBehavior: labelBehavior,
           selectedIndex: slot >= 0 ? slot : primary.length,
@@ -191,11 +191,11 @@ class AdaptiveShell extends StatelessWidget {
                 label: AppDestination.byId(primary[i]).title,
                 tooltip: '${AppDestination.byId(primary[i]).title} (${i + 1})',
               ),
-            const NavigationDestination(
-              key: ValueKey<String>('shell-more'),
-              icon: Icon(Icons.more_horiz),
-              label: 'More',
-              tooltip: 'More (C)',
+            NavigationDestination(
+              key: const ValueKey<String>('shell-more'),
+              icon: const Icon(Icons.more_horiz),
+              label: l10n.moreTitle,
+              tooltip: '${l10n.moreTitle} (C)',
             ),
           ],
         ),
@@ -208,6 +208,7 @@ class AdaptiveShell extends StatelessWidget {
     BoxConstraints constraints,
     bool routeCurrent,
   ) {
+    final l10n = AppLocalizations.of(context);
     final ordered = _orderedDestinations;
     final total = ordered.length;
     // Show as many screen buttons as fit in the available bar height; the
@@ -227,6 +228,7 @@ class AdaptiveShell extends StatelessWidget {
       body: Row(
         children: <Widget>[
           _nameBar(
+            context,
             NavigationRail(
               selectedIndex: slot >= 0 ? slot : moreIndex,
               labelType: NavigationRailLabelType.all,
@@ -260,13 +262,13 @@ class AdaptiveShell extends StatelessWidget {
                     label: Text(AppDestination.byId(id).title),
                   ),
                 if (showMore)
-                  const NavigationRailDestination(
-                    icon: Icon(Icons.more_horiz),
-                    label: Text('More'),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.more_horiz),
+                    label: Text(l10n.moreTitle),
                   ),
-                const NavigationRailDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  label: Text('Settings'),
+                NavigationRailDestination(
+                  icon: const Icon(Icons.settings_outlined),
+                  label: Text(l10n.streamSettings),
                 ),
               ],
             ),
@@ -287,6 +289,7 @@ class AdaptiveShell extends StatelessWidget {
           SizedBox(
             width: 240,
             child: _nameBar(
+              context,
               _Sidebar(
                 currentIndex: currentIndex,
                 primary: primary,
@@ -329,6 +332,7 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return SafeArea(
@@ -376,8 +380,8 @@ class _Sidebar extends StatelessWidget {
                   AppIconButton(
                     key: const ValueKey<String>('shell-search'),
                     icon: Icons.search,
-                    tooltip: 'Search',
-                    semanticLabel: 'Search',
+                    tooltip: l10n.searchTitle,
+                    semanticLabel: l10n.searchTitle,
                     onPressed: onSearch,
                   ),
               ],
@@ -402,7 +406,7 @@ class _Sidebar extends StatelessWidget {
                   ),
                 if (secondary.isNotEmpty) ...<Widget>[
                   const SizedBox(height: DsSpace.x8),
-                  _SidebarLabel('More'),
+                  _SidebarLabel(l10n.moreTitle),
                   for (final id in secondary)
                     _SidebarTile(
                       id: id,
@@ -419,7 +423,7 @@ class _Sidebar extends StatelessWidget {
             child: _SidebarAction(
               key: const ValueKey<String>('shell-settings'),
               icon: Icons.settings_outlined,
-              label: 'Settings',
+              label: l10n.streamSettings,
               onTap: onSettings,
             ),
           ),
