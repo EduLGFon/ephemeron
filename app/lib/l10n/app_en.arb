@@ -533,10 +533,11 @@
   "syncParityProviderGoogle": "Google Drive",
   "syncParityProviderMicrosoft": "OneDrive",
   "syncParityProviderOneNote": "OneNote",
-  "syncParityOpenFailed": "Could not open attachment",  "moreTitle": "More",
+  "syncParityOpenFailed": "Could not open attachment",
+  "moreTitle": "More",
   "moreSubtitle": "Jump anywhere",
   "moreWeeklyReview": "Weekly review",
   "moreCustomizeNavigation": "Customize navigation",
-  "shellScreensBar": "Screens bar"
-
+  "shellScreensBar": "Screens bar",
+  "destinationStream": "Stream"
 }
