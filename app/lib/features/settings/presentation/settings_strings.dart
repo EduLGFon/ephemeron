@@ -106,6 +106,9 @@ class SettingsStrings {
       ? 'Imported 1 calendar with $events events.'
       : 'Imported $calendars calendars with $events events.';
   String get syncComplete => 'Sync complete';
+  String get cloudBackupUpdateAvailable =>
+      'A newer cloud backup is available for review.';
+  String get reviewAction => 'Review';
   String get syncOffline =>
       'Offline. Changes are queued and will sync when you reconnect.';
   String get syncAccountAttention =>

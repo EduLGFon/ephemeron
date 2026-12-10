@@ -1140,4 +1140,37 @@ void main() {
     expect(find.byKey(const ValueKey('connect-google')), findsNothing);
     expect(tester.takeException(), isNull);
   });
+  testWidgets(
+    'manual sync surfaces a newer cloud backup with a review action',
+    (tester) async {
+      _setViewport(tester);
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      await _pumpAccountSync(
+        tester,
+        overrides: [
+          syncAllProvider.overrideWith((ref) => () async {}),
+          cloudBackupUpdateCheckProvider.overrideWith(
+            (ref) =>
+                () async => const CloudBackupEntry(
+                  provider: CloudProvider.google,
+                  remoteId: 'r-new',
+                  name: 'ephemeron-backup-new.json',
+                  modifiedUtc: 2,
+                  size: 10,
+                  etag: 'e',
+                ),
+          ),
+        ],
+      );
+      await tester.tap(find.byTooltip('Sync now'));
+      await settle(tester);
+      expect(
+        find.text('A newer cloud backup is available for review.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Review'));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

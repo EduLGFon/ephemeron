@@ -83,9 +83,10 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
     final title = request.initialTitle?.trim();
     if (title != null && title.isNotEmpty) {
       ref.read(quickAddControllerProvider.notifier).setPlainTitle(title);
-      ref
-          .read(quickAddControllerProvider.notifier)
-          .updateDraft((d) => (d as NoteDraft).copyWith(title: title));
+      ref.read(quickAddControllerProvider.notifier).updateDraft((d) {
+        if (d is! NoteDraft) return d;
+        return d.copyWith(title: title);
+      });
     }
   }
 
@@ -99,9 +100,10 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
   }
 
   void _onBodyChanged(String value) {
-    ref
-        .read(quickAddControllerProvider.notifier)
-        .updateDraft((draft) => (draft as NoteDraft).copyWith(body: value));
+    ref.read(quickAddControllerProvider.notifier).updateDraft((draft) {
+      if (draft is! NoteDraft) return draft;
+      return draft.copyWith(body: value);
+    });
     _scheduleAutosave();
   }
 
@@ -153,9 +155,10 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
   }
 
   void _setPinned(bool value) {
-    ref
-        .read(quickAddControllerProvider.notifier)
-        .updateDraft((draft) => (draft as NoteDraft).copyWith(pinned: value));
+    ref.read(quickAddControllerProvider.notifier).updateDraft((draft) {
+      if (draft is! NoteDraft) return draft;
+      return draft.copyWith(pinned: value);
+    });
     _scheduleAutosave();
   }
 
@@ -222,12 +225,10 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
       onSelected: (index) {
         if (!mounted) return;
         final value = entries[index].value as String?;
-        ref
-            .read(quickAddControllerProvider.notifier)
-            .updateDraft(
-              (draft) => (draft as NoteDraft).copyWith(folderId: value),
-              userField: FabField.container,
-            );
+        ref.read(quickAddControllerProvider.notifier).updateDraft((draft) {
+          if (draft is! NoteDraft) return draft;
+          return draft.copyWith(folderId: value);
+        }, userField: FabField.container);
         _scheduleAutosave();
       },
     );

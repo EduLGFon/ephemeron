@@ -50,10 +50,14 @@ class QuickAddController extends Notifier<QuickAddState> {
   QuickAddKind get kind => state.kind;
 
   bool get canSubmit {
-    final title = state.draft.title.trim();
+    final draft = state.draft;
+    final title = draft.title.trim();
     if (title.isNotEmpty) return true;
+    // The draft can lag behind a kind switch while an entity loads; never
+    // assume the draft type from the kind.
     return state.kind == QuickAddKind.note &&
-        (state.draft as NoteDraft).body.trim().isNotEmpty;
+        draft is NoteDraft &&
+        draft.body.trim().isNotEmpty;
   }
 
   DateTime _now() => ref.read(quickAddClockProvider)();
@@ -64,7 +68,12 @@ class QuickAddController extends Notifier<QuickAddState> {
   /// into the matching draft (edit mode). Otherwise applies any initial fields.
   Future<void> open([QuickCreateRequest? request]) async {
     final kind = request?.kind ?? state.kind;
-    final resetDraft = request == null || request.entityId != null
+    // Never carry a draft across a kind change: the draft type must always
+    // match the kind, or kind-gated readers (canSubmit, editors) crash on
+    // the stale type while the entity loads.
+    final keepDraft =
+        (request == null || request.entityId != null) && kind == state.kind;
+    final resetDraft = keepDraft
         ? state.draft
         : QuickAddDraft.defaults(kind, _now());
     // entityId means edit unless the caller explicitly asked for detail.

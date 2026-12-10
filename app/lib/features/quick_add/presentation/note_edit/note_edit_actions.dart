@@ -69,10 +69,10 @@ class NoteEditActions extends ConsumerWidget {
     const template = '## Attendees\n\n- \n\n## Agenda\n\n- \n\n## Notes\n\n';
     final ctrl = ref.read(quickAddControllerProvider.notifier);
     ctrl.updateDraft((d) {
-      final note = d as NoteDraft;
-      final body = note.body.trim().isEmpty ? template : note.body;
-      final title = note.title.trim().isEmpty ? 'Meeting notes' : note.title;
-      return note.copyWith(title: title, body: body);
+      if (d is! NoteDraft) return d;
+      final body = d.body.trim().isEmpty ? template : d.body;
+      final title = d.title.trim().isEmpty ? 'Meeting notes' : d.title;
+      return d.copyWith(title: title, body: body);
     });
     ctrl.setPlainTitle(ref.read(quickAddControllerProvider).draft.title);
   }

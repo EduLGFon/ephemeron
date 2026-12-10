@@ -221,6 +221,7 @@ class _LastSyncTile extends ConsumerWidget {
       if (status == SyncStatus.synced) {
         AppFeedback.success();
         showAppSnackBar(context, strings.syncComplete, icon: Icons.sync);
+        await _maybeNotifyCloudBackupUpdate(context, ref);
       } else if (status == SyncStatus.offline) {
         AppFeedback.warning();
         showAppSnackBar(context, strings.syncOffline, icon: Icons.cloud_off);
@@ -246,6 +247,40 @@ class _LastSyncTile extends ConsumerWidget {
       AppFeedback.error();
       showErrorSnackBar(context, syncIssueMessage(SyncErrorKind.unknown));
     }
+  }
+
+  /// After a successful manual sync, surfaces a newer cloud backup made on
+  /// another device, if any. Never throws; the Settings screen always lists
+  /// the latest backup too, so a missed notice loses nothing.
+  Future<void> _maybeNotifyCloudBackupUpdate(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    CloudBackupEntry? update;
+    try {
+      update = await ref.read(cloudBackupUpdateCheckProvider)();
+    } catch (_) {
+      return;
+    }
+    if (update == null || !context.mounted) return;
+    try {
+      final repo = await ref.read(settingsRepositoryProvider.future);
+      await repo.setCloudBackupPromptedSnapshot(
+        '${update.remoteId}@${update.modifiedUtc}',
+      );
+    } catch (_) {
+      // Best-effort marker; the notice itself is the point.
+    }
+    if (!context.mounted) return;
+    showAppSnackBar(
+      context,
+      strings.cloudBackupUpdateAvailable,
+      icon: Icons.cloud_upload_outlined,
+      actionLabel: strings.reviewAction,
+      onAction: () {
+        if (context.mounted) _push(context, const AccountSyncScreen());
+      },
+    );
   }
 }
 

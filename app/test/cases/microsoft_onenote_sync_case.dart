@@ -6,6 +6,7 @@ import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/domain/microsoft/microsoft_graph_models.dart';
 import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
+import 'package:ephemeron/features/auth/application/auth_providers.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:ephemeron/features/sync/data/microsoft_notes_sync.dart';
 import 'package:ephemeron/features/sync/data/onenote/models.dart';
@@ -177,6 +178,20 @@ class FakeOneNote implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
 }
 
 AppDatabase _db() => AppDatabase.forTesting(NativeDatabase.memory());
+
+class _MutableMsAccounts extends MicrosoftAccountsNotifier {
+  _MutableMsAccounts(this._accounts);
+
+  List<String> _accounts;
+
+  @override
+  List<String> build() => List.unmodifiable(_accounts);
+
+  void replace(List<String> next) {
+    _accounts = next;
+    state = List.unmodifiable(next);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -718,5 +733,39 @@ void main() {
       async.flushMicrotasks();
       expect(syncCount, 2);
     });
+  });
+
+  test('sign-in schedules a fresh OneNote sync attempt', () async {
+    SharedPreferences.setMockInitialValues({
+      'settings.onenoteSyncEnabled': true,
+    });
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final accounts = _MutableMsAccounts(const <String>[]);
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        microsoftAccountsProvider.overrideWith(() => accounts),
+      ],
+    );
+    addTearDown(container.dispose);
+    // Mirror the notes screen: an active subscription rebuilds the
+    // provider when the signed-in set changes.
+    final sub = container.listen<void>(
+      oneNoteAutoSyncProvider,
+      (previous, next) {},
+    );
+    addTearDown(sub.close);
+    container.read(oneNoteAutoSyncProvider);
+    final before = container
+        .read(oneNoteSyncControllerProvider)
+        .scheduleCallCount;
+    accounts.replace(const <String>['a@example.com']);
+    // Let the provider rebuild fire on the accounts change.
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      container.read(oneNoteSyncControllerProvider).scheduleCallCount,
+      greaterThan(before),
+    );
   });
 }

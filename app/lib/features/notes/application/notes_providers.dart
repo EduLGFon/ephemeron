@@ -224,10 +224,14 @@ final oneNoteSyncControllerProvider = Provider<OneNoteSyncController>((ref) {
 });
 
 /// Debounced auto-sync on first watch and after note writes, gated by the
-/// opt-in setting and a signed-in Microsoft account.
+/// opt-in setting and a signed-in Microsoft account. Also re-runs when the
+/// signed-in set or reconnect state changes, so a fresh sign-in clears a
+/// stale sign-in prompt and syncs without waiting for a note edit.
 final oneNoteAutoSyncProvider = Provider<void>((ref) {
   ref.keepAlive();
   final controller = ref.read(oneNoteSyncControllerProvider);
+  ref.watch(microsoftAccountsProvider);
+  ref.watch(microsoftReconnectAccountsProvider);
   controller.schedule();
   final db = ref.read(appDatabaseProvider);
   final sub = db

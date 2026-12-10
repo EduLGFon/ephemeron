@@ -428,6 +428,30 @@ class _StartupBackupClient implements CloudStorageClient {
       _inner.downloadAttachment(remoteId);
 }
 
+/// Builds a real provider client from the selected account token callback.
+CloudStorageClient _cloudClientFor(StartupCloudAccount selected) {
+  Future<CloudResponse> request(
+    String method,
+    Uri uri, {
+    Map<String, String>? headers,
+    Object? body,
+    int? maxResponseBytes,
+  }) {
+    final transport = HttpCloudRequestClient(accessToken: selected.accessToken);
+    return transport.call(
+      method,
+      uri,
+      headers: headers,
+      body: body,
+      maxResponseBytes: maxResponseBytes,
+    );
+  }
+
+  return selected.provider == CloudProvider.google
+      ? GoogleDriveAppDataClient(request: request)
+      : OneDriveAppFolderClient(request: request);
+}
+
 /// Production uploader: builds a real provider client with the token callback
 /// from the selected account and uploads through CloudStorageSync.
 class StartupCloudUploader {
@@ -440,28 +464,7 @@ class StartupCloudUploader {
     if (selected == null) {
       throw StateError('No signed-in cloud provider');
     }
-    Future<CloudResponse> request(
-      String method,
-      Uri uri, {
-      Map<String, String>? headers,
-      Object? body,
-      int? maxResponseBytes,
-    }) {
-      final transport = HttpCloudRequestClient(
-        accessToken: selected.accessToken,
-      );
-      return transport.call(
-        method,
-        uri,
-        headers: headers,
-        body: body,
-        maxResponseBytes: maxResponseBytes,
-      );
-    }
-
-    final real = selected.provider == CloudProvider.google
-        ? GoogleDriveAppDataClient(request: request)
-        : OneDriveAppFolderClient(request: request);
+    final real = _cloudClientFor(selected);
     final sync = CloudStorageSync(
       backupService: _ref.read(backupServiceProvider),
       client: _StartupBackupClient(real, snapshot),
@@ -486,6 +489,72 @@ class StartupCloudUploader {
 final startupCloudUploaderProvider =
     Provider<Future<void> Function(CloudBackupSnapshot)>((ref) {
       return StartupCloudUploader(ref).upload;
+    });
+
+/// Decides whether [latest] remote backup warrants an "update available"
+/// prompt. Pure for testability; callers supply storage reads.
+///
+/// [knownRemoteModified] maps remote ids this device uploaded to their
+/// provider timestamps. [promptedPair] is the `'remoteId@modifiedUtc`
+/// snapshot the user was already told about.
+@visibleForTesting
+bool shouldPromptCloudBackupUpdate({
+  required CloudBackupEntry latest,
+  required Map<String, int?> knownRemoteModified,
+  required String? promptedPair,
+}) {
+  final pair = '${latest.remoteId}@${latest.modifiedUtc}';
+  if (pair == promptedPair) return false;
+  final knownModified = knownRemoteModified[latest.remoteId];
+  if (knownModified != null && (latest.modifiedUtc ?? 0) <= knownModified) {
+    return false;
+  }
+  return true;
+}
+
+/// Returns the latest remote backup when it likely comes from another device
+/// and the user has not been told about it yet, else null. Read-only probe:
+/// lists remote backups without uploading anything. Consent is checked
+/// before the signed-in account and before any token is read, so an
+/// explicit opt-out never touches provider tokens. Never throws.
+Future<CloudBackupEntry?> checkCloudBackupUpdateAvailable(Ref ref) async {
+  try {
+    if (kIsWeb) return null;
+    if (!await ref.read(cloudBackupConsentProvider.future)) return null;
+    if (!await ref.read(startupCloudSignInProvider.future)) return null;
+    final selected = await ref.read(startupCloudAccountProvider.future);
+    if (selected == null) return null;
+    final db = ref.read(appDatabaseProvider);
+    final sync = CloudStorageSync(
+      backupService: ref.read(backupServiceProvider),
+      client: _cloudClientFor(selected),
+      db: db,
+    );
+    final latest = await sync.findLatestBackup();
+    if (latest == null) return null;
+    final rows = await (db.select(
+      db.cloudBackups,
+    )..where((t) => t.provider.equals(selected.provider.wireName))).get();
+    final repo = await ref.read(settingsRepositoryProvider.future);
+    final prompted = repo.cloudBackupPromptedSnapshot;
+    if (!shouldPromptCloudBackupUpdate(
+      latest: latest,
+      knownRemoteModified: {for (final r in rows) r.remoteId: r.modifiedUtc},
+      promptedPair: prompted,
+    )) {
+      return null;
+    }
+    return latest;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Overridable seam for the post-sync update check. Tests inject a canned
+/// entry; production lists the real provider.
+final cloudBackupUpdateCheckProvider =
+    Provider<Future<CloudBackupEntry?> Function()>((ref) {
+      return () => checkCloudBackupUpdateAvailable(ref);
     });
 
 /// Shared cloud backup flow behind startup and after-sync uploads.

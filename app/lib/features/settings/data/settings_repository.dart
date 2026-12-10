@@ -100,6 +100,15 @@ class SettingsRepository {
   Future<void> setCloudBackupEnabled(bool v) =>
       _prefs.setBool(_kCloudBackupEnabled, v);
 
+  /// Remote snapshot (`remoteId@modifiedUtcMs`) the user was already told
+  /// about, so the same newer-backup notice is not repeated on every sync.
+  static const _kCloudBackupPrompted = 'cloudBackup.promptedSnapshot';
+  String? get cloudBackupPromptedSnapshot =>
+      _prefs.getString(_kCloudBackupPrompted);
+  Future<void> setCloudBackupPromptedSnapshot(String? v) => v == null
+      ? _prefs.remove(_kCloudBackupPrompted)
+      : _prefs.setString(_kCloudBackupPrompted, v);
+
   /// Follow the Android system accent when available.
   bool get dynamicColor => _prefs.getBool(_kDynamicColor) ?? false;
   Future<void> setDynamicColor(bool v) => _prefs.setBool(_kDynamicColor, v);

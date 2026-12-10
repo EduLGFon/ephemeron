@@ -212,4 +212,55 @@ void main() {
     final notes = await db.select(db.notes).get();
     expect(notes.where((n) => n.deletedAt == null), isEmpty);
   });
+
+  test(
+    'opening a note edit over a task draft resets to a note draft',
+    () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          quickAddClockProvider.overrideWithValue(
+            () => DateTime(2026, 3, 4, 9, 20),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final ctrl = container.read(quickAddControllerProvider.notifier);
+      // Default state carries a task draft.
+      expect(
+        container.read(quickAddControllerProvider).draft,
+        isA<TaskDraft>(),
+      );
+      // Opening a note edit must not keep the stale task draft around:
+      // kind-gated readers (canSubmit, editors) would crash on it.
+      await ctrl.open(
+        const QuickCreateRequest(kind: QuickAddKind.note, entityId: 'missing'),
+      );
+      final s = container.read(quickAddControllerProvider);
+      expect(s.kind, QuickAddKind.note);
+      expect(s.draft, isA<NoteDraft>());
+      expect(ctrl.canSubmit, isFalse);
+    },
+  );
+
+  test('canSubmit accepts a note body without a title', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        quickAddClockProvider.overrideWithValue(
+          () => DateTime(2026, 3, 4, 9, 20),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final ctrl = container.read(quickAddControllerProvider.notifier);
+    await ctrl.open(const QuickCreateRequest(kind: QuickAddKind.note));
+    expect(ctrl.canSubmit, isFalse);
+    ctrl.updateDraft((d) => d is NoteDraft ? d.copyWith(body: 'hello') : d);
+    expect(ctrl.canSubmit, isTrue);
+  });
 }

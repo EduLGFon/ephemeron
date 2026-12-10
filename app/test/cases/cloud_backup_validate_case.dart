@@ -108,6 +108,71 @@ void main() {
     );
     expect(await probeCloudBackup(client), CloudBackupValidation.unreachable);
   });
+  test('unknown remote backup prompts once', () {
+    const latest = CloudBackupEntry(
+      provider: CloudProvider.google,
+      remoteId: 'r-new',
+      name: 'ephemeron-backup-new.json',
+      modifiedUtc: 200,
+      size: 10,
+      etag: 'e',
+    );
+    expect(
+      shouldPromptCloudBackupUpdate(
+        latest: latest,
+        knownRemoteModified: const {},
+        promptedPair: null,
+      ),
+      isTrue,
+    );
+    expect(
+      shouldPromptCloudBackupUpdate(
+        latest: latest,
+        knownRemoteModified: const {},
+        promptedPair: 'r-new@200',
+      ),
+      isFalse,
+    );
+  });
+
+  test('own upload never prompts, newer remote content does', () {
+    CloudBackupEntry at(int? modified) => CloudBackupEntry(
+      provider: CloudProvider.google,
+      remoteId: 'r1',
+      name: 'ephemeron-backup.json',
+      modifiedUtc: modified,
+      size: 10,
+      etag: 'e',
+    );
+    // Same snapshot we uploaded: silent.
+    expect(
+      shouldPromptCloudBackupUpdate(
+        latest: at(200),
+        knownRemoteModified: const {'r1': 200},
+        promptedPair: null,
+      ),
+      isFalse,
+    );
+    // Same remote id, newer content (e.g. another device overwrote
+    // the Drive file): prompt.
+    expect(
+      shouldPromptCloudBackupUpdate(
+        latest: at(300),
+        knownRemoteModified: const {'r1': 200},
+        promptedPair: null,
+      ),
+      isTrue,
+    );
+    // Missing timestamp on a known id stays silent.
+    expect(
+      shouldPromptCloudBackupUpdate(
+        latest: at(null),
+        knownRemoteModified: const {'r1': 200},
+        promptedPair: null,
+      ),
+      isFalse,
+    );
+  });
 }
 
 // Reuse FakeCloudStorageClient from cloud_storage_sync_case? It's in another file's scope.
