@@ -11,6 +11,7 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/alarms/application/alarm_providers.dart';
 import 'package:ephemeron/features/alarms/data/alarm_repository.dart';
 import 'package:ephemeron/features/alarms/presentation/ring_screen.dart';
+import 'package:ephemeron/features/auth/application/auth_providers.dart';
 import 'package:ephemeron/features/auth/presentation/account_health_dot.dart';
 import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/features/settings/data/settings_repository.dart';
@@ -33,6 +34,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Fixed startup backup status so the cloud backup row can be rendered
 /// without running the real startup flow.
+class _FixedGoogleAccounts extends GoogleAccountsNotifier {
+  _FixedGoogleAccounts(this.accounts);
+
+  final List<String> accounts;
+
+  @override
+  List<String> build() => accounts;
+}
+
+class _FixedMicrosoftAccounts extends MicrosoftAccountsNotifier {
+  _FixedMicrosoftAccounts(this.accounts);
+
+  final List<String> accounts;
+
+  @override
+  List<String> build() => accounts;
+}
+
 class _FixedStartupCloudBackupStatus extends StartupCloudBackupStatusNotifier {
   _FixedStartupCloudBackupStatus(this.initial);
 
@@ -1005,13 +1024,16 @@ void main() {
     expect(tester.binding.transientCallbackCount, 0);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('accounts row names stale accounts and shows attention dot', (
+  testWidgets('inline google account shows reconnect when stale', (
     tester,
   ) async {
     _setViewport(tester);
     await _pumpAccountSync(
       tester,
       overrides: [
+        googleAccountsProvider.overrideWith(
+          () => _FixedGoogleAccounts(const <String>['a@example.com']),
+        ),
         accountHealthProvider.overrideWith(
           (ref) async => const AccountHealthSnapshot(<AccountHealthEntry>[
             AccountHealthEntry(
@@ -1029,20 +1051,23 @@ void main() {
       ],
     );
 
-    expect(find.text('1 account needs reconnect'), findsOneWidget);
+    expect(find.text('Reconnect required'), findsOneWidget);
     final dot = tester.widget<AccountHealthDot>(
-      find.byKey(const ValueKey('settings-accounts-health')),
+      find.byKey(const ValueKey('google-account-health-a@example.com')),
     );
     expect(dot.health, AccountHealth.needsReconnect);
   });
 
-  testWidgets('accounts row shows a healthy dot when every account is usable', (
+  testWidgets('inline microsoft account shows a healthy dot when usable', (
     tester,
   ) async {
     _setViewport(tester);
     await _pumpAccountSync(
       tester,
       overrides: [
+        microsoftAccountsProvider.overrideWith(
+          () => _FixedMicrosoftAccounts(const <String>['b@example.com']),
+        ),
         accountHealthProvider.overrideWith(
           (ref) async => const AccountHealthSnapshot(<AccountHealthEntry>[
             AccountHealthEntry(
@@ -1057,7 +1082,7 @@ void main() {
 
     expect(find.textContaining('needs reconnect'), findsNothing);
     final dot = tester.widget<AccountHealthDot>(
-      find.byKey(const ValueKey('settings-accounts-health')),
+      find.byKey(const ValueKey('microsoft-account-health-b@example.com')),
     );
     expect(dot.health, AccountHealth.healthy);
   });
@@ -1078,7 +1103,7 @@ void main() {
     await settle(tester);
 
     expect(find.byKey(const ValueKey('account-sync-back')), findsOneWidget);
-    expect(find.byKey(const ValueKey('settings-accounts')), findsOneWidget);
+    expect(find.byKey(const ValueKey('google-section')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('settings-google-sync-interval')),
       findsOneWidget,

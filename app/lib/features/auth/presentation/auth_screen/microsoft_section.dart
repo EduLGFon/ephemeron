@@ -1,12 +1,15 @@
 part of '../auth_screen.dart';
 
-class _MicrosoftSection extends ConsumerStatefulWidget {
-  const _MicrosoftSection();
+/// Microsoft accounts manager: sign-in, per-account health, reconnect and
+/// sign-out. Shared by the Auth screen and the Accounts & sync screen so
+/// account management is identical in both places.
+class MicrosoftSection extends ConsumerStatefulWidget {
+  const MicrosoftSection({super.key});
   @override
-  ConsumerState<_MicrosoftSection> createState() => _MicrosoftSectionState();
+  ConsumerState<MicrosoftSection> createState() => _MicrosoftSectionState();
 }
 
-class _MicrosoftSectionState extends ConsumerState<_MicrosoftSection> {
+class _MicrosoftSectionState extends ConsumerState<MicrosoftSection> {
   bool _busy = false;
   String? _error;
 
@@ -93,13 +96,10 @@ class _MicrosoftSectionState extends ConsumerState<_MicrosoftSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Microsoft (preview) - experimental sync',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
+        Text('Microsoft', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         const Text(
-          'Microsoft account foundation. Calendar and task sync wiring comes next.',
+          'Calendar and To Do sync directly between this device and Microsoft when connected.',
         ),
         const SizedBox(height: 12),
         AppAnimatedSwitcher(

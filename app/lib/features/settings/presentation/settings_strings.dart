@@ -34,8 +34,13 @@ class SettingsStrings {
       'Sign in, review sync health and control automatic sync.';
   String get accountRowTitle => 'Accounts';
   String get accountRowSubtitle =>
-      'Google Calendar and Tasks, Microsoft calendars, and the habits/focus '
-      'account.';
+      'Google and Microsoft accounts on this device.';
+  String get syncSectionTitle => 'Sync';
+  String get syncSectionDescription =>
+      'Last sync, automatic intervals and sync issues.';
+  String get cloudBackupSectionTitle => 'Cloud backup';
+  String get cloudBackupSectionDescription =>
+      'Encrypted snapshots in Google Drive or OneDrive.';
   String accountsNeedReconnect(int count) => count == 1
       ? '1 account needs reconnect'
       : '$count accounts need reconnect';
@@ -53,7 +58,6 @@ class SettingsStrings {
   String get syncIssuesTitle => 'Sync issues';
   String get syncIssuesSubtitle =>
       'Review changes and calendar errors that need help.';
-  String get reconnectTitle => 'Reconnect accounts';
   String get reconnectSubtitle =>
       'A connected account needs permission again before sync can continue.';
   String get googleSyncIntervalTitle => 'Google auto-sync interval';

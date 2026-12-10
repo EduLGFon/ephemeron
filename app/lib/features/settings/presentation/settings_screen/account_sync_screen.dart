@@ -104,11 +104,6 @@ class _AccountSyncScreenState extends ConsumerState<AccountSyncScreen> {
       );
     }
 
-    final reconsent = ref.watch(googleReconsentAccountsProvider);
-    final reconnectFlag = ref.watch(googleReconnectNeededProvider);
-    final needsReconnect =
-        reconsent.isNotEmpty || (reconnectFlag ?? false) == true;
-
     return AppPage(
       header: _accountSyncHeader(context, strings),
       child: ListView(
@@ -117,7 +112,6 @@ class _AccountSyncScreenState extends ConsumerState<AccountSyncScreen> {
           _accountSyncSection(
             context,
             strings,
-            needsReconnect: needsReconnect,
             syncIntervalMin: _syncIntervalMin,
             microsoftSyncIntervalMin: _microsoftSyncIntervalMin,
             onSyncInterval: _setSyncInterval,

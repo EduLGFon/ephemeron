@@ -3,7 +3,6 @@ part of '../settings_screen.dart';
 List<Widget> _accountSyncSection(
   BuildContext context,
   SettingsStrings strings, {
-  required bool needsReconnect,
   required int syncIntervalMin,
   required int microsoftSyncIntervalMin,
   required Future<void> Function(int) onSyncInterval,
@@ -11,25 +10,19 @@ List<Widget> _accountSyncSection(
 }) {
   final sections = <Widget>[
     SectionTitle(
-      title: strings.accountSyncTitle,
-      description: strings.accountSyncDescription,
+      title: strings.accountRowTitle,
+      description: strings.accountRowSubtitle,
+    ),
+    const _SettingsGroup(
+      children: <Widget>[GoogleAccountsSection(), MicrosoftSection()],
+    ),
+    SectionTitle(
+      title: strings.syncSectionTitle,
+      description: strings.syncSectionDescription,
     ),
     _SettingsGroup(
       children: <Widget>[
-        _AccountsRow(strings: strings),
-        if (needsReconnect)
-          _SettingsRow(
-            key: const ValueKey('settings-reconnect'),
-            icon: Icons.warning_amber_rounded,
-            title: strings.reconnectTitle,
-            subtitle: strings.reconnectSubtitle,
-            onTap: () => _push(context, const AuthScreen()),
-          ),
         _LastSyncTile(strings: strings),
-        const _CloudBackupStatusTile(),
-        const _CloudBackupConsentTile(),
-        const _CloudBackupValidateTile(),
-        const _ConflictNoticeTile(),
         _SettingsRow(
           key: const ValueKey('settings-sync-issues'),
           icon: Icons.report_outlined,
@@ -86,6 +79,18 @@ List<Widget> _accountSyncSection(
           subtitle: strings.sharedCalendarsSubtitle,
           onTap: () => _push(context, const SharedCalendarsScreen()),
         ),
+        const _ConflictNoticeTile(),
+      ],
+    ),
+    SectionTitle(
+      title: strings.cloudBackupSectionTitle,
+      description: strings.cloudBackupSectionDescription,
+    ),
+    const _SettingsGroup(
+      children: <Widget>[
+        _CloudBackupStatusTile(),
+        _CloudBackupConsentTile(),
+        _CloudBackupValidateTile(),
       ],
     ),
   ];
@@ -142,45 +147,6 @@ String syncIssueMessage(SyncErrorKind? kind) => switch (kind) {
   SyncErrorKind.unknown => 'Sync failed. Try again.',
   SyncErrorKind.none || null => 'Sync failed. Try again.',
 };
-
-/// Accounts summary with an at-a-glance health dot. The subtitle names the
-/// stale count so the dot is never the only signal.
-class _AccountsRow extends ConsumerWidget {
-  const _AccountsRow({required this.strings});
-
-  final SettingsStrings strings;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final snapshot = ref.watch(accountHealthProvider).value;
-    final health = snapshot?.overall ?? AccountHealth.none;
-    final stale = snapshot?.staleCount ?? 0;
-    return _SettingsRow(
-      key: const ValueKey('settings-accounts'),
-      icon: Icons.person_outline,
-      title: strings.accountRowTitle,
-      subtitle: stale > 0
-          ? strings.accountsNeedReconnect(stale)
-          : strings.accountRowSubtitle,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          AccountHealthDot(
-            key: const ValueKey('settings-accounts-health'),
-            health: health,
-          ),
-          const SizedBox(width: DsSpace.x8),
-          Icon(
-            Icons.chevron_right,
-            size: DsIcon.md,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ],
-      ),
-      onTap: () => _push(context, const AuthScreen()),
-    );
-  }
-}
 
 class _LastSyncTile extends ConsumerWidget {
   const _LastSyncTile({required this.strings});
