@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'cases/fab_state_case.dart' as fab_state;
 import 'cases/fab_task_case.dart' as fab_task;
 import 'cases/fab_title_width_case.dart' as fab_title_width;
+import 'cases/fallback_alarm_engine_poll_backoff_case.dart'
+    as fallback_alarm_engine_poll_backoff;
 import 'cases/focus_breaks_metrics_case.dart' as focus_breaks_metrics;
 import 'cases/focus_goal_case.dart' as focus_goal;
 import 'cases/focus_goal_credit_case.dart' as focus_goal_credit;
@@ -91,7 +93,6 @@ import 'cases/search_operators_case.dart' as search_operators;
 import 'cases/session_restore_case.dart' as session_restore;
 import 'cases/settings_case.dart' as settings;
 import 'cases/settings_screen_case.dart' as settings_screen;
-import 'cases/settings_sync_status_case.dart' as settings_sync_status;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -157,6 +158,7 @@ const _allCases = <String>{
   'fab_state_case.dart',
   'fab_task_case.dart',
   'fab_title_width_case.dart',
+  'fallback_alarm_engine_poll_backoff_case.dart',
   'focus_breaks_metrics_case.dart',
   'focus_goal_case.dart',
   'focus_goal_credit_case.dart',
@@ -391,6 +393,10 @@ void main() {
   group('fab_state', fab_state.main);
   group('fab_task', fab_task.main);
   group('fab_title_width', fab_title_width.main);
+  group(
+    'fallback_alarm_engine_poll_backoff',
+    fallback_alarm_engine_poll_backoff.main,
+  );
   group('focus_breaks_metrics', focus_breaks_metrics.main);
   group('focus_goal', focus_goal.main);
   group('focus_goal_credit', focus_goal_credit.main);
@@ -469,7 +475,6 @@ void main() {
   group('session_restore', session_restore.main);
   group('settings', settings.main);
   group('settings_screen', settings_screen.main);
-  group('settings_sync_status', settings_sync_status.main);
 }
 
 Set<String> _caseFilesOnDisk() {

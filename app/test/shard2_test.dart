@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/settings_sync_status_case.dart' as settings_sync_status;
 import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
 import 'cases/shell_shortcut_order_case.dart' as shell_shortcut_order;
 import 'cases/smart_filter_case.dart' as smart_filter;
@@ -135,6 +136,7 @@ const _allCases = <String>{
   'fab_state_case.dart',
   'fab_task_case.dart',
   'fab_title_width_case.dart',
+  'fallback_alarm_engine_poll_backoff_case.dart',
   'focus_breaks_metrics_case.dart',
   'focus_goal_case.dart',
   'focus_goal_credit_case.dart',
@@ -366,6 +368,7 @@ void main() {
     );
   });
 
+  group('settings_sync_status', settings_sync_status.main);
   group('shared_calendar_dedupe', shared_calendar_dedupe.main);
   group('shell_shortcut_order', shell_shortcut_order.main);
   group('smart_filter', smart_filter.main);

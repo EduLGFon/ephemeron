@@ -154,6 +154,7 @@ const _allCases = <String>{
   'fab_state_case.dart',
   'fab_task_case.dart',
   'fab_title_width_case.dart',
+  'fallback_alarm_engine_poll_backoff_case.dart',
   'focus_breaks_metrics_case.dart',
   'focus_goal_case.dart',
   'focus_goal_credit_case.dart',
