@@ -1,6 +1,6 @@
 // A minimal focus-session clock. Time is read through an injected [now]
-// function so elapsed time stays deterministic in tests. A single periodic
-// timer ticks once per second and recomputes [elapsed].
+// function so elapsed time stays deterministic in tests. A one-shot tick is
+// rescheduled while running so only one timer exists at a time.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -76,7 +76,15 @@ class FocusClock {
 
   void _startTimer() {
     _timer?.cancel();
-    _timer = Timer.periodic(_tickInterval, (_) => _tick());
+    _scheduleTick();
+  }
+
+  void _scheduleTick() {
+    _timer = Timer(_tickInterval, () {
+      _timer = null;
+      _tick();
+      if (_running) _scheduleTick();
+    });
   }
 
   void _stopTimer() {
@@ -86,7 +94,8 @@ class FocusClock {
 
   void _tick() {
     if (!_running || _runStart == null) {
-      elapsed.value = _baseElapsed;
+      final next = _baseElapsed;
+      if (elapsed.value != next) elapsed.value = next;
       return;
     }
     elapsed.value = _baseElapsed + now().difference(_runStart!);
