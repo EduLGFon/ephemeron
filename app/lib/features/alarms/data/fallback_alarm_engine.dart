@@ -39,8 +39,8 @@ Future<void> playAlarmBeep(AlarmPreset preset) async {
   }
 }
 
-/// Place once near the app shell. Checks due rows every 20 s and on
-/// dependency change. Shows at most one dialog at a time.
+/// Place once near the app shell. Checks due rows every 20 s (with idle back off)
+/// and on dependency change. Shows at most one dialog at a time.
 class AlarmListener extends ConsumerStatefulWidget {
   const AlarmListener({super.key, required this.child});
 
@@ -54,6 +54,7 @@ class _AlarmListenerState extends ConsumerState<AlarmListener>
     with WidgetsBindingObserver {
   Timer? _poll;
   bool _showing = false;
+  int _pollSeconds = 20;
 
   @override
   void initState() {
@@ -97,7 +98,11 @@ class _AlarmListenerState extends ConsumerState<AlarmListener>
     } catch (_) {
       return;
     }
-    if (due.isEmpty || !mounted) return;
+    if (due.isEmpty || !mounted) {
+      // No due alarms — back off the poll interval
+      _updatePollInterval(alarmsFound: false);
+      return;
+    }
     final row = due.first;
     final kind = (row.kind ?? 'alarm') as String;
     final preset = AlarmPreset.tryParse(row.preset as String?);
@@ -135,6 +140,8 @@ class _AlarmListenerState extends ConsumerState<AlarmListener>
           ),
         ),
       );
+      // Alarms were shown, reset poll interval for next cycle
+      _updatePollInterval(alarmsFound: true);
       return;
     }
     _showing = true;
@@ -150,6 +157,20 @@ class _AlarmListenerState extends ConsumerState<AlarmListener>
       ),
     );
     _showing = false;
+    // Alarms shown via dialog, reset poll interval for next cycle
+    _updatePollInterval(alarmsFound: true);
+  }
+
+  /// Back off poll interval when no alarms are due, reset when alarms found.
+  void _updatePollInterval({required bool alarmsFound}) {
+    if (alarmsFound) {
+      _pollSeconds = 20;
+    } else {
+      // Exponential back off: 20s -> 60s -> 5min -> 30min, capped
+      _pollSeconds = _pollSeconds < 30 * 60 ? _pollSeconds * 3 : _pollSeconds;
+    }
+    _poll?.cancel();
+    _poll = Timer.periodic(Duration(seconds: _pollSeconds), (_) => _check());
   }
 
   @override
