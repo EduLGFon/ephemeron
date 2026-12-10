@@ -52,6 +52,26 @@ class _FixedMicrosoftAccounts extends MicrosoftAccountsNotifier {
   List<String> build() => accounts;
 }
 
+/// Fixed active-account notifiers whose restore is a no-op. The real
+/// restore refreshes the account lists from secure storage, which would
+/// wipe the fixed lists above whenever the platform/storage state leaked
+/// from an earlier test lets the restore succeed instead of throwing.
+class _FixedGoogleAccount extends GoogleAccountNotifier {
+  @override
+  String? build() => 'a@example.com';
+
+  @override
+  Future<void> restore() async {}
+}
+
+class _FixedMicrosoftAccount extends MicrosoftAccountNotifier {
+  @override
+  String? build() => 'b@example.com';
+
+  @override
+  Future<void> restore() async {}
+}
+
 class _FixedStartupCloudBackupStatus extends StartupCloudBackupStatusNotifier {
   _FixedStartupCloudBackupStatus(this.initial);
 
@@ -1028,12 +1048,19 @@ void main() {
     tester,
   ) async {
     _setViewport(tester);
+    // Hermetic: ignore prefs/platform state leaked from earlier shard tests.
+    // Linux keeps secure storage in memory (no plugin channels) and skips
+    // the headless scheduler; the empty prefs reset the singleton.
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await _pumpAccountSync(
       tester,
       overrides: [
         googleAccountsProvider.overrideWith(
           () => _FixedGoogleAccounts(const <String>['a@example.com']),
         ),
+        googleAccountProvider.overrideWith(_FixedGoogleAccount.new),
         accountHealthProvider.overrideWith(
           (ref) async => const AccountHealthSnapshot(<AccountHealthEntry>[
             AccountHealthEntry(
@@ -1062,12 +1089,19 @@ void main() {
     tester,
   ) async {
     _setViewport(tester);
+    // Hermetic: ignore prefs/platform state leaked from earlier shard tests.
+    // Linux keeps secure storage in memory (no plugin channels) and skips
+    // the headless scheduler; the empty prefs reset the singleton.
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await _pumpAccountSync(
       tester,
       overrides: [
         microsoftAccountsProvider.overrideWith(
           () => _FixedMicrosoftAccounts(const <String>['b@example.com']),
         ),
+        microsoftAccountProvider.overrideWith(_FixedMicrosoftAccount.new),
         accountHealthProvider.overrideWith(
           (ref) async => const AccountHealthSnapshot(<AccountHealthEntry>[
             AccountHealthEntry(
