@@ -13,7 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_fixtures.dart';
 
-
 class _MutableGoogleAccounts extends GoogleAccountsNotifier {
   _MutableGoogleAccounts(this.initial);
 
@@ -81,10 +80,10 @@ void main() {
       find.byKey(const ValueKey('google-account-user@example.com')),
       findsOneWidget,
     );
-    final section = find.byKey(const ValueKey('google-section'));
+    final section = find.byKey(const ValueKey('accounts-section'));
     expect(
       tester.widget<AppAnimatedSwitcher>(section).child.key,
-      const ValueKey('google-user@example.com'),
+      const ValueKey('accounts-user@example.com'),
     );
     final button = find.widgetWithText(FilledButton, 'Add account');
     final pressable = find.ancestor(
@@ -100,13 +99,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('auth motion is instant under reduced motion', (tester) async {
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          appDatabaseProvider.overrideWithValue(db),
-        ],
+  testWidgets(
+    'auth motion is instant under reduced motion',
+    (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            googleAccountsProvider.overrideWith(
+              () => _MutableGoogleAccounts(const <String>['a@example.com']),
+            ),
+          ],
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -120,7 +124,7 @@ void main() {
 
     // Zero-duration switchers settle on the first frame; assert before any
     // extra settle so a queued animation cannot hide behind extra pumps.
-    expect(find.byType(AppAnimatedSwitcher), findsNWidgets(2));
+    expect(find.byType(AppAnimatedSwitcher), findsOneWidget);
     expect(tester.binding.transientCallbackCount, 0);
     await settle(tester);
     expect(tester.binding.transientCallbackCount, 0);
@@ -154,10 +158,10 @@ void main() {
     );
     await settle(tester);
 
-    final section = find.byKey(const ValueKey('google-section'));
+    final section = find.byKey(const ValueKey('accounts-section'));
     expect(
       tester.widget<AppAnimatedSwitcher>(section).child.key,
-      const ValueKey('google-a@example.com|b@example.com'),
+      const ValueKey('accounts-a@example.com|b@example.com'),
     );
     expect(
       find.byKey(const ValueKey('google-account-a@example.com')),
@@ -174,7 +178,7 @@ void main() {
     await tester.pump();
     expect(
       tester.widget<AppAnimatedSwitcher>(section).child.key,
-      const ValueKey('google-a@example.com|c@example.com'),
+      const ValueKey('accounts-a@example.com|c@example.com'),
     );
     // Sample the in-flight cross-fade: the outgoing collection is still
     // mounted next to the incoming one while the 180 ms fade runs.
@@ -232,10 +236,10 @@ void main() {
     );
     await settle(tester);
 
-    final section = find.byKey(const ValueKey('microsoft-section'));
+    final section = find.byKey(const ValueKey('accounts-section'));
     expect(
       tester.widget<AppAnimatedSwitcher>(section).child.key,
-      const ValueKey('microsoft-a@example.com|b@example.com'),
+      const ValueKey('accounts-a@example.com|b@example.com'),
     );
     expect(
       find.byKey(const ValueKey('microsoft-account-a@example.com')),
@@ -252,7 +256,7 @@ void main() {
     await tester.pump();
     expect(
       tester.widget<AppAnimatedSwitcher>(section).child.key,
-      const ValueKey('microsoft-a@example.com|c@example.com'),
+      const ValueKey('accounts-a@example.com|c@example.com'),
     );
     // Sample the in-flight cross-fade before settling the collection.
     await tester.pump(const Duration(milliseconds: 80));
@@ -319,10 +323,10 @@ void main() {
               as _MutableGoogleAccounts)
           .replace(const <String>['a@example.com', 'c@example.com']);
       await tester.pump();
-      final section = find.byKey(const ValueKey('google-section'));
+      final section = find.byKey(const ValueKey('accounts-section'));
       expect(
         tester.widget<AppAnimatedSwitcher>(section).child.key,
-        const ValueKey('google-a@example.com|c@example.com'),
+        const ValueKey('accounts-a@example.com|c@example.com'),
       );
       expect(
         find.byKey(const ValueKey('google-account-c@example.com')),

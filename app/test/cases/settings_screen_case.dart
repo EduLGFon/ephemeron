@@ -1103,7 +1103,7 @@ void main() {
     await settle(tester);
 
     expect(find.byKey(const ValueKey('account-sync-back')), findsOneWidget);
-    expect(find.byKey(const ValueKey('google-section')), findsOneWidget);
+    expect(find.byKey(const ValueKey('accounts-section')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('settings-google-sync-interval')),
       findsOneWidget,

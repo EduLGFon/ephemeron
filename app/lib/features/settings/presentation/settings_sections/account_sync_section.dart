@@ -13,9 +13,7 @@ List<Widget> _accountSyncSection(
       title: strings.accountRowTitle,
       description: strings.accountRowSubtitle,
     ),
-    const _SettingsGroup(
-      children: <Widget>[GoogleAccountsSection(), MicrosoftSection()],
-    ),
+    const _SettingsGroup(children: <Widget>[UnifiedAccountsList()]),
     const Padding(
       padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: ConnectAccountButton(),

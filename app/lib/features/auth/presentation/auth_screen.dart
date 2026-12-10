@@ -23,10 +23,8 @@ import '../data/microsoft_auth.dart';
 import '../domain/account_email.dart';
 import 'account_health_dot.dart';
 
-part 'auth_screen/reconnect_banner.dart';
 part 'auth_screen/account_sections.dart';
 part 'auth_screen/web_google_button.dart';
-part 'auth_screen/microsoft_section.dart';
 
 /// Stable identity for a whole account collection. Sorting normalized ids
 /// makes the key depend only on the set of accounts, so one switcher around
@@ -48,9 +46,7 @@ class AuthScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: const [
-          GoogleAccountsSection(),
-          Divider(height: 32),
-          MicrosoftSection(),
+          UnifiedAccountsList(),
           SizedBox(height: 16),
           ConnectAccountButton(),
         ],
