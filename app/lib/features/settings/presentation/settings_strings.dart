@@ -311,10 +311,10 @@ class SettingsStrings {
       'test an alarm any time in Settings.';
   String get onboardingP3Title => 'Sync only if you want it';
   String get onboardingP3Body =>
-      'Connect Google for calendar and tasks, or an email account for habits '
-      'and focus. Google data never touches our server. Staying local is a '
-      'complete experience.';
-  String get onboardingGoogle => 'Connect Google (optional)';
+      'Connect Google or Microsoft for calendar and tasks, with encrypted '
+      'cloud backup for the rest. There is no custom server. Staying local '
+      'is a complete experience.';
+  String get onboardingGoogle => 'Connect account (optional)';
   String get onboardingLocalNote =>
       'You can connect accounts later in Settings.';
   String get onboardingNotificationsNote =>

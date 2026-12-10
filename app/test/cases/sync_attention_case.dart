@@ -39,7 +39,7 @@ class _UnknownReconnectNotifier extends GoogleReconnectNeededNotifier {
   bool? build() => null;
 }
 
-Widget _settingsApp({List overrides = const []}) {
+Widget _accountSyncApp({List overrides = const []}) {
   return ProviderScope(
     overrides: overrides.cast(),
     child: MaterialApp(
@@ -52,7 +52,7 @@ Widget _settingsApp({List overrides = const []}) {
         ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const SettingsScreen(),
+      home: const AccountSyncScreen(),
     ),
   );
 }
@@ -237,7 +237,7 @@ void main() {
     const ms = 1700000000000;
     SharedPreferences.setMockInitialValues({'sync.lastGoogleSyncAtMs': ms});
     await tester.pumpWidget(
-      _settingsApp(
+      _accountSyncApp(
         overrides: [syncStatusProvider.overrideWith(_ErrorStatusNotifier.new)],
       ),
     );
@@ -256,7 +256,7 @@ void main() {
 
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
-      _settingsApp(
+      _accountSyncApp(
         overrides: [syncStatusProvider.overrideWith(_ErrorStatusNotifier.new)],
       ),
     );

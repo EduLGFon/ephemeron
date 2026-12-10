@@ -47,14 +47,12 @@ class AuthScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Account')),
       body: ListView(
         padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'Google data (Calendar and Tasks) goes directly from this device to Google. There is no custom server.',
-          ),
-          const SizedBox(height: 16),
-          const GoogleAccountsSection(),
-          const Divider(height: 32),
-          const MicrosoftSection(),
+        children: const [
+          GoogleAccountsSection(),
+          Divider(height: 32),
+          MicrosoftSection(),
+          SizedBox(height: 16),
+          ConnectAccountButton(),
         ],
       ),
     );

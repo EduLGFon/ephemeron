@@ -1121,4 +1121,23 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+  testWidgets('connect button offers Google and Microsoft choices', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await _pumpAccountSync(tester);
+
+    expect(find.text('Connect account'), findsOneWidget);
+    await tester.tap(find.text('Connect account'));
+    await settle(tester);
+
+    expect(find.byKey(const ValueKey('connect-google')), findsOneWidget);
+    expect(find.byKey(const ValueKey('connect-microsoft')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('connect-google')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('connect-google')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

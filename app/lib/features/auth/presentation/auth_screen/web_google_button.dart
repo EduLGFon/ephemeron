@@ -1,9 +1,13 @@
 part of '../auth_screen.dart';
 
 class _WebGoogleButton extends ConsumerStatefulWidget {
-  const _WebGoogleButton({required this.ref});
+  const _WebGoogleButton({required this.ref, this.onAuthenticated});
 
   final WidgetRef ref;
+
+  /// Called after a successful web sign-in (for example to dismiss a
+  /// chooser dialog hosting this button). Sync feedback stays inline.
+  final VoidCallback? onAuthenticated;
 
   @override
   ConsumerState<_WebGoogleButton> createState() => _WebGoogleButtonState();
@@ -42,6 +46,7 @@ class _WebGoogleButtonState extends ConsumerState<_WebGoogleButton> {
       await ref.read(syncAllProvider)();
       await ref.read(googleAutoSyncServiceProvider).start();
       AppFeedback.success();
+      widget.onAuthenticated?.call();
     } catch (e) {
       if (!mounted) return;
       showErrorSnackBar(context, 'Google sign-in failed: $e');

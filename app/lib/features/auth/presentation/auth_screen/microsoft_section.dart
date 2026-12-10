@@ -21,33 +21,6 @@ class _MicrosoftSectionState extends ConsumerState<MicrosoftSection> {
     );
   }
 
-  Future<void> _signIn() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      // Safety net: the auth layer times out at 5 min, but never leave
-      // the button disabled indefinitely if the browser flow hangs.
-      await ref
-          .read(microsoftAccountProvider.notifier)
-          .signIn()
-          .timeout(const Duration(minutes: 6));
-    } on MicrosoftAuthException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on TimeoutException {
-      if (mounted) {
-        setState(
-          () => _error = 'Microsoft sign-in timed out. Please try again.',
-        );
-      }
-    } catch (e) {
-      if (mounted) setState(() => _error = 'Microsoft sign-in failed: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   Future<void> _reconnect(String email) async {
     setState(() {
       _busy = true;
@@ -122,23 +95,6 @@ class _MicrosoftSectionState extends ConsumerState<MicrosoftSection> {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      if (accounts.isEmpty)
-                        PressableScale(
-                          child: FilledButton(
-                            onPressed: _busy ? null : _signIn,
-                            child: Text(
-                              _busy
-                                  ? 'Waiting for browser…'
-                                  : 'Sign in with Microsoft',
-                            ),
-                          ),
-                        ),
-                      if (_busy) ...[
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Complete sign-in in the browser window, then return here.',
-                        ),
-                      ],
                       if (accounts.isNotEmpty) ...[
                         for (final a in accounts)
                           Builder(
@@ -205,13 +161,6 @@ class _MicrosoftSectionState extends ConsumerState<MicrosoftSection> {
                               );
                             },
                           ),
-                        const SizedBox(height: 8),
-                        PressableScale(
-                          child: FilledButton(
-                            onPressed: _busy ? null : _signIn,
-                            child: const Text('Add account'),
-                          ),
-                        ),
                       ],
                       if (_error != null) ...[
                         const SizedBox(height: 8),
