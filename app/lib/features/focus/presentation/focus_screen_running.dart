@@ -63,7 +63,7 @@ class _RunningViewState extends ConsumerState<_RunningView>
         if (!ok && mounted) setState(() => _keepScreenOn = false);
       }),
     );
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    _scheduleTick();
     WidgetsBinding.instance.addPostFrameCallback((_) => _tick());
   }
 
@@ -79,6 +79,16 @@ class _RunningViewState extends ConsumerState<_RunningView>
     _now.dispose();
     unawaited(_applyWakelock(false));
     super.dispose();
+  }
+
+  void _scheduleTick() {
+    _ticker?.cancel();
+    _ticker = Timer(const Duration(seconds: 1), () {
+      _ticker = null;
+      if (!mounted) return;
+      _tick();
+      _scheduleTick();
+    });
   }
 
   Future<bool> _applyWakelock(bool enabled) async {

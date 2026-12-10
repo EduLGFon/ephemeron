@@ -72,17 +72,14 @@ class _StreamDayBodyState extends ConsumerState<StreamDayBody> {
     _attachController();
     _timeLabel = ValueNotifier<String>('');
     _away = ValueNotifier<bool>(false);
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (!mounted) return;
-      _timeLabel.value = formatStreamTimeOfDay(context, _now);
-    });
     _viewport.addListener(_updateAway);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _timeLabel.value = formatStreamTimeOfDay(context, _now);
+      _syncTimeLabel();
       _centerViewport();
       _updateAway();
     });
+    _scheduleTimeLabelTick();
   }
 
   @override
@@ -106,9 +103,11 @@ class _StreamDayBodyState extends ConsumerState<StreamDayBody> {
       _attachController();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        _syncTimeLabel();
         _centerViewport();
         _updateAway();
       });
+      _scheduleTimeLabelTick();
     } else if (controllerChanged) {
       _attachController();
     }
@@ -124,6 +123,40 @@ class _StreamDayBodyState extends ConsumerState<StreamDayBody> {
     _timeLabel.dispose();
     _away.dispose();
     super.dispose();
+  }
+
+  /// Refreshes the Now label only while the viewed day is today. No timer runs
+  /// for past/future days because the now overlay is not shown.
+  void _syncTimeLabel() {
+    if (!_isToday) {
+      if (_timeLabel.value.isNotEmpty) _timeLabel.value = '';
+      return;
+    }
+    final next = formatStreamTimeOfDay(context, _now);
+    if (_timeLabel.value != next) _timeLabel.value = next;
+  }
+
+  /// Schedules the next label refresh at the next minute boundary so the time
+  /// label stays current without a fixed periodic ticker.
+  void _scheduleTimeLabelTick() {
+    _timer?.cancel();
+    _timer = null;
+    if (!_isToday) return;
+    final now = _now;
+    final nextMinute = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+      now.minute,
+    ).add(const Duration(minutes: 1));
+    var delay = nextMinute.difference(now);
+    if (delay <= Duration.zero) delay = const Duration(seconds: 1);
+    _timer = Timer(delay, () {
+      if (!mounted) return;
+      _syncTimeLabel();
+      _scheduleTimeLabelTick();
+    });
   }
 
   /// Uses the caller's controller when supplied, otherwise owns one so the
