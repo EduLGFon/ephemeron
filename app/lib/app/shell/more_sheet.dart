@@ -7,6 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design/components/app_headers.dart';
 import '../../core/design/components/app_overlays.dart';
 import '../../core/design/tokens.dart';
+
+import 'package:ephemeron/l10n/src/app_localizations.dart';
+
 import 'destinations.dart';
 
 class MoreSheet extends StatelessWidget {
@@ -31,6 +34,14 @@ class MoreSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final moreTitle = loc?.moreTitle ?? 'More';
+    final moreSubtitle = loc?.moreSubtitle ?? 'Jump anywhere';
+    final goToTitle = loc?.streamLauncherTitle ?? 'Go to';
+    final weeklyReviewTitle = loc?.moreWeeklyReview ?? 'Weekly review';
+    final settingsTitle = loc?.streamSettings ?? 'Settings';
+    final customizeTitle =
+        loc?.moreCustomizeNavigation ?? 'Customize navigation';
     return SafeArea(
       top: false,
       child: ConstrainedBox(
@@ -43,11 +54,11 @@ class MoreSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const AppSheetHeader(title: 'More', subtitle: 'Jump anywhere'),
+              AppSheetHeader(title: moreTitle, subtitle: moreSubtitle),
               if (secondary.isNotEmpty) ...<Widget>[
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: DsSpace.x16),
-                  child: SectionTitle(title: 'Go to'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.x16),
+                  child: SectionTitle(title: goToTitle),
                 ),
                 for (final id in secondary)
                   _DestinationTile(
@@ -59,7 +70,7 @@ class MoreSheet extends StatelessWidget {
               ListTile(
                 key: const ValueKey<String>('more-weekly-review'),
                 leading: const Icon(Icons.insights_outlined),
-                title: const Text('Weekly review'),
+                title: Text(weeklyReviewTitle),
                 onTap:
                     onWeeklyReview ??
                     () {
@@ -71,13 +82,13 @@ class MoreSheet extends StatelessWidget {
                 ListTile(
                   key: const ValueKey<String>('more-settings'),
                   leading: const Icon(Icons.settings_outlined),
-                  title: const Text('Settings'),
+                  title: Text(settingsTitle),
                   onTap: onSettings,
                 ),
               ListTile(
                 key: const ValueKey<String>('more-reorder'),
                 leading: const Icon(Icons.reorder),
-                title: const Text('Customize navigation'),
+                title: Text(customizeTitle),
                 onTap: onReorder,
               ),
             ],

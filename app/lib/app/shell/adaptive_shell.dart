@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design/layout.dart';
+
+import 'package:ephemeron/l10n/src/app_localizations.dart';
+
 import '../../core/design/components/app_buttons.dart';
 import '../../core/design/tokens.dart';
 import '../../core/ui/app_motion.dart';
@@ -68,7 +71,10 @@ class AdaptiveShell extends StatelessWidget {
   });
 
   /// Semantic name of the navigation bar.
-  static const String name = 'Screens bar';
+  static String nameOf(BuildContext context) {
+    final loc = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    return loc?.shellScreensBar ?? 'Screens bar';
+  }
 
   final int currentIndex;
   final Widget content;
@@ -135,8 +141,8 @@ class AdaptiveShell extends StatelessWidget {
     );
   }
 
-  Widget _nameBar(Widget child) => Semantics(
-    label: name,
+  Widget _nameBar(String label, Widget child) => Semantics(
+    label: label,
     container: true,
     explicitChildNodes: true,
     child: child,
@@ -147,6 +153,9 @@ class AdaptiveShell extends StatelessWidget {
     BoxConstraints constraints,
     bool routeCurrent,
   ) {
+    final loc = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final moreLabel = loc?.moreTitle ?? 'More';
+    final screensBarLabel = loc?.shellScreensBar ?? 'Screens bar';
     final slot = _primarySlot;
     // Six destinations on a narrow screen or with large text cannot fit their
     // labels: hide them instead of wrapping or clipping. The destinations keep
@@ -164,6 +173,7 @@ class AdaptiveShell extends StatelessWidget {
       // NavigationBar wraps its content in a bottom SafeArea, so the selection
       // indicator stays above the system gesture inset.
       bottomNavigationBar: _nameBar(
+        screensBarLabel,
         NavigationBar(
           labelBehavior: labelBehavior,
           selectedIndex: slot >= 0 ? slot : primary.length,
@@ -191,11 +201,11 @@ class AdaptiveShell extends StatelessWidget {
                 label: AppDestination.byId(primary[i]).title,
                 tooltip: '${AppDestination.byId(primary[i]).title} (${i + 1})',
               ),
-            const NavigationDestination(
-              key: ValueKey<String>('shell-more'),
-              icon: Icon(Icons.more_horiz),
-              label: 'More',
-              tooltip: 'More (C)',
+            NavigationDestination(
+              key: const ValueKey<String>('shell-more'),
+              icon: const Icon(Icons.more_horiz),
+              label: moreLabel,
+              tooltip: '$moreLabel (C)',
             ),
           ],
         ),
@@ -208,6 +218,10 @@ class AdaptiveShell extends StatelessWidget {
     BoxConstraints constraints,
     bool routeCurrent,
   ) {
+    final loc = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final moreLabel = loc?.moreTitle ?? 'More';
+    final settingsLabel = loc?.streamSettings ?? 'Settings';
+    final screensBarLabel = loc?.shellScreensBar ?? 'Screens bar';
     final ordered = _orderedDestinations;
     final total = ordered.length;
     // Show as many screen buttons as fit in the available bar height; the
@@ -227,6 +241,7 @@ class AdaptiveShell extends StatelessWidget {
       body: Row(
         children: <Widget>[
           _nameBar(
+            screensBarLabel,
             NavigationRail(
               selectedIndex: slot >= 0 ? slot : moreIndex,
               labelType: NavigationRailLabelType.all,
@@ -260,13 +275,13 @@ class AdaptiveShell extends StatelessWidget {
                     label: Text(AppDestination.byId(id).title),
                   ),
                 if (showMore)
-                  const NavigationRailDestination(
-                    icon: Icon(Icons.more_horiz),
-                    label: Text('More'),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.more_horiz),
+                    label: Text(moreLabel),
                   ),
-                const NavigationRailDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  label: Text('Settings'),
+                NavigationRailDestination(
+                  icon: const Icon(Icons.settings_outlined),
+                  label: Text(settingsLabel),
                 ),
               ],
             ),
@@ -281,12 +296,15 @@ class AdaptiveShell extends StatelessWidget {
   }
 
   Widget _buildExpanded(BuildContext context, bool routeCurrent) {
+    final loc = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final screensBarLabel = loc?.shellScreensBar ?? 'Screens bar';
     return Scaffold(
       body: Row(
         children: <Widget>[
           SizedBox(
             width: 240,
             child: _nameBar(
+              screensBarLabel,
               _Sidebar(
                 currentIndex: currentIndex,
                 primary: primary,
@@ -329,6 +347,10 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final loc = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final searchLabel = loc?.searchTitle ?? 'Search';
+    final moreLabel = loc?.moreTitle ?? 'More';
+    final settingsLabel = loc?.streamSettings ?? 'Settings';
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return SafeArea(
@@ -376,8 +398,8 @@ class _Sidebar extends StatelessWidget {
                   AppIconButton(
                     key: const ValueKey<String>('shell-search'),
                     icon: Icons.search,
-                    tooltip: 'Search',
-                    semanticLabel: 'Search',
+                    tooltip: searchLabel,
+                    semanticLabel: searchLabel,
                     onPressed: onSearch,
                   ),
               ],
@@ -402,7 +424,7 @@ class _Sidebar extends StatelessWidget {
                   ),
                 if (secondary.isNotEmpty) ...<Widget>[
                   const SizedBox(height: DsSpace.x8),
-                  _SidebarLabel('More'),
+                  _SidebarLabel(moreLabel),
                   for (final id in secondary)
                     _SidebarTile(
                       id: id,
@@ -419,7 +441,7 @@ class _Sidebar extends StatelessWidget {
             child: _SidebarAction(
               key: const ValueKey<String>('shell-settings'),
               icon: Icons.settings_outlined,
-              label: 'Settings',
+              label: settingsLabel,
               onTap: onSettings,
             ),
           ),
