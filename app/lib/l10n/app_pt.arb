@@ -445,5 +445,10 @@
   "syncParityProviderGoogle": "Google Drive",
   "syncParityProviderMicrosoft": "OneDrive",
   "syncParityProviderOneNote": "OneNote",
-  "syncParityOpenFailed": "Não foi possível abrir o anexo"
+  "syncParityOpenFailed": "Não foi possível abrir o anexo",  "moreTitle": "Mais",
+  "moreSubtitle": "Ir para qualquer lugar",
+  "moreWeeklyReview": "Revisão semanal",
+  "moreCustomizeNavigation": "Personalizar navegação",
+  "shellScreensBar": "Barra de telas"
+
 }
