@@ -99,18 +99,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'auth motion is instant under reduced motion',
-    (tester) async {
-      final db = AppDatabase.forTesting(NativeDatabase.memory());
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            googleAccountsProvider.overrideWith(
-              () => _MutableGoogleAccounts(const <String>['a@example.com']),
-            ),
-          ],
+  testWidgets('auth motion is instant under reduced motion', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          googleAccountsProvider.overrideWith(
+            () => _MutableGoogleAccounts(const <String>['a@example.com']),
+          ),
+        ],
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(disableAnimations: true),

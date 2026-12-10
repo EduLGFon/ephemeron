@@ -49,19 +49,6 @@ class _UnifiedAccountsListState extends ConsumerState<UnifiedAccountsList> {
   bool _msBusy = false;
   String? _msError;
 
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(() {
-      try {
-        ref.read(googleAccountProvider.notifier).restore();
-      } catch (_) {}
-      try {
-        ref.read(microsoftAccountProvider.notifier).restore();
-      } catch (_) {}
-    });
-  }
-
   Future<void> _reconnectMicrosoft(String email) async {
     setState(() {
       _msBusy = true;
