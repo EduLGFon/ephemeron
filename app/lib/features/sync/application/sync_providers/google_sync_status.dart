@@ -346,7 +346,10 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
         finalStatus = SyncStatus.offline;
       }
       state = finalStatus;
-      if (finalStatus == SyncStatus.synced) {
+      // The timestamp feeds the Google startup-sync gate: only a run that
+      // included Google may stamp it, so a Microsoft-only tick never lets
+      // the app shell skip the Google startup sync.
+      if (includeGoogle && finalStatus == SyncStatus.synced) {
         unawaited(ref.read(lastGoogleSyncAtProvider.notifier).recordNow());
       }
       if (anyPulled) {

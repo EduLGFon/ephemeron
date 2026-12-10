@@ -346,6 +346,12 @@ class SafeSecureStorage {
 
   static bool _legacyBackendCleaned = false;
 
+  /// Test seam for the one-time legacy cleanup: tests point it at a fake
+  /// store so the resolveBackend wiring is observable without touching the
+  /// real keyring. Production leaves it null.
+  @visibleForTesting
+  static FlutterSecureStorage? debugLegacyCleanupStorage;
+
   /// One-time migration deleting credentials left by the erased custom
   /// backend. Deletes through this instance's store; callers pass a
   /// keyring-backed instance so stale values are removed where they live.
@@ -366,7 +372,10 @@ class SafeSecureStorage {
     if (_legacyBackendCleaned) return;
     _legacyBackendCleaned = true;
     try {
-      await SafeSecureStorage._(memoryOnly: false).clearLegacyBackendTokens();
+      await SafeSecureStorage._(
+        memoryOnly: false,
+        storage: debugLegacyCleanupStorage,
+      ).clearLegacyBackendTokens();
     } catch (_) {
       // Best effort only.
     }

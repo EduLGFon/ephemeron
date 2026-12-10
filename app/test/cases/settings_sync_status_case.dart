@@ -27,7 +27,7 @@ Widget _settingsApp({List overrides = const []}) {
         ...GlobalMaterialLocalizations.delegates,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const SettingsScreen(),
+      home: const AccountSyncScreen(),
     ),
   );
 }
@@ -61,7 +61,7 @@ void main() {
     expect(find.textContaining('Synced'), findsWidgets);
 
     final date = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).toLocal();
-    final context = tester.element(find.byType(SettingsScreen));
+    final context = tester.element(find.byType(AccountSyncScreen));
     final formatted = DeviceDateFormat.dateTime(context, date);
     expect(find.textContaining(formatted), findsOneWidget);
   });

@@ -20,6 +20,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/test_fixtures.dart';
@@ -61,6 +63,52 @@ class _FakeTickMicrosoftAuth extends MicrosoftAuth {
 
   @override
   Future<void> setActiveAccount(String email) async {}
+}
+
+class _EmptyMicrosoftAuth extends MicrosoftAuth {
+  @override
+  List<String> get accounts => const <String>[];
+
+  @override
+  Future<String?> restore() async => null;
+
+  @override
+  Future<void> setActiveAccount(String email) async {}
+
+  @override
+  Future<String?> accessTokenFor(String account) async => null;
+}
+
+class _NoTokenMicrosoftAuth extends MicrosoftAuth {
+  int accessTokenCalls = 0;
+
+  @override
+  List<String> get accounts => const <String>['ms@example.com'];
+
+  @override
+  String? get activeEmail => 'ms@example.com';
+
+  @override
+  Future<String?> restore() async => 'ms@example.com';
+
+  @override
+  Future<void> setActiveAccount(String email) async {}
+
+  @override
+  Future<String?> accessTokenFor(String account) async {
+    accessTokenCalls++;
+    return null;
+  }
+}
+
+class _TokenRecordingGoogleAuth extends _FakeTickGoogleAuth {
+  int accessTokenCalls = 0;
+
+  @override
+  Future<String?> accessTokenFor(String account) async {
+    accessTokenCalls++;
+    return super.accessTokenFor(account);
+  }
 }
 
 class _RecordingSyncNotifier extends SyncStatusNotifier {
@@ -239,9 +287,11 @@ void main() {
   test(
     'microsoft tick leaves Google untouched when Google is manual',
     () async {
+      const seededLastSyncMs = 1700000000000;
       SharedPreferences.setMockInitialValues(<String, Object>{
         'sync.intervalMin': 0,
         'sync.microsoftIntervalMin': 15,
+        'sync.lastGoogleSyncAtMs': seededLastSyncMs,
       });
       final tickDb = newTestDb();
       addTearDown(tickDb.close);
@@ -277,6 +327,10 @@ void main() {
       // reconsent state is untouched even though a Google account exists.
       expect(sync?.lastIncludeGoogle, isFalse);
       expect(container.read(googleReconsentAccountsProvider), isEmpty);
+      // The Google startup-sync gate timestamp is unchanged: a
+      // Microsoft-only tick must never mark Google as synced.
+      final tickPrefs = await SharedPreferences.getInstance();
+      expect(tickPrefs.getInt('sync.lastGoogleSyncAtMs'), seededLastSyncMs);
     },
   );
 
@@ -301,6 +355,32 @@ void main() {
     await store.clearLegacyBackendTokens();
     expect(fake.values['google.accounts'], 'a@example.com');
   });
+
+  test(
+    'resolveBackend runs the legacy cleanup once against the keyring',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      addTearDown(() {
+        SafeSecureStorage.debugLegacyCleanupStorage = null;
+        SafeSecureStorage.debugResetBackend();
+      });
+      SafeSecureStorage.debugResetBackend();
+      final fake = _FakeSecureStore()
+        ..values['backend.accessToken'] = 'legacy-at'
+        ..values['backend.refreshToken'] = 'legacy-rt';
+      SafeSecureStorage.debugLegacyCleanupStorage = fake;
+
+      await SafeSecureStorage.resolveBackend();
+      expect(fake.values.containsKey('backend.accessToken'), isFalse);
+      expect(fake.values.containsKey('backend.refreshToken'), isFalse);
+
+      // One-time: a later resolution does not re-run the cleanup.
+      fake.values['backend.accessToken'] = 'legacy-again';
+      await SafeSecureStorage.resolveBackend();
+      expect(fake.values['backend.accessToken'], 'legacy-again');
+    },
+  );
 
   test('headless Microsoft sync wires per-account credentials and isolates failures', () async {
     final headlessDb = newTestDb();
@@ -335,4 +415,74 @@ void main() {
     expect(await SyncLease(headlessDb).tryAcquire('microsoft'), isTrue);
     await SyncLease(headlessDb).release('microsoft');
   });
+
+  test('real syncNow stamps Google timestamp when Google runs', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'sync.lastGoogleSyncAtMs': 1000,
+    });
+    final realDb = newTestDb();
+    addTearDown(realDb.close);
+    final container = ProviderContainer(
+      overrides: [
+        googleAuthProvider.overrideWithValue(_FakeTickGoogleAuth()),
+        microsoftAuthProvider.overrideWithValue(_EmptyMicrosoftAuth()),
+        appDatabaseProvider.overrideWithValue(realDb),
+      ],
+    );
+    addTearDown(container.dispose);
+    MockClient emptyServer() => MockClient((_) async {
+      return http.Response('{"items":[]}', 200);
+    });
+    // Settle the timestamp provider's async prefs load first: otherwise its
+    // late load can clobber the stamp this run records.
+    container.read(lastGoogleSyncAtProvider);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await http.runWithClient(
+      () => container.read(syncStatusProvider.notifier).syncNow(),
+      emptyServer,
+    );
+    expect(container.read(syncStatusProvider), SyncStatus.synced);
+    // The persisted gate timestamp (what the app-shell startup check reads)
+    // must advance past the seeded value. A short settle lets the unawaited
+    // recordNow persist through the mocked prefs.
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('sync.lastGoogleSyncAtMs'), greaterThan(1000));
+  });
+
+  test(
+    'real syncNow with includeGoogle false leaves Google untouched',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final realDb = newTestDb();
+      addTearDown(realDb.close);
+      final google = _TokenRecordingGoogleAuth();
+      final container = ProviderContainer(
+        overrides: [
+          googleAuthProvider.overrideWithValue(google),
+          microsoftAuthProvider.overrideWithValue(_NoTokenMicrosoftAuth()),
+          appDatabaseProvider.overrideWithValue(realDb),
+        ],
+      );
+      addTearDown(container.dispose);
+      MockClient emptyServer() => MockClient((_) async {
+        return http.Response('{"items":[]}', 200);
+      });
+      await http.runWithClient(
+        () => container
+            .read(syncStatusProvider.notifier)
+            .syncNow(includeGoogle: false),
+        emptyServer,
+      );
+      expect(google.accessTokenCalls, 0);
+      expect(container.read(googleReconsentAccountsProvider), isEmpty);
+      expect(container.read(lastGoogleSyncAtProvider), isNull);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('sync.lastGoogleSyncAtMs'), isNull);
+      expect(container.read(syncStatusProvider), SyncStatus.error);
+      expect(container.read(microsoftReconsentAccountsProvider), <String>[
+        'ms@example.com',
+      ]);
+    },
+  );
 }
