@@ -51,7 +51,9 @@ Future<void> showNavOrderSheet(
                       for (var i = 0; i < current.length; i++)
                         ListTile(
                           key: ValueKey('nav-order-item-${current[i]}'),
-                          title: Text(AppDestination.byId(current[i]).label(ctx)),
+                          title: Text(
+                            AppDestination.byId(current[i]).label(ctx),
+                          ),
                           trailing: ReorderableDragStartListener(
                             index: i,
                             child: Semantics(
@@ -108,4 +110,3 @@ Future<void> showNavOrderSheet(
     ),
   );
 }
-
