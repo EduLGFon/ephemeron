@@ -108,40 +108,41 @@ void main() {
     await fsyncBackupDirectory(Directory('${root.path}/gone'));
   });
 
-  test('directory fsync falls back across libc candidates', () async {
+  test('directory fsync falls back to a loadable libc candidate', () async {
     final attempted = <String>[];
     await fsyncBackupDirectory(
       root,
+      libraryCandidates: const <String>['libephemeron-bogus.so.6', 'libc.so.6'],
+      // Real opener throughout: the bogus first name fails inside dlopen
+      // and the fallback genuinely loads the host libc.
       libraryOpener: (name) {
         attempted.add(name);
-        if (name == 'libc.so.6') throw StateError('no glibc here');
         return DynamicLibrary.open(name);
       },
     );
-    expect(
-      attempted,
-      Platform.isAndroid
-          ? <String>['libc.so']
-          : <String>['libc.so.6', 'libc.so'],
-    );
-  });
+    expect(attempted, <String>['libephemeron-bogus.so.6', 'libc.so.6']);
+    // The fallback candidate really loads and resolves symbols here.
+    expect(DynamicLibrary.open('libc.so.6').providesSymbol('openat'), isTrue);
+  }, skip: !Platform.isLinux);
 
   test('directory fsync skips the hint when no libc candidate loads', () async {
     final attempted = <String>[];
     await fsyncBackupDirectory(
       root,
+      libraryCandidates: const <String>[
+        'libephemeron-nope-a.so',
+        'libephemeron-nope-b.so',
+      ],
       libraryOpener: (name) {
         attempted.add(name);
-        throw StateError('no libc at all');
+        return DynamicLibrary.open(name);
       },
     );
-    expect(
-      attempted,
-      Platform.isAndroid
-          ? <String>['libc.so']
-          : <String>['libc.so.6', 'libc.so'],
-    );
-  });
+    expect(attempted, <String>[
+      'libephemeron-nope-a.so',
+      'libephemeron-nope-b.so',
+    ]);
+  }, skip: !Platform.isLinux);
 
   test(
     'backup store falls back when platform directories are unavailable',

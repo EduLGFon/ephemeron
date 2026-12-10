@@ -434,21 +434,82 @@ void main() {
       return http.Response('{"items":[]}', 200);
     });
     // Settle the timestamp provider's async prefs load first: otherwise its
-    // late load can clobber the stamp this run records.
+    // late load can clobber the stamp this run records. Pump until the
+    // seeded value appears instead of sleeping a fixed delay.
     container.read(lastGoogleSyncAtProvider);
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    final readyBy = DateTime.now().add(const Duration(seconds: 5));
+    while (container.read(lastGoogleSyncAtProvider) == null) {
+      if (!DateTime.now().isBefore(readyBy)) {
+        fail('timestamp provider did not load the seeded prefs value');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
     await http.runWithClient(
       () => container.read(syncStatusProvider.notifier).syncNow(),
       emptyServer,
     );
     expect(container.read(syncStatusProvider), SyncStatus.synced);
     // The persisted gate timestamp (what the app-shell startup check reads)
-    // must advance past the seeded value. A short settle lets the unawaited
-    // recordNow persist through the mocked prefs.
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    // must advance past the seeded value. Poll until the unawaited recordNow
+    // persists instead of sleeping a fixed delay.
     final prefs = await SharedPreferences.getInstance();
+    final stampedBy = DateTime.now().add(const Duration(seconds: 5));
+    while (prefs.getInt('sync.lastGoogleSyncAtMs') == 1000) {
+      if (!DateTime.now().isBefore(stampedBy)) break;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
     expect(prefs.getInt('sync.lastGoogleSyncAtMs'), greaterThan(1000));
   });
+
+  test(
+    'real Microsoft-only syncNow ends synced without stamping Google',
+    () async {
+      const seededLastSyncMs = 1700000000000;
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'sync.intervalMin': 0,
+        'sync.lastGoogleSyncAtMs': seededLastSyncMs,
+      });
+      final realDb = newTestDb();
+      addTearDown(realDb.close);
+      final google = _TokenRecordingGoogleAuth();
+      final container = ProviderContainer(
+        overrides: [
+          googleAuthProvider.overrideWithValue(google),
+          microsoftAuthProvider.overrideWithValue(_FakeTickMicrosoftAuth()),
+          appDatabaseProvider.overrideWithValue(realDb),
+        ],
+      );
+      addTearDown(container.dispose);
+      MockClient emptyGraph() => MockClient((_) async {
+        return http.Response('{"value":[]}', 200);
+      });
+      // Settle the timestamp provider's async prefs load first: otherwise
+      // its late load can clobber a stamp and mask a regressed gate.
+      container.read(lastGoogleSyncAtProvider);
+      final readyBy = DateTime.now().add(const Duration(seconds: 5));
+      while (container.read(lastGoogleSyncAtProvider) == null) {
+        if (!DateTime.now().isBefore(readyBy)) {
+          fail('timestamp provider did not load the seeded prefs value');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await http.runWithClient(
+        () => container
+            .read(syncStatusProvider.notifier)
+            .syncNow(includeGoogle: false),
+        emptyGraph,
+      );
+      // The run really synced through Microsoft...
+      expect(container.read(syncStatusProvider), SyncStatus.synced);
+      expect(google.accessTokenCalls, 0);
+      expect(container.read(googleReconsentAccountsProvider), isEmpty);
+      // ...yet the Google gate timestamp is untouched. Reverting the
+      // includeGoogle condition on recordNow stamps the seeded value and
+      // fails this assertion.
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('sync.lastGoogleSyncAtMs'), seededLastSyncMs);
+    },
+  );
 
   test(
     'real syncNow with includeGoogle false leaves Google untouched',
