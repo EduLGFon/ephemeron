@@ -1,7 +1,6 @@
 // "More" sheet: overflow destinations and settings in one scrollable command
 // center. The first bar slots live in the adaptive navigation; this sheet
 // lists the remaining destinations.
-import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,7 +31,6 @@ class MoreSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     return SafeArea(
       top: false,
       child: ConstrainedBox(
@@ -45,14 +43,11 @@ class MoreSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              AppSheetHeader(
-                title: l10n.moreTitle,
-                subtitle: l10n.moreSubtitle,
-              ),
+              const AppSheetHeader(title: 'More', subtitle: 'Jump anywhere'),
               if (secondary.isNotEmpty) ...<Widget>[
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.x16),
-                  child: SectionTitle(title: l10n.streamLauncherTitle),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: DsSpace.x16),
+                  child: SectionTitle(title: 'Go to'),
                 ),
                 for (final id in secondary)
                   _DestinationTile(
@@ -64,7 +59,7 @@ class MoreSheet extends StatelessWidget {
               ListTile(
                 key: const ValueKey<String>('more-weekly-review'),
                 leading: const Icon(Icons.insights_outlined),
-                title: Text(l10n.moreWeeklyReview),
+                title: const Text('Weekly review'),
                 onTap:
                     onWeeklyReview ??
                     () {
@@ -76,13 +71,13 @@ class MoreSheet extends StatelessWidget {
                 ListTile(
                   key: const ValueKey<String>('more-settings'),
                   leading: const Icon(Icons.settings_outlined),
-                  title: Text(l10n.streamSettings),
+                  title: const Text('Settings'),
                   onTap: onSettings,
                 ),
               ListTile(
                 key: const ValueKey<String>('more-reorder'),
                 leading: const Icon(Icons.reorder),
-                title: Text(l10n.moreCustomizeNavigation),
+                title: const Text('Customize navigation'),
                 onTap: onReorder,
               ),
             ],
