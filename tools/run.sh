@@ -48,15 +48,6 @@ fi
 
 mkdir -p "$ROOT/log" /tmp/opencode
 
-# Flutter keeps the incremental compiler output in $TMPDIR for the whole
-# session. /tmp is tmpfs and may be cleaned or pressured mid-session, which
-# breaks hot reload with a missing app.dill. Default to persistent disk
-# storage; callers may override TMPDIR explicitly.
-if [[ -z "${TMPDIR:-}" ]]; then
-  export TMPDIR="$HOME/.cache/ephemeron-tmp"
-fi
-mkdir -p "$TMPDIR"
-
 DEFINES_FILE="$(mktemp /tmp/opencode/dart_defines.XXXXXX.json)"
 trap 'rm -f "$DEFINES_FILE"' EXIT
 write_flutter_defines "$DEFINES_FILE"
