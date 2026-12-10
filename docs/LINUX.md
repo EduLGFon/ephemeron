@@ -51,6 +51,16 @@ If Google sign-in opens with "Error 401: deleted_client", the running build
 still contains an old client id. Rebuild with `tools/build.sh linux` (or start
 it with `tools/run.sh linux`) after updating `env/linux.json`.
 
+## Microsoft sign-in (Entra registration)
+
+Desktop Microsoft sign-in opens the system browser and captures the
+authorization code on a `http://localhost:<ephemeral-port>` loopback. Entra
+rejects the request with `invalid_request` on `redirect_uri` unless the app
+registration lists `http://localhost` under **Mobile and desktop
+applications** redirect URIs (any ephemeral port is accepted; the
+`127.0.0.1` host form is not). Add it in Entra admin center → App
+registrations → Authentication; no code or rebuild is needed afterwards.
+
 ## Headless hosts and CI
 
 The GTK runner needs an X display. For a headless session, start a session
@@ -66,8 +76,6 @@ You can also set `DBUS_SESSION_BUS_ADDRESS` instead of using
 `dbus-run-session`. Without a session bus the app uses memory-only token
 storage. `dbus-daemon --system` is not sufficient: the probe and the keyring
 use the session bus.
-
-If hot reload fails with a missing `app.dill.incremental.dill` under `/tmp/flutter_tools.*`, the compiler temp dir vanished mid-session (`/tmp` is tmpfs and can be cleaned or pressured): quit with `q`, remove stale dirs with `rm -rf /tmp/flutter_tools*` while no Flutter run is active, and restart. `tools/run.sh` defaults `TMPDIR` to `~/.cache/ephemeron-tmp` (persistent disk) so incremental state survives `/tmp` cleanups; an explicit `TMPDIR` is respected.
 
 A writable documents directory is optional. The database directory resolver
 tries XDG documents, then the application support directory, then
