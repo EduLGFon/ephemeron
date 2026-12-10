@@ -67,6 +67,8 @@ You can also set `DBUS_SESSION_BUS_ADDRESS` instead of using
 storage. `dbus-daemon --system` is not sufficient: the probe and the keyring
 use the session bus.
 
+If hot reload fails with a missing `app.dill.incremental.dill` under `/tmp/flutter_tools.*`, the compiler temp dir vanished mid-session (`/tmp` is tmpfs and can be cleaned or pressured): quit with `q`, remove stale dirs with `rm -rf /tmp/flutter_tools*` while no Flutter run is active, and restart. `tools/run.sh` defaults `TMPDIR` to `~/.cache/ephemeron-tmp` (persistent disk) so incremental state survives `/tmp` cleanups; an explicit `TMPDIR` is respected.
+
 A writable documents directory is optional. The database directory resolver
 tries XDG documents, then the application support directory, then
 `<systemTemp>/ephemeron`, creating the chosen directory before opening the
