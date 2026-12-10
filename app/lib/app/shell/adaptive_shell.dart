@@ -198,8 +198,9 @@ class AdaptiveShell extends StatelessWidget {
               NavigationDestination(
                 key: ValueKey<String>('shell-dest-${primary[i]}'),
                 icon: Icon(AppDestination.byId(primary[i]).icon),
-                label: AppDestination.byId(primary[i]).title,
-                tooltip: '${AppDestination.byId(primary[i]).title} (${i + 1})',
+                label: AppDestination.byId(primary[i]).label(context),
+                tooltip:
+                    '${AppDestination.byId(primary[i]).label(context)} (${i + 1})',
               ),
             NavigationDestination(
               key: const ValueKey<String>('shell-more'),
@@ -272,7 +273,7 @@ class AdaptiveShell extends StatelessWidget {
                 for (final id in visible)
                   NavigationRailDestination(
                     icon: Icon(AppDestination.byId(id).icon),
-                    label: Text(AppDestination.byId(id).title),
+                    label: Text(AppDestination.byId(id).label(context)),
                   ),
                 if (showMore)
                   NavigationRailDestination(
@@ -496,7 +497,7 @@ class _SidebarTile extends StatelessWidget {
     return _SidebarAction(
       key: ValueKey<String>('shell-dest-$id'),
       icon: destination.icon,
-      label: destination.title,
+      label: destination.label(context),
       selected: selected,
       shortcut: shortcut,
       onTap: onTap,

@@ -116,7 +116,7 @@ class _DestinationTile extends StatelessWidget {
       visualDensity: const VisualDensity(horizontal: -2, vertical: -3),
       minTileHeight: 40,
       leading: Icon(destination.icon),
-      title: Text(destination.title),
+      title: Text(destination.label(context)),
       trailing: const Icon(Icons.chevron_right, size: DsIcon.sm),
       onTap: onTap,
     );

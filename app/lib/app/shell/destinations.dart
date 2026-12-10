@@ -5,6 +5,8 @@
 // slots and the More overflow. Stream (8) is hidden until it is enabled.
 import 'package:material_ui/material_ui.dart';
 
+import 'package:ephemeron/l10n/src/app_localizations.dart';
+
 import '../../features/stream/presentation/stream_route_params.dart';
 
 @immutable
@@ -31,6 +33,32 @@ class AppDestination {
   final bool primary;
 
   int get branch => id;
+
+  String label(BuildContext context) {
+    final loc = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    switch (id) {
+      case 0:
+        return loc?.streamCommandToday ?? title;
+      case 1:
+        return loc?.searchTasks ?? title;
+      case 2:
+        return loc?.streamLauncherCalendar ?? title;
+      case 3:
+        return loc?.searchHabits ?? title;
+      case 4:
+        return loc?.streamLauncherFocus ?? title;
+      case 5:
+        return loc?.searchCountdowns ?? title;
+      case 6:
+        return loc?.searchNotes ?? title;
+      case 7:
+        return loc?.streamLauncherMatrix ?? title;
+      case 8:
+        return loc?.destinationStream ?? title;
+      default:
+        return title;
+    }
+  }
 
   static const AppDestination today = AppDestination(
     id: 0,
