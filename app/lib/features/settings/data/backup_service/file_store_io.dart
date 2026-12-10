@@ -11,13 +11,20 @@ class NativeBackupFileStore implements BackupFileStore {
   NativeBackupFileStore({
     this.directory,
     Future<void> Function(Directory directory)? syncDirectory,
-  }) : _syncDirectory = syncDirectory ?? fsyncBackupDirectory;
+    Future<Directory> Function()? resolveBaseDirectory,
+  }) : _syncDirectory = syncDirectory ?? fsyncBackupDirectory,
+       _resolveBaseDirectory = resolveBaseDirectory ?? resolveDatabaseDirectory;
 
   final Directory? directory;
   final Future<void> Function(Directory directory) _syncDirectory;
 
+  /// Test seam for the default base directory. Production resolves the
+  /// platform database directory; tests inject failing lookups to cover the
+  /// fallback base without touching path_provider.
+  final Future<Directory> Function() _resolveBaseDirectory;
+
   Future<Directory> _backupDirectory() async {
-    final base = directory ?? await resolveDatabaseDirectory();
+    final base = directory ?? await _resolveBaseDirectory();
     final dir = Directory('${base.path}${Platform.pathSeparator}backups');
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;

@@ -1,5 +1,33 @@
 part of '../google_auth.dart';
 
+/// Quotes one argument for `cmd /c start` on Windows.
+///
+/// Wrapping the OAuth URL in double quotes keeps `&` (and other cmd
+/// metacharacters) from splitting the URL into separate commands; `%` is
+/// doubled so cmd does not expand it as an environment variable.
+@visibleForTesting
+String quoteWindowsCmdArg(String arg) {
+  final escaped = arg.replaceAll('%', '%%').replaceAll('"', '""');
+  return '"$escaped"';
+}
+
+/// Full argv for opening [authUrl] with `cmd /c start` on Windows. The
+/// empty title argument keeps `start` from treating a quoted URL as the
+/// window title.
+@visibleForTesting
+List<String> buildWindowsBrowserArgs(String authUrl) => <String>[
+  '/c',
+  'start',
+  '',
+  quoteWindowsCmdArg(authUrl),
+];
+
+/// Test seam for the desktop browser launch. Production runs [Process.run];
+/// tests inject a fake that records the executable and argv.
+@visibleForTesting
+Future<ProcessResult> Function(String executable, List<String> args)?
+debugDesktopBrowserRun;
+
 mixin _GoogleAuthSignIn on _GoogleAuthBase {
   Future<String?> signIn({bool tasks = true}) async {
     try {
@@ -129,11 +157,15 @@ mixin _GoogleAuthSignIn on _GoogleAuthBase {
 
     var browserOpened = false;
     try {
+      Future<ProcessResult> run(String exe, List<String> args) =>
+          debugDesktopBrowserRun != null
+          ? debugDesktopBrowserRun!(exe, args)
+          : Process.run(exe, args);
       if (defaultTargetPlatform == TargetPlatform.windows) {
-        final launcher = await Process.run('cmd', ['/c', 'start', '', authUrl]);
+        final launcher = await run('cmd', buildWindowsBrowserArgs(authUrl));
         browserOpened = launcher.exitCode == 0;
       } else {
-        final launcher = await Process.run('xdg-open', [authUrl]);
+        final launcher = await run('xdg-open', [authUrl]);
         browserOpened = launcher.exitCode == 0;
       }
     } catch (_) {

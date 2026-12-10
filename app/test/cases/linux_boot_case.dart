@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:ephemeron/core/db/database_directory.dart';
+import 'package:ephemeron/features/auth/data/google_auth.dart';
 import 'package:ephemeron/core/power/power_saving_manager.dart';
 import 'package:ephemeron/features/settings/data/backup_service/directory_fsync_io.dart';
 import 'package:ephemeron/features/settings/data/backup_service/file_store_io.dart';
@@ -96,9 +97,60 @@ void main() {
     expect(await store.listJson(), isEmpty);
   });
 
-  test('directory fsync never throws without libc', () async {
+  test('directory fsync never fails the snapshot path', () async {
     await fsyncBackupDirectory(root);
   });
+
+  test('directory fsync tolerates an unavailable directory', () async {
+    // A missing directory fails the native open; the hint is skipped and the
+    // snapshot path never throws.
+    await fsyncBackupDirectory(Directory('${root.path}/gone'));
+  });
+
+  test(
+    'backup store falls back when platform directories are unavailable',
+    () async {
+      final store = NativeBackupFileStore(
+        resolveBaseDirectory: () => resolveDatabaseDirectory(
+          documents: _missing,
+          support: _missing,
+          systemTemp: root,
+        ),
+      );
+      final file = await store.write(
+        prefix: 'ephemeron-backup',
+        raw: '{"version":1}',
+        at: DateTime.utc(2026, 1, 2),
+      );
+      expect(
+        file.path,
+        startsWith(
+          '${root.path}${Platform.pathSeparator}ephemeron'
+          '${Platform.pathSeparator}backups',
+        ),
+      );
+      expect(await store.listJson(), hasLength(1));
+      expect(await store.read(file), '{"version":1}');
+    },
+  );
+
+  test(
+    'windows browser launch keeps the full OAuth URL in one argument',
+    () async {
+      // Regression: an unquoted `cmd /c start` splits the URL at `&`, so
+      // sign-in could never complete. The URL must stay one quoted argv
+      // entry, passed through the injectable launcher seam.
+      expect(debugDesktopBrowserRun, isNull);
+      const url =
+          'https://accounts.google.com/o/oauth2/v2/auth?client_id=abc123'
+          '&redirect_uri=http://127.0.0.1:8085&response_type=code'
+          '&scope=openid+email&state=xyz';
+      final args = buildWindowsBrowserArgs(url);
+      expect(args, <String>['/c', 'start', '', '"$url"']);
+      expect(quoteWindowsCmdArg('a&b|c^d<e>f'), '"a&b|c^d<e>f"');
+      expect(quoteWindowsCmdArg('a%b'), '"a%%b"');
+    },
+  );
 
   test('battery dbus failure does not escape isLowBattery', () async {
     const channel = MethodChannel('dev.fluttercommunity.plus/battery');

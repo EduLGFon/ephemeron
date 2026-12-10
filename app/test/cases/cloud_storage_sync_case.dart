@@ -969,6 +969,11 @@ void main() {
     expect(boundaries[0], startsWith('ephemeron-'));
   });
 
+  // Smoke test: pins Uri.encodeComponent behavior for Drive remote ids.
+  // It cannot fail while encodeComponent is used, but it guards the
+  // security-sensitive encoding (path traversal via `/`, query smuggling
+  // via `?`, fragment smuggling via `#`) against a future refactor that
+  // interpolates the raw remote id.
   test('remote id is URI-encoded in path segments', () async {
     Uri? seen;
     final client = GoogleDriveAppDataClient(
@@ -1009,7 +1014,7 @@ void main() {
       },
     );
     await client.uploadBackup(
-      name: 'ephemeron-backup-a b.json',
+      name: 'ephemeron-backup-a#b?c%d e.json',
       bytes: Uint8List.fromList(<int>[1, 2, 3]),
     );
     expect(seen, isNotNull);
@@ -1018,11 +1023,12 @@ void main() {
     // Windows, macOS, Android and iOS alike.
     expect(
       seen!.toString(),
-      contains('approot:/ephemeron-backup-a%20b.json:/content'),
+      contains('approot:/ephemeron-backup-a%23b%3Fc%25d%20e.json:/content'),
     );
+    expect(seen!.toString(), isNot(contains('#')));
     expect(
       seen!.toString(),
-      isNot(contains('approot:/ephemeron-backup-a b.json')),
+      isNot(contains('ephemeron-backup-a#b?c%d e.json')),
     );
   });
 
