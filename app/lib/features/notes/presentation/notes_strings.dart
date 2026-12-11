@@ -36,6 +36,8 @@ class NotesStrings {
   String get pinned => 'Pinned';
   String get folderActions => 'Folder actions';
   String get deleteFolder => 'Delete folder';
+  String get expandFolder => 'Expand folder';
+  String get collapseFolder => 'Collapse folder';
   String get restore => 'Restore';
   String restoreNote(String title) => 'Restore "$title"';
   String get trashEmptyTitle => 'Trash is empty';

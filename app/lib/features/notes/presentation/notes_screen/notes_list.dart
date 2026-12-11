@@ -347,6 +347,7 @@ class _FolderTreeNodeState extends ConsumerState<_FolderTreeNode> {
     final childrenAsync = ref.watch(foldersProvider(widget.folder.id));
     final children = childrenAsync.value ?? const <Folder>[];
     final hasChildren = children.isNotEmpty;
+    final childrenLoading = childrenAsync.isLoading && !childrenAsync.hasValue;
 
     return Padding(
       key: ValueKey('folder-slot-${widget.folder.id}'),
@@ -368,11 +369,22 @@ class _FolderTreeNodeState extends ConsumerState<_FolderTreeNode> {
                 ),
                 child: Row(
                   children: [
-                    if (hasChildren)
+                    if (childrenLoading)
+                      const SizedBox(
+                        width: 40,
+                        child: Center(
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      )
+                    else if (hasChildren)
                       IconButton(
                         tooltip: _expanded
-                            ? 'Collapse folder'
-                            : 'Expand folder',
+                            ? strings.collapseFolder
+                            : strings.expandFolder,
                         icon: Icon(
                           _expanded ? Icons.expand_more : Icons.chevron_right,
                         ),
