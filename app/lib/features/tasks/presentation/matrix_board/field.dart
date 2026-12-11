@@ -43,6 +43,7 @@ class _MatrixFieldState extends State<_MatrixField> {
     return _MatrixSurface(
       key: ValueKey('matrix-field-${field.id}'),
       hovering: hovering,
+      priority: field.priority,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
