@@ -182,7 +182,6 @@ class AppHeatmap extends StatelessWidget {
                 cellSize: cell,
                 gap: spacing,
                 color: color ?? scheme.primary,
-                outlineColor: scheme.outlineVariant,
               ),
             ),
           ),
@@ -200,7 +199,6 @@ class _HeatmapPainter extends CustomPainter {
     required this.cellSize,
     required this.gap,
     required this.color,
-    required this.outlineColor,
   });
 
   final List<num> values;
@@ -209,7 +207,6 @@ class _HeatmapPainter extends CustomPainter {
   final double cellSize;
   final double gap;
   final Color color;
-  final Color outlineColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -221,8 +218,7 @@ class _HeatmapPainter extends CustomPainter {
     final fill = Paint()..style = PaintingStyle.fill;
     final outline = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = outlineColor;
+      ..strokeWidth = 1;
     for (var column = 0; column < columns; column++) {
       for (var row = 0; row < 7; row++) {
         final index = start + column * 7 + row;
@@ -237,18 +233,21 @@ class _HeatmapPainter extends CustomPainter {
           radius,
         );
         if (value <= 0 || maxValue <= 0) {
+          fill.color = color.withValues(alpha: 0.08);
+          canvas.drawRRect(rect, fill);
+          outline.color = color.withValues(alpha: 0.28);
           canvas.drawRRect(rect, outline);
           continue;
         }
         final ratio = (value / maxValue).clamp(0.0, 1.0);
         fill.color = color.withValues(
           alpha: ratio >= 0.75
-              ? 0.9
+              ? 0.92
               : ratio >= 0.5
-              ? 0.7
+              ? 0.72
               : ratio >= 0.25
-              ? 0.45
-              : 0.25,
+              ? 0.50
+              : 0.32,
         );
         canvas.drawRRect(rect, fill);
       }
@@ -262,7 +261,6 @@ class _HeatmapPainter extends CustomPainter {
       old.cellSize != cellSize ||
       old.gap != gap ||
       old.color != color ||
-      old.outlineColor != outlineColor ||
       !listEquals(old.values, values);
 }
 

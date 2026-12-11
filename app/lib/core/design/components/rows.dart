@@ -564,7 +564,6 @@ class _WeekDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final outline = Theme.of(context).colorScheme.outlineVariant;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -578,9 +577,11 @@ class _WeekDots extends StatelessWidget {
                 height: 8,
                 margin: const EdgeInsets.symmetric(horizontal: 2),
                 decoration: BoxDecoration(
-                  color: filled ? color : Colors.transparent,
+                  color: filled ? color : color.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
-                  border: filled ? null : Border.all(color: outline),
+                  border: filled
+                      ? null
+                      : Border.all(color: color.withValues(alpha: 0.45)),
                 ),
               ),
             ),
