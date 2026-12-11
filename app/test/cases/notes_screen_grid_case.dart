@@ -274,4 +274,152 @@ void main() {
     await tester.pumpAndSettle();
     await db.close();
   });
+
+  testWidgets('nested folder expands and collapses under parent', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'parent',
+            name: 'Parent',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'child',
+            parentId: const Value('parent'),
+            name: 'Child',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: NotesScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+
+    expect(find.text('Parent'), findsOneWidget);
+    expect(find.text('Child'), findsNothing);
+
+    await tester.tap(find.byTooltip('Expand folder'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+
+    expect(find.text('Child'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Collapse folder'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+
+    expect(find.text('Child'), findsNothing);
+
+    await tester.pumpWidget(Container());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
+
+  testWidgets('leaf folder shows no expand chevron', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'leaf',
+            name: 'Leaf',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: NotesScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+
+    expect(find.text('Leaf'), findsOneWidget);
+    expect(find.byTooltip('Expand folder'), findsNothing);
+    expect(find.byTooltip('Collapse folder'), findsNothing);
+
+    await tester.pumpWidget(Container());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
+
+  testWidgets('tapping nested folder name navigates into it', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'parent',
+            name: 'Parent',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'child',
+            parentId: const Value('parent'),
+            name: 'Child',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: NotesScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Expand folder'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+
+    await tester.tap(find.text('Child'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+
+    expect(find.text('No notes here'), findsOneWidget);
+    expect(find.text('Child'), findsWidgets);
+
+    await tester.pumpWidget(Container());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
 }
