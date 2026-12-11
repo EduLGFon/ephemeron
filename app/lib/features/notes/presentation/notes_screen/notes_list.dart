@@ -347,7 +347,7 @@ class _FolderTreeNodeState extends ConsumerState<_FolderTreeNode> {
     final childrenAsync = ref.watch(foldersProvider(widget.folder.id));
     final children = childrenAsync.value ?? const <Folder>[];
     final hasChildren = children.isNotEmpty;
-    final childrenLoading = childrenAsync.isLoading;
+    final childrenLoading = childrenAsync.isLoading && !childrenAsync.hasValue;
 
     return Padding(
       key: ValueKey('folder-slot-${widget.folder.id}'),

@@ -369,6 +369,91 @@ void main() {
     await db.close();
   });
 
+  testWidgets('unresolved folder load shows placeholder affordance', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'parent',
+            name: 'Parent',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'child',
+            parentId: const Value('parent'),
+            name: 'Child',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: NotesScreen()),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Parent'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    expect(find.byTooltip('Expand folder'), findsNothing);
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+
+    expect(find.byTooltip('Expand folder'), findsOneWidget);
+
+    await tester.pumpWidget(Container());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
+
+  testWidgets('loaded empty folder shows leaf affordance', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'leaf',
+            name: 'Leaf',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: NotesScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+
+    expect(find.text('Leaf'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byTooltip('Expand folder'), findsNothing);
+
+    await tester.pumpWidget(Container());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
+
   testWidgets('tapping nested folder name navigates into it', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final db = AppDatabase.forTesting(NativeDatabase.memory());
