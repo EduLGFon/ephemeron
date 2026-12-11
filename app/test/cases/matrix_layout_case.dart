@@ -1,4 +1,5 @@
 import 'package:ephemeron/core/db/db_provider.dart';
+import 'package:ephemeron/core/design/components/app_wheel.dart';
 import 'package:ephemeron/core/design/components/visuals.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/core/ui/app_motion.dart';
@@ -683,6 +684,100 @@ void main() {
 
     await _dispose(tester);
   });
+
+  testWidgets('quadrant priority styling matches mode and brightness', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final brightness in const [Brightness.light, Brightness.dark]) {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: ThemeData(brightness: brightness),
+            home: const MatrixScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      void expectQuadrant(String fieldId, String title, int priority) {
+        final expected = styleForStoredPriority(priority)
+            .foreground(brightness);
+        expect(
+          _priorityBorderColor(tester, ValueKey('matrix-field-$fieldId')),
+          expected,
+          reason: '$fieldId border ($brightness)',
+        );
+        final titleWidget = tester.widget<Text>(find.text(title));
+        expect(
+          titleWidget.style?.color,
+          expected,
+          reason: '$fieldId title ($brightness)',
+        );
+      }
+
+      void expectNeutralTray() {
+        expect(
+          _priorityBorderColor(tester, const ValueKey('matrix-unclassified')),
+          isNull,
+          reason: 'unclassified has no priority border ($brightness)',
+        );
+        final titleWidget = tester.widget<Text>(find.text('Unclassified'));
+        final scheme = Theme.of(tester.element(find.text('Unclassified')))
+            .colorScheme;
+        expect(
+          titleWidget.style?.color,
+          scheme.onSurface,
+          reason: 'unclassified title neutral ($brightness)',
+        );
+      }
+
+      // Auto mode: doFirst/schedule/delegate/eliminate -> 4/3/2/1.
+      expectQuadrant('doFirst', 'Do first', 4);
+      expectQuadrant('schedule', 'Schedule', 3);
+      expectQuadrant('delegate', 'Delegate', 2);
+      expectQuadrant('eliminate', 'Eliminate', 1);
+      expectNeutralTray();
+
+      // Priority mode: p1/p2/p3/p4 -> 4/3/2/1.
+      await tester.tap(find.text('Priority'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expectQuadrant('p1', 'Max', 4);
+      expectQuadrant('p2', 'High', 3);
+      expectQuadrant('p3', 'Medium', 2);
+      expectQuadrant('p4', 'Low', 1);
+      expectNeutralTray();
+
+      await _dispose(tester);
+    }
+  });
+}
+
+Color? _priorityBorderColor(WidgetTester tester, Key surfaceKey) {
+  final boxes = tester.widgetList<DecoratedBox>(
+    find.descendant(
+      of: find.byKey(surfaceKey),
+      matching: find.byType(DecoratedBox),
+    ),
+  );
+  for (final box in boxes) {
+    final decoration = box.decoration;
+    if (decoration is! BoxDecoration) continue;
+    final border = decoration.border;
+    if (border is! Border) continue;
+    final side = border.top;
+    if (side.width == 1.0) return side.color;
+  }
+  return null;
 }
 
 Future<void> _pumpMatrix(WidgetTester tester, AppDatabase db) async {
