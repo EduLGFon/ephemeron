@@ -156,13 +156,14 @@ class _MatrixSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
     final duration = AppMotion.duration(context, DsMotion.fast);
     // The hover ring is an overlay: opacity and scale change on drag-over,
     // while the card's layout stays identical. PressableScale observes the
     // press with a Listener, so the rows keep their own taps and long presses.
     final p = priority;
     final style = (p != null && p > 0) ? styleForStoredPriority(p) : null;
-    final borderColor = style?.foreground(Theme.of(context).brightness);
+    final borderColor = style?.foreground(brightness);
     Widget surface = Stack(
       children: [
         AppSurface(
@@ -182,7 +183,7 @@ class _MatrixSurface extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(DsRadius.r16),
-                  border: Border.all(color: borderColor, width: 1.5),
+                  border: Border.all(color: borderColor, width: 1.0),
                 ),
               ),
             ),
