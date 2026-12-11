@@ -80,6 +80,10 @@ class OneNoteMergeOutcome {
 class OneNoteThreeWayMerge {
   const OneNoteThreeWayMerge();
 
+  static String _norm(String s) => decodeHtmlEntities(s);
+
+  static bool _eq(String a, String b) => _norm(a) == _norm(b);
+
   OneNoteMergeOutcome merge(OneNoteMergeInput input) {
     final baseTitle = input.baseTitle;
     final baseBody = input.baseBody;
@@ -88,10 +92,11 @@ class OneNoteThreeWayMerge {
     final remoteTitle = input.remoteTitle;
     final remoteBody = input.remoteBody;
 
-    final localTitleChanged = baseTitle != null && localTitle != baseTitle;
-    final localBodyChanged = baseBody != null && localBody != baseBody;
-    final remoteTitleChanged = baseTitle != null && remoteTitle != baseTitle;
-    final remoteBodyChanged = baseBody != null && remoteBody != baseBody;
+    final localTitleChanged = baseTitle != null && !_eq(localTitle, baseTitle);
+    final localBodyChanged = baseBody != null && !_eq(localBody, baseBody);
+    final remoteTitleChanged =
+        baseTitle != null && !_eq(remoteTitle, baseTitle);
+    final remoteBodyChanged = baseBody != null && !_eq(remoteBody, baseBody);
 
     final localChanged = localTitleChanged || localBodyChanged;
     final remoteChanged = remoteTitleChanged || remoteBodyChanged;
@@ -104,12 +109,14 @@ class OneNoteThreeWayMerge {
           mergedTitle: remoteTitle,
           mergedBody: remoteBody,
           conflict: false,
-          takeRemote: remoteTitle != localTitle || remoteBody != localBody,
+          takeRemote:
+              !_eq(remoteTitle, localTitle) || !_eq(remoteBody, localBody),
           takeLocal: false,
-          localUnchanged: remoteTitle == localTitle && remoteBody == localBody,
+          localUnchanged:
+              _eq(remoteTitle, localTitle) && _eq(remoteBody, localBody),
         );
       }
-      final same = localTitle == remoteTitle && localBody == remoteBody;
+      final same = _eq(localTitle, remoteTitle) && _eq(localBody, remoteBody);
       if (same) {
         return OneNoteMergeOutcome(
           mergedTitle: localTitle,
@@ -132,6 +139,20 @@ class OneNoteThreeWayMerge {
     }
 
     if (!localChanged && !remoteChanged) {
+      final remoteDiffersRaw =
+          remoteTitle != localTitle || remoteBody != localBody;
+      if (remoteDiffersRaw && !input.localDirty) {
+        // Semantically identical but encoding differs (e.g. entities decoded);
+        // normalize stored content to the remote/canonical form.
+        return OneNoteMergeOutcome(
+          mergedTitle: remoteTitle,
+          mergedBody: remoteBody,
+          conflict: false,
+          takeRemote: true,
+          takeLocal: false,
+          localUnchanged: false,
+        );
+      }
       return OneNoteMergeOutcome(
         mergedTitle: localTitle,
         mergedBody: localBody,
@@ -166,7 +187,7 @@ class OneNoteThreeWayMerge {
     }
 
     // Both changed.
-    final same = localTitle == remoteTitle && localBody == remoteBody;
+    final same = _eq(localTitle, remoteTitle) && _eq(localBody, remoteBody);
     if (same) {
       return OneNoteMergeOutcome(
         mergedTitle: localTitle,
@@ -501,7 +522,7 @@ class OneNoteMergeModule {
       'GET',
       '/me/onenote/pages/${Uri.encodeComponent(remotePageId)}/content',
     );
-    final body = htmlToMarkdown(html);
+    final body = stripLeadingTitleHeading(htmlToMarkdown(html), title);
     return _RemotePage(title: title, body: body, etag: etag, html: html);
   }
 

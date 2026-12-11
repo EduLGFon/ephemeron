@@ -290,11 +290,44 @@ class OneNoteSyncEngine {
   }
 
   static String _unescape(String text) {
-    return text
-        .replaceAll('&quot;', '"')
-        .replaceAll('&gt;', '>')
-        .replaceAll('&lt;', '<')
-        .replaceAll('&amp;', '&');
+    return text.replaceAllMapped(
+      RegExp(r'&(#x([0-9a-fA-F]+)|#([0-9]+)|([a-zA-Z][a-zA-Z0-9]+));'),
+      (m) {
+        final hex = m.group(2);
+        final dec = m.group(3);
+        final name = m.group(4);
+        if (hex != null) {
+          final cp = int.tryParse(hex, radix: 16);
+          if (cp == null || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+            return m.group(0)!;
+          }
+          return String.fromCharCodes([cp]);
+        }
+        if (dec != null) {
+          final cp = int.tryParse(dec);
+          if (cp == null || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+            return m.group(0)!;
+          }
+          return String.fromCharCodes([cp]);
+        }
+        switch (name) {
+          case 'quot':
+            return '"';
+          case 'amp':
+            return '&';
+          case 'apos':
+            return "'";
+          case 'lt':
+            return '<';
+          case 'gt':
+            return '>';
+          case 'nbsp':
+            return ' ';
+          default:
+            return m.group(0)!;
+        }
+      },
+    );
   }
 }
 
