@@ -194,10 +194,6 @@ class _NotesListBodyState extends ConsumerState<_NotesListBody> {
   }
 
   Widget _list(BuildContext context) {
-    final folderIndices = <Key, int>{
-      for (var i = 0; i < widget.folders.length; i++)
-        ValueKey('folder-slot-${widget.folders[i].id}'): i,
-    };
     final noteIndices = <Key, int>{
       for (var i = 0; i < _entries.length; i++)
         ValueKey('note-slot-${_entries[i].id}'): i,
@@ -209,11 +205,17 @@ class _NotesListBodyState extends ConsumerState<_NotesListBody> {
           if (widget.folders.isNotEmpty)
             SliverPadding(
               padding: const EdgeInsets.only(bottom: DsSpace.x8),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, i) => _folderSlot(context, i),
-                  childCount: widget.folders.length,
-                  findChildIndexCallback: (key) => folderIndices[key],
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final folder in widget.folders)
+                      _FolderTreeNode(
+                        folder: folder,
+                        depth: 0,
+                        onFolderTap: widget.onFolderTap,
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -232,10 +234,6 @@ class _NotesListBodyState extends ConsumerState<_NotesListBody> {
   }
 
   Widget _grid(BuildContext context) {
-    final folderIndices = <Key, int>{
-      for (var i = 0; i < widget.folders.length; i++)
-        ValueKey('folder-slot-${widget.folders[i].id}'): i,
-    };
     final noteIndices = <Key, int>{
       for (var i = 0; i < _entries.length; i++)
         ValueKey('note-slot-${_entries[i].id}'): i,
@@ -247,11 +245,17 @@ class _NotesListBodyState extends ConsumerState<_NotesListBody> {
           if (widget.folders.isNotEmpty)
             SliverPadding(
               padding: const EdgeInsets.only(bottom: DsSpace.x8),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, i) => _folderSlot(context, i),
-                  childCount: widget.folders.length,
-                  findChildIndexCallback: (key) => folderIndices[key],
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final folder in widget.folders)
+                      _FolderTreeNode(
+                        folder: folder,
+                        depth: 0,
+                        onFolderTap: widget.onFolderTap,
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -288,21 +292,6 @@ class _NotesListBodyState extends ConsumerState<_NotesListBody> {
     return 196 * scale.clamp(1.0, 1.8);
   }
 
-  Widget _folderSlot(BuildContext context, int index) {
-    final folder = widget.folders[index];
-    return Padding(
-      key: ValueKey('folder-slot-${folder.id}'),
-      padding: const EdgeInsets.only(bottom: DsSpace.x8),
-      child: MotionEnter(
-        index: index,
-        child: PressableScale(
-          key: ValueKey('folder-press-${folder.id}'),
-          child: _folderRow(context, folder),
-        ),
-      ),
-    );
-  }
-
   Widget _noteSlot(BuildContext context, int index, NotesViewMode mode) {
     final entry = _entries[index];
     final note = entry.note;
@@ -329,50 +318,105 @@ class _NotesListBodyState extends ConsumerState<_NotesListBody> {
     );
   }
 
-  Widget _folderRow(BuildContext context, Folder folder) {
-    final theme = Theme.of(context);
+}
+
+class _FolderTreeNode extends ConsumerStatefulWidget {
+  const _FolderTreeNode({
+    required this.folder,
+    required this.depth,
+    required this.onFolderTap,
+  });
+
+  final Folder folder;
+  final int depth;
+  final ValueChanged<String> onFolderTap;
+
+  @override
+  ConsumerState<_FolderTreeNode> createState() => _FolderTreeNodeState();
+}
+
+class _FolderTreeNodeState extends ConsumerState<_FolderTreeNode> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
     final strings = NotesStrings.of(context);
-    return AppSurface(
-      onTap: () => widget.onFolderTap(folder.id),
-      padding: const EdgeInsets.fromLTRB(
-        DsSpace.x12,
-        DsSpace.x4,
-        DsSpace.x4,
-        DsSpace.x4,
-      ),
-      child: Row(
+    final theme = Theme.of(context);
+    final childrenAsync = ref.watch(foldersProvider(widget.folder.id));
+    final children = childrenAsync.value ?? const <Folder>[];
+    final hasChildren = children.isNotEmpty || childrenAsync.isLoading;
+
+    return Padding(
+      padding: EdgeInsets.only(left: widget.depth * 16.0, bottom: DsSpace.x8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(
-            Icons.folder_outlined,
-            size: DsIcon.md,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(width: DsSpace.x12),
-          Expanded(
-            child: Text(
-              folder.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall,
+          AppSurface(
+            onTap: () => widget.onFolderTap(widget.folder.id),
+            padding: const EdgeInsets.fromLTRB(
+              DsSpace.x12,
+              DsSpace.x4,
+              DsSpace.x4,
+              DsSpace.x4,
+            ),
+            child: Row(
+              children: [
+                if (hasChildren)
+                  IconButton(
+                    icon: Icon(
+                      _expanded ? Icons.expand_more : Icons.chevron_right,
+                    ),
+                    onPressed: () => setState(() => _expanded = !_expanded),
+                  )
+                else
+                  const SizedBox(width: 40),
+                Icon(
+                  Icons.folder_outlined,
+                  size: DsIcon.md,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: DsSpace.x12),
+                Expanded(
+                  child: Text(
+                    widget.folder.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: strings.folderActions,
+                  onSelected: (value) async {
+                    if (value != 'delete') return;
+                    final pending = ref.read(pendingOperationsProvider);
+                    final opId = await pending.scheduleFolderDelete(
+                      widget.folder.id,
+                    );
+                    if (!context.mounted) return;
+                    showUndoSnackBar(
+                      context,
+                      strings.deletedFolder(widget.folder.name),
+                      onUndo: () => pending.cancel(opId),
+                    );
+                  },
+                  itemBuilder: (_) => <PopupMenuEntry<String>>[
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text(strings.deleteFolder),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          PopupMenuButton<String>(
-            tooltip: strings.folderActions,
-            onSelected: (value) async {
-              if (value != 'delete') return;
-              final pending = ref.read(pendingOperationsProvider);
-              final opId = await pending.scheduleFolderDelete(folder.id);
-              if (!context.mounted) return;
-              showUndoSnackBar(
-                context,
-                strings.deletedFolder(folder.name),
-                onUndo: () => pending.cancel(opId),
-              );
-            },
-            itemBuilder: (_) => <PopupMenuEntry<String>>[
-              PopupMenuItem(value: 'delete', child: Text(strings.deleteFolder)),
-            ],
-          ),
+          if (_expanded)
+            ...children.map(
+              (child) => _FolderTreeNode(
+                folder: child,
+                depth: widget.depth + 1,
+                onFolderTap: widget.onFolderTap,
+              ),
+            ),
         ],
       ),
     );
