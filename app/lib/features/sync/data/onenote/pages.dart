@@ -132,7 +132,7 @@ class OneNotePagesModule {
           'GET',
           _contentPath(remoteId, page['contentUrl']),
         );
-        markdown = htmlToMarkdown(html);
+        markdown = stripLeadingTitleHeading(htmlToMarkdown(html), title);
       }
 
       final level =
@@ -250,7 +250,11 @@ class OneNotePagesModule {
         notebooks,
         pagesByNote[note.id],
       );
-      final html = _pageHtml(note.title, note.body ?? '');
+      final bodyMarkdown = stripLeadingTitleHeading(
+        note.body ?? '',
+        note.title,
+      );
+      final html = _pageHtml(note.title, bodyMarkdown);
       final pageId = note.remoteId;
       if (pageId == null || pageId.isEmpty) {
         final response = await client.requestText(
@@ -284,7 +288,7 @@ class OneNotePagesModule {
         {
           'target': 'body',
           'action': 'replace',
-          'content': markdownToHtml(note.body ?? ''),
+          'content': markdownToHtml(bodyMarkdown),
         },
       ]);
       String response;

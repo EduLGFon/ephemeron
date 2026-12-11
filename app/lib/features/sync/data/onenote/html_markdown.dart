@@ -69,6 +69,41 @@ OneNoteHtmlConversion markdownToHtmlDetailed(String markdown) {
 /// Converts OneNote page-content HTML (fragment or full document) to Markdown.
 String htmlToMarkdown(String html) => htmlToMarkdownDetailed(html).output;
 
+/// Decodes HTML entities (named + decimal/hex numeric) in [text].
+String decodeHtmlEntities(String text) => _unescape(text);
+
+/// Normalizes text for title/body comparisons: decodes entities and collapses
+/// whitespace.
+String normalizeForCompare(String text) =>
+    _unescape(text).replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// Removes a leading Markdown heading that duplicates [title].
+///
+/// Comparison is entity-normalized and whitespace-collapsed so a title that
+/// differs only by entity encoding (e.g. `&#227;` vs `ã`) is still stripped.
+/// Only a single leading heading line is removed.
+String stripLeadingTitleHeading(String markdown, String title) {
+  if (markdown.isEmpty) return markdown;
+  final normalizedTitle = normalizeForCompare(title);
+  if (normalizedTitle.isEmpty) return markdown;
+  final lines = markdown.split('\n');
+  var i = 0;
+  while (i < lines.length && lines[i].trim().isEmpty) {
+    i++;
+  }
+  if (i >= lines.length) return markdown;
+  final m = RegExp(r'^(#{1,6})\s+(.*)$').firstMatch(lines[i].trim());
+  if (m == null) return markdown;
+  final headingText = normalizeForCompare(m.group(2)!);
+  if (headingText != normalizedTitle) return markdown;
+  i++;
+  if (i < lines.length && lines[i].trim().isEmpty) {
+    i++;
+  }
+  final rest = lines.sublist(i).join('\n');
+  return rest.trimLeft();
+}
+
 /// Converts HTML to Markdown with warnings/preserved-fragment metadata.
 OneNoteHtmlConversion htmlToMarkdownDetailed(String html) {
   final warnings = <String>[];
@@ -151,14 +186,44 @@ String _escape(String text) {
 }
 
 String _unescape(String text) {
-  return text
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll('&#160;', ' ')
-      .replaceAll('&gt;', '>')
-      .replaceAll('&lt;', '<')
-      .replaceAll('&amp;', '&');
+  return text.replaceAllMapped(
+    RegExp(r'&(#x([0-9a-fA-F]+)|#([0-9]+)|([a-zA-Z][a-zA-Z0-9]+));'),
+    (m) {
+      final hex = m.group(2);
+      final dec = m.group(3);
+      final name = m.group(4);
+      if (hex != null) {
+        final cp = int.tryParse(hex, radix: 16);
+        if (cp == null || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+          return m.group(0)!;
+        }
+        return String.fromCharCodes([cp]);
+      }
+      if (dec != null) {
+        final cp = int.tryParse(dec);
+        if (cp == null || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+          return m.group(0)!;
+        }
+        return String.fromCharCodes([cp]);
+      }
+      switch (name) {
+        case 'quot':
+          return '"';
+        case 'amp':
+          return '&';
+        case 'apos':
+          return "'";
+        case 'lt':
+          return '<';
+        case 'gt':
+          return '>';
+        case 'nbsp':
+          return ' ';
+        default:
+          return m.group(0)!;
+      }
+    },
+  );
 }
 
 /// Parses `key="value"` / `key='value'` / `key=value` attribute pairs.

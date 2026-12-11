@@ -10,6 +10,9 @@ import 'package:ephemeron/features/auth/application/auth_providers.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:ephemeron/features/sync/data/microsoft_notes_sync.dart';
 import 'package:ephemeron/features/sync/data/onenote/models.dart';
+import 'package:ephemeron/features/sync/data/onenote/pages.dart';
+import 'package:ephemeron/features/sync/data/onenote/merge.dart';
+import 'package:ephemeron/features/sync/data/onenote/html_markdown.dart' hide markdownToHtml, htmlToMarkdown;
 // ignore: depend_on_referenced_packages
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -191,6 +194,101 @@ class _MutableMsAccounts extends MicrosoftAccountsNotifier {
     _accounts = next;
     state = List.unmodifiable(next);
   }
+}
+
+class _FakeGraphEntity implements MicrosoftGraphRequestClient {
+  String remotePageId = 'page-1';
+  String remoteTitle = 'Café';
+  String remoteEtag = 'etag-1';
+  String remoteHtml =
+      '<html><head><title>Caf&#233;</title></head>'
+      '<body><h1>Caf&#233;</h1><p>Ol&#225; &#227; &#231; &#170; &#xE7;</p></body></html>';
+  final List<String> calls = [];
+  String lastPatchBody = '';
+  String lastCreateBody = '';
+
+  @override
+  Future<Map<String, dynamic>> requestJson(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? headers,
+  }) async {
+    calls.add('$method $path');
+    if (method == 'GET' &&
+        path.startsWith('/me/onenote/sections/') &&
+        path.contains('/pages')) {
+      return {
+        'value': [
+          {
+            'id': remotePageId,
+            'title': remoteTitle,
+            '@odata.etag': remoteEtag,
+            'contentUrl': '/me/onenote/pages/$remotePageId/content',
+          },
+        ],
+      };
+    }
+    if (method == 'GET' && path.startsWith('/me/onenote/pages/')) {
+      return {
+        'id': remotePageId,
+        'title': remoteTitle,
+        '@odata.etag': remoteEtag,
+      };
+    }
+    if (method == 'PATCH' && path.endsWith('/content')) {
+      return {'@odata.etag': 'etag-patched'};
+    }
+    if (method == 'DELETE') return {};
+    return {};
+  }
+
+  @override
+  Future<String> requestText(
+    String method,
+    String path, {
+    String? body,
+    String? contentType,
+    Map<String, String>? headers,
+  }) async {
+    calls.add('$method $path');
+    if (method == 'GET' && path.endsWith('/content')) {
+      return remoteHtml;
+    }
+    if (method == 'POST' && path.endsWith('/pages')) {
+      lastCreateBody = body ?? '';
+      return jsonEncode({'id': 'page-created', '@odata.etag': 'etag-created'});
+    }
+    if (method == 'PATCH' && path.endsWith('/content')) {
+      lastPatchBody = body ?? '';
+      return jsonEncode({'@odata.etag': 'etag-patched'});
+    }
+    return '';
+  }
+}
+
+Future<void> _seedEntitySection(AppDatabase db) async {
+  await db
+      .into(db.oneNoteNotebooks)
+      .insert(
+        OneNoteNotebooksCompanion.insert(
+          id: 'nb-local',
+          account: 'acct@example.com',
+          remoteId: 'nb-remote',
+          displayName: const Value('Ephemeron'),
+        ),
+      );
+  await db
+      .into(db.oneNoteSections)
+      .insert(
+        OneNoteSectionsCompanion.insert(
+          id: 'sec-local',
+          account: 'acct@example.com',
+          notebookId: 'nb-local',
+          remoteId: 'sec-1',
+          displayName: const Value('Notes'),
+        ),
+      );
 }
 
 void main() {
@@ -767,5 +865,187 @@ void main() {
       container.read(oneNoteSyncControllerProvider).scheduleCallCount,
       greaterThan(before),
     );
+  });
+
+  group('entity decode + title strip (sync)', () {
+    test('decodeHtmlEntities decodes decimal and hex numeric entities', () {
+      expect(decodeHtmlEntities('Ol&#225; &#227; &#231;'), 'Olá ã ç');
+      expect(decodeHtmlEntities('&#170; &#xAA; &#xE7;'), 'ª ª ç');
+      expect(
+        decodeHtmlEntities('&amp; &lt; &gt; &quot; &#39; &nbsp;'),
+        '& < > " \'  ',
+      );
+      expect(decodeHtmlEntities('no entities'), 'no entities');
+    });
+
+    test('htmlToMarkdown decodes numeric entities in content', () {
+      final md = htmlToMarkdown('<p>Ol&#225; &#227; &#231; &#170;</p>');
+      expect(md, contains('Olá'));
+      expect(md, contains('ã'));
+      expect(md, contains('ç'));
+      expect(md, contains('ª'));
+      expect(md, isNot(contains('&#')));
+    });
+
+    test(
+      'stripLeadingTitleHeading removes matching heading (entity-normalized)',
+      () {
+        final stripped = stripLeadingTitleHeading(
+          '# Caf&#233;\n\nBody text',
+          'Café',
+        );
+        expect(stripped, 'Body text');
+      },
+    );
+
+    test('stripLeadingTitleHeading keeps non-matching heading', () {
+      final stripped = stripLeadingTitleHeading('# Other\n\nBody text', 'Café');
+      expect(stripped, '# Other\n\nBody text');
+    });
+
+    test('pull strips leading title heading and decodes entities', () async {
+      final db = _db();
+      addTearDown(db.close);
+      await _seedEntitySection(db);
+      final fake = _FakeGraphEntity();
+      final pages = OneNotePagesModule(db, fake, 'acct@example.com');
+
+      final pulled = await pages.pull('sec-1');
+      expect(pulled, 1);
+
+      final notes = await db.select(db.notes).get();
+      expect(notes, hasLength(1));
+      final n = notes.single;
+      expect(n.title, 'Café');
+      // Leading heading matching title must be stripped.
+      expect(n.body, isNot(contains('# Café')));
+      expect(n.body, isNot(contains('# Caf')));
+      // Numeric entities must be decoded.
+      expect(n.body, contains('Olá'));
+      expect(n.body, contains('ã'));
+      expect(n.body, contains('ç'));
+      expect(n.body, contains('ª'));
+      expect(n.body, isNot(contains('&#')));
+    });
+
+    test(
+      'push does not prepend title into body (strips matching heading)',
+      () async {
+        final db = _db();
+        addTearDown(db.close);
+        await _seedEntitySection(db);
+        // A note whose body already contains the title heading (legacy/buggy state).
+        await db
+            .into(db.notes)
+            .insert(
+              NotesCompanion.insert(
+                id: 'n1',
+                title: const Value('Café'),
+                body: const Value('# Café\n\nHello'),
+                createdAt: 1,
+                updatedAt: 1,
+                dirty: const Value(true),
+              ),
+            );
+        final fake = _FakeGraphEntity();
+        final pages = OneNotePagesModule(db, fake, 'acct@example.com');
+
+        await pages.pushDirty();
+
+        // The HTML sent to Graph must not contain a duplicated title heading.
+        expect(fake.lastCreateBody, contains('<title>Caf'));
+        // Body should contain Hello but not a heading with the title.
+        expect(fake.lastCreateBody, contains('Hello'));
+        expect(fake.lastCreateBody, isNot(contains('<h1>Café</h1>')));
+        expect(fake.lastCreateBody, isNot(contains('<h1>Caf')));
+      },
+    );
+
+    test(
+      'merge compare normalizes entities to avoid conflict-copy loops',
+      () async {
+        final db = _db();
+        addTearDown(db.close);
+        // Base was stored with literal numeric entities (pre-fix) while remote
+        // now decodes to real characters; local is unchanged.
+        await db
+            .into(db.notes)
+            .insert(
+              NotesCompanion.insert(
+                id: 'n1',
+                title: const Value('Café'),
+                body: const Value('Ol&#225; &#227;'),
+                createdAt: 1,
+                updatedAt: 1,
+                dirty: const Value(false),
+                remoteId: const Value('page-1'),
+                remoteEtag: const Value('etag-old'),
+                microsoftAccount: const Value('acct@example.com'),
+              ),
+            );
+        await db
+            .into(db.oneNotePages)
+            .insert(
+              OneNotePagesCompanion.insert(
+                id: 'pg1',
+                noteId: const Value('n1'),
+                account: 'acct@example.com',
+                notebookId: 'nb-local',
+                sectionId: 'sec-local',
+                remoteId: 'page-1',
+                etag: const Value('etag-old'),
+                baseTitle: const Value('Caf&#233;'),
+                baseBody: const Value('Ol&#225; &#227;'),
+              ),
+            );
+
+        final fake = _FakeGraphEntity()
+          ..remoteTitle = 'Café'
+          // Remote HTML decodes to the same content.
+          ..remoteHtml =
+              '<html><head><title>Caf&#233;</title></head>'
+              '<body><p>Ol&#225; &#227;</p></body></html>'
+          ..remoteEtag = 'etag-new';
+        final mod = OneNoteMergeModule(db, fake, 'acct@example.com');
+
+        final r = await mod.mergeRemoteIntoLocal(
+          noteId: 'n1',
+          remotePageId: 'page-1',
+        );
+
+        expect(r.outcome.conflict, isFalse);
+        expect(r.wroteConflictCopy, isFalse);
+        final notes = await db.select(db.notes).get();
+        // No conflict copy created.
+        expect(notes.length, 1);
+        final n = notes.single;
+        expect(n.title, 'Café');
+        expect(n.body, contains('Olá'));
+        expect(n.body, contains('ã'));
+      },
+    );
+
+    test('repeated pull with title heading does not duplicate body', () async {
+      final db = _db();
+      addTearDown(db.close);
+      await _seedEntitySection(db);
+      final fake = _FakeGraphEntity();
+      final pages = OneNotePagesModule(db, fake, 'acct@example.com');
+
+      await pages.pull('sec-1');
+      final first = (await db.select(db.notes).get()).single;
+      final bodyAfterFirst = first.body;
+
+      // Second pull with same content (etag changed to force content fetch).
+      fake.remoteEtag = 'etag-2';
+      await pages.pull('sec-1');
+      final second = (await db.select(db.notes).get()).single;
+
+      expect(second.body, bodyAfterFirst);
+      // Title must not appear as heading in body.
+      expect(second.body, isNot(contains('# Café')));
+      // Content still present once.
+      expect('Olá'.allMatches(second.body ?? '').length, 1);
+    });
   });
 }
