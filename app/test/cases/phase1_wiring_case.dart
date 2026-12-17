@@ -1,7 +1,9 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/habit_repository.dart';
+import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/domain/habits/date_key.dart';
 import 'package:ephemeron/data/services/home_widget_callback.dart';
 import 'package:ephemeron/data/services/home_widget_data_binder.dart';
@@ -10,6 +12,7 @@ import 'package:ephemeron/data/services/headless_widget_push.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 import '../support/test_fixtures.dart';
 
@@ -96,6 +99,88 @@ void main() {
     expect((await repo.logFor(habitId, dayKey))?.done, isTrue);
     await repo.setDone(habitId, dayKey, false);
     expect((await repo.logFor(habitId, dayKey))?.done, isFalse);
+  });
+
+  test(
+    'phase1 wiring: handleHomeWidgetToggle habit done cancels alarms',
+    () async {
+      final db = newTestDb();
+      addTearDown(() => db.close());
+      SharedPreferences.setMockInitialValues({});
+      final repo = HabitRepository(db);
+      final habitId = await repo.createHabit(name: 'H');
+      final alarmId = const Uuid().v4();
+      await db
+          .into(db.alarmsIndex)
+          .insert(
+            AlarmsIndexCompanion.insert(
+              id: alarmId,
+              sourceType: 'habit_reminder',
+              sourceId: '$habitId#r0',
+              fireAtUtc: DateTime.now().millisecondsSinceEpoch + 60000,
+              requestCode: const Value(424201),
+              state: const Value('scheduled'),
+            ),
+          );
+      final req = parseToggleUri(
+        Uri.parse('ephemeron://toggle/habit/$habitId'),
+      )!;
+      await handleHomeWidgetToggle(db, req);
+      expect(
+        (await repo.logFor(habitId, habitDateKey(DateTime.now())))?.done,
+        isTrue,
+      );
+      final rows = await db.select(db.alarmsIndex).get();
+      expect(rows.single.state, 'cancelled');
+    },
+  );
+
+  test(
+    'phase1 wiring: handleHomeWidgetToggle habit undo does not cancel alarms',
+    () async {
+      final db = newTestDb();
+      addTearDown(() => db.close());
+      SharedPreferences.setMockInitialValues({});
+      final repo = HabitRepository(db);
+      final habitId = await repo.createHabit(name: 'H');
+      final dayKey = habitDateKey(DateTime.now());
+      await repo.logDone(habitId, dayKey);
+      final alarmId = const Uuid().v4();
+      await db
+          .into(db.alarmsIndex)
+          .insert(
+            AlarmsIndexCompanion.insert(
+              id: alarmId,
+              sourceType: 'habit_reminder',
+              sourceId: '$habitId#r0',
+              fireAtUtc: DateTime.now().millisecondsSinceEpoch + 60000,
+              requestCode: const Value(424202),
+              state: const Value('scheduled'),
+            ),
+          );
+      final req = parseToggleUri(
+        Uri.parse('ephemeron://toggle/habit/$habitId'),
+      )!;
+      await handleHomeWidgetToggle(db, req);
+      expect((await repo.logFor(habitId, dayKey))?.done, isFalse);
+      final rows = await db.select(db.alarmsIndex).get();
+      expect(rows.single.state, 'scheduled');
+    },
+  );
+
+  test('phase1 wiring: handleHomeWidgetToggle task completes', () async {
+    final db = newTestDb();
+    addTearDown(() => db.close());
+    final taskRepo = TaskRepository(db);
+    final listId = await taskRepo.createList('A');
+    SharedPreferences.setMockInitialValues({
+      'widget_config_PendingTasksWidgetProvider': listId,
+    });
+    final taskId = await taskRepo.createTask(title: 't', listId: listId);
+    final req = parseToggleUri(Uri.parse('ephemeron://toggle/task/$taskId'))!;
+    await handleHomeWidgetToggle(db, req);
+    final task = await taskRepo.getTask(taskId);
+    expect(task?.completedAt, isNotNull);
   });
 
   test('phase1 wiring: task binding is readable', () async {

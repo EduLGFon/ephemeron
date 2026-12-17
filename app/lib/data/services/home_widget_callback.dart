@@ -43,6 +43,31 @@ ToggleRequest? parseToggleUri(Uri? uri) {
   return null;
 }
 
+/// Testable handler for a parsed toggle request. Runs against the supplied
+/// [db] so tests can inject an in-memory database.
+Future<void> handleHomeWidgetToggle(AppDatabase db, ToggleRequest req) async {
+  if (req.kind == 'task') {
+    await TaskRepository(db).completeTask(req.id);
+    await cancelAlarmsForEntity(db, req.id);
+    // Preserve the configured list binding when pushing the updated list.
+    final listId = await readWidgetBinding('PendingTasksWidgetProvider');
+    await pushTaskWidgets(db, listId: listId);
+  } else if (req.kind == 'habit') {
+    final repo = HabitRepository(db);
+    final dayKey = habitDateKey(DateTime.now());
+    final existing = await repo.logFor(req.id, dayKey);
+    final wasDone = existing?.done == true;
+    if (wasDone) {
+      // Undo: unmark today's log (alarms are not cancelled on undo).
+      await repo.setDone(req.id, dayKey, false);
+    } else {
+      await repo.logDone(req.id, dayKey);
+      await cancelAlarmsForEntity(db, req.id);
+    }
+    await pushHabitWidgets(db);
+  }
+}
+
 @pragma('vm:entry-point')
 Future<void> homeWidgetBackgroundCallback(Uri? uri) async {
   final req = parseToggleUri(uri);
@@ -50,26 +75,7 @@ Future<void> homeWidgetBackgroundCallback(Uri? uri) async {
   AppDatabase? db;
   try {
     db = AppDatabase();
-    if (req.kind == 'task') {
-      await TaskRepository(db).completeTask(req.id);
-      await cancelAlarmsForEntity(db, req.id);
-      // Preserve the configured list binding when pushing the updated list.
-      final listId = await readWidgetBinding('PendingTasksWidgetProvider');
-      await pushTaskWidgets(db, listId: listId);
-    } else if (req.kind == 'habit') {
-      final repo = HabitRepository(db);
-      final dayKey = habitDateKey(DateTime.now());
-      final existing = await repo.logFor(req.id, dayKey);
-      final wasDone = existing?.done == true;
-      if (wasDone) {
-        // Undo: unmark today's log.
-        await repo.setDone(req.id, dayKey, false);
-      } else {
-        await repo.logDone(req.id, dayKey);
-        await cancelAlarmsForEntity(db, req.id);
-      }
-      await pushHabitWidgets(db);
-    }
+    await handleHomeWidgetToggle(db, req);
   } catch (_) {
   } finally {
     try {
