@@ -246,6 +246,11 @@ class MonthCalendarWidgetProvider : HomeWidgetProvider() {
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                     )
                     setOnClickPendingIntent(dayId, pi)
+                    val cellContainerId = context.resources.getIdentifier("month_cell_$i", "id", context.packageName)
+                    if (cellContainerId != 0) {
+                        setOnClickPendingIntent(cellContainerId, pi)
+                        setContentDescription(cellContainerId, "$dateKey, ${eventsArr.length()} events")
+                    }
                 }
 
                 // agenda
@@ -298,6 +303,7 @@ class MonthCalendarWidgetProvider : HomeWidgetProvider() {
                         setViewVisibility(R.id.month_agenda_row_1, View.VISIBLE)
                         tint(R.id.month_agenda_bar_1, it.color)
                         setTextViewText(R.id.month_agenda_time_1, it.time)
+                        setTextColor(R.id.month_agenda_time_1, palette.onSurfaceVariant)
                         setTextViewText(R.id.month_agenda_title_1, it.title)
                         setTextColor(R.id.month_agenda_title_1, palette.onSurface)
                     } else {
@@ -308,6 +314,7 @@ class MonthCalendarWidgetProvider : HomeWidgetProvider() {
                         setViewVisibility(R.id.month_agenda_row_2, View.VISIBLE)
                         tint(R.id.month_agenda_bar_2, it.color)
                         setTextViewText(R.id.month_agenda_time_2, it.time)
+                        setTextColor(R.id.month_agenda_time_2, palette.onSurfaceVariant)
                         setTextViewText(R.id.month_agenda_title_2, it.title)
                         setTextColor(R.id.month_agenda_title_2, palette.onSurface)
                     } else {
