@@ -77,7 +77,7 @@ class WidgetPalette {
             bg = isDark ? 0xFF111110 : 0xFFFAF9F7;
           }
         }
-        baseBg = isDark ? 0xFF111110 : 0xFFFAF9F7;
+        baseBg = bg;
         break;
       case WidgetSurfaceTheme.light:
         isDark = false;
@@ -99,14 +99,18 @@ class WidgetPalette {
     final warmLight = 0xFF1B1917;
     final warmDark = 0xFFF3F0EC;
     final warm = isDark ? warmDark : warmLight;
-    final onSurface = _contrast(warm, bg) >= 4.5
+    // Transparent surfaces have no opaque bg; derive text contrast from the
+    // opaque fallback so light backdrops keep dark text (native behaviour).
+    final contrastBg = theme == WidgetSurfaceTheme.transparent ? baseBg : bg;
+    final onSurface = _contrast(warm, contrastBg) >= 4.5
         ? warm
-        : (_contrast(0xFFFFFFFF, bg) >= _contrast(0xFF000000, bg)
+        : (_contrast(0xFFFFFFFF, contrastBg) >=
+                  _contrast(0xFF000000, contrastBg)
               ? 0xFFFFFFFF
               : 0xFF000000);
 
     final variantWarm = isDark ? 0xFFB9B2A9 : 0xFF5C554E;
-    final onSurfaceVariant = _contrast(variantWarm, bg) >= 4.5
+    final onSurfaceVariant = _contrast(variantWarm, contrastBg) >= 4.5
         ? variantWarm
         : onSurface;
 
