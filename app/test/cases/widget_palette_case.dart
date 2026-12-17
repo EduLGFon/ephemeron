@@ -35,4 +35,58 @@ void main() {
     expect(p.isDark, isTrue);
     expect(p.accent, 0xFF0000FF);
   });
+  test('WidgetPalette.resolve dark app', () {
+    final p = WidgetPalette.resolve(
+      theme: WidgetSurfaceTheme.app,
+      brightness: 'dark',
+    );
+    expect(p.isDark, isTrue);
+    expect(p.bg, 0xFF111110);
+    expect(p.onSurface, 0xFFF3F0EC);
+  });
+
+  test('WidgetPalette.resolve amoled app', () {
+    final p = WidgetPalette.resolve(
+      theme: WidgetSurfaceTheme.app,
+      brightness: 'amoled',
+    );
+    expect(p.isDark, isTrue);
+    expect(p.bg, 0xFF000000);
+    expect(p.onSurface, 0xFFF3F0EC);
+  });
+
+  test('WidgetPalette.resolve transparent light', () {
+    final p = WidgetPalette.resolve(
+      theme: WidgetSurfaceTheme.transparent,
+      brightness: 'light',
+    );
+    expect(p.isDark, isFalse);
+    expect(p.bg, 0x00000000);
+    expect(p.onSurface, 0xFF1B1917);
+    expect(p.onSurfaceVariant, 0xFF5C554E);
+    expect(p.surfaceAlt, 0xCCFAF9F7);
+  });
+
+  test('WidgetPalette.resolve transparent dark', () {
+    final p = WidgetPalette.resolve(
+      theme: WidgetSurfaceTheme.transparent,
+      brightness: 'dark',
+    );
+    expect(p.isDark, isTrue);
+    expect(p.bg, 0x00000000);
+    expect(p.onSurface, 0xFFF3F0EC);
+    expect(p.onSurfaceVariant, 0xFFB9B2A9);
+    expect(p.surfaceAlt, 0xCC111110);
+  });
+
+  test('WidgetPalette.resolve custom background', () {
+    final p = WidgetPalette.resolve(
+      theme: WidgetSurfaceTheme.app,
+      backgroundHex: '#FF102030',
+    );
+    expect(p.bg, 0xFF102030);
+    expect(p.surfaceAlt, 0xFF1C2B3A);
+    expect(p.outline, 0xFF364451);
+    expect(p.onSurface, 0xFFFFFFFF);
+  });
 }
