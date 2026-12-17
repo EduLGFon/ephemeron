@@ -98,9 +98,23 @@
                 <action android:name="com.spotnik.ephemeron.PLUS_ONE" />
             </intent-filter>
         </receiver>
-        <receiver android:name=".MonthCalendarWidgetProvider" android:exported="true">
+        <!-- home_widget background callback (Done/toggle broadcasts from
+             collection widgets). Same-UID explicit PendingIntents reach it;
+             not exported. -->
+        <receiver
+            android:name="es.antonborri.home_widget.HomeWidgetBackgroundReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="es.antonborri.home_widget.action.BACKGROUND" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".MonthCalendarWidgetProvider"
+            android:exported="true"
+            android:label="@string/month_calendar_widget_label"
+            android:description="@string/month_calendar_widget_description">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_month_calendar_widget_info" />
         </receiver>
         <receiver android:name=".WeekCalendarWidgetProvider" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
@@ -110,9 +124,13 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
         </receiver>
-        <receiver android:name=".MatrixWidgetProvider" android:exported="true">
+        <receiver
+            android:name=".MatrixWidgetProvider"
+            android:exported="true"
+            android:label="@string/matrix_widget_label"
+            android:description="@string/matrix_widget_description">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_matrix_widget_info" />
         </receiver>
         <receiver android:name=".FocusTimerWidgetProvider" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
@@ -130,9 +148,13 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
         </receiver>
-        <receiver android:name=".HabitsTodayWidgetProvider" android:exported="true">
+        <receiver
+            android:name=".HabitsTodayWidgetProvider"
+            android:exported="true"
+            android:label="@string/habits_today_widget_label"
+            android:description="@string/habits_today_widget_description">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_habits_today_widget_info" />
         </receiver>
         <receiver android:name=".DayAgendaWidgetProvider" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
@@ -170,21 +192,37 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
         </receiver>
-        <receiver android:name=".MatrixCountsWidgetProvider" android:exported="true">
+        <receiver
+            android:name=".MatrixCountsWidgetProvider"
+            android:exported="true"
+            android:label="@string/matrix_counts_widget_label"
+            android:description="@string/matrix_counts_widget_description">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_matrix_widget_info" />
         </receiver>
-        <receiver android:name=".HabitStreakWidgetProvider" android:exported="true">
+        <receiver
+            android:name=".HabitStreakWidgetProvider"
+            android:exported="true"
+            android:label="@string/habit_streak_widget_label"
+            android:description="@string/habit_streak_widget_description">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_metric_widget_info" />
         </receiver>
-        <receiver android:name=".HabitCompletionRateWidgetProvider" android:exported="true">
+        <receiver
+            android:name=".HabitCompletionRateWidgetProvider"
+            android:exported="true"
+            android:label="@string/habit_completion_rate_widget_label"
+            android:description="@string/habit_completion_rate_widget_description">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_metric_widget_info" />
         </receiver>
-        <receiver android:name=".HabitHeatmapWidgetProvider" android:exported="true">
+        <receiver
+            android:name=".HabitHeatmapWidgetProvider"
+            android:exported="true"
+            android:label="@string/habit_heatmap_widget_label"
+            android:description="@string/habit_heatmap_widget_description">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_habits_heatmap_widget_info" />
         </receiver>
         <receiver android:name=".FocusMinutesWidgetProvider" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
@@ -272,23 +310,27 @@
             android:exported="false" />
         <receiver android:name=".PendingTasksCollectionProvider" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_collection_widget_info" />
         </receiver>
         <receiver android:name=".DayAgendaCollectionProvider" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_collection_widget_info" />
         </receiver>
         <receiver android:name=".RecentNotesCollectionProvider" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_collection_widget_info" />
         </receiver>
         <receiver android:name=".CountdownsCollectionProvider" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_collection_widget_info" />
         </receiver>
-        <receiver android:name=".HabitsTodayCollectionProvider" android:exported="true">
+        <receiver
+            android:name=".HabitsTodayCollectionProvider"
+            android:exported="true"
+            android:label="@string/habits_today_collection_label"
+            android:description="@string/habits_today_collection_description">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_widget_info" />
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ephemeron_collection_widget_info" />
         </receiver>
         <service
             android:name=".AlarmRingService"
