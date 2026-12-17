@@ -63,6 +63,14 @@ class HomeWidgetsScreen extends ConsumerWidget {
     if (w.provider == 'WeekCalendarWidgetProvider') {
       return '${w.keyPrefix} (theme and day count in Set up)';
     }
+    final desc = homeWidgetDisplayDescription(w.provider);
+    if (desc.isNotEmpty) {
+      final kind = widgetConfigKinds[w.provider];
+      final current = store.get(w.provider);
+      if (kind == null) return desc;
+      if (current == null) return '$desc (all)';
+      return '$desc ($kind: $current)';
+    }
     final kind = widgetConfigKinds[w.provider];
     final current = store.get(w.provider);
     if (kind == null) return w.keyPrefix;

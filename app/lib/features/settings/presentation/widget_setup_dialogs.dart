@@ -28,6 +28,21 @@ String homeWidgetDisplayName(String provider) =>
     homeWidgetDisplayNames[provider] ??
     provider.replaceFirst('WidgetProvider', '');
 
+/// Friendly short descriptions for phase-1 widget catalog entries.
+const Map<String, String> homeWidgetDisplayDescriptions = <String, String>{
+  'MonthCalendarWidgetProvider': 'Monthly calendar with event dots',
+  'MatrixWidgetProvider': 'Task matrix summary',
+  'MatrixCountsWidgetProvider': 'Task counts by matrix quadrant',
+  'HabitsTodayWidgetProvider': "Today's habit progress",
+  'HabitsTodayCollectionProvider': 'Check off today\'s habits',
+  'HabitStreakWidgetProvider': 'Current streak for a habit',
+  'HabitCompletionRateWidgetProvider': 'Habit completion rate',
+  'HabitHeatmapWidgetProvider': 'Habit history heatmap',
+};
+
+String homeWidgetDisplayDescription(String provider) =>
+    homeWidgetDisplayDescriptions[provider] ?? '';
+
 class HomeWidgetSetupDialogs {
   static Future<void> _refresh(WidgetRef ref) async {
     try {
@@ -125,11 +140,8 @@ class HomeWidgetSetupDialogs {
     var theme = options.theme;
     var mode = options.mode;
     String? selected = store.get(provider);
-    var lists = <(String, String)>[];
-    try {
-      final taskLists = await ref.read(taskListsProvider.future);
-      lists = [for (final l in taskLists) (l.id, l.name)];
-    } catch (_) {}
+    final taskLists = ref.read(taskListsProvider).value ?? const [];
+    final lists = [for (final l in taskLists) (l.id, l.name)];
     var save = false;
     if (!context.mounted) return;
     await showDialog<void>(
@@ -302,11 +314,8 @@ class HomeWidgetSetupDialogs {
     if (!context.mounted) return;
     var theme = options.theme;
     String? selected = store.get('HabitStreakWidgetProvider');
-    var habits = <(String, String)>[];
-    try {
-      final hs = await ref.read(habitsProvider(false).future);
-      habits = [for (final h in hs) (h.id, h.name)];
-    } catch (_) {}
+    final hs = ref.read(habitsProvider(false)).value ?? const [];
+    final habits = [for (final h in hs) (h.id, h.name)];
     var save = false;
     if (!context.mounted) return;
     await showDialog<void>(
@@ -394,11 +403,8 @@ class HomeWidgetSetupDialogs {
     var theme = options.theme;
     var window = options.completionWindowDays;
     String? selected = store.get('HabitCompletionRateWidgetProvider');
-    var habits = <(String, String)>[];
-    try {
-      final hs = await ref.read(habitsProvider(false).future);
-      habits = [for (final h in hs) (h.id, h.name)];
-    } catch (_) {}
+    final hs = ref.read(habitsProvider(false)).value ?? const [];
+    final habits = [for (final h in hs) (h.id, h.name)];
     var save = false;
     if (!context.mounted) return;
     await showDialog<void>(
@@ -497,11 +503,8 @@ class HomeWidgetSetupDialogs {
     if (!context.mounted) return;
     var theme = options.theme;
     String? selected = store.get('HabitHeatmapWidgetProvider');
-    var habits = <(String, String)>[];
-    try {
-      final hs = await ref.read(habitsProvider(false).future);
-      habits = [for (final h in hs) (h.id, h.name)];
-    } catch (_) {}
+    final hs = ref.read(habitsProvider(false)).value ?? const [];
+    final habits = [for (final h in hs) (h.id, h.name)];
     var save = false;
     if (!context.mounted) return;
     await showDialog<void>(
