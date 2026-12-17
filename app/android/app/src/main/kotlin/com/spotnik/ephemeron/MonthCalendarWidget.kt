@@ -237,15 +237,19 @@ class MonthCalendarWidgetProvider : HomeWidgetProvider() {
                     setContentDescription(dayId, "$dateKey, ${eventsArr.length()} events")
 
                     // day cell click broadcast
-                    val intent = Intent(context, MonthWidgetActionReceiver::class.java).apply {
-                        data = Uri.parse("ephemeron://widget-select/month/$dateKey")
+                    val pi = if (inMonth) {
+                        val intent = Intent(context, MonthWidgetActionReceiver::class.java).apply {
+                            data = Uri.parse("ephemeron://widget-select/month/$dateKey")
+                        }
+                        PendingIntent.getBroadcast(
+                            context,
+                            dateKey.hashCode(),
+                            intent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                        )
+                    } else {
+                        EphemeronWidgetTheme.launch(context, "ephemeron://widget/month/day/$dateKey")
                     }
-                    val pi = PendingIntent.getBroadcast(
-                        context,
-                        dateKey.hashCode(),
-                        intent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                    )
                     setOnClickPendingIntent(dayId, pi)
                     for (vid in listOf(pill1Id, pill1BarId, pill1TextId, pill2Id, pill2BarId, pill2TextId, moreId)) {
                         setOnClickPendingIntent(vid, pi)
