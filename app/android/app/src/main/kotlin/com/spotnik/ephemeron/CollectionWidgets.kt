@@ -45,6 +45,7 @@ abstract class CollectionWidgetProvider(private val type: String) : HomeWidgetPr
                 }
                 setRemoteAdapter(R.id.collection_list, svc)
                 setEmptyView(R.id.collection_list, R.id.collection_empty)
+                setPendingIntentTemplate(R.id.collection_list, WidgetCollectionActionReceiver.templatePendingIntent(context))
             }
             appWidgetManager.updateAppWidget(id, views)
             appWidgetManager.notifyAppWidgetViewDataChanged(id, R.id.collection_list)
@@ -125,23 +126,26 @@ class EphemeronRemoteViewsFactory(
         views.setInt(R.id.collection_item_root, "setBackgroundColor", colors.bg)
         views.setTextViewText(R.id.collection_item_text, if (item.done) "✓ " + item.title else item.title)
         views.setTextColor(R.id.collection_item_text, if (item.done) colors.subtle else colors.text)
-        val openUri = CollectionWidgetProvider.openUriFor(type)
-        if (type == "habits_today_collection" || type == "pending_tasks_collection") {
-            if (openUri != null) {
-                views.setOnClickPendingIntent(
-                    R.id.collection_item_text,
-                    EphemeronWidgetTheme.launch(context, openUri),
-                )
+        val openAction = when (type) {
+            "habits_today_collection" -> "habits"
+            "pending_tasks_collection" -> "tasks"
+            "day_agenda_collection" -> "calendar"
+            else -> null
+        }
+        if (openAction != null) {
+            val fillIn = android.content.Intent().apply {
+                data = android.net.Uri.parse("ephemeron://open/" + openAction)
             }
+            views.setOnClickFillInIntent(R.id.collection_item_text, fillIn)
         }
         if (kind.isNotEmpty() && item.id.isNotEmpty()) {
             views.setViewVisibility(R.id.collection_item_toggle, View.VISIBLE)
             views.setTextViewText(R.id.collection_item_toggle, if (item.done) "Undo" else "Done")
             views.setTextColor(R.id.collection_item_toggle, colors.text)
-            val bgIntent = es.antonborri.home_widget.HomeWidgetBackgroundIntent.getBroadcast(
-                context, android.net.Uri.parse("ephemeron://toggle/" + kind + "/" + item.id)
-            )
-            views.setOnClickPendingIntent(R.id.collection_item_toggle, bgIntent)
+            val toggleFillIn = android.content.Intent().apply {
+                data = android.net.Uri.parse("ephemeron://toggle/" + kind + "/" + item.id)
+            }
+            views.setOnClickFillInIntent(R.id.collection_item_toggle, toggleFillIn)
         } else {
             views.setViewVisibility(R.id.collection_item_toggle, View.GONE)
         }
