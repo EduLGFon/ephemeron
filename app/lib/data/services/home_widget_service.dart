@@ -1,6 +1,8 @@
 // Service for pushing data to Android home-screen widgets via home_widget.
 // Widgets are rendered natively (see android/.../HomeWidgets.kt); this
 // service stores the small text/image payload each widget displays.
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:home_widget/home_widget.dart';
 
@@ -97,15 +99,10 @@ class HomeWidgetService {
     }
   }
 
-  static String encodeItems(List<Map<String, String>> items) {
-    final json = items
-        .map(
-          (e) =>
-              '{"id":"${(e['id'] ?? '').replaceAll('"', '\\"')}","title":"${(e['title'] ?? '').replaceAll('"', '\\"')}"}',
-        )
-        .join(',');
-    return '[$json]';
-  }
+  /// Encodes collection rows as compact JSON; jsonEncode handles quotes,
+  /// backslashes, and newlines that the old hand-built string mangled.
+  static String encodeItems(List<Map<String, String>> items) =>
+      jsonEncode(items);
 
   /// Store a text/image payload for one widget and refresh it. [extra]
   /// values are saved as `<keyPrefix>_<key>` for provider-specific payloads.
@@ -142,6 +139,28 @@ class HomeWidgetService {
         androidName: provider,
         qualifiedAndroidName: 'com.spotnik.ephemeron.$provider',
       );
+    });
+  }
+
+  /// Save `<keyPrefix>_<key>` for each entry without triggering a native
+  /// refresh. Binders write all payload keys first, then call [update] or
+  /// [updateByPrefix] once so the provider reads a complete snapshot.
+  Future<void> setData(String keyPrefix, Map<String, String> values) {
+    return _widgetCall(() async {
+      for (final entry in values.entries) {
+        await HomeWidget.saveWidgetData<String>(
+          '${keyPrefix}_${entry.key}',
+          entry.value,
+        );
+      }
+    });
+  }
+
+  /// Save a raw SharedPreferences key for a widget payload (for example
+  /// clearing an image key with an empty string) without a native refresh.
+  Future<void> setRaw(String key, String value) {
+    return _widgetCall(() async {
+      await HomeWidget.saveWidgetData<String>(key, value);
     });
   }
 

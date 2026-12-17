@@ -19,6 +19,9 @@ const Map<String, String> widgetConfigKinds = <String, String>{
   'CountdownWidgetProvider': 'countdownId',
   'HabitStreakWidgetProvider': 'habitId',
   'MatrixWidgetProvider': 'listId',
+  'MatrixCountsWidgetProvider': 'listId',
+  'HabitCompletionRateWidgetProvider': 'habitId',
+  'HabitHeatmapWidgetProvider': 'habitId',
 };
 
 String _configKey(String provider) => 'widget_config_$provider';

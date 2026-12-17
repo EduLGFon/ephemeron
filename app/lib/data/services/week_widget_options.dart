@@ -5,6 +5,8 @@
 // on the Dart side; documented limitation.
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'month_widget_options.dart';
+
 /// Week widget background treatment.
 enum WeekWidgetTheme {
   light,
@@ -150,10 +152,24 @@ WeekWidgetTap? parseWeekWidgetAction(String? action) {
 /// overwritten by async session restore (tab/calendar/route/sheet state).
 bool widgetActionOverridesRestore(String? action) {
   if (action == null || action.isEmpty) return false;
-  if (action == 'new_task' || action == 'search') return true;
-  return parseWeekWidgetAction(action) != null;
+  if (action == 'new_task' ||
+      action == 'search' ||
+      action == 'matrix' ||
+      action == 'tasks' ||
+      action == 'habits') {
+    return true;
+  }
+  if (action.startsWith('calendar/') ||
+      action.startsWith('month/') ||
+      action.startsWith('matrix/') ||
+      action.startsWith('habit/')) {
+    return true;
+  }
+  return parseWeekWidgetAction(action) != null ||
+      parseMonthWidgetAction(action) != null;
 }
 
 /// True when a widget action targets calendar view/anchor state.
 bool widgetActionTargetsCalendar(String? action) =>
-    parseWeekWidgetAction(action) != null;
+    parseWeekWidgetAction(action) != null ||
+    parseMonthWidgetAction(action) != null;
