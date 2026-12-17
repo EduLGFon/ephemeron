@@ -35,15 +35,14 @@ Future<void> pushTaskWidgets(AppDatabase db, {String? listId}) async {
     bool autoMode = false;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final rawTheme = prefs.getString('matrix_widget_theme');
-      if (rawTheme == 'dark' ||
-          rawTheme == 'transparent' ||
-          rawTheme == 'light') {
-        theme = rawTheme!;
-      }
+      theme = WidgetSurfaceTheme.parse(prefs.getString('matrix_widget_theme'))
+          .key;
       final rawMode = prefs.getString('matrix_widget_mode');
       autoMode = rawMode != null && rawMode.isNotEmpty && rawMode != 'priority';
     } catch (_) {}
+    final paletteExtra = await headlessWidgetPaletteExtra(
+      WidgetSurfaceTheme.parse(theme),
+    );
 
     final matrixListId = await readWidgetBinding('MatrixWidgetProvider');
     final countsListId = await readWidgetBinding('MatrixCountsWidgetProvider');
@@ -54,6 +53,7 @@ Future<void> pushTaskWidgets(AppDatabase db, {String? listId}) async {
       theme,
       autoMode,
       includeTasks: true,
+      paletteExtra: paletteExtra,
     );
     await _pushMatrixHeadless(
       db,
@@ -62,6 +62,7 @@ Future<void> pushTaskWidgets(AppDatabase db, {String? listId}) async {
       theme,
       autoMode,
       includeTasks: false,
+      paletteExtra: paletteExtra,
     );
   } catch (_) {}
 }
@@ -73,6 +74,7 @@ Future<void> _pushMatrixHeadless(
   String theme,
   bool autoMode, {
   required bool includeTasks,
+  required Map<String, String> paletteExtra,
 }) async {
   try {
     final tasks = await TaskRepository(db).watchOpen(listId: listId).first;
@@ -159,6 +161,7 @@ Future<void> _pushMatrixHeadless(
     final extra = <String, String>{
       'theme': theme,
       'mode': autoMode ? 'auto' : 'priority',
+      ...paletteExtra,
     };
     for (var i = 0; i < 4; i++) {
       final n = i + 1;

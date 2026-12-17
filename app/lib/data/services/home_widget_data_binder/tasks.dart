@@ -48,20 +48,30 @@ extension HomeWidgetDataBinderTasks on HomeWidgetDataBinder {
       bool autoMode = false;
       try {
         final prefs = await SharedPreferences.getInstance();
-        final rawTheme = prefs.getString('matrix_widget_theme');
-        if (rawTheme == 'dark' ||
-            rawTheme == 'transparent' ||
-            rawTheme == 'light') {
-          theme = rawTheme!;
-        }
+        theme = WidgetSurfaceTheme.parse(prefs.getString('matrix_widget_theme'))
+            .key;
         final rawMode = prefs.getString('matrix_widget_mode');
         autoMode =
             rawMode != null && rawMode.isNotEmpty && rawMode != 'priority';
       } catch (_) {}
+      final themeObj = WidgetSurfaceTheme.parse(theme);
+      final paletteExtra = (await WidgetPalette.load(themeObj)).extra;
       final matrixListId = await _config('MatrixWidgetProvider');
       final countsListId = await _config('MatrixCountsWidgetProvider');
-      await _refreshMatrixFor('matrix', matrixListId, theme, autoMode);
-      await _refreshMatrixFor('matrix_counts', countsListId, theme, autoMode);
+      await _refreshMatrixFor(
+        'matrix',
+        matrixListId,
+        theme,
+        autoMode,
+        paletteExtra,
+      );
+      await _refreshMatrixFor(
+        'matrix_counts',
+        countsListId,
+        theme,
+        autoMode,
+        paletteExtra,
+      );
       _mark('matrix');
       _mark('matrix_counts');
     } catch (_) {}
@@ -72,6 +82,7 @@ extension HomeWidgetDataBinderTasks on HomeWidgetDataBinder {
     String? listId,
     String theme,
     bool autoMode,
+    Map<String, String> paletteExtra,
   ) async {
     final repo = ref.read(taskRepositoryProvider);
     final tasks = await repo.watchOpen(listId: listId).first;
@@ -152,6 +163,7 @@ extension HomeWidgetDataBinderTasks on HomeWidgetDataBinder {
     final extras = <String, String>{
       'theme': theme,
       'mode': autoMode ? 'auto' : 'priority',
+      ...paletteExtra,
     };
     for (var i = 0; i < 4; i++) {
       final n = i + 1;
