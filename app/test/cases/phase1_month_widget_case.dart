@@ -96,4 +96,49 @@ void main() {
     expect(first, containsPair('events', isA<List>()));
     expect(first, containsPair('habits', isA<List>()));
   });
+
+  test('binder refreshAll saves 42-day month payload keys', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final calls = <MethodCall>[];
+    const channel = MethodChannel('home_widget');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return true;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await db.close();
+    });
+    SharedPreferences.setMockInitialValues({});
+    await container.read(homeWidgetDataBinderProvider).refreshAll();
+
+    final args = calls
+        .where((c) => c.method == 'saveWidgetData')
+        .map((c) => Map<String, dynamic>.from(c.arguments as Map))
+        .toList();
+    final ids = args.map((a) => a['id'] as String).toList();
+    expect(ids, contains('month_calendar_days'));
+    expect(ids, contains('month_calendar_selected_key'));
+    expect(ids, contains('month_calendar_bg'));
+    expect(ids, contains('month_calendar_accent'));
+
+    final daysArg = args.firstWhere((a) => a['id'] == 'month_calendar_days');
+    final decoded =
+        jsonDecode(daysArg['data'] as String) as Map<String, dynamic>;
+    expect(decoded, isNotEmpty);
+    final first = decoded.values.first as Map<String, dynamic>;
+    expect(first, containsPair('events', isA<List>()));
+    expect(first, containsPair('habits', isA<List>()));
+  });
 }
