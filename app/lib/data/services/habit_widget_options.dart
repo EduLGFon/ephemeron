@@ -10,7 +10,7 @@ const List<int> habitCompletionWindowOptions = <int>[7, 30];
 
 class HabitWidgetOptions {
   const HabitWidgetOptions({
-    this.theme = WidgetSurfaceTheme.light,
+    this.theme = WidgetSurfaceTheme.app,
     this.completionWindowDays = 7,
   });
 

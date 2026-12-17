@@ -41,3 +41,18 @@ Future<String?> readWidgetBinding(String provider) async {
 /// are escaped consistently between foreground and headless paths.
 String encodeCollectionItems(List<Map<String, String>> items) =>
     jsonEncode(items);
+
+/// Resolves the palette extras for [theme] (headless path).
+Future<Map<String, String>> headlessWidgetPaletteExtra(
+  WidgetSurfaceTheme theme,
+) async {
+  final palette = await WidgetPalette.load(theme);
+  return palette.extra;
+}
+
+/// Maps a Google calendar color id to a hex string using the palette accent
+/// fallback (headless path).
+String headlessEventColorHex(String? colorId, WidgetPalette palette) {
+  final argb = googleCalendarColorArgb(colorId) ?? palette.accent;
+  return WidgetPalette.argbHex(argb);
+}

@@ -24,7 +24,7 @@ const List<String> _monthNames = <String>[
 
 class MonthWidgetOptions {
   const MonthWidgetOptions({
-    this.theme = WidgetSurfaceTheme.light,
+    this.theme = WidgetSurfaceTheme.app,
     this.anchorMonthKey,
   });
 

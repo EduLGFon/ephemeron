@@ -15,7 +15,10 @@ import '../repositories/focus_repository.dart';
 import '../repositories/habit_repository.dart';
 import '../repositories/note_repository.dart';
 import '../repositories/task_repository.dart';
+import '../../core/design/calendar_palette.dart';
 import 'week_calendar_data.dart';
+import 'widget_palette.dart';
+import 'widget_surface_theme.dart';
 
 export 'alarm_cancel.dart' show cancelAlarmsForEntity;
 

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../domain/habits/date_key.dart';
 import '../../../core/power/power_saving_manager.dart';
 import '../../../core/time/time.dart';
+import '../../../core/design/calendar_palette.dart';
 import '../../../features/tasks/application/tasks_providers.dart';
 import '../../../features/countdowns/application/countdowns_providers.dart';
 import '../../../features/habits/application/habits_providers.dart';
@@ -19,6 +20,8 @@ import 'home_widget_service.dart';
 import 'home_widget_support.dart';
 import 'week_calendar_data.dart';
 import 'week_widget_options.dart';
+import 'widget_palette.dart';
+import 'widget_surface_theme.dart';
 import 'widget_config_store.dart';
 import 'widget_image_service.dart';
 

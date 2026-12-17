@@ -25,8 +25,8 @@ void main() {
         WidgetSurfaceTheme.parse('transparent'),
         WidgetSurfaceTheme.transparent,
       );
-      expect(WidgetSurfaceTheme.parse(null), WidgetSurfaceTheme.light);
-      expect(WidgetSurfaceTheme.parse('nope'), WidgetSurfaceTheme.light);
+      expect(WidgetSurfaceTheme.parse(null), WidgetSurfaceTheme.app);
+      expect(WidgetSurfaceTheme.parse('nope'), WidgetSurfaceTheme.app);
     });
 
     test('key is the enum name', () {
@@ -129,7 +129,7 @@ void main() {
   group('MatrixWidgetOptions', () {
     test('defaults to light theme and priority mode', () {
       const options = MatrixWidgetOptions();
-      expect(options.theme, WidgetSurfaceTheme.light);
+      expect(options.theme, WidgetSurfaceTheme.app);
       expect(options.mode, MatrixMode.priority);
     });
 
@@ -180,7 +180,7 @@ void main() {
 
     test('defaults and copyWith sanitize the window', () {
       const base = HabitWidgetOptions();
-      expect(base.theme, WidgetSurfaceTheme.light);
+      expect(base.theme, WidgetSurfaceTheme.app);
       expect(base.completionWindowDays, 7);
       final next = base.copyWith(
         theme: WidgetSurfaceTheme.dark,
