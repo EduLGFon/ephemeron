@@ -31,11 +31,16 @@ class WidgetCollectionActionReceiver : BroadcastReceiver() {
     companion object {
         fun templatePendingIntent(context: Context): PendingIntent {
             val intent = Intent(context, WidgetCollectionActionReceiver::class.java)
+            val mutableFlag = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                PendingIntent.FLAG_MUTABLE
+            } else {
+                0
+            }
             return PendingIntent.getBroadcast(
                 context,
                 0,
                 intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                PendingIntent.FLAG_UPDATE_CURRENT or mutableFlag,
             )
         }
     }
