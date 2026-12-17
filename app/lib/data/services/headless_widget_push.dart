@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 // Shared headless widget payload builders. Used both by the WorkManager
 // background sync and by the widget toggle callback so a tap is reflected
 // without opening the app. No Riverpod: everything runs off [db] directly.

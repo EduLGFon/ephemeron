@@ -36,3 +36,8 @@ Future<String?> readWidgetBinding(String provider) async {
     return null;
   }
 }
+
+/// Shared JSON helper for collection payloads so quotes/backslashes/newlines
+/// are escaped consistently between foreground and headless paths.
+String encodeCollectionItems(List<Map<String, String>> items) =>
+    jsonEncode(items);

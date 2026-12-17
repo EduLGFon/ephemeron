@@ -4,7 +4,11 @@ import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/domain/habits/date_key.dart';
 
 import 'headless_widget_push.dart'
-    show cancelAlarmsForEntity, pushHabitWidgets, pushTaskWidgets;
+    show
+        cancelAlarmsForEntity,
+        pushHabitWidgets,
+        pushTaskWidgets,
+        readWidgetBinding;
 
 /// Parsed widget toggle action. Pure and unit-testable.
 class ToggleRequest {
@@ -49,11 +53,21 @@ Future<void> homeWidgetBackgroundCallback(Uri? uri) async {
     if (req.kind == 'task') {
       await TaskRepository(db).completeTask(req.id);
       await cancelAlarmsForEntity(db, req.id);
-      // Push the updated list so the widget reflects the tap.
-      await pushTaskWidgets(db);
+      // Preserve the configured list binding when pushing the updated list.
+      final listId = await readWidgetBinding('PendingTasksWidgetProvider');
+      await pushTaskWidgets(db, listId: listId);
     } else if (req.kind == 'habit') {
-      await HabitRepository(db).logDone(req.id, habitDateKey(DateTime.now()));
-      await cancelAlarmsForEntity(db, req.id);
+      final repo = HabitRepository(db);
+      final dayKey = habitDateKey(DateTime.now());
+      final existing = await repo.logFor(req.id, dayKey);
+      final wasDone = existing?.done == true;
+      if (wasDone) {
+        // Undo: unmark today's log.
+        await repo.setDone(req.id, dayKey, false);
+      } else {
+        await repo.logDone(req.id, dayKey);
+        await cancelAlarmsForEntity(db, req.id);
+      }
       await pushHabitWidgets(db);
     }
   } catch (_) {
