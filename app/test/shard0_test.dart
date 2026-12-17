@@ -358,6 +358,7 @@ const _allCases = <String>{
   'widget_case.dart',
   'widget_config_case.dart',
   'widget_image_case.dart',
+  'widget_palette_case.dart',
   'widget_provider_match_case.dart',
   'year_view_case.dart',
 };

@@ -88,6 +88,7 @@ import 'cases/wheel_picker_case.dart' as wheel_picker;
 import 'cases/widget_case.dart' as widget;
 import 'cases/widget_config_case.dart' as widget_config;
 import 'cases/widget_image_case.dart' as widget_image;
+import 'cases/widget_palette_case.dart' as widget_palette;
 import 'cases/widget_provider_match_case.dart' as widget_provider_match;
 import 'cases/year_view_case.dart' as year_view;
 
@@ -379,6 +380,7 @@ const _allCases = <String>{
   'widget_case.dart',
   'widget_config_case.dart',
   'widget_image_case.dart',
+  'widget_palette_case.dart',
   'widget_provider_match_case.dart',
   'year_view_case.dart',
 };
@@ -470,6 +472,7 @@ void main() {
   group('widget', widget.main);
   group('widget_config', widget_config.main);
   group('widget_image', widget_image.main);
+  group('widget_palette', widget_palette.main);
   group('widget_provider_match', widget_provider_match.main);
   group('year_view', year_view.main);
 }
