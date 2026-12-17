@@ -50,6 +50,7 @@ class HomeWidgetDataBinder {
 
   HomeWidgetService get _svc => ref.read(homeWidgetServiceProvider);
   final Set<String> _touched = <String>{};
+  Future<void> _refreshChain = Future<void>.value();
 
   void _mark(String prefix) => _touched.add(prefix);
 }

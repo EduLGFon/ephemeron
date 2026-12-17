@@ -1,23 +1,31 @@
 part of '../home_widget_data_binder.dart';
 
 extension HomeWidgetDataBinderCore on HomeWidgetDataBinder {
-  Future<void> refreshAll() async {
+  Future<void> refreshAll() {
+    final run = _refreshChain.then((_) => _refreshAllImpl());
+    _refreshChain = run.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return run;
+  }
+
+  Future<void> _refreshAllImpl() async {
     _touched.clear();
-    await Future.wait([
-      _refreshTasks(),
-      _refreshCountdowns(),
-      _refreshHabits(),
-      _refreshNotes(),
-      _refreshFocus(),
-      _refreshEvents(),
-      _refreshWeekCalendar(),
-      _refreshMatrix(),
-      _refreshAlarms(),
-      _refreshTaskVariants(),
-      _refreshDailySummary(),
-      _refreshSyncStatus(),
-      _refreshExtras(),
-    ]);
+    // Serialized (not parallel) so refreshes of shared payloads do not race.
+    await _refreshTasks();
+    await _refreshCountdowns();
+    await _refreshHabits();
+    await _refreshNotes();
+    await _refreshFocus();
+    await _refreshEvents();
+    await _refreshWeekCalendar();
+    await _refreshMatrix();
+    await _refreshAlarms();
+    await _refreshTaskVariants();
+    await _refreshDailySummary();
+    await _refreshSyncStatus();
+    await _refreshExtras();
     // Derived last so it can skip keys with dedicated real data.
     await _refreshDerived();
     // Images need a Flutter engine: foreground only, best-effort.

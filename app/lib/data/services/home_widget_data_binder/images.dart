@@ -44,69 +44,6 @@ extension HomeWidgetDataBinderImages on HomeWidgetDataBinder {
         await refreshWeekCalendarNow(skipThrottle: false);
       } catch (_) {}
     }
-    if (want('MonthCalendarWidgetProvider') && await due('month_calendar')) {
-      try {
-        final now = DateTime.now();
-        final from = DateTime(now.year, now.month, 1);
-        final to = DateTime(now.year, now.month + 1, 0);
-        final occs = await ref
-            .read(occurrenceRepositoryProvider)
-            .watchWindow(from, to)
-            .first;
-        final days = <int>{};
-        for (final o in occs) {
-          final start = DateTime.fromMillisecondsSinceEpoch(o.startUtc);
-          if (start.year == now.year && start.month == now.month) {
-            days.add(start.day);
-          }
-        }
-        final path = await images.renderMonthGrid(
-          year: now.year,
-          month: now.month,
-          eventDays: days,
-          today: now.day,
-        );
-        if (path != null) {
-          await _svc.updateByPrefix(
-            keyPrefix: 'month_calendar',
-            title: 'Calendar',
-            body: days.isEmpty ? 'No events.' : '${days.length} days',
-            imagePath: path,
-          );
-        }
-      } catch (_) {}
-    }
-    if (want('HabitHeatmapWidgetProvider') && await due('habit_heatmap')) {
-      try {
-        final repo = ref.read(habitRepositoryProvider);
-        final habits = await repo.watchHabits(archived: false).first;
-        final pinnedHeatId = await _config('HabitStreakWidgetProvider');
-        final heatHabit = pinnedHeatId == null
-            ? (habits.isEmpty ? null : habits.first)
-            : (habits.any((h) => h.id == pinnedHeatId)
-                  ? habits.firstWhere((h) => h.id == pinnedHeatId)
-                  : (habits.isEmpty ? null : habits.first));
-        if (heatHabit != null) {
-          final logs = await repo.watchLogs(heatHabit.id).first;
-          final done = {
-            for (final l in logs)
-              if (l.done) l.dayKey,
-          };
-          final path = await images.renderHeatmap(
-            done: done,
-            end: DateTime.now(),
-          );
-          if (path != null) {
-            await _svc.updateByPrefix(
-              keyPrefix: 'habit_heatmap',
-              title: 'Heatmap',
-              body: heatHabit.name,
-              imagePath: path,
-            );
-          }
-        }
-      } catch (_) {}
-    }
     if (want('WeeklyChartWidgetProvider') && await due('weekly_chart')) {
       try {
         final repo = ref.read(focusRepositoryProvider);
