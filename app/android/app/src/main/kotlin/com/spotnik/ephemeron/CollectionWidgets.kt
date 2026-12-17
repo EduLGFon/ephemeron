@@ -3,6 +3,7 @@ package com.spotnik.ephemeron
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONArray
@@ -20,10 +21,23 @@ abstract class CollectionWidgetProvider(private val type: String) : HomeWidgetPr
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
+        val colors = EphemeronWidgetTheme.colors(widgetData.getString(type + "_theme", null))
+        val openUri = openUriFor(type)
         appWidgetIds.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.ephemeron_collection_widget).apply {
-                val title = widgetData.getString("${type}_title", null) ?: type
+                val title = widgetData.getString(type + "_title", null) ?: type
+                setInt(R.id.collection_root, "setBackgroundColor", colors.bg)
                 setTextViewText(R.id.collection_title, title)
+                setTextColor(R.id.collection_title, colors.text)
+                setTextViewText(R.id.collection_empty, context.getString(R.string.collection_widget_empty))
+                setTextColor(R.id.collection_empty, colors.subtle)
+                val click = if (openUri != null) {
+                    EphemeronWidgetTheme.launch(context, openUri)
+                } else {
+                    EphemeronWidgetTheme.launchApp(context)
+                }
+                setOnClickPendingIntent(R.id.collection_root, click)
+                setOnClickPendingIntent(R.id.collection_title, click)
                 val svc = android.content.Intent(context, EphemeronRemoteViewsService::class.java).apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                     putExtra("type", type)
@@ -34,6 +48,15 @@ abstract class CollectionWidgetProvider(private val type: String) : HomeWidgetPr
             }
             appWidgetManager.updateAppWidget(id, views)
             appWidgetManager.notifyAppWidgetViewDataChanged(id, R.id.collection_list)
+        }
+    }
+
+    companion object {
+        internal fun openUriFor(type: String): String? = when (type) {
+            "habits_today_collection" -> "ephemeron://widget/habits"
+            "pending_tasks_collection" -> "ephemeron://widget/tasks"
+            "day_agenda_collection" -> "ephemeron://widget/calendar"
+            else -> null
         }
     }
 }
@@ -60,20 +83,30 @@ class EphemeronRemoteViewsFactory(
     private val context: Context,
     private val type: String,
 ) : android.widget.RemoteViewsService.RemoteViewsFactory {
-    private val items = mutableListOf<Pair<String, String>>()
+    private data class Item(val id: String, val title: String, val done: Boolean)
+
+    private val items = mutableListOf<Item>()
+    private var theme: String? = null
 
     override fun onCreate() {}
     override fun onDataSetChanged() {
         items.clear()
         val prefs = context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
-        val raw = prefs.getString("${type}_items", "[]")
+        theme = prefs.getString(type + "_theme", null)
+        val raw = prefs.getString(type + "_items", "[]")
         try {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i)
-                val id = o?.optString("id") ?: ""
-                val title = o?.optString("title") ?: arr.optString(i)
-                items.add(Pair(id, title))
+                if (o != null) {
+                    val id = o.optString("id")
+                    val title = o.optString("title")
+                    val doneRaw = o.optString("done")
+                    val done = doneRaw == "1" || doneRaw == "true"
+                    items.add(Item(id, title, done))
+                } else {
+                    items.add(Item("", arr.optString(i), false))
+                }
             }
         } catch (_: Exception) {
         }
@@ -82,20 +115,35 @@ class EphemeronRemoteViewsFactory(
     override fun getCount(): Int = items.size
     override fun getViewAt(position: Int): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.ephemeron_collection_item)
-        val pair = items.getOrElse(position) { Pair("", "") }
-        views.setTextViewText(R.id.collection_item_text, pair.second)
+        val item = items.getOrElse(position) { Item("", "", false) }
+        val colors = EphemeronWidgetTheme.colors(theme)
         val kind = when (type) {
             "pending_tasks_collection" -> "task"
             "habits_today_collection" -> "habit"
             else -> ""
         }
-        if (kind.isNotEmpty() && pair.first.isNotEmpty()) {
+        views.setInt(R.id.collection_item_root, "setBackgroundColor", colors.bg)
+        views.setTextViewText(R.id.collection_item_text, if (item.done) "✓ " + item.title else item.title)
+        views.setTextColor(R.id.collection_item_text, if (item.done) colors.subtle else colors.text)
+        val openUri = CollectionWidgetProvider.openUriFor(type)
+        if (type == "habits_today_collection" || type == "pending_tasks_collection") {
+            if (openUri != null) {
+                views.setOnClickPendingIntent(
+                    R.id.collection_item_text,
+                    EphemeronWidgetTheme.launch(context, openUri),
+                )
+            }
+        }
+        if (kind.isNotEmpty() && item.id.isNotEmpty()) {
+            views.setViewVisibility(R.id.collection_item_toggle, View.VISIBLE)
+            views.setTextViewText(R.id.collection_item_toggle, if (item.done) "Undo" else "Done")
+            views.setTextColor(R.id.collection_item_toggle, colors.text)
             val bgIntent = es.antonborri.home_widget.HomeWidgetBackgroundIntent.getBroadcast(
-                context, android.net.Uri.parse("ephemeron://toggle/$kind/${pair.first}")
+                context, android.net.Uri.parse("ephemeron://toggle/" + kind + "/" + item.id)
             )
             views.setOnClickPendingIntent(R.id.collection_item_toggle, bgIntent)
         } else {
-            views.setViewVisibility(R.id.collection_item_toggle, android.view.View.GONE)
+            views.setViewVisibility(R.id.collection_item_toggle, View.GONE)
         }
         return views
     }

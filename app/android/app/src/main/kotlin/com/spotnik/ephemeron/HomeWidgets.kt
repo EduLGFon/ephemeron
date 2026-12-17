@@ -2,12 +2,32 @@ package com.spotnik.ephemeron
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.app.PendingIntent
 import android.content.SharedPreferences
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
+
+/** Shared light/dark/transparent colors and launch intents for phase-1 native widgets. */
+internal object EphemeronWidgetTheme {
+    data class Colors(val bg: Int, val text: Int, val subtle: Int)
+
+    fun colors(theme: String?): Colors = when (theme) {
+        "dark" -> Colors(Color.parseColor("#FF1B1B1D"), Color.WHITE, Color.parseColor("#FFDDDDDD"))
+        "transparent" -> Colors(Color.TRANSPARENT, Color.BLACK, Color.parseColor("#FF333333"))
+        else -> Colors(Color.WHITE, Color.BLACK, Color.parseColor("#FF333333"))
+    }
+
+    fun launch(context: Context, uri: String): PendingIntent =
+        HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse(uri))
+
+    fun launchApp(context: Context): PendingIntent =
+        HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java)
+}
 
 /** Shared layout update logic for all ephemeron home-screen widgets.
  * [openUri] optionally deep-links the tap (ephemeron://widget/<action>)
@@ -49,14 +69,11 @@ abstract class EphemeronWidgetProvider(private val titleKey: String, private val
     }
 }
 
-class MonthCalendarWidgetProvider : EphemeronWidgetProvider("month_calendar_title", "month_calendar_body", "month_calendar_image")
 class PendingTasksWidgetProvider : EphemeronWidgetProvider("pending_tasks_title", "pending_tasks_body", "pending_tasks_image")
-class MatrixWidgetProvider : EphemeronWidgetProvider("matrix_title", "matrix_body", "matrix_image")
 class FocusTimerWidgetProvider : EphemeronWidgetProvider("focus_timer_title", "focus_timer_body", "focus_timer_image")
 class OneNoteWidgetProvider : EphemeronWidgetProvider("one_note_title", "one_note_body", "one_note_image")
 class NextEventsWidgetProvider : EphemeronWidgetProvider("next_events_title", "next_events_body", "next_events_image")
 class CountdownWidgetProvider : EphemeronWidgetProvider("countdown_title", "countdown_body", "countdown_image")
-class HabitsTodayWidgetProvider : EphemeronWidgetProvider("habits_today_title", "habits_today_body", "habits_today_image")
 class DayAgendaWidgetProvider : EphemeronWidgetProvider("day_agenda_title", "day_agenda_body", "day_agenda_image")
 class NextMeetingWidgetProvider : EphemeronWidgetProvider("next_meeting_title", "next_meeting_body", "next_meeting_image")
 class FreeBusyWidgetProvider : EphemeronWidgetProvider("free_busy_title", "free_busy_body", "free_busy_image")
@@ -66,10 +83,6 @@ class SmartListWidgetProvider : EphemeronWidgetProvider("smart_list_title", "sma
 class TagTasksWidgetProvider : EphemeronWidgetProvider("tag_tasks_title", "tag_tasks_body", "tag_tasks_image")
 class SubtaskProgressWidgetProvider : EphemeronWidgetProvider("subtask_progress_title", "subtask_progress_body", "subtask_progress_image")
 class TaskCountsWidgetProvider : EphemeronWidgetProvider("task_counts_title", "task_counts_body", "task_counts_image")
-class MatrixCountsWidgetProvider : EphemeronWidgetProvider("matrix_counts_title", "matrix_counts_body", "matrix_counts_image")
-class HabitStreakWidgetProvider : EphemeronWidgetProvider("habit_streak_title", "habit_streak_body", "habit_streak_image")
-class HabitCompletionRateWidgetProvider : EphemeronWidgetProvider("habit_completion_rate_title", "habit_completion_rate_body", "habit_completion_rate_image")
-class HabitHeatmapWidgetProvider : EphemeronWidgetProvider("habit_heatmap_title", "habit_heatmap_body", "habit_heatmap_image")
 class FocusMinutesWidgetProvider : EphemeronWidgetProvider("focus_minutes_title", "focus_minutes_body", "focus_minutes_image")
 class PomodoroWidgetProvider : EphemeronWidgetProvider("pomodoro_title", "pomodoro_body", "pomodoro_image")
 class PinnedNoteWidgetProvider : EphemeronWidgetProvider("pinned_note_title", "pinned_note_body", "pinned_note_image")
