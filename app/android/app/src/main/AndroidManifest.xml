@@ -112,6 +112,9 @@
             android:name=".WidgetCollectionActionReceiver"
             android:exported="false" />
         <receiver
+            android:name=".MonthWidgetActionReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".MonthCalendarWidgetProvider"
             android:exported="true"
             android:label="@string/month_calendar_widget_label"
