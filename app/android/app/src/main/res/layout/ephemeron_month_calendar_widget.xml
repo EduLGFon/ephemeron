@@ -48,9 +48,13 @@
                 android:ellipsize="end"
                 android:maxLines="1" />
             <FrameLayout
-                android:id="@+id/month_today_bg"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content">
+                <ImageView
+                    android:id="@+id/month_today_bg"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:src="@drawable/widget_chip" />
                 <TextView
                     android:id="@+id/month_today"
                     android:layout_width="wrap_content"

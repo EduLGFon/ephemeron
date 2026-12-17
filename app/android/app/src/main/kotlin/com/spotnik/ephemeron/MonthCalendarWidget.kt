@@ -130,6 +130,7 @@ class MonthCalendarWidgetProvider : HomeWidgetProvider() {
                 setOnClickPendingIntent(R.id.month_next, EphemeronWidgetTheme.launch(context, "ephemeron://widget/month/next"))
                 setOnClickPendingIntent(R.id.month_title, EphemeronWidgetTheme.launch(context, "ephemeron://widget/month/today"))
                 setOnClickPendingIntent(R.id.month_today, EphemeronWidgetTheme.launch(context, "ephemeron://widget/month/today"))
+                setOnClickPendingIntent(R.id.month_today_bg, EphemeronWidgetTheme.launch(context, "ephemeron://widget/month/today"))
 
                 // weekday labels rotate
                 for (i in 0 until 7) {
@@ -246,6 +247,9 @@ class MonthCalendarWidgetProvider : HomeWidgetProvider() {
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                     )
                     setOnClickPendingIntent(dayId, pi)
+                    for (vid in listOf(pill1Id, pill1BarId, pill1TextId, pill2Id, pill2BarId, pill2TextId, moreId)) {
+                        setOnClickPendingIntent(vid, pi)
+                    }
                     val cellContainerId = context.resources.getIdentifier("month_cell_$i", "id", context.packageName)
                     if (cellContainerId != 0) {
                         setOnClickPendingIntent(cellContainerId, pi)
@@ -254,10 +258,10 @@ class MonthCalendarWidgetProvider : HomeWidgetProvider() {
                 }
 
                 // agenda
+                tint(R.id.month_agenda_divider, palette.outline)
                 if (showAgenda) {
                     setViewVisibility(R.id.month_agenda, View.VISIBLE)
                     // selected day data
-                    val selCell = cells.firstOrNull { it.first == selectedKey }
                     val selObj = if (selectedKey != null) daysObj.optJSONObject(selectedKey) else null
                     val selEvents = selObj?.optJSONArray("events") ?: JSONArray()
                     val selHabits = selObj?.optJSONArray("habits") ?: JSONArray()
@@ -273,9 +277,9 @@ class MonthCalendarWidgetProvider : HomeWidgetProvider() {
                     val dayN = calSel.get(Calendar.DAY_OF_MONTH)
                     val totalItems = selEvents.length() + selHabits.length()
                     val countText = when (totalItems) {
-                        0 -> "No events"
-                        1 -> "1 event"
-                        else -> "$totalItems events"
+                        0 -> "No items"
+                        1 -> "1 item"
+                        else -> "$totalItems items"
                     }
                     setTextViewText(R.id.month_agenda_header, "$dow, $mon $dayN \u00b7 $countText")
                     setTextColor(R.id.month_agenda_header, palette.onSurface)
@@ -333,6 +337,7 @@ class MonthCalendarWidgetProvider : HomeWidgetProvider() {
                     setOnClickPendingIntent(R.id.month_agenda_row_2, EphemeronWidgetTheme.launch(context, openUri))
                 } else {
                     setViewVisibility(R.id.month_agenda, View.GONE)
+                    setViewVisibility(R.id.month_agenda_divider, View.GONE)
                 }
             }
             appWidgetManager.updateAppWidget(widgetId, views)
