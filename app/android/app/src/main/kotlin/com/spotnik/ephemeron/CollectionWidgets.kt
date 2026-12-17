@@ -21,16 +21,17 @@ abstract class CollectionWidgetProvider(private val type: String) : HomeWidgetPr
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
-        val colors = EphemeronWidgetTheme.colors(widgetData.getString(type + "_theme", null))
+        val palette = EphemeronWidgetPalette.from(widgetData, type)
         val openUri = openUriFor(type)
         appWidgetIds.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.ephemeron_collection_widget).apply {
                 val title = widgetData.getString(type + "_title", null) ?: type
-                setInt(R.id.collection_root, "setBackgroundColor", colors.bg)
+                tint(R.id.collection_panel_bg, palette.bg)
+                tint(R.id.collection_panel_border, palette.outline)
                 setTextViewText(R.id.collection_title, title)
-                setTextColor(R.id.collection_title, colors.text)
+                setTextColor(R.id.collection_title, palette.onSurface)
                 setTextViewText(R.id.collection_empty, context.getString(R.string.collection_widget_empty))
-                setTextColor(R.id.collection_empty, colors.subtle)
+                setTextColor(R.id.collection_empty, palette.onSurfaceVariant)
                 val click = if (openUri != null) {
                     EphemeronWidgetTheme.launch(context, openUri)
                 } else {
@@ -94,12 +95,17 @@ class EphemeronRemoteViewsFactory(
 
     private val items = mutableListOf<Item>()
     private var theme: String? = null
+    private var palette: EphemeronWidgetPalette = EphemeronWidgetPalette.from(
+        context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE),
+        type,
+    )
 
     override fun onCreate() {}
     override fun onDataSetChanged() {
         items.clear()
         val prefs = context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
         theme = prefs.getString(type + "_theme", null)
+        palette = EphemeronWidgetPalette.from(prefs, type)
         val raw = prefs.getString(type + "_items", "[]")
         try {
             val arr = JSONArray(raw)
@@ -123,15 +129,27 @@ class EphemeronRemoteViewsFactory(
     override fun getViewAt(position: Int): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.ephemeron_collection_item)
         val item = items.getOrElse(position) { Item("", "", false) }
-        val colors = EphemeronWidgetTheme.colors(theme)
         val kind = when (type) {
             "pending_tasks_collection" -> "task"
             "habits_today_collection" -> "habit"
             else -> ""
         }
-        views.setInt(R.id.collection_item_root, "setBackgroundColor", colors.bg)
-        views.setTextViewText(R.id.collection_item_text, if (item.done) "✓ " + item.title else item.title)
-        views.setTextColor(R.id.collection_item_text, if (item.done) colors.subtle else colors.text)
+        views.tint(R.id.collection_item_bg, palette.surfaceAlt)
+        views.setTextViewText(R.id.collection_item_text, item.title)
+        views.setTextColor(R.id.collection_item_text, if (item.done) palette.onSurfaceVariant else palette.onSurface)
+
+        if (item.done) {
+            views.setImageViewResource(R.id.collection_item_check_bg, R.drawable.widget_circle)
+            views.tint(R.id.collection_item_check_bg, palette.accent)
+            views.setTextViewText(R.id.collection_item_check, "✓")
+            views.setTextColor(R.id.collection_item_check, palette.onAccent)
+        } else {
+            views.setImageViewResource(R.id.collection_item_check_bg, R.drawable.widget_circle_stroke)
+            views.tint(R.id.collection_item_check_bg, palette.outline)
+            views.setTextViewText(R.id.collection_item_check, "")
+            views.setTextColor(R.id.collection_item_check, palette.onSurfaceVariant)
+        }
+
         val openAction = when (type) {
             "habits_today_collection" -> "habits"
             "pending_tasks_collection" -> "tasks"
@@ -146,8 +164,14 @@ class EphemeronRemoteViewsFactory(
         }
         if (kind.isNotEmpty() && item.id.isNotEmpty()) {
             views.setViewVisibility(R.id.collection_item_toggle, View.VISIBLE)
-            views.setTextViewText(R.id.collection_item_toggle, if (item.done) "Undo" else "Done")
-            views.setTextColor(R.id.collection_item_toggle, colors.text)
+            views.setTextViewText(R.id.collection_item_toggle_label, if (item.done) "Undo" else "Done")
+            if (item.done) {
+                views.tint(R.id.collection_item_toggle_bg, palette.outline)
+                views.setTextColor(R.id.collection_item_toggle_label, palette.onSurfaceVariant)
+            } else {
+                views.tint(R.id.collection_item_toggle_bg, palette.accent)
+                views.setTextColor(R.id.collection_item_toggle_label, palette.onAccent)
+            }
             val toggleFillIn = android.content.Intent().apply {
                 data = android.net.Uri.parse("ephemeron://toggle/" + kind + "/" + item.id)
             }
