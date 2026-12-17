@@ -81,6 +81,8 @@ import 'cases/onenote_reconcile_case.dart' as onenote_reconcile;
 import 'cases/onenote_resources_case.dart' as onenote_resources;
 import 'cases/onenote_tags_case.dart' as onenote_tags;
 import 'cases/parser_case.dart' as parser;
+import 'cases/phase1_shared_widget_case.dart' as phase1_shared_widget;
+import 'cases/phase1_wiring_case.dart' as phase1_wiring;
 import 'cases/picker_memory_case.dart' as picker_memory;
 import 'cases/power_saving_case.dart' as power_saving;
 import 'cases/pwa_manifest_case.dart' as pwa_manifest;
@@ -92,7 +94,6 @@ import 'cases/search_case.dart' as search;
 import 'cases/search_operators_case.dart' as search_operators;
 import 'cases/session_restore_case.dart' as session_restore;
 import 'cases/settings_case.dart' as settings;
-import 'cases/settings_screen_case.dart' as settings_screen;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -225,6 +226,8 @@ const _allCases = <String>{
   'onenote_resources_case.dart',
   'onenote_tags_case.dart',
   'parser_case.dart',
+  'phase1_shared_widget_case.dart',
+  'phase1_wiring_case.dart',
   'picker_memory_case.dart',
   'power_saving_case.dart',
   'pwa_manifest_case.dart',
@@ -463,6 +466,8 @@ void main() {
   group('onenote_resources', onenote_resources.main);
   group('onenote_tags', onenote_tags.main);
   group('parser', parser.main);
+  group('phase1_shared_widget', phase1_shared_widget.main);
+  group('phase1_wiring', phase1_wiring.main);
   group('picker_memory', picker_memory.main);
   group('power_saving', power_saving.main);
   group('pwa_manifest', pwa_manifest.main);
@@ -474,7 +479,6 @@ void main() {
   group('search_operators', search_operators.main);
   group('session_restore', session_restore.main);
   group('settings', settings.main);
-  group('settings_screen', settings_screen.main);
 }
 
 Set<String> _caseFilesOnDisk() {

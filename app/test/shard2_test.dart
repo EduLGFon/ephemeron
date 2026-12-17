@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/settings_screen_case.dart' as settings_screen;
 import 'cases/settings_sync_status_case.dart' as settings_sync_status;
 import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
 import 'cases/shell_shortcut_order_case.dart' as shell_shortcut_order;
@@ -70,7 +71,6 @@ import 'cases/stream_platform_case.dart' as stream_platform;
 import 'cases/stream_restore_nav_case.dart' as stream_restore_nav;
 import 'cases/stream_route_params_case.dart' as stream_route_params;
 import 'cases/stream_school_host_case.dart' as stream_school_host;
-import 'cases/stream_school_preferences_case.dart' as stream_school_preferences;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -203,6 +203,8 @@ const _allCases = <String>{
   'onenote_resources_case.dart',
   'onenote_tags_case.dart',
   'parser_case.dart',
+  'phase1_shared_widget_case.dart',
+  'phase1_wiring_case.dart',
   'picker_memory_case.dart',
   'power_saving_case.dart',
   'pwa_manifest_case.dart',
@@ -368,6 +370,7 @@ void main() {
     );
   });
 
+  group('settings_screen', settings_screen.main);
   group('settings_sync_status', settings_sync_status.main);
   group('shared_calendar_dedupe', shared_calendar_dedupe.main);
   group('shell_shortcut_order', shell_shortcut_order.main);
@@ -430,7 +433,6 @@ void main() {
   group('stream_restore_nav', stream_restore_nav.main);
   group('stream_route_params', stream_route_params.main);
   group('stream_school_host', stream_school_host.main);
-  group('stream_school_preferences', stream_school_preferences.main);
 }
 
 Set<String> _caseFilesOnDisk() {

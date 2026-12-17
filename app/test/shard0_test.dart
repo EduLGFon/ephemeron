@@ -201,6 +201,8 @@ const _allCases = <String>{
   'onenote_resources_case.dart',
   'onenote_tags_case.dart',
   'parser_case.dart',
+  'phase1_shared_widget_case.dart',
+  'phase1_wiring_case.dart',
   'picker_memory_case.dart',
   'power_saving_case.dart',
   'pwa_manifest_case.dart',
