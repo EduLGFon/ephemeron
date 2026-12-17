@@ -38,10 +38,11 @@ abstract class CollectionWidgetProvider(private val type: String) : HomeWidgetPr
                 }
                 setOnClickPendingIntent(R.id.collection_root, click)
                 setOnClickPendingIntent(R.id.collection_title, click)
+                val collectionType = type
                 val svc = android.content.Intent(context, EphemeronRemoteViewsService::class.java).apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                    putExtra("type", type)
-                    data = android.net.Uri.parse("ephemeron://widget-collection/" + type + "/" + id)
+                    putExtra("type", collectionType)
+                    data = android.net.Uri.parse("ephemeron://widget-collection/" + collectionType + "/" + id)
                 }
                 setRemoteAdapter(R.id.collection_list, svc)
                 setEmptyView(R.id.collection_list, R.id.collection_empty)
