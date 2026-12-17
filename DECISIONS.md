@@ -282,3 +282,10 @@ Date: 2026-12-09
 Decision: entity create/edit and read/action flows live in the quick-add pill. Typed QuickCreateRequest drives create/edit/detail modes; legacy entity editors, detail/action sheets, the legacy quick-add sheet and the duplicate domain parser are removed. Detail panes reuse the existing body widgets, container management reuses the existing list dialogs from a FAB manage-lists sheet, and stream peek hands its edit to a FAB task request. Legacy draft JSON restores through QuickCreateRequest.restoredDraft.
 Reason: complete the six-phase parity migration without duplicating the existing detail UI or losing destructive-action semantics.
 Consequences: one editor surface and one parser; pill close is owned by the shell, so detail actions never pop the underlying route; detail mode disables submit; stream peek no longer persists directly and no longer shows a premature Saved toast; note create carries linkedEventId; branch container FABs are gone.
+
+
+## D74 - Phase 1 home-screen widgets native RemoteViews
+Date: 2026-12-17
+Decision: Phase 1 home-screen widgets (month calendar, matrix/counts, habits family) render via native RemoteViews layouts instead of Flutter offscreen images; Dart pushes data through HomeWidgetPreferences and Android providers read prefixed keys. Per-widget-type settings are stored in SharedPreferences/WidgetConfigStore; headless push paths keep widgets updated in background.
+Reason: avoid heavy bitmap rendering and improve reliability/offline behavior for Android home widgets.
+Consequences: new native layouts/info XML/providers added; docs/WIDGETS.md documents keys and pending device verification; Android device testing remains pending adb authorization.

@@ -12,7 +12,8 @@ import 'package:ephemeron/features/sync/data/microsoft_notes_sync.dart';
 import 'package:ephemeron/features/sync/data/onenote/models.dart';
 import 'package:ephemeron/features/sync/data/onenote/pages.dart';
 import 'package:ephemeron/features/sync/data/onenote/merge.dart';
-import 'package:ephemeron/features/sync/data/onenote/html_markdown.dart' hide markdownToHtml, htmlToMarkdown;
+import 'package:ephemeron/features/sync/data/onenote/html_markdown.dart'
+    hide markdownToHtml, htmlToMarkdown;
 // ignore: depend_on_referenced_packages
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

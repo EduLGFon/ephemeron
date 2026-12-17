@@ -81,7 +81,12 @@ import 'cases/onenote_reconcile_case.dart' as onenote_reconcile;
 import 'cases/onenote_resources_case.dart' as onenote_resources;
 import 'cases/onenote_tags_case.dart' as onenote_tags;
 import 'cases/parser_case.dart' as parser;
+import 'cases/phase1_habits_widget_case.dart' as phase1_habits_widget;
+import 'cases/phase1_matrix_widget_case.dart' as phase1_matrix_widget;
+import 'cases/phase1_month_widget_case.dart' as phase1_month_widget;
 import 'cases/phase1_shared_widget_case.dart' as phase1_shared_widget;
+import 'cases/phase1_widget_actions_case.dart' as phase1_widget_actions;
+import 'cases/phase1_widget_ui_case.dart' as phase1_widget_ui;
 import 'cases/phase1_wiring_case.dart' as phase1_wiring;
 import 'cases/picker_memory_case.dart' as picker_memory;
 import 'cases/power_saving_case.dart' as power_saving;
@@ -92,8 +97,6 @@ import 'cases/safe_storage_case.dart' as safe_storage;
 import 'cases/search_actions_case.dart' as search_actions;
 import 'cases/search_case.dart' as search;
 import 'cases/search_operators_case.dart' as search_operators;
-import 'cases/session_restore_case.dart' as session_restore;
-import 'cases/settings_case.dart' as settings;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -226,7 +229,12 @@ const _allCases = <String>{
   'onenote_resources_case.dart',
   'onenote_tags_case.dart',
   'parser_case.dart',
+  'phase1_habits_widget_case.dart',
+  'phase1_matrix_widget_case.dart',
+  'phase1_month_widget_case.dart',
   'phase1_shared_widget_case.dart',
+  'phase1_widget_actions_case.dart',
+  'phase1_widget_ui_case.dart',
   'phase1_wiring_case.dart',
   'picker_memory_case.dart',
   'power_saving_case.dart',
@@ -466,7 +474,12 @@ void main() {
   group('onenote_resources', onenote_resources.main);
   group('onenote_tags', onenote_tags.main);
   group('parser', parser.main);
+  group('phase1_habits_widget', phase1_habits_widget.main);
+  group('phase1_matrix_widget', phase1_matrix_widget.main);
+  group('phase1_month_widget', phase1_month_widget.main);
   group('phase1_shared_widget', phase1_shared_widget.main);
+  group('phase1_widget_actions', phase1_widget_actions.main);
+  group('phase1_widget_ui', phase1_widget_ui.main);
   group('phase1_wiring', phase1_wiring.main);
   group('picker_memory', picker_memory.main);
   group('power_saving', power_saving.main);
@@ -477,8 +490,6 @@ void main() {
   group('search_actions', search_actions.main);
   group('search', search.main);
   group('search_operators', search_operators.main);
-  group('session_restore', session_restore.main);
-  group('settings', settings.main);
 }
 
 Set<String> _caseFilesOnDisk() {
