@@ -1,42 +1,76 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/metric_root"
-    android:background="#FFFFFFFF"
-    android:layout_height="match_parent"
     android:layout_width="match_parent"
-    android:orientation="vertical"
-    android:padding="8dp"
->
-    <TextView
-        android:id="@+id/metric_title"
-        android:ellipsize="end"
-        android:layout_height="wrap_content"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:padding="0dp">
+
+    <ImageView
+        android:id="@+id/metric_bg"
         android:layout_width="match_parent"
-        android:maxLines="1"
-        android:singleLine="true"
-        android:textSize="11sp"
-        android:textStyle="bold"
-    />
-    <TextView
-        android:id="@+id/metric_value"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_panel" />
+
+    <ImageView
+        android:id="@+id/metric_border"
         android:layout_width="match_parent"
-        android:textSize="22sp"
-        android:textStyle="bold"
-    />
-    <TextView
-        android:id="@+id/metric_subtitle"
-        android:ellipsize="end"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_panel_stroke" />
+
+    <LinearLayout
         android:layout_width="match_parent"
-        android:maxLines="2"
-        android:textSize="9sp"
-    />
-    <ProgressBar
-        android:id="@+id/metric_progress"
-        android:layout_height="4dp"
-        android:layout_width="match_parent"
-        android:max="100"
-        style="?android:attr/progressBarStyleHorizontal"
-    />
-</LinearLayout>
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="8dp">
+
+        <TextView
+            android:id="@+id/metric_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textSize="12sp" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <ImageView
+                android:id="@+id/metric_ring_image"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/metric_value"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/metric_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="2"
+            android:textSize="10sp" />
+    </LinearLayout>
+</FrameLayout>

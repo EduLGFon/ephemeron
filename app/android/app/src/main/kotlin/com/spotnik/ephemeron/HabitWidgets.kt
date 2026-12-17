@@ -3,7 +3,7 @@ package com.spotnik.ephemeron
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
-import android.graphics.Color
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
@@ -16,27 +16,39 @@ class HabitsTodayWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
-        val colors = EphemeronWidgetTheme.colors(widgetData.getString("habits_today_theme", null))
+        val palette = EphemeronWidgetPalette.from(widgetData, "habits_today")
         val title = widgetData.getString("habits_today_title", null) ?: "Habits today"
-        val count = widgetData.getString("habits_today_count", null) ?: widgetData.getString("habits_today_body", null) ?: ""
+        val count = widgetData.getString("habits_today_count", null)
+            ?: widgetData.getString("habits_today_body", null)
+            ?: ""
         val subtitle = widgetData.getString("habits_today_subtitle", null) ?: ""
         val progress = widgetData.getString("habits_today_progress", null)?.toIntOrNull()
+        val displaySubtitle =
+            if (subtitle == "Done today" && progress != null) {
+                subtitle + " · " + progress.coerceIn(0, 100).toString() + "%"
+            } else {
+                subtitle
+            }
         val uri = "ephemeron://widget/habits"
 
         appWidgetIds.forEach { widgetId ->
             val views = RemoteViews(context.packageName, R.layout.ephemeron_habits_today_widget).apply {
-                setInt(R.id.habits_today_root, "setBackgroundColor", colors.bg)
+                tint(R.id.habits_today_bg, palette.bg)
+                tint(R.id.habits_today_border, palette.outline)
                 setTextViewText(R.id.habits_today_title, title)
-                setTextColor(R.id.habits_today_title, colors.text)
+                setTextColor(R.id.habits_today_title, palette.onSurface)
                 setTextViewText(R.id.habits_today_count, count)
-                setTextColor(R.id.habits_today_count, colors.text)
-                setTextViewText(R.id.habits_today_subtitle, subtitle)
-                setTextColor(R.id.habits_today_subtitle, colors.subtle)
+                setTextColor(R.id.habits_today_count, palette.onSurface)
+                setTextViewText(R.id.habits_today_subtitle, displaySubtitle)
+                setTextColor(R.id.habits_today_subtitle, palette.onSurfaceVariant)
                 if (progress == null) {
-                    setViewVisibility(R.id.habits_today_progress, View.GONE)
+                    setViewVisibility(R.id.habits_today_ring_image, View.GONE)
                 } else {
-                    setViewVisibility(R.id.habits_today_progress, View.VISIBLE)
-                    setProgressBar(R.id.habits_today_progress, 100, progress.coerceIn(0, 100), false)
+                    setViewVisibility(R.id.habits_today_ring_image, View.VISIBLE)
+                    setImageViewBitmap(
+                        R.id.habits_today_ring_image,
+                        ringBitmap(progress, palette.surfaceAlt, palette.accent),
+                    )
                 }
                 setOnClickPendingIntent(R.id.habits_today_root, EphemeronWidgetTheme.launch(context, uri))
                 setOnClickPendingIntent(R.id.habits_today_title, EphemeronWidgetTheme.launch(context, uri))
@@ -58,27 +70,35 @@ abstract class EphemeronMetricWidgetProvider(
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
-        val colors = EphemeronWidgetTheme.colors(widgetData.getString(prefix + "_theme", null))
+        val palette = EphemeronWidgetPalette.from(widgetData, prefix)
         val title = widgetData.getString(prefix + "_title", null) ?: fallbackTitle
-        val value = widgetData.getString(prefix + "_value", null) ?: widgetData.getString(prefix + "_body", null) ?: ""
+        val value = widgetData.getString(prefix + "_value", null)
+            ?: widgetData.getString(prefix + "_body", null)
+            ?: ""
         val subtitle = widgetData.getString(prefix + "_subtitle", null) ?: ""
         val progress = widgetData.getString(prefix + "_progress", null)?.toIntOrNull()
         val uri = "ephemeron://widget/habits"
 
         appWidgetIds.forEach { widgetId ->
             val views = RemoteViews(context.packageName, R.layout.ephemeron_metric_widget).apply {
-                setInt(R.id.metric_root, "setBackgroundColor", colors.bg)
+                tint(R.id.metric_bg, palette.bg)
+                tint(R.id.metric_border, palette.outline)
                 setTextViewText(R.id.metric_title, title)
-                setTextColor(R.id.metric_title, colors.text)
+                setTextColor(R.id.metric_title, palette.onSurfaceVariant)
                 setTextViewText(R.id.metric_value, value)
-                setTextColor(R.id.metric_value, colors.text)
+                setTextColor(R.id.metric_value, palette.onSurface)
                 setTextViewText(R.id.metric_subtitle, subtitle)
-                setTextColor(R.id.metric_subtitle, colors.subtle)
+                setTextColor(R.id.metric_subtitle, palette.onSurfaceVariant)
                 if (progress == null) {
-                    setViewVisibility(R.id.metric_progress, View.GONE)
+                    setViewVisibility(R.id.metric_ring_image, View.GONE)
+                    setTextViewTextSize(R.id.metric_value, TypedValue.COMPLEX_UNIT_SP, 24f)
                 } else {
-                    setViewVisibility(R.id.metric_progress, View.VISIBLE)
-                    setProgressBar(R.id.metric_progress, 100, progress.coerceIn(0, 100), false)
+                    setViewVisibility(R.id.metric_ring_image, View.VISIBLE)
+                    setImageViewBitmap(
+                        R.id.metric_ring_image,
+                        ringBitmap(progress, palette.surfaceAlt, palette.accent),
+                    )
+                    setTextViewTextSize(R.id.metric_value, TypedValue.COMPLEX_UNIT_SP, 18f)
                 }
                 setOnClickPendingIntent(R.id.metric_root, EphemeronWidgetTheme.launch(context, uri))
                 setOnClickPendingIntent(R.id.metric_title, EphemeronWidgetTheme.launch(context, uri))
@@ -100,31 +120,27 @@ class HabitHeatmapWidgetProvider : HomeWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
     ) {
-        val theme = widgetData.getString("habit_heatmap_theme", null)
-        val colors = EphemeronWidgetTheme.colors(theme)
+        val palette = EphemeronWidgetPalette.from(widgetData, "habit_heatmap")
         val title = widgetData.getString("habit_heatmap_title", null) ?: "Heatmap"
-        val subtitle = widgetData.getString("habit_heatmap_subtitle", null) ?: widgetData.getString("habit_heatmap_body", null) ?: ""
+        val subtitle = widgetData.getString("habit_heatmap_subtitle", null)
+            ?: widgetData.getString("habit_heatmap_body", null)
+            ?: ""
         val cells = widgetData.getString("habit_heatmap_cells", null) ?: ""
-        val doneColor = colors.text
-        val offColor = when (theme) {
-            "dark" -> Color.parseColor("#FF3A3A3C")
-            "transparent" -> Color.parseColor("#33000000")
-            else -> Color.parseColor("#FFE3E3E3")
-        }
         val uri = "ephemeron://widget/habits"
 
         appWidgetIds.forEach { widgetId ->
             val views = RemoteViews(context.packageName, R.layout.ephemeron_habits_heatmap_widget).apply {
-                setInt(R.id.habits_heatmap_root, "setBackgroundColor", colors.bg)
+                tint(R.id.habits_heatmap_bg, palette.bg)
+                tint(R.id.habits_heatmap_border, palette.outline)
                 setTextViewText(R.id.habits_heatmap_title, title)
-                setTextColor(R.id.habits_heatmap_title, colors.text)
+                setTextColor(R.id.habits_heatmap_title, palette.onSurface)
                 setTextViewText(R.id.habits_heatmap_subtitle, subtitle)
-                setTextColor(R.id.habits_heatmap_subtitle, colors.subtle)
+                setTextColor(R.id.habits_heatmap_subtitle, palette.onSurfaceVariant)
                 for (i in 0 until 84) {
                     val cellId = context.resources.getIdentifier("heat_cell_" + i, "id", context.packageName)
                     if (cellId != 0) {
                         val done = i < cells.length && cells[i] == '1'
-                        setInt(cellId, "setBackgroundColor", if (done) doneColor else offColor)
+                        tint(cellId, if (done) palette.accent else palette.surfaceAlt)
                     }
                 }
                 setOnClickPendingIntent(R.id.habits_heatmap_root, EphemeronWidgetTheme.launch(context, uri))
