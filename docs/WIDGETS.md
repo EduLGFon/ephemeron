@@ -26,4 +26,12 @@ Per-widget-type options are stored in SharedPreferences and `WidgetConfigStore` 
 
 ## Device verification
 
-Android device testing is pending adb authorization; host tests and Android debug build are the verification for this phase.
+2026-12-17 Motorola One Fusion (Android), phase 1 widgets:
+- Month calendar: rendered; prev/next anchor shift worked.
+- Matrix 2x2: rendered.
+- Habits: summary, streak, completion, and heatmap rendered.
+- Habits today list: done/undo background toggle updated all habit widgets.
+- Deep links: month/day and habits deep links opened expected targets.
+- No RemoteViews inflate errors observed.
+
+Follow-up (not verified in this pass): dark/transparent visual pass. Remaining widget families outside phase 1 scope are follow-up, gated on owner approval (phase 2).
