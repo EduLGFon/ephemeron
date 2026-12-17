@@ -7,6 +7,8 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
       final habits = await repo.watchHabits(archived: false).first;
       final options = await _loadHabitWidgetOptions();
       final theme = options.theme;
+      final themeKey = theme.key;
+      final paletteExtra = await widgetPaletteExtra(theme);
       final windowDays = options.completionWindowDays;
 
       final now = DateTime.now();
@@ -29,12 +31,14 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
       final totalCount = scheduledToday.length;
 
       await _refreshHabitsTodaySummary(
-        theme: theme,
+        themeKey: themeKey,
+        paletteExtra: paletteExtra,
         doneCount: doneCount,
         totalCount: totalCount,
       );
       await _refreshHabitsTodayCollection(
-        theme: theme,
+        themeKey: themeKey,
+        paletteExtra: paletteExtra,
         scheduledToday: scheduledToday,
         todayDoneById: todayDoneById,
       );
@@ -43,14 +47,16 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
         habits: habits,
         today: today,
         todayKey: todayKey,
-        theme: theme,
+        themeKey: themeKey,
+        paletteExtra: paletteExtra,
         todayDoneById: todayDoneById,
       );
       await _refreshHabitCompletionRate(
         repo: repo,
         habits: habits,
         todayKey: todayKey,
-        theme: theme,
+        themeKey: themeKey,
+        paletteExtra: paletteExtra,
         windowDays: windowDays,
       );
       await _refreshHabitHeatmap(
@@ -58,13 +64,15 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
         habits: habits,
         today: today,
         todayKey: todayKey,
-        theme: theme,
+        themeKey: themeKey,
+        paletteExtra: paletteExtra,
       );
     } catch (_) {}
   }
 
   Future<void> _refreshHabitsTodaySummary({
-    required String theme,
+    required String themeKey,
+    required Map<String, String> paletteExtra,
     required int doneCount,
     required int totalCount,
   }) async {
@@ -75,9 +83,10 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
         ? 0
         : ((doneCount * 100) / totalCount).round().clamp(0, 100);
     await _svc.setData('habits_today', {
+      ...paletteExtra,
       'count': '$doneCount/$totalCount',
       'progress': '$progress',
-      'theme': theme,
+      'theme': themeKey,
       'subtitle': totalCount == 0 ? 'No habits scheduled today' : 'Done today',
     });
     await _svc.updateByPrefix(
@@ -89,7 +98,8 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
   }
 
   Future<void> _refreshHabitsTodayCollection({
-    required String theme,
+    required String themeKey,
+    required Map<String, String> paletteExtra,
     required List<dynamic> scheduledToday,
     required Map<String, bool> todayDoneById,
   }) async {
@@ -108,7 +118,10 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
       title: 'Habits today',
       items: items,
     );
-    await _svc.setData('habits_today_collection', {'theme': theme});
+    await _svc.setData('habits_today_collection', {
+      ...paletteExtra,
+      'theme': themeKey,
+    });
     _mark('habits_today_collection');
   }
 
@@ -117,7 +130,8 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
     required List<dynamic> habits,
     required DateTime today,
     required String todayKey,
-    required String theme,
+    required String themeKey,
+    required Map<String, String> paletteExtra,
     required Map<String, bool> todayDoneById,
   }) async {
     final boundId = await _config('HabitStreakWidgetProvider');
@@ -126,10 +140,11 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
 
     if (habit == null) {
       await _svc.setData('habit_streak', {
+        ...paletteExtra,
         'value': '0 days',
         'subtitle': 'No habits.',
         'progress': '',
-        'theme': theme,
+        'theme': themeKey,
       });
       await _svc.updateByPrefix(
         keyPrefix: 'habit_streak',
@@ -149,10 +164,11 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
     final subtitle = '${habit.name} · $status';
     final body = subtitle;
     await _svc.setData('habit_streak', {
+      ...paletteExtra,
       'value': _formatDays(current),
       'subtitle': subtitle,
       'progress': '',
-      'theme': theme,
+      'theme': themeKey,
     });
     await _svc.updateByPrefix(
       keyPrefix: 'habit_streak',
@@ -166,7 +182,8 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
     required dynamic repo,
     required List<dynamic> habits,
     required String todayKey,
-    required String theme,
+    required String themeKey,
+    required Map<String, String> paletteExtra,
     required int windowDays,
   }) async {
     final boundId = await _config('HabitCompletionRateWidgetProvider');
@@ -200,10 +217,11 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
     final percent = _formatCompliancePercent(ratio);
     final progress = (ratio.clamp(0.0, 1.0) * 100).round().clamp(0, 100);
     await _svc.setData('habit_completion_rate', {
+      ...paletteExtra,
       'value': percent,
       'subtitle': subtitle,
       'progress': '$progress',
-      'theme': theme,
+      'theme': themeKey,
     });
     await _svc.updateByPrefix(
       keyPrefix: 'habit_completion_rate',
@@ -218,7 +236,8 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
     required List<dynamic> habits,
     required DateTime today,
     required String todayKey,
-    required String theme,
+    required String themeKey,
+    required Map<String, String> paletteExtra,
   }) async {
     final boundId =
         await _config('HabitHeatmapWidgetProvider') ??
@@ -238,9 +257,10 @@ extension HomeWidgetDataBinderHabits on HomeWidgetDataBinder {
     }
 
     await _svc.setData('habit_heatmap', {
+      ...paletteExtra,
       'subtitle': subtitle,
       'cells': cells,
-      'theme': theme,
+      'theme': themeKey,
     });
     await _svc.updateByPrefix(
       keyPrefix: 'habit_heatmap',
@@ -256,7 +276,7 @@ class _HabitWidgetOptionsSnapshot {
     required this.theme,
     required this.completionWindowDays,
   });
-  final String theme;
+  final WidgetSurfaceTheme theme;
   final int completionWindowDays;
 }
 
@@ -264,11 +284,7 @@ Future<_HabitWidgetOptionsSnapshot> _loadHabitWidgetOptions() async {
   try {
     final prefs = await SharedPreferences.getInstance();
     final rawTheme = prefs.getString('habit_widget_theme');
-    final theme = switch (rawTheme) {
-      'dark' => 'dark',
-      'transparent' => 'transparent',
-      _ => 'light',
-    };
+    final theme = WidgetSurfaceTheme.parse(rawTheme);
     final rawWindow = prefs.getInt('habit_widget_completion_window') ?? 7;
     final window = rawWindow == 30 ? 30 : 7;
     return _HabitWidgetOptionsSnapshot(
@@ -277,7 +293,7 @@ Future<_HabitWidgetOptionsSnapshot> _loadHabitWidgetOptions() async {
     );
   } catch (_) {
     return const _HabitWidgetOptionsSnapshot(
-      theme: 'light',
+      theme: WidgetSurfaceTheme.app,
       completionWindowDays: 7,
     );
   }

@@ -7,6 +7,8 @@ Future<void> pushHabitWidgets(AppDatabase db) async {
     final habits = await repo.watchHabits(archived: false).first;
     final options = await _loadHabitWidgetOptionsHeadless();
     final theme = options.theme;
+    final themeKey = theme.key;
+    final paletteExtra = await headlessWidgetPaletteExtra(theme);
     final windowDays = options.completionWindowDays;
 
     final now = DateTime.now();
@@ -24,12 +26,14 @@ Future<void> pushHabitWidgets(AppDatabase db) async {
     }
 
     await _pushHabitsTodaySummaryHeadless(
-      theme: theme,
+      themeKey: themeKey,
+      paletteExtra: paletteExtra,
       scheduledToday: scheduledToday,
       todayDoneById: todayDoneById,
     );
     await _pushHabitsTodayCollectionHeadless(
-      theme: theme,
+      themeKey: themeKey,
+      paletteExtra: paletteExtra,
       scheduledToday: scheduledToday,
       todayDoneById: todayDoneById,
     );
@@ -38,14 +42,16 @@ Future<void> pushHabitWidgets(AppDatabase db) async {
       habits: habits,
       today: today,
       todayKey: todayKey,
-      theme: theme,
+      themeKey: themeKey,
+      paletteExtra: paletteExtra,
       todayDoneById: todayDoneById,
     );
     await _pushHabitCompletionRateHeadless(
       repo: repo,
       habits: habits,
       todayKey: todayKey,
-      theme: theme,
+      themeKey: themeKey,
+      paletteExtra: paletteExtra,
       windowDays: windowDays,
     );
     await _pushHabitHeatmapHeadless(
@@ -53,13 +59,15 @@ Future<void> pushHabitWidgets(AppDatabase db) async {
       habits: habits,
       today: today,
       todayKey: todayKey,
-      theme: theme,
+      themeKey: themeKey,
+      paletteExtra: paletteExtra,
     );
   } catch (_) {}
 }
 
 Future<void> _pushHabitsTodaySummaryHeadless({
-  required String theme,
+  required String themeKey,
+  required Map<String, String> paletteExtra,
   required List<dynamic> scheduledToday,
   required Map<String, bool> todayDoneById,
 }) async {
@@ -79,16 +87,18 @@ Future<void> _pushHabitsTodaySummaryHeadless({
     'Habits today',
     body,
     extra: <String, String>{
+      ...paletteExtra,
       'count': '$doneCount/$totalCount',
       'progress': '$progress',
-      'theme': theme,
+      'theme': themeKey,
       'subtitle': totalCount == 0 ? 'No habits scheduled today' : 'Done today',
     },
   );
 }
 
 Future<void> _pushHabitsTodayCollectionHeadless({
-  required String theme,
+  required String themeKey,
+  required Map<String, String> paletteExtra,
   required List<dynamic> scheduledToday,
   required Map<String, bool> todayDoneById,
 }) async {
@@ -112,8 +122,14 @@ Future<void> _pushHabitsTodayCollectionHeadless({
     );
     await HomeWidget.saveWidgetData<String>(
       'habits_today_collection_theme',
-      theme,
+      themeKey,
     );
+    for (final entry in paletteExtra.entries) {
+      await HomeWidget.saveWidgetData<String>(
+        'habits_today_collection_${entry.key}',
+        entry.value,
+      );
+    }
     await HomeWidget.updateWidget(
       androidName: 'HabitsTodayCollectionProvider',
       qualifiedAndroidName:
@@ -127,7 +143,8 @@ Future<void> _pushHabitStreakHeadless({
   required List<dynamic> habits,
   required DateTime today,
   required String todayKey,
-  required String theme,
+  required String themeKey,
+  required Map<String, String> paletteExtra,
   required Map<String, bool> todayDoneById,
 }) async {
   final boundId = await readWidgetBinding('HabitStreakWidgetProvider');
@@ -141,10 +158,11 @@ Future<void> _pushHabitStreakHeadless({
       'Streak',
       'No habits.',
       extra: <String, String>{
+        ...paletteExtra,
         'value': '0 days',
         'subtitle': 'No habits.',
         'progress': '',
-        'theme': theme,
+        'theme': themeKey,
       },
     );
     return;
@@ -169,10 +187,11 @@ Future<void> _pushHabitStreakHeadless({
     'Streak',
     subtitle,
     extra: <String, String>{
+      ...paletteExtra,
       'value': _formatDaysHeadless(current),
       'subtitle': subtitle,
       'progress': '',
-      'theme': theme,
+      'theme': themeKey,
     },
   );
 }
@@ -181,7 +200,8 @@ Future<void> _pushHabitCompletionRateHeadless({
   required HabitRepository repo,
   required List<dynamic> habits,
   required String todayKey,
-  required String theme,
+  required String themeKey,
+  required Map<String, String> paletteExtra,
   required int windowDays,
 }) async {
   final boundId = await readWidgetBinding('HabitCompletionRateWidgetProvider');
@@ -222,10 +242,11 @@ Future<void> _pushHabitCompletionRateHeadless({
     'Completion',
     percent,
     extra: <String, String>{
+      ...paletteExtra,
       'value': percent,
       'subtitle': subtitle,
       'progress': '$progress',
-      'theme': theme,
+      'theme': themeKey,
     },
   );
 }
@@ -235,7 +256,8 @@ Future<void> _pushHabitHeatmapHeadless({
   required List<dynamic> habits,
   required DateTime today,
   required String todayKey,
-  required String theme,
+  required String themeKey,
+  required Map<String, String> paletteExtra,
 }) async {
   final boundId =
       await readWidgetBinding('HabitHeatmapWidgetProvider') ??
@@ -264,9 +286,10 @@ Future<void> _pushHabitHeatmapHeadless({
     'Heatmap',
     subtitle,
     extra: <String, String>{
+      ...paletteExtra,
       'subtitle': subtitle,
       'cells': cells,
-      'theme': theme,
+      'theme': themeKey,
     },
   );
 }
@@ -276,7 +299,7 @@ class _HabitWidgetOptionsSnapshotHeadless {
     required this.theme,
     required this.completionWindowDays,
   });
-  final String theme;
+  final WidgetSurfaceTheme theme;
   final int completionWindowDays;
 }
 
@@ -285,11 +308,7 @@ _loadHabitWidgetOptionsHeadless() async {
   try {
     final prefs = await SharedPreferences.getInstance();
     final rawTheme = prefs.getString('habit_widget_theme');
-    final theme = switch (rawTheme) {
-      'dark' => 'dark',
-      'transparent' => 'transparent',
-      _ => 'light',
-    };
+    final theme = WidgetSurfaceTheme.parse(rawTheme);
     final rawWindow = prefs.getInt('habit_widget_completion_window') ?? 7;
     final window = rawWindow == 30 ? 30 : 7;
     return _HabitWidgetOptionsSnapshotHeadless(
@@ -298,7 +317,7 @@ _loadHabitWidgetOptionsHeadless() async {
     );
   } catch (_) {
     return const _HabitWidgetOptionsSnapshotHeadless(
-      theme: 'light',
+      theme: WidgetSurfaceTheme.app,
       completionWindowDays: 7,
     );
   }
