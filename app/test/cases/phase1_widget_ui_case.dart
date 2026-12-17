@@ -93,6 +93,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('month_widget_theme'), 'light');
   });
 
   testWidgets('matrix setup dialog saves', (tester) async {
@@ -114,6 +116,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
+    final prefs2 = await SharedPreferences.getInstance();
+    expect(prefs2.getString('matrix_widget_mode'), 'priority');
   });
 
   testWidgets('habits today setup dialog saves', (tester) async {
@@ -128,6 +132,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
+    final prefs3 = await SharedPreferences.getInstance();
+    expect(prefs3.getString('habit_widget_theme'), 'light');
   });
 
   testWidgets('habit streak setup dialog saves', (tester) async {
@@ -143,6 +149,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
+    final prefs4 = await SharedPreferences.getInstance();
+    expect(prefs4.getString('habit_widget_theme'), 'light');
   });
 
   testWidgets('habit completion setup dialog saves', (tester) async {
@@ -162,6 +170,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
+    final prefs5 = await SharedPreferences.getInstance();
+    expect(prefs5.getInt('habit_widget_completion_window'), 7);
   });
 
   testWidgets('habit heatmap setup dialog saves', (tester) async {
@@ -177,5 +187,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
+    final prefs6 = await SharedPreferences.getInstance();
+    expect(prefs6.getString('habit_widget_theme'), 'light');
   });
 }
