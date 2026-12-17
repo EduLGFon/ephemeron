@@ -5,6 +5,7 @@ import 'package:home_widget/home_widget.dart';
 import '../../../data/services/home_widget_service.dart';
 import '../../../data/services/home_widget_data_binder.dart';
 import '../../../data/services/week_widget_options.dart';
+import 'widget_setup_dialogs.dart';
 import '../../../data/services/widget_config_store.dart';
 import '../../countdowns/application/countdowns_providers.dart';
 import '../../habits/application/habits_providers.dart';
@@ -34,7 +35,7 @@ class HomeWidgetsScreen extends ConsumerWidget {
             ),
             for (final w in homeWidgets)
               ListTile(
-                title: Text(w.provider.replaceFirst('WidgetProvider', '')),
+                title: Text(homeWidgetDisplayName(w.provider)),
                 subtitle: Text(_subtitle(store, w)),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -71,7 +72,8 @@ class HomeWidgetsScreen extends ConsumerWidget {
 
   bool _hasSetup(String provider) =>
       provider == 'WeekCalendarWidgetProvider' ||
-      widgetConfigKinds.containsKey(provider);
+      widgetConfigKinds.containsKey(provider) ||
+      homeWidgetDisplayNames.containsKey(provider);
 
   Future<void> _refreshWeekWidget(WidgetRef ref) async {
     try {
@@ -102,6 +104,41 @@ class HomeWidgetsScreen extends ConsumerWidget {
   ) async {
     if (provider == 'WeekCalendarWidgetProvider') {
       await _configureWeekCalendar(context, ref);
+      return;
+    }
+    if (provider == 'MonthCalendarWidgetProvider') {
+      await HomeWidgetSetupDialogs.configureMonth(context, ref);
+      return;
+    }
+    if (provider == 'MatrixWidgetProvider' ||
+        provider == 'MatrixCountsWidgetProvider') {
+      await HomeWidgetSetupDialogs.configureMatrix(
+        context,
+        ref,
+        store,
+        provider,
+      );
+      return;
+    }
+    if (provider == 'HabitsTodayWidgetProvider' ||
+        provider == 'HabitsTodayCollectionProvider') {
+      await HomeWidgetSetupDialogs.configureHabitsToday(context, ref);
+      return;
+    }
+    if (provider == 'HabitStreakWidgetProvider') {
+      await HomeWidgetSetupDialogs.configureHabitStreak(context, ref, store);
+      return;
+    }
+    if (provider == 'HabitCompletionRateWidgetProvider') {
+      await HomeWidgetSetupDialogs.configureHabitCompletionRate(
+        context,
+        ref,
+        store,
+      );
+      return;
+    }
+    if (provider == 'HabitHeatmapWidgetProvider') {
+      await HomeWidgetSetupDialogs.configureHabitHeatmap(context, ref, store);
       return;
     }
     final kind = widgetConfigKinds[provider];
@@ -141,6 +178,9 @@ class HomeWidgetsScreen extends ConsumerWidget {
     );
     await store.set(provider, selected);
     ref.invalidate(widgetConfigStoreProvider);
+    try {
+      await ref.read(homeWidgetDataBinderProvider).refreshAll();
+    } catch (_) {}
   }
 
   /// Week-widget options: theme, day count, and reset to the current week.
