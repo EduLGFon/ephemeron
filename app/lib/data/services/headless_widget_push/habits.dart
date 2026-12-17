@@ -123,7 +123,7 @@ Future<void> _pushHabitsTodayCollectionHeadless({
 }
 
 Future<void> _pushHabitStreakHeadless({
-  required dynamic repo,
+  required HabitRepository repo,
   required List<dynamic> habits,
   required DateTime today,
   required String todayKey,
@@ -150,8 +150,11 @@ Future<void> _pushHabitStreakHeadless({
     return;
   }
 
-  final streak = await repo.streaks(habit.id as String, todayKey);
-  final int current = streak.current as int;
+  final ({int current, int best}) streak = await repo.streaks(
+    habit.id as String,
+    todayKey,
+  );
+  final int current = streak.current;
   final bool doneToday =
       todayDoneById[habit.id as String] ??
       _isHabitDoneHeadless(
@@ -175,7 +178,7 @@ Future<void> _pushHabitStreakHeadless({
 }
 
 Future<void> _pushHabitCompletionRateHeadless({
-  required dynamic repo,
+  required HabitRepository repo,
   required List<dynamic> habits,
   required String todayKey,
   required String theme,
@@ -193,9 +196,7 @@ Future<void> _pushHabitCompletionRateHeadless({
         .first;
     ratio = stats == null
         ? 0.0
-        : (windowDays == 30
-              ? (stats.compliance30 as double)
-              : (stats.compliance7 as double));
+        : (windowDays == 30 ? stats.compliance30 : stats.compliance7);
     subtitle = '${boundHabit.name} · $windowLabel';
   } else if (habits.isEmpty) {
     ratio = 0.0;
@@ -206,9 +207,7 @@ Future<void> _pushHabitCompletionRateHeadless({
     for (final dynamic h in habits) {
       final stats = await repo.watchHabitStats(h.id as String, todayKey).first;
       if (stats == null) continue;
-      sum += windowDays == 30
-          ? (stats.compliance30 as double)
-          : (stats.compliance7 as double);
+      sum += windowDays == 30 ? stats.compliance30 : stats.compliance7;
       count++;
     }
     ratio = count == 0 ? 0.0 : sum / count;
@@ -232,7 +231,7 @@ Future<void> _pushHabitCompletionRateHeadless({
 }
 
 Future<void> _pushHabitHeatmapHeadless({
-  required dynamic repo,
+  required HabitRepository repo,
   required List<dynamic> habits,
   required DateTime today,
   required String todayKey,
@@ -314,15 +313,18 @@ dynamic _findHabitByIdHeadless(List<dynamic> habits, String? id) {
 }
 
 Future<dynamic> _bestStreakHabitHeadless(
-  dynamic repo,
+  HabitRepository repo,
   List<dynamic> habits,
   String todayKey,
 ) async {
   dynamic best;
   var bestCurrent = -1;
   for (final dynamic h in habits) {
-    final s = await repo.streaks(h.id as String, todayKey);
-    final int current = s.current as int;
+    final ({int current, int best}) s = await repo.streaks(
+      h.id as String,
+      todayKey,
+    );
+    final int current = s.current;
     if (best == null ||
         current > bestCurrent ||
         (current == bestCurrent &&

@@ -6,6 +6,8 @@ import 'package:ephemeron/data/services/headless_widget_push.dart';
 import 'package:ephemeron/data/services/home_widget_data_binder.dart';
 import 'package:ephemeron/data/services/home_widget_service.dart';
 import 'package:ephemeron/features/habits/application/habits_providers.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,8 +108,31 @@ void main() {
   test(
     'headless habit push computes summary, streak, completion, heatmap',
     () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final saved = <String, String>{};
+      const channel = MethodChannel('home_widget');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'saveWidgetData') {
+              final args = Map<String, dynamic>.from(call.arguments as Map);
+              final id = args['id'] as String?;
+              final data = args['data'];
+              if (id != null && data != null) {
+                saved[id] = data.toString();
+              }
+            }
+            return true;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
+      final todayKey = _key(today);
       final yesterdayKey = _key(today.subtract(const Duration(days: 1)));
 
       SharedPreferences.setMockInitialValues({
@@ -126,10 +151,48 @@ void main() {
         frequency: 'daily',
         startDate: _key(today.subtract(const Duration(days: 10))),
       );
-      await repo.logDone(id, yesterdayKey);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('widget_config_HabitStreakWidgetProvider', id);
+      await prefs.setString(
+        'widget_config_HabitCompletionRateWidgetProvider',
+        id,
+      );
+      await prefs.setString('widget_config_HabitHeatmapWidgetProvider', id);
 
-      // Should not throw; plugin calls are best-effort in tests.
+      await repo.logDone(id, yesterdayKey);
+      await repo.logDone(id, todayKey);
+
       await pushHabitWidgets(db);
+
+      // Summary pushed.
+      expect(saved['habits_today_title'], 'Habits today');
+      expect(saved['habits_today_body'], '1 of 1 done');
+
+      // Streak reflects today's done state.
+      expect(saved['habit_streak_title'], 'Streak');
+      expect(saved['habit_streak_value'], '2 days');
+      expect(saved['habit_streak_subtitle'], 'Walk · done today');
+
+      // Completion pushed for today.
+      expect(saved['habit_completion_rate_title'], 'Completion');
+      expect(saved['habit_completion_rate_value'], isNotNull);
+      expect(saved['habit_completion_rate_value'], isNot('0%'));
+      expect(
+        saved['habit_completion_rate_subtitle'],
+        contains('Walk · last 7 days'),
+      );
+
+      // Heatmap pushed with today marked done.
+      expect(saved['habit_heatmap_title'], 'Heatmap');
+      expect(saved['habit_heatmap_subtitle'], 'Walk');
+      final cells = saved['habit_heatmap_cells'];
+      expect(cells, isNotNull);
+      expect(cells!.length, 84);
+      expect(cells, contains('1'));
+      // Today is the last day of the grid (last column, row = weekday-1).
+      final weekdayIndex = (today.weekday - 1) % 7;
+      final todayCellIndex = 11 * 7 + weekdayIndex;
+      expect(cells[todayCellIndex], '1');
     },
   );
 }
