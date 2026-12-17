@@ -7,6 +7,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/session_restore_case.dart' as session_restore;
+import 'cases/settings_case.dart' as settings;
 import 'cases/settings_screen_case.dart' as settings_screen;
 import 'cases/settings_sync_status_case.dart' as settings_sync_status;
 import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
@@ -203,7 +205,12 @@ const _allCases = <String>{
   'onenote_resources_case.dart',
   'onenote_tags_case.dart',
   'parser_case.dart',
+  'phase1_habits_widget_case.dart',
+  'phase1_matrix_widget_case.dart',
+  'phase1_month_widget_case.dart',
   'phase1_shared_widget_case.dart',
+  'phase1_widget_actions_case.dart',
+  'phase1_widget_ui_case.dart',
   'phase1_wiring_case.dart',
   'picker_memory_case.dart',
   'power_saving_case.dart',
@@ -370,6 +377,8 @@ void main() {
     );
   });
 
+  group('session_restore', session_restore.main);
+  group('settings', settings.main);
   group('settings_screen', settings_screen.main);
   group('settings_sync_status', settings_sync_status.main);
   group('shared_calendar_dedupe', shared_calendar_dedupe.main);
