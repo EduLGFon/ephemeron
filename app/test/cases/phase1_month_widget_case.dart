@@ -135,6 +135,11 @@ void main() {
     expect(ids, contains('month_calendar_bg'));
     expect(ids, contains('month_calendar_accent'));
 
+    final selArg = args.firstWhere(
+      (a) => a['id'] == 'month_calendar_selected_key',
+    );
+    expect(selArg['data'], todayKey);
+
     final daysArg = args.firstWhere((a) => a['id'] == 'month_calendar_days');
     final decoded =
         jsonDecode(daysArg['data'] as String) as Map<String, dynamic>;
@@ -222,6 +227,11 @@ void main() {
     expect(ids, contains('month_calendar_bg'));
     expect(ids, contains('month_calendar_accent'));
 
+    final selArg = args.firstWhere(
+      (a) => a['id'] == 'month_calendar_selected_key',
+    );
+    expect(selArg['data'], todayKey);
+
     final daysArg = args.firstWhere((a) => a['id'] == 'month_calendar_days');
     final decoded =
         jsonDecode(daysArg['data'] as String) as Map<String, dynamic>;
@@ -234,4 +244,82 @@ void main() {
     expect(habits.length, 1);
     expect((habits.first as Map<String, dynamic>)['name'], 'Binder Habit');
   });
+
+  test(
+    'month selected_key non-current month falls back to first day',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final calls = <MethodCall>[];
+      const channel = MethodChannel('home_widget');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            if (call.method == 'getWidgetData') return null;
+            return true;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(() => db.close());
+      SharedPreferences.setMockInitialValues({
+        'month_widget_anchor': '2026-11',
+      });
+      await pushMonthCalendarWidget(db);
+
+      final args = calls
+          .where((c) => c.method == 'saveWidgetData')
+          .map((c) => Map<String, dynamic>.from(c.arguments as Map))
+          .toList();
+      final selArg = args.firstWhere(
+        (a) => a['id'] == 'month_calendar_selected_key',
+      );
+      expect(selArg['data'], '2026-11-01');
+    },
+  );
+
+  test(
+    'month selected_key previous outside shown month falls back to today',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final now = DateTime.now();
+      final todayKey = dateKey(now);
+      final calls = <MethodCall>[];
+      const channel = MethodChannel('home_widget');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            if (call.method == 'getWidgetData') {
+              final args = Map<String, dynamic>.from(call.arguments as Map);
+              if (args['id'] == 'month_calendar_selected_key') {
+                return '2020-01-01';
+              }
+              return null;
+            }
+            return true;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(() => db.close());
+      SharedPreferences.setMockInitialValues({});
+      await pushMonthCalendarWidget(db);
+
+      final args = calls
+          .where((c) => c.method == 'saveWidgetData')
+          .map((c) => Map<String, dynamic>.from(c.arguments as Map))
+          .toList();
+      final selArg = args.firstWhere(
+        (a) => a['id'] == 'month_calendar_selected_key',
+      );
+      expect(selArg['data'], todayKey);
+    },
+  );
 }

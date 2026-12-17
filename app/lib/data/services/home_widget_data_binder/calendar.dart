@@ -329,10 +329,11 @@ extension HomeWidgetDataBinderCalendar on HomeWidgetDataBinder {
           '${now.day.toString().padLeft(2, '0')}';
       String body;
       if (isCurrentMonth) {
-        final titles = (eventsByDay[todayKey] ?? const <Map<String, dynamic>>[])
-            .take(5)
-            .map((e) => e['title'] as String)
+        final titles = occs
+            .where((o) => o.dayKey == todayKey)
+            .map((o) => (o.title ?? '').trim())
             .where((t) => t.isNotEmpty)
+            .take(5)
             .toList();
         body = titles.isEmpty ? 'No events today.' : titles.join('\n');
       } else {
