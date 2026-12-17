@@ -91,14 +91,14 @@ abstract class EphemeronMetricWidgetProvider(
                 setTextColor(R.id.metric_subtitle, palette.onSurfaceVariant)
                 if (progress == null) {
                     setViewVisibility(R.id.metric_ring_image, View.GONE)
-                    setTextViewTextSize(R.id.metric_value, TypedValue.COMPLEX_UNIT_SP, 28f)
+                    setTextViewTextSize(R.id.metric_value, TypedValue.COMPLEX_UNIT_SP, 24f)
                 } else {
                     setViewVisibility(R.id.metric_ring_image, View.VISIBLE)
                     setImageViewBitmap(
                         R.id.metric_ring_image,
                         ringBitmap(progress, palette.surfaceAlt, palette.accent),
                     )
-                    setTextViewTextSize(R.id.metric_value, TypedValue.COMPLEX_UNIT_SP, 20f)
+                    setTextViewTextSize(R.id.metric_value, TypedValue.COMPLEX_UNIT_SP, 18f)
                 }
                 setOnClickPendingIntent(R.id.metric_root, EphemeronWidgetTheme.launch(context, uri))
                 setOnClickPendingIntent(R.id.metric_title, EphemeronWidgetTheme.launch(context, uri))
