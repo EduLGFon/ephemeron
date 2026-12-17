@@ -44,30 +44,127 @@ extension HomeWidgetDataBinderTasks on HomeWidgetDataBinder {
 
   Future<void> _refreshMatrix() async {
     try {
-      final repo = ref.read(taskRepositoryProvider);
-      final listId = await _config('MatrixWidgetProvider');
-      final tasks = await repo.watchOpen(listId: listId).first;
-      final counts = <String, int>{};
-      for (final t in tasks) {
-        counts[t.priority.toString()] =
-            (counts[t.priority.toString()] ?? 0) + 1;
-      }
-      await _svc.updateByPrefix(
-        keyPrefix: 'matrix',
-        title: 'Matrix',
-        body: _matrixBody(counts),
-      );
+      String theme = 'light';
+      bool autoMode = false;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final rawTheme = prefs.getString('matrix_widget_theme');
+        if (rawTheme == 'dark' ||
+            rawTheme == 'transparent' ||
+            rawTheme == 'light') {
+          theme = rawTheme!;
+        }
+        final rawMode = prefs.getString('matrix_widget_mode');
+        autoMode =
+            rawMode != null && rawMode.isNotEmpty && rawMode != 'priority';
+      } catch (_) {}
+      final matrixListId = await _config('MatrixWidgetProvider');
+      final countsListId = await _config('MatrixCountsWidgetProvider');
+      await _refreshMatrixFor('matrix', matrixListId, theme, autoMode);
+      await _refreshMatrixFor('matrix_counts', countsListId, theme, autoMode);
       _mark('matrix');
-      final matrixListId = listId;
-      if (matrixListId == null) {
-        await _svc.updateByPrefix(
-          keyPrefix: 'matrix_counts',
-          title: 'Matrix',
-          body: _matrixBody(counts),
-        );
-        _mark('matrix_counts');
-      }
+      _mark('matrix_counts');
     } catch (_) {}
+  }
+
+  Future<void> _refreshMatrixFor(
+    String prefix,
+    String? listId,
+    String theme,
+    bool autoMode,
+  ) async {
+    final repo = ref.read(taskRepositoryProvider);
+    final tasks = await repo.watchOpen(listId: listId).first;
+    final now = DateTime.now();
+
+    final quadrantTitles = autoMode
+        ? const <String>['Do first', 'Schedule', 'Delegate', 'Eliminate']
+        : const <String>['Max', 'High', 'Medium', 'Low'];
+
+    final qCounts = <int>[0, 0, 0, 0];
+    final qTasks = <List<String>>[[], [], [], []];
+    var unclassified = 0;
+    final priorityCounts = <String, int>{};
+
+    for (final t in tasks) {
+      int qi = -1;
+      if (!autoMode) {
+        if (t.priority == 0) {
+          unclassified++;
+          priorityCounts['0'] = (priorityCounts['0'] ?? 0) + 1;
+          continue;
+        }
+        qi = 4 - t.priority; // 4->0, 3->1, 2->2, 1->3
+        if (qi < 0 || qi > 3) {
+          unclassified++;
+          priorityCounts['0'] = (priorityCounts['0'] ?? 0) + 1;
+          continue;
+        }
+        priorityCounts[t.priority.toString()] =
+            (priorityCounts[t.priority.toString()] ?? 0) + 1;
+      } else {
+        final priority = t.priority;
+        final dueDate = DateTime.tryParse(t.dueDate ?? '');
+        if (priority == 0 && dueDate == null) {
+          unclassified++;
+          continue;
+        }
+        final important = priority >= 2;
+        var urgent = false;
+        if (dueDate != null) {
+          final diff = dueDate.difference(now).inDays;
+          urgent = diff <= 2;
+        }
+        if (important && urgent) {
+          qi = 0;
+        } else if (important && !urgent) {
+          qi = 1;
+        } else if (!important && urgent) {
+          qi = 2;
+        } else {
+          qi = 3;
+        }
+      }
+      if (qi < 0 || qi > 3) continue;
+      qCounts[qi]++;
+      if (prefix != 'matrix_counts' && qTasks[qi].length < 2) {
+        qTasks[qi].add(t.title);
+      }
+    }
+
+    String body;
+    if (!autoMode) {
+      body = _matrixBody(priorityCounts);
+      if (!body.contains('Unclassified')) {
+        body = body.isEmpty
+            ? 'Unclassified: $unclassified'
+            : '$body Unclassified: $unclassified';
+      }
+    } else {
+      final parts = <String>[];
+      for (var i = 0; i < 4; i++) {
+        parts.add('${quadrantTitles[i]}: ${qCounts[i]}');
+      }
+      parts.add('Unclassified: $unclassified');
+      body = parts.join(' ');
+    }
+
+    final extras = <String, String>{
+      'theme': theme,
+      'mode': autoMode ? 'auto' : 'priority',
+    };
+    for (var i = 0; i < 4; i++) {
+      final n = i + 1;
+      extras['q${n}_title'] = quadrantTitles[i];
+      extras['q${n}_count'] = qCounts[i].toString();
+      extras['q${n}_tasks'] = prefix == 'matrix_counts'
+          ? ''
+          : qTasks[i].join('\n');
+    }
+    extras['unclassified_count'] = unclassified.toString();
+
+    await _svc.setData(prefix, extras);
+    await _svc.updateByPrefix(keyPrefix: prefix, title: 'Matrix', body: body);
   }
 
   Future<void> _refreshTaskVariants() async {
