@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/metric_root"
+    android:background="#FFFFFFFF"
+    android:layout_height="match_parent"
+    android:layout_width="match_parent"
+    android:orientation="vertical"
+    android:padding="8dp"
+>
+    <TextView
+        android:id="@+id/metric_title"
+        android:ellipsize="end"
+        android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        android:maxLines="1"
+        android:singleLine="true"
+        android:textSize="11sp"
+        android:textStyle="bold"
+    />
+    <TextView
+        android:id="@+id/metric_value"
+        android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        android:textSize="22sp"
+        android:textStyle="bold"
+    />
+    <TextView
+        android:id="@+id/metric_subtitle"
+        android:ellipsize="end"
+        android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        android:maxLines="2"
+        android:textSize="9sp"
+    />
+    <ProgressBar
+        android:id="@+id/metric_progress"
+        android:layout_height="4dp"
+        android:layout_width="match_parent"
+        android:max="100"
+        android:style="?android:attr/progressBarStyleHorizontal"
+    />
+</LinearLayout>

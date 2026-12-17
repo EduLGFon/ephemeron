@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/habits_today_root"
+    android:background="#FFFFFFFF"
+    android:layout_height="match_parent"
+    android:layout_width="match_parent"
+    android:orientation="vertical"
+    android:padding="8dp"
+>
+    <TextView
+        android:id="@+id/habits_today_title"
+        android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        android:textSize="11sp"
+        android:textStyle="bold"
+    />
+    <TextView
+        android:id="@+id/habits_today_count"
+        android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        android:textSize="20sp"
+        android:textStyle="bold"
+    />
+    <ProgressBar
+        android:id="@+id/habits_today_progress"
+        android:layout_height="6dp"
+        android:layout_width="match_parent"
+        android:max="100"
+        android:style="?android:attr/progressBarStyleHorizontal"
+    />
+    <TextView
+        android:id="@+id/habits_today_subtitle"
+        android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        android:maxLines="1"
+        android:singleLine="true"
+        android:textSize="9sp"
+    />
+</LinearLayout>
