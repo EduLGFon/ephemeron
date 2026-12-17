@@ -26,7 +26,7 @@
         android:layout_height="6dp"
         android:layout_width="match_parent"
         android:max="100"
-        android:progressBarStyle="?android:attr/progressBarStyleHorizontal"
+        android:style="?android:attr/progressBarStyleHorizontal"
     />
     <TextView
         android:id="@+id/habits_today_subtitle"
