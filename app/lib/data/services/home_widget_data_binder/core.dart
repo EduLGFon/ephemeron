@@ -61,3 +61,30 @@ extension HomeWidgetDataBinderCore on HomeWidgetDataBinder {
     }
   }
 }
+
+/// Resolves the palette extras for [theme] (used by widget payloads).
+Future<Map<String, String>> widgetPaletteExtra(WidgetSurfaceTheme theme) async {
+  final palette = await WidgetPalette.load(theme);
+  return palette.extra;
+}
+
+/// Maps a Google calendar color id to a hex string using the palette accent
+/// fallback.
+String widgetEventColorHex(String? colorId, WidgetPalette palette) {
+  final argb = googleCalendarColorArgb(colorId) ?? palette.accent;
+  return WidgetPalette.argbHex(argb);
+}
+
+extension HomeWidgetDataBinderPalette on HomeWidgetDataBinder {
+  Future<Map<String, String>> widgetPaletteExtra(
+    WidgetSurfaceTheme theme,
+  ) async {
+    final palette = await WidgetPalette.load(theme);
+    return palette.extra;
+  }
+
+  String widgetEventColorHex(String? colorId, WidgetPalette palette) {
+    final argb = googleCalendarColorArgb(colorId) ?? palette.accent;
+    return WidgetPalette.argbHex(argb);
+  }
+}

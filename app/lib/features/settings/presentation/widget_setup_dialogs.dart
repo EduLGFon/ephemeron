@@ -74,6 +74,10 @@ class HomeWidgetSetupDialogs {
                 value: theme,
                 items: const [
                   DropdownMenuItem(
+                    value: WidgetSurfaceTheme.app,
+                    child: Text('Match app'),
+                  ),
+                  DropdownMenuItem(
                     value: WidgetSurfaceTheme.light,
                     child: Text('Light'),
                   ),
@@ -159,6 +163,10 @@ class HomeWidgetSetupDialogs {
               DropdownButton<WidgetSurfaceTheme>(
                 value: theme,
                 items: const [
+                  DropdownMenuItem(
+                    value: WidgetSurfaceTheme.app,
+                    child: Text('Match app'),
+                  ),
                   DropdownMenuItem(
                     value: WidgetSurfaceTheme.light,
                     child: Text('Light'),
@@ -260,6 +268,10 @@ class HomeWidgetSetupDialogs {
                 value: theme,
                 items: const [
                   DropdownMenuItem(
+                    value: WidgetSurfaceTheme.app,
+                    child: Text('Match app'),
+                  ),
+                  DropdownMenuItem(
                     value: WidgetSurfaceTheme.light,
                     child: Text('Light'),
                   ),
@@ -346,6 +358,10 @@ class HomeWidgetSetupDialogs {
               DropdownButton<WidgetSurfaceTheme>(
                 value: theme,
                 items: const [
+                  DropdownMenuItem(
+                    value: WidgetSurfaceTheme.app,
+                    child: Text('Match app'),
+                  ),
                   DropdownMenuItem(
                     value: WidgetSurfaceTheme.light,
                     child: Text('Light'),
@@ -448,6 +464,10 @@ class HomeWidgetSetupDialogs {
                 value: theme,
                 items: const [
                   DropdownMenuItem(
+                    value: WidgetSurfaceTheme.app,
+                    child: Text('Match app'),
+                  ),
+                  DropdownMenuItem(
                     value: WidgetSurfaceTheme.light,
                     child: Text('Light'),
                   ),
@@ -535,6 +555,10 @@ class HomeWidgetSetupDialogs {
               DropdownButton<WidgetSurfaceTheme>(
                 value: theme,
                 items: const [
+                  DropdownMenuItem(
+                    value: WidgetSurfaceTheme.app,
+                    child: Text('Match app'),
+                  ),
                   DropdownMenuItem(
                     value: WidgetSurfaceTheme.light,
                     child: Text('Light'),

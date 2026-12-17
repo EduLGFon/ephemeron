@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:ephemeron/data/services/widget_config_store.dart';
 import 'package:ephemeron/features/settings/presentation/widget_setup_dialogs.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
@@ -94,7 +96,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('month_widget_theme'), 'light');
+    expect(prefs.getString('month_widget_theme'), 'app');
   });
 
   testWidgets('matrix setup dialog saves', (tester) async {
@@ -133,7 +135,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     final prefs3 = await SharedPreferences.getInstance();
-    expect(prefs3.getString('habit_widget_theme'), 'light');
+    expect(prefs3.getString('habit_widget_theme'), 'app');
   });
 
   testWidgets('habit streak setup dialog saves', (tester) async {
@@ -150,7 +152,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     final prefs4 = await SharedPreferences.getInstance();
-    expect(prefs4.getString('habit_widget_theme'), 'light');
+    expect(prefs4.getString('habit_widget_theme'), 'app');
   });
 
   testWidgets('habit completion setup dialog saves', (tester) async {
@@ -188,6 +190,16 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     final prefs6 = await SharedPreferences.getInstance();
-    expect(prefs6.getString('habit_widget_theme'), 'light');
+    expect(prefs6.getString('habit_widget_theme'), 'app');
+  });
+  test('app shell schedules widget refresh on settings change', () {
+    final source = File('lib/app/shell/app_shell.dart').readAsStringSync();
+    expect(
+      source,
+      contains("""ref.listen(
+      settingsRepositoryProvider,
+      (prev, next) => _scheduleWidgetRefresh(),
+    );"""),
+    );
   });
 }

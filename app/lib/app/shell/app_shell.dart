@@ -235,6 +235,10 @@ class _AppShellState extends ConsumerState<AppShell>
     ref.listen(occurrenceDirtyProvider, (prev, next) {
       if (next) _scheduleWidgetRefresh();
     });
+    ref.listen(
+      settingsRepositoryProvider,
+      (prev, next) => _scheduleWidgetRefresh(),
+    );
     final orderAsync = ref.watch(settingsRepositoryProvider);
     if (orderAsync.isLoading && !orderAsync.hasValue) {
       return const AppLoadingMoment();

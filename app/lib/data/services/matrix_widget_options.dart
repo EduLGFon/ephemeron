@@ -8,7 +8,7 @@ import 'widget_surface_theme.dart';
 
 class MatrixWidgetOptions {
   const MatrixWidgetOptions({
-    this.theme = WidgetSurfaceTheme.light,
+    this.theme = WidgetSurfaceTheme.app,
     this.mode = MatrixMode.priority,
   });
 

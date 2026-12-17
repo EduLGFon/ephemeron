@@ -2,21 +2,24 @@
 // Native providers read the stored key and map it to colours; keeping the
 // vocabulary in one place stops each widget family inventing its own.
 enum WidgetSurfaceTheme {
+  app,
   light,
   dark,
   transparent;
 
-  /// Parses a stored theme key. Unknown or missing values fall back to light.
+  /// Parses a stored theme key. Unknown or missing values fall back to app
+  /// (Match app).
   static WidgetSurfaceTheme parse(String? raw) {
     switch (raw) {
+      case 'light':
+        return WidgetSurfaceTheme.light;
       case 'dark':
         return WidgetSurfaceTheme.dark;
       case 'transparent':
         return WidgetSurfaceTheme.transparent;
-      case 'light':
-        return WidgetSurfaceTheme.light;
+      case 'app':
       default:
-        return WidgetSurfaceTheme.light;
+        return WidgetSurfaceTheme.app;
     }
   }
 
