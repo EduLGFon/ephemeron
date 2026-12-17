@@ -62,7 +62,11 @@ Future<void> pushMonthCalendarWidget(AppDatabase db) async {
       weekStartDay: firstDay,
     );
     final gridStartKey = dateKey(gridStart);
-    final lastDay = gridStart.add(const Duration(days: 41));
+    final lastDay = DateTime(
+      gridStart.year,
+      gridStart.month,
+      gridStart.day + 41,
+    );
     final gridEndKey = dateKey(lastDay);
 
     final rows = await db.select(db.occurrenceCache).get();
@@ -132,7 +136,7 @@ Future<void> pushMonthCalendarWidget(AppDatabase db) async {
     final daysMap = <String, Map<String, dynamic>>{};
     final eventDays = <int>{};
     for (var i = 0; i < 42; i++) {
-      final day = gridStart.add(Duration(days: i));
+      final day = DateTime(gridStart.year, gridStart.month, gridStart.day + i);
       final key = dateKey(day);
       final evs = (eventsByDay[key] ?? const <Map<String, dynamic>>[])
           .map(

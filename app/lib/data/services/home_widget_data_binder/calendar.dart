@@ -212,11 +212,18 @@ extension HomeWidgetDataBinderCalendar on HomeWidgetDataBinder {
       final monthStart = DateTime(month.year, month.month, 1);
       final gridStart = weekStartFor(monthStart, weekStartDay: firstDay);
       final gridStartKey = dateKey(gridStart);
-      final lastDay = gridStart.add(const Duration(days: 41));
+      final lastDay = DateTime(
+        gridStart.year,
+        gridStart.month,
+        gridStart.day + 41,
+      );
       final gridEndKey = dateKey(lastDay);
       final repo = ref.read(occurrenceRepositoryProvider);
       final occs = await repo
-          .watchWindow(gridStart, gridStart.add(const Duration(days: 42)))
+          .watchWindow(
+            gridStart,
+            DateTime(gridStart.year, gridStart.month, gridStart.day + 42),
+          )
           .first;
       final habitRepo = ref.read(habitRepositoryProvider);
       final habits = await habitRepo
@@ -279,7 +286,11 @@ extension HomeWidgetDataBinderCalendar on HomeWidgetDataBinder {
       final daysMap = <String, Map<String, dynamic>>{};
       final eventDays = <int>{};
       for (var i = 0; i < 42; i++) {
-        final day = gridStart.add(Duration(days: i));
+        final day = DateTime(
+          gridStart.year,
+          gridStart.month,
+          gridStart.day + i,
+        );
         final key = dateKey(day);
         final evs = (eventsByDay[key] ?? const <Map<String, dynamic>>[])
             .map(
