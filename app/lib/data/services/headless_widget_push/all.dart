@@ -11,11 +11,11 @@ Future<void> pushAllHeadlessWidgets(AppDatabase db) async {
   final countdownId = await readWidgetBinding('CountdownWidgetProvider');
   await pushTaskWidgets(db, listId: listId);
   await pushHabitWidgets(db);
-  await pushMonthCalendarWidget(db);
   await pushCountdownWidgets(db, pinnedId: countdownId);
   await pushNoteWidgets(db, noteId: noteId);
   await pushFocusWidgets(db);
   await rebuildOccurrenceWindowHeadless(db);
+  await pushMonthCalendarWidget(db);
   try {
     final prefs = await SharedPreferences.getInstance();
     final firstDay = prefs.getInt('calendar.weekStart') ?? DateTime.sunday;

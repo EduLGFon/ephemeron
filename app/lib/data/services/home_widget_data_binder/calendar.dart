@@ -212,24 +212,24 @@ extension HomeWidgetDataBinderCalendar on HomeWidgetDataBinder {
       final nextMonthStart = DateTime(month.year, month.month + 1, 1);
       final repo = ref.read(occurrenceRepositoryProvider);
       final occs = await repo.watchWindow(monthStart, nextMonthStart).first;
+      final monthPrefix = _monthKey(month);
       final eventDays = <int>{};
       for (final o in occs) {
-        final d = DateTime.fromMillisecondsSinceEpoch(o.startUtc);
-        if (d.year == month.year && d.month == month.month) {
-          eventDays.add(d.day);
-        }
+        final key = o.dayKey;
+        if (!key.startsWith(monthPrefix)) continue;
+        final parts = key.split('-');
+        if (parts.length != 3) continue;
+        final day = int.tryParse(parts[2]);
+        if (day != null) eventDays.add(day);
       }
       final sortedDays = eventDays.toList()..sort();
       final isCurrentMonth = month.year == now.year && month.month == now.month;
       String body;
       if (isCurrentMonth) {
+        final todayKey =
+            '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
         final titles = occs
-            .where((o) {
-              final d = DateTime.fromMillisecondsSinceEpoch(o.startUtc);
-              return d.year == now.year &&
-                  d.month == now.month &&
-                  d.day == now.day;
-            })
+            .where((o) => o.dayKey == todayKey)
             .take(5)
             .map((o) => o.title ?? '')
             .where((t) => t.isNotEmpty)
