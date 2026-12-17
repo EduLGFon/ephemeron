@@ -41,7 +41,7 @@ abstract class CollectionWidgetProvider(private val type: String) : HomeWidgetPr
                 val svc = android.content.Intent(context, EphemeronRemoteViewsService::class.java).apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                     putExtra("type", type)
-                    data = android.net.Uri.parse(toUri(android.content.Intent.URI_INTENT_SCHEME))
+                    data = android.net.Uri.parse("ephemeron://widget-collection/" + type + "/" + id)
                 }
                 setRemoteAdapter(R.id.collection_list, svc)
                 setEmptyView(R.id.collection_list, R.id.collection_empty)
@@ -75,7 +75,12 @@ class HabitsTodayCollectionProvider : CollectionWidgetProvider("habits_today_col
 
 class EphemeronRemoteViewsService : android.widget.RemoteViewsService() {
     override fun onGetViewFactory(intent: android.content.Intent): RemoteViewsFactory {
-        val type = intent.getStringExtra("type") ?: "pending_tasks_collection"
+        val type = intent.data
+            ?.takeIf { it.scheme == "ephemeron" && it.host == "widget-collection" }
+            ?.pathSegments
+            ?.firstOrNull()
+            ?: intent.getStringExtra("type")
+            ?: "pending_tasks_collection"
         return EphemeronRemoteViewsFactory(applicationContext, type)
     }
 }
