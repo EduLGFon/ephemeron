@@ -1,5 +1,35 @@
 part of '../home_widget_data_binder.dart';
 
+const List<String> _monthNames = <String>[
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+String _monthKey(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}';
+
+String _monthTitle(DateTime d) =>
+    '${_monthNames[d.month - 1]} ${d.year.toString().padLeft(4, '0')}';
+
+DateTime? _tryParseMonthKey(String raw) {
+  final m = RegExp(r'^(\d{4})-(\d{2})$').firstMatch(raw.trim());
+  if (m == null) return null;
+  final year = int.parse(m.group(1)!);
+  final month = int.parse(m.group(2)!);
+  if (year < 1 || month < 1 || month > 12) return null;
+  return DateTime(year, month);
+}
+
 extension HomeWidgetDataBinderCalendar on HomeWidgetDataBinder {
   Future<void> _refreshEvents() async {
     try {
@@ -26,6 +56,7 @@ extension HomeWidgetDataBinderCalendar on HomeWidgetDataBinder {
         body: titles.length > 1 ? titles.skip(1).join('\n') : '',
       );
       _mark('next_events');
+      await _refreshMonthCalendar();
     } catch (_) {}
   }
 
@@ -164,5 +195,91 @@ extension HomeWidgetDataBinderCalendar on HomeWidgetDataBinder {
     final options = await WeekWidgetOptions.load();
     await options.copyWith(anchorDayKey: () => null).save();
     await refreshWeekCalendarNow();
+  }
+
+  Future<void> _refreshMonthCalendar() async {
+    try {
+      final settings = await ref.read(settingsRepositoryProvider.future);
+      final firstDay = settings.weekStart;
+      final prefs = await SharedPreferences.getInstance();
+      final theme = prefs.getString('month_widget_theme') ?? 'light';
+      final anchor = prefs.getString('month_widget_anchor');
+      final now = DateTime.now();
+      final month = (anchor == null || anchor.isEmpty)
+          ? DateTime(now.year, now.month)
+          : (_tryParseMonthKey(anchor) ?? DateTime(now.year, now.month));
+      final monthStart = DateTime(month.year, month.month, 1);
+      final nextMonthStart = DateTime(month.year, month.month + 1, 1);
+      final repo = ref.read(occurrenceRepositoryProvider);
+      final occs = await repo.watchWindow(monthStart, nextMonthStart).first;
+      final eventDays = <int>{};
+      for (final o in occs) {
+        final d = DateTime.fromMillisecondsSinceEpoch(o.startUtc);
+        if (d.year == month.year && d.month == month.month) {
+          eventDays.add(d.day);
+        }
+      }
+      final sortedDays = eventDays.toList()..sort();
+      final isCurrentMonth = month.year == now.year && month.month == now.month;
+      String body;
+      if (isCurrentMonth) {
+        final titles = occs
+            .where((o) {
+              final d = DateTime.fromMillisecondsSinceEpoch(o.startUtc);
+              return d.year == now.year &&
+                  d.month == now.month &&
+                  d.day == now.day;
+            })
+            .take(5)
+            .map((o) => o.title ?? '')
+            .where((t) => t.isNotEmpty)
+            .toList();
+        body = titles.isEmpty ? 'No events today.' : titles.join('\n');
+      } else {
+        body = '${sortedDays.length} events';
+      }
+      final todayKey =
+          '${now.year.toString().padLeft(4, '0')}-'
+          '${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')}';
+      await _svc.update(
+        keyPrefix: 'month_calendar',
+        provider: 'MonthCalendarWidgetProvider',
+        title: _monthTitle(month),
+        body: body,
+        extra: {
+          'year': month.year.toString(),
+          'month': month.month.toString(),
+          'first_day': firstDay.toString(),
+          'event_days': sortedDays.join(','),
+          'today_key': todayKey,
+          'month_key': _monthKey(month),
+          'theme': theme,
+        },
+      );
+      _mark('month_calendar');
+    } catch (_) {}
+  }
+
+  /// Shifts the persisted month-widget anchor by one month and re-renders.
+  /// Returns the first day of the shifted month.
+  Future<DateTime> shiftMonthWidgetAnchor(int direction) async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    final anchor = prefs.getString('month_widget_anchor');
+    final base = (anchor == null || anchor.isEmpty)
+        ? DateTime(now.year, now.month)
+        : (_tryParseMonthKey(anchor) ?? DateTime(now.year, now.month));
+    final shifted = DateTime(base.year, base.month + direction);
+    await prefs.setString('month_widget_anchor', _monthKey(shifted));
+    await _refreshMonthCalendar();
+    return DateTime(shifted.year, shifted.month, 1);
+  }
+
+  /// Clears the persisted anchor so the widget shows the current month.
+  Future<void> resetMonthWidgetAnchor() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('month_widget_anchor');
+    await _refreshMonthCalendar();
   }
 }
