@@ -163,21 +163,22 @@ class EphemeronRemoteViewsFactory(
             views.setOnClickFillInIntent(R.id.collection_item_text, fillIn)
         }
         if (kind.isNotEmpty() && item.id.isNotEmpty()) {
+            views.setViewVisibility(R.id.collection_item_toggle_frame, View.VISIBLE)
             views.setViewVisibility(R.id.collection_item_toggle, View.VISIBLE)
-            views.setTextViewText(R.id.collection_item_toggle_label, if (item.done) "Undo" else "Done")
+            views.setTextViewText(R.id.collection_item_toggle, if (item.done) "Undo" else "Done")
             if (item.done) {
                 views.tint(R.id.collection_item_toggle_bg, palette.outline)
-                views.setTextColor(R.id.collection_item_toggle_label, palette.onSurfaceVariant)
+                views.setTextColor(R.id.collection_item_toggle, palette.onSurfaceVariant)
             } else {
                 views.tint(R.id.collection_item_toggle_bg, palette.accent)
-                views.setTextColor(R.id.collection_item_toggle_label, palette.onAccent)
+                views.setTextColor(R.id.collection_item_toggle, palette.onAccent)
             }
             val toggleFillIn = android.content.Intent().apply {
                 data = android.net.Uri.parse("ephemeron://toggle/" + kind + "/" + item.id)
             }
             views.setOnClickFillInIntent(R.id.collection_item_toggle, toggleFillIn)
         } else {
-            views.setViewVisibility(R.id.collection_item_toggle, View.GONE)
+            views.setViewVisibility(R.id.collection_item_toggle_frame, View.GONE)
         }
         return views
     }
