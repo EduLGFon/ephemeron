@@ -1,5 +1,33 @@
 part of '../app_shell.dart';
 
+enum WidgetTabTarget { matrix, habits, tasks }
+
+/// Parses home-widget actions that switch the shell to a top-level tab.
+/// Returns null for unrelated actions.
+WidgetTabTarget? parseWidgetTabAction(String? action) {
+  if (action == null || action.isEmpty) return null;
+  if (action == 'matrix' || action.startsWith('matrix/')) {
+    return WidgetTabTarget.matrix;
+  }
+  if (action == 'habits' || action.startsWith('habit/')) {
+    return WidgetTabTarget.habits;
+  }
+  if (action == 'tasks') return WidgetTabTarget.tasks;
+  return null;
+}
+
+DateTime? _parseMonthWidgetDay(String raw) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(raw.trim());
+  if (m == null) return null;
+  final year = int.parse(m.group(1)!);
+  final month = int.parse(m.group(2)!);
+  final day = int.parse(m.group(3)!);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  final dt = DateTime(year, month, day);
+  if (dt.year != year || dt.month != month || dt.day != day) return null;
+  return dt;
+}
+
 extension _AppShellWidgetActions on _AppShellState {
   /// Shows the alarm ring screen for [requestCode] only when its
   /// alarms_index row is actually firing. Sets the active request so the
@@ -117,6 +145,48 @@ extension _AppShellWidgetActions on _AppShellState {
             .read(pendingFocusNextProvider.notifier)
             .set(widgetAction == 'focus_start_break' ? 'break' : 'focus');
         _onTabSelected(AppDestination.focus.branch);
+        return;
+      }
+      final tab = parseWidgetTabAction(widgetAction);
+      if (tab != null) {
+        switch (tab) {
+          case WidgetTabTarget.matrix:
+            _onTabSelected(AppDestination.matrix.branch);
+          case WidgetTabTarget.habits:
+            _onTabSelected(AppDestination.habits.branch);
+          case WidgetTabTarget.tasks:
+            _onTabSelected(AppDestination.tasks.branch);
+        }
+        return;
+      }
+      if (widgetAction == 'month' || widgetAction == 'month/today') {
+        await _openWeekCalendar(DateTime.now());
+        return;
+      }
+      if (widgetAction.startsWith('month/')) {
+        if (widgetAction == 'month/prev' || widgetAction == 'month/next') {
+          final direction = widgetAction == 'month/next' ? 1 : -1;
+          try {
+            final shifted = await ref
+                .read(homeWidgetDataBinderProvider)
+                .shiftMonthWidgetAnchor(direction);
+            debugPrint('[widget] shifted month=$shifted dir=$direction');
+            if (mounted) await _openWeekCalendar(shifted);
+          } catch (e) {
+            debugPrint('[widget] shift month failed: $e');
+          }
+          return;
+        }
+        const dayPrefix = 'month/day/';
+        if (widgetAction.startsWith(dayPrefix)) {
+          final day = _parseMonthWidgetDay(
+            widgetAction.substring(dayPrefix.length),
+          );
+          if (day != null) {
+            await _openWeekCalendar(day);
+          }
+          return;
+        }
         return;
       }
       final tap = parseWeekWidgetAction(widgetAction);
