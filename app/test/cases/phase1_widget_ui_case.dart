@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:ephemeron/data/services/widget_config_store.dart';
 import 'package:ephemeron/features/settings/presentation/widget_setup_dialogs.dart';
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
@@ -189,5 +191,15 @@ void main() {
     await tester.pumpAndSettle();
     final prefs6 = await SharedPreferences.getInstance();
     expect(prefs6.getString('habit_widget_theme'), 'app');
+  });
+  test('app shell schedules widget refresh on settings change', () {
+    final source = File('lib/app/shell/app_shell.dart').readAsStringSync();
+    expect(
+      source,
+      contains("""ref.listen(
+      settingsRepositoryProvider,
+      (prev, next) => _scheduleWidgetRefresh(),
+    );"""),
+    );
   });
 }
