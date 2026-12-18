@@ -52,8 +52,8 @@
                 android:layout_height="wrap_content">
                 <ImageView
                     android:id="@+id/month_today_bg"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
                     android:src="@drawable/widget_chip" />
                 <TextView
                     android:id="@+id/month_today"
@@ -105,7 +105,7 @@
         <FrameLayout
             android:id="@+id/month_cell_0"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_0"
@@ -186,7 +186,7 @@
         <FrameLayout
             android:id="@+id/month_cell_1"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_1"
@@ -267,7 +267,7 @@
         <FrameLayout
             android:id="@+id/month_cell_2"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_2"
@@ -348,7 +348,7 @@
         <FrameLayout
             android:id="@+id/month_cell_3"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_3"
@@ -429,7 +429,7 @@
         <FrameLayout
             android:id="@+id/month_cell_4"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_4"
@@ -510,7 +510,7 @@
         <FrameLayout
             android:id="@+id/month_cell_5"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_5"
@@ -591,7 +591,7 @@
         <FrameLayout
             android:id="@+id/month_cell_6"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_6"
@@ -679,7 +679,7 @@
         <FrameLayout
             android:id="@+id/month_cell_7"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_7"
@@ -760,7 +760,7 @@
         <FrameLayout
             android:id="@+id/month_cell_8"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_8"
@@ -841,7 +841,7 @@
         <FrameLayout
             android:id="@+id/month_cell_9"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_9"
@@ -922,7 +922,7 @@
         <FrameLayout
             android:id="@+id/month_cell_10"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_10"
@@ -1003,7 +1003,7 @@
         <FrameLayout
             android:id="@+id/month_cell_11"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_11"
@@ -1084,7 +1084,7 @@
         <FrameLayout
             android:id="@+id/month_cell_12"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_12"
@@ -1165,7 +1165,7 @@
         <FrameLayout
             android:id="@+id/month_cell_13"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_13"
@@ -1253,7 +1253,7 @@
         <FrameLayout
             android:id="@+id/month_cell_14"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_14"
@@ -1334,7 +1334,7 @@
         <FrameLayout
             android:id="@+id/month_cell_15"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_15"
@@ -1415,7 +1415,7 @@
         <FrameLayout
             android:id="@+id/month_cell_16"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_16"
@@ -1496,7 +1496,7 @@
         <FrameLayout
             android:id="@+id/month_cell_17"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_17"
@@ -1577,7 +1577,7 @@
         <FrameLayout
             android:id="@+id/month_cell_18"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_18"
@@ -1658,7 +1658,7 @@
         <FrameLayout
             android:id="@+id/month_cell_19"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_19"
@@ -1739,7 +1739,7 @@
         <FrameLayout
             android:id="@+id/month_cell_20"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_20"
@@ -1827,7 +1827,7 @@
         <FrameLayout
             android:id="@+id/month_cell_21"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_21"
@@ -1908,7 +1908,7 @@
         <FrameLayout
             android:id="@+id/month_cell_22"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_22"
@@ -1989,7 +1989,7 @@
         <FrameLayout
             android:id="@+id/month_cell_23"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_23"
@@ -2070,7 +2070,7 @@
         <FrameLayout
             android:id="@+id/month_cell_24"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_24"
@@ -2151,7 +2151,7 @@
         <FrameLayout
             android:id="@+id/month_cell_25"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_25"
@@ -2232,7 +2232,7 @@
         <FrameLayout
             android:id="@+id/month_cell_26"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_26"
@@ -2313,7 +2313,7 @@
         <FrameLayout
             android:id="@+id/month_cell_27"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_27"
@@ -2401,7 +2401,7 @@
         <FrameLayout
             android:id="@+id/month_cell_28"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_28"
@@ -2482,7 +2482,7 @@
         <FrameLayout
             android:id="@+id/month_cell_29"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_29"
@@ -2563,7 +2563,7 @@
         <FrameLayout
             android:id="@+id/month_cell_30"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_30"
@@ -2644,7 +2644,7 @@
         <FrameLayout
             android:id="@+id/month_cell_31"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_31"
@@ -2725,7 +2725,7 @@
         <FrameLayout
             android:id="@+id/month_cell_32"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_32"
@@ -2806,7 +2806,7 @@
         <FrameLayout
             android:id="@+id/month_cell_33"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_33"
@@ -2887,7 +2887,7 @@
         <FrameLayout
             android:id="@+id/month_cell_34"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_34"
@@ -2975,7 +2975,7 @@
         <FrameLayout
             android:id="@+id/month_cell_35"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_35"
@@ -3056,7 +3056,7 @@
         <FrameLayout
             android:id="@+id/month_cell_36"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_36"
@@ -3137,7 +3137,7 @@
         <FrameLayout
             android:id="@+id/month_cell_37"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_37"
@@ -3218,7 +3218,7 @@
         <FrameLayout
             android:id="@+id/month_cell_38"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_38"
@@ -3299,7 +3299,7 @@
         <FrameLayout
             android:id="@+id/month_cell_39"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_39"
@@ -3380,7 +3380,7 @@
         <FrameLayout
             android:id="@+id/month_cell_40"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_40"
@@ -3461,7 +3461,7 @@
         <FrameLayout
             android:id="@+id/month_cell_41"
             android:layout_width="0dp"
-            android:layout_height="0dp"
+            android:layout_height="match_parent"
             android:layout_weight="1">
             <ImageView
                 android:id="@+id/month_cell_bg_41"
