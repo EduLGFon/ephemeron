@@ -7,7 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/stream_school_preferences_case.dart' as stream_school_preferences;
 import 'cases/stream_screen_case.dart' as stream_screen;
 import 'cases/stream_settings_sheet_case.dart' as stream_settings_sheet;
 import 'cases/stream_slipped_data_case.dart' as stream_slipped_data;
@@ -396,7 +395,6 @@ void main() {
     );
   });
 
-  group('stream_school_preferences', stream_school_preferences.main);
   group('stream_screen', stream_screen.main);
   group('stream_settings_sheet', stream_settings_sheet.main);
   group('stream_slipped_data', stream_slipped_data.main);

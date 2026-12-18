@@ -289,3 +289,9 @@ Date: 2026-12-17
 Decision: Phase 1 home-screen widgets (month calendar, matrix/counts, habits family) render via native RemoteViews layouts instead of Flutter offscreen images; Dart pushes data through HomeWidgetPreferences and Android providers read prefixed keys. Per-widget-type settings are stored in SharedPreferences/WidgetConfigStore; headless push paths keep widgets updated in background.
 Reason: avoid heavy bitmap rendering and improve reliability/offline behavior for Android home widgets.
 Consequences: new native layouts/info XML/providers added; docs/WIDGETS.md documents keys and pending device verification; Android device testing remains pending adb authorization.
+
+## D75 - App-aware widget palette and rich native month widget
+Date: 2026-12-17
+Decision: Phase 1 Android widgets use an app-aware palette resolved from app settings (Match app default; Light/Dark/Transparent overrides kept). A pure-Dart WidgetPalette resolver maps theme/brightness/accent/background to ARGB keys pushed as widget extras; native providers read the same keys with legacy theme fallbacks. The month widget renders a full 6-week grid with per-day event/habit pills, selected-day agenda, responsive height tiers, and an in-widget day-selection broadcast receiver (writes selected_key and re-renders; no app launch).
+Reason: phase 1 widgets rendered as plain white boxes with thin content and did not match the app theme; the month widget needed calendar-like context instead of day dots only.
+Consequences: new palette contract (bg/surface_alt/on_surface/on_surface_variant/outline/accent/on_accent/accent_soft/is_dark) and month payload keys (days, selected_key) are shared by Dart binders/headless push and native providers; legacy non-phase-1 widget families still use the generic shell and remain follow-up; iOS/widgets beyond phase 1 unchanged.
