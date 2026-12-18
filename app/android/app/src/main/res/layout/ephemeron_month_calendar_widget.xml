@@ -3542,10 +3542,12 @@
     </LinearLayout>
         </LinearLayout>
 
-        <View
+        <ImageView
             android:id="@+id/month_agenda_divider"
             android:layout_width="match_parent"
-            android:layout_height="1dp" />
+            android:layout_height="1dp"
+            android:src="@drawable/widget_bar"
+            android:scaleType="fitXY" />
 
         <LinearLayout
             android:id="@+id/month_agenda"
