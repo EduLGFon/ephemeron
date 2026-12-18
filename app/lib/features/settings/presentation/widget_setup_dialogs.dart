@@ -30,8 +30,8 @@ String homeWidgetDisplayName(String provider) =>
 
 /// Friendly short descriptions for phase-1 widget catalog entries.
 const Map<String, String> homeWidgetDisplayDescriptions = <String, String>{
-  'MonthCalendarWidgetProvider': 'Monthly calendar with event dots',
-  'MatrixWidgetProvider': 'Task matrix summary',
+  'MonthCalendarWidgetProvider': 'Monthly calendar with events and agenda',
+  'MatrixWidgetProvider': 'Task matrix by quadrant',
   'MatrixCountsWidgetProvider': 'Task counts by matrix quadrant',
   'HabitsTodayWidgetProvider': "Today's habit progress",
   'HabitsTodayCollectionProvider': 'Check off today\'s habits',

@@ -78,7 +78,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Home-screen widgets'), findsOneWidget);
     expect(find.text('Month calendar'), findsOneWidget);
-    expect(find.text('Monthly calendar with event dots'), findsOneWidget);
+    expect(
+      find.text('Monthly calendar with events and agenda'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('month setup dialog saves', (tester) async {

@@ -8,9 +8,9 @@
     <string name="shortcut_start_focus_long">Start focus</string>
     <string name="week_calendar_widget_description">Week calendar</string>
     <string name="month_calendar_widget_label">Month calendar</string>
-    <string name="month_calendar_widget_description">Monthly calendar with event dots</string>
+    <string name="month_calendar_widget_description">Monthly calendar with events and agenda</string>
     <string name="matrix_widget_label">Matrix</string>
-    <string name="matrix_widget_description">Task matrix summary</string>
+    <string name="matrix_widget_description">Task matrix by quadrant</string>
     <string name="matrix_counts_widget_label">Matrix counts</string>
     <string name="matrix_counts_widget_description">Task counts by matrix quadrant</string>
     <string name="habits_today_widget_label">Habits today</string>
