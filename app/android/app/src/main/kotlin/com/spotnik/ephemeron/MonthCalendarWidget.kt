@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.app.PendingIntent
 import android.graphics.Color
 import android.net.Uri
@@ -100,7 +101,13 @@ class MonthCalendarWidgetProvider : HomeWidgetProvider() {
         appWidgetIds.forEach { widgetId ->
             val heightDp = run {
                 val opts = appWidgetManager.getAppWidgetOptions(widgetId)
-                val h = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+                val isLandscape =
+                    context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                val h = opts.getInt(
+                    if (isLandscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+                    else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+                    0,
+                )
                 if (h <= 0) 320 else h
             }
             val slots = when {
