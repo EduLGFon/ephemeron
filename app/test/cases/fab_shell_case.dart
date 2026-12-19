@@ -121,7 +121,11 @@ Widget _host(
 /// Hosts the quick-add pill the way the real shell does: through
 /// [AdaptiveShell]'s Scaffold floatingActionButton slot, so the private
 /// visibility logic that watches modal state runs under test.
-Widget _shellFabHost(WidgetTester tester) {
+Widget _shellFabHost(
+  WidgetTester tester, {
+  Widget content = const SizedBox.expand(),
+  int currentIndex = 0,
+}) {
   tester.view.physicalSize = const Size(420, 900);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -142,8 +146,8 @@ Widget _shellFabHost(WidgetTester tester) {
       home: MediaQuery(
         data: const MediaQueryData(size: Size(420, 900)),
         child: AdaptiveShell(
-          currentIndex: 0,
-          content: const SizedBox.expand(),
+          currentIndex: currentIndex,
+          content: content,
           primary: const <int>[0],
           secondary: const <int>[],
           onDestinationSelected: (_) {},
@@ -889,6 +893,111 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  group('PillFab scroll visibility', () {
+    final pillKey = find.byKey(const ValueKey<String>('quick-create-pill'));
+
+    Widget scrollableContent() => ListView(
+      children: <Widget>[
+        for (var i = 0; i < 30; i++)
+          SizedBox(height: 80, child: Text('Row $i')),
+      ],
+    );
+
+    Widget nonScrollableContent() => const ColoredBox(
+      key: ValueKey<String>('fab-drag-surface'),
+      color: Color(0xFF112233),
+      child: SizedBox.expand(),
+    );
+
+    void hidePill(WidgetTester tester) {
+      ProviderScope.containerOf(tester.element(find.byType(AdaptiveShell)))
+              .read(fabVisibleProvider.notifier)
+              .state =
+          false;
+    }
+
+    testWidgets('scroll down hides and scroll up reveals the pill', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _shellFabHost(tester, content: scrollableContent()),
+      );
+      await tester.pumpAndSettle();
+      expect(pillKey, findsOneWidget);
+
+      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(pillKey, findsNothing);
+
+      await tester.drag(find.byType(ListView), const Offset(0, 400));
+      await tester.pumpAndSettle();
+      expect(pillKey, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('entering a non-scrollable destination reveals the pill', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _shellFabHost(tester, content: scrollableContent()),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(pillKey, findsNothing);
+
+      await tester.pumpWidget(
+        _shellFabHost(tester, content: nonScrollableContent(), currentIndex: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(pillKey, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('dragging down on a non-scrollable screen reveals the pill', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _shellFabHost(tester, content: nonScrollableContent()),
+      );
+      await tester.pumpAndSettle();
+      expect(pillKey, findsOneWidget);
+
+      hidePill(tester);
+      await tester.pumpAndSettle();
+      expect(pillKey, findsNothing);
+
+      await tester.drag(
+        find.byKey(const ValueKey<String>('fab-drag-surface')),
+        const Offset(0, 200),
+      );
+      await tester.pumpAndSettle();
+      expect(pillKey, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'dragging up on a non-scrollable screen reveals the pill on release',
+      (tester) async {
+        await tester.pumpWidget(
+          _shellFabHost(tester, content: nonScrollableContent()),
+        );
+        await tester.pumpAndSettle();
+        hidePill(tester);
+        await tester.pumpAndSettle();
+        expect(pillKey, findsNothing);
+
+        await tester.drag(
+          find.byKey(const ValueKey<String>('fab-drag-surface')),
+          const Offset(0, -200),
+        );
+        await tester.pumpAndSettle();
+        expect(pillKey, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('fabErrorMessage', () {
