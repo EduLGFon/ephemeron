@@ -49,8 +49,7 @@ class _UnclassifiedTrayState extends State<_UnclassifiedTray> {
 
   Widget _buildCard(BuildContext context, {required bool hovering}) {
     final theme = Theme.of(context);
-    final scaledBody = MediaQuery.textScalerOf(context).scale(14.0);
-    final textScale = scaledBody > 0 ? scaledBody / 14.0 : 1.0;
+    final textScale = _textScaleFactor(context);
     // Empty trays size to their header/hint so accessibility text cannot
     // overflow a fixed cap; populated trays get a modestly scaled scroll cap.
     final constraints = tasks.isEmpty

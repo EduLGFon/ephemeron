@@ -1,6 +1,8 @@
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/design/components/app_wheel.dart';
 import 'package:ephemeron/core/design/components/visuals.dart';
+import 'package:ephemeron/core/design/layout.dart';
+import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
@@ -46,6 +48,59 @@ void main() {
         .height;
     expect(fieldHeight, greaterThan(trayHeight));
     expect(fieldHeight, greaterThan(380));
+
+    await _dispose(tester);
+  });
+
+  testWidgets('board uses compact margins and fills the viewport', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await _pumpMatrix(tester, db);
+    final first = tester.getRect(
+      find.byKey(const ValueKey('matrix-field-doFirst')),
+    );
+    final second = tester.getRect(
+      find.byKey(const ValueKey('matrix-field-schedule')),
+    );
+    expect(first.left, lessThanOrEqualTo(DsSpace.x8));
+    expect(second.right, greaterThanOrEqualTo(800 - DsSpace.x8));
+    expect(second.left - first.right, lessThanOrEqualTo(DsSpace.x4));
+
+    await _dispose(tester);
+  });
+
+  testWidgets('expanded layout lets the board use the full width', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          home: AppLayoutScope(
+            layout: AppLayout.expanded,
+            child: const MatrixScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final boardWidth = tester.getSize(find.byType(MatrixBoard)).width;
+    expect(boardWidth, greaterThan(DsBreakpoints.contentMax));
+    expect(boardWidth, closeTo(1400 - 2 * DsSpace.x8, 0.01));
 
     await _dispose(tester);
   });
@@ -450,7 +505,7 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('drag hover updates opacity without a layout animation', (
+  testWidgets('drag hover shows a static ring with no touch animation', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -468,37 +523,40 @@ void main() {
 
     final target = find.byKey(const ValueKey('matrix-field-p2'));
     final row = find.byKey(ValueKey('matrix-task-$id'));
-    final overlay = find.descendant(
+    Finder hoverRing() => find.descendant(
       of: target,
-      matching: find.byType(AnimatedOpacity),
+      matching: find.byWidgetPredicate((widget) {
+        if (widget is! DecoratedBox) return false;
+        final decoration = widget.decoration;
+        if (decoration is! BoxDecoration) return false;
+        final border = decoration.border;
+        return border is Border && border.top.width == 2;
+      }),
     );
-    expect(overlay, findsOneWidget);
-    expect(
-      tester.widget<AnimatedOpacity>(overlay).opacity,
-      0.0,
-      reason: 'no drag over the target yet',
+    Finder animations() => find.descendant(
+      of: find.byType(MatrixBoard),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is AnimatedOpacity ||
+            widget is AnimatedScale ||
+            widget is AnimatedContainer ||
+            widget is PressableScale,
+      ),
     );
+    expect(hoverRing(), findsNothing, reason: 'no drag over target yet');
+    expect(animations(), findsNothing);
 
     final gesture = await tester.startGesture(tester.getCenter(row));
     await tester.pump(const Duration(milliseconds: 600));
     await gesture.moveTo(tester.getCenter(target));
     await tester.pump();
-    expect(tester.widget<AnimatedOpacity>(overlay).opacity, 1.0);
-    expect(
-      find.descendant(
-        of: find.byType(MatrixBoard),
-        matching: find.byType(AnimatedContainer),
-      ),
-      findsNothing,
-    );
-    expect(
-      find.descendant(of: target, matching: find.byType(PressableScale)),
-      findsOneWidget,
-    );
+    expect(hoverRing(), findsOneWidget);
+    expect(animations(), findsNothing);
 
     await gesture.up();
     await settle(tester);
-    expect(tester.widget<AnimatedOpacity>(overlay).opacity, 0.0);
+    expect(hoverRing(), findsNothing);
+    expect(animations(), findsNothing);
 
     await _dispose(tester);
   });
