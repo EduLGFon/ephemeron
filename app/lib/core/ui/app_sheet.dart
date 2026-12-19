@@ -59,25 +59,25 @@ class _GuardedModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
       _prompting = false;
       return;
     }
-    // A prompt dismissed via system-back returns null -> treated as Cancel.
-    final choice = await showDirtyChoiceDialog(ctx, canSave: onSave != null);
-    if (!ctx.mounted) {
-      _prompting = false;
-      return;
-    }
-    if (choice == DirtyChoice.discard) {
-      onDiscard?.call();
-      _confirmed = true;
-      nav.pop(result);
-    } else if (choice == DirtyChoice.save && onSave != null) {
-      final ok = await onSave!();
-      if (ok && ctx.mounted) {
+    try {
+      // A prompt dismissed via system-back returns null -> treated as Cancel.
+      final choice = await showDirtyChoiceDialog(ctx, canSave: onSave != null);
+      if (!ctx.mounted) return;
+      if (choice == DirtyChoice.discard) {
+        onDiscard?.call();
         _confirmed = true;
         nav.pop(result);
+      } else if (choice == DirtyChoice.save && onSave != null) {
+        final ok = await onSave!();
+        if (ok && ctx.mounted) {
+          _confirmed = true;
+          nav.pop(result);
+        }
       }
+      // cancel or null: do nothing, sheet stays open.
+    } finally {
+      if (ctx.mounted) _prompting = false;
     }
-    // cancel or null: do nothing, sheet stays open.
-    _prompting = false;
   }
 
   @override

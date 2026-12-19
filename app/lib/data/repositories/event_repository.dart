@@ -2,7 +2,6 @@
 // outbox rows, occurrence-cache invalidation.
 // UI reads occurrences via OccurrenceRepository streams.
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:ephemeron/core/ids/ids.dart';
@@ -22,11 +21,6 @@ part 'event_repository/occurrence_split_ops.dart';
 part 'event_repository/calendars.dart';
 part 'event_repository/device_import.dart';
 part 'event_repository/helpers.dart';
-
-void _dbg(String msg) {
-  File('/tmp/ephemeron-tmp/dbg.txt')
-      .writeAsStringSync(msg + String.fromCharCode(10), mode: FileMode.append);
-}
 
 enum EditScope { single, following, all }
 
