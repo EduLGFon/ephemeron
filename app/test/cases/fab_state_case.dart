@@ -13,6 +13,7 @@ import 'package:ephemeron/features/quick_add/application/quick_add_controller.da
 import 'package:ephemeron/features/quick_add/application/quick_add_create.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_state.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -607,6 +608,27 @@ void main() {
       c.close();
       expect(c.state.maximized, isFalse);
       expect(c.state.draft.title, 'Draft');
+    });
+
+    test('open across kinds clears stale plainTitle, tokens and userSet', () {
+      final c = _controller();
+      c.commitText('Dentist tomorrow 14h ~errands');
+      expect(c.state.plainTitle, 'Dentist');
+      expect(c.state.tokens, isNotEmpty);
+      c.updateDraft(
+        (draft) => (draft as TaskDraft).copyWith(dueDate: DateTime(2026, 3, 9)),
+        userField: FabField.date,
+      );
+      expect(c.state.userSet, contains(FabField.date));
+
+      c.open(
+        QuickCreateRequest(kind: QuickAddKind.event),
+      );
+      final state = c.state;
+      expect(state.kind, QuickAddKind.event);
+      expect(state.plainTitle, '');
+      expect(state.tokens, isEmpty);
+      expect(state.userSet, isEmpty);
     });
 
     test(

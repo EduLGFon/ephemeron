@@ -68,10 +68,14 @@ class _GuardedModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
         _confirmed = true;
         nav.pop(result);
       } else if (choice == DirtyChoice.save && onSave != null) {
-        final ok = await onSave!();
-        if (ok && ctx.mounted) {
-          _confirmed = true;
-          nav.pop(result);
+        try {
+          final ok = await onSave!();
+          if (ok && ctx.mounted) {
+            _confirmed = true;
+            nav.pop(result);
+          }
+        } catch (_) {
+          // Keep the sheet open; a failed save must not strand the dirty guard.
         }
       }
       // cancel or null: do nothing, sheet stays open.
