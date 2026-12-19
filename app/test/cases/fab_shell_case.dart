@@ -937,6 +937,32 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a slow scroll down keeps the pill hidden on release', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _shellFabHost(tester, content: scrollableContent()),
+      );
+      await tester.pumpAndSettle();
+      expect(pillKey, findsOneWidget);
+
+      // 6px per move never crosses the 12px single-update hide threshold,
+      // but it is still scrolling down and must not reveal on release.
+      hidePill(tester);
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(ListView)),
+      );
+      for (var i = 0; i < 30; i++) {
+        await gesture.moveBy(const Offset(0, -6));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(pillKey, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('entering a non-scrollable destination reveals the pill', (
       tester,
     ) async {

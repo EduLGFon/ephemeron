@@ -49,6 +49,11 @@ class _FabScrollAwareState extends ConsumerState<_FabScrollAware> {
   Offset? _dragStart;
   bool _scrolledDownDuringDrag = false;
 
+  /// Signed scroll movement in the current direction. Compared against the
+  /// 12px threshold cumulatively so a slow scroll (many small updates) hides
+  /// and reveals just like a fast one.
+  double _scrollDeltaAccum = 0;
+
   void _setFabVisible(bool visible) {
     if (ref.read(fabVisibleProvider) != visible) {
       ref.read(fabVisibleProvider.notifier).state = visible;
@@ -69,15 +74,28 @@ class _FabScrollAwareState extends ConsumerState<_FabScrollAware> {
     if (notification.depth != 0) return false;
     if (notification is ScrollUpdateNotification) {
       final delta = notification.scrollDelta ?? 0;
-      if (delta > 12) {
+      // Any downward scroll movement counts, not just a single update over
+      // the hide threshold: a slow scroll emits many small positive deltas,
+      // and must still suppress the reveal-on-release in [_finishDrag].
+      if (delta > 0) {
         _scrolledDownDuringDrag = true;
-        _setFabVisible(false);
-      } else if (delta < -12) {
+        if (_scrollDeltaAccum < 0) _scrollDeltaAccum = 0;
+        _scrollDeltaAccum += delta;
+        if (_scrollDeltaAccum > 12) {
+          _setFabVisible(false);
+        }
+      } else if (delta < 0) {
+        if (_scrollDeltaAccum > 0) _scrollDeltaAccum = 0;
+        _scrollDeltaAccum += delta;
+        if (_scrollDeltaAccum < -12) {
+          _setFabVisible(true);
+        }
+      }
+    } else if (notification is ScrollStartNotification) {
+      _scrollDeltaAccum = 0;
+      if (notification.metrics.pixels <= 0) {
         _setFabVisible(true);
       }
-    } else if (notification is ScrollStartNotification &&
-        notification.metrics.pixels <= 0) {
-      _setFabVisible(true);
     } else if (notification is ScrollEndNotification &&
         notification.metrics.pixels <= 0) {
       _setFabVisible(true);
@@ -130,6 +148,7 @@ class _FabScrollAwareState extends ConsumerState<_FabScrollAware> {
           _dragPointer = event.pointer;
           _dragStart = event.position;
           _scrolledDownDuringDrag = false;
+          _scrollDeltaAccum = 0;
         },
         onPointerMove: _onPointerMove,
         onPointerUp: (event) => _finishDrag(event, revealUpwardDrag: true),
