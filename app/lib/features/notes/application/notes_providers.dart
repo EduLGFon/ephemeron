@@ -31,8 +31,8 @@ final foldersProvider = StreamProvider.family<List<Folder>, String?>((
   return ref.watch(noteRepositoryProvider).watchChildFolders(parentId);
 });
 
-final allFoldersProvider = FutureProvider<List<Folder>>((ref) {
-  return ref.read(noteRepositoryProvider).allFolders();
+final allFoldersProvider = StreamProvider<List<Folder>>((ref) {
+  return ref.watch(noteRepositoryProvider).watchAllFolders();
 });
 
 final folderNotesProvider = StreamProvider.family<List<Note>, String?>((

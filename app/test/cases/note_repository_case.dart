@@ -522,6 +522,15 @@ void main() {
     expect(notes.map((n) => n.id).toList(), ['b', 'c', 'a']);
   });
 
+  test('moveFolder refuses cycle into descendant', () async {
+    final repo = NoteRepository(db, attachmentDir: null);
+    final parent = await repo.createFolder('Parent');
+    final child = await repo.createFolder('Child', parentId: parent);
+    await repo.moveFolder(parent, child);
+    final crumbs = await repo.breadcrumbs(parent);
+    expect(crumbs.map((f) => f.id).toList(), [parent]);
+  });
+
   test('moveNote moves between folders and root', () async {
     final repo = NoteRepository(db, attachmentDir: null);
     final f1 = await repo.createFolder('F1');
