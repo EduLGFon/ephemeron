@@ -144,12 +144,12 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: <Override>[
+          appDatabaseProvider.overrideWithValue(newTestDb()),
           quickAddClockProvider.overrideWithValue(() => _fixedNow),
           quickAddLocaleProvider.overrideWithValue('en'),
-          foldersProvider(null)
-              .overrideWithValue(AsyncData<List<Folder>>(<Folder>[parent])),
-          foldersProvider('p')
-              .overrideWithValue(AsyncData<List<Folder>>(<Folder>[child])),
+          allFoldersProvider.overrideWithValue(
+            AsyncData<List<Folder>>(<Folder>[parent, child]),
+          ),
         ],
         child: MaterialApp(
           localizationsDelegates: const <LocalizationsDelegate<dynamic>>[

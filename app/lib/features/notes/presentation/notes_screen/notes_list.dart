@@ -441,32 +441,58 @@ class _FolderTreeNodeState extends ConsumerState<_FolderTreeNode> {
                         final repo = ref.read(noteRepositoryProvider);
                         final all = await repo.allFolders();
                         final invalid = <String>{widget.folder.id};
-                        void collectDescendants(String id) {
+                        void collectDescendants(
+                          String id, [
+                          Set<String>? visited,
+                        ]) {
+                          visited ??= <String>{};
+                          if (!visited.add(id)) return;
                           for (final f in all) {
-                            if (f.parentId == id) {
+                            if (f.parentId == id && !visited.contains(f.id)) {
                               invalid.add(f.id);
-                              collectDescendants(f.id);
+                              collectDescendants(f.id, visited);
                             }
                           }
                         }
 
                         collectDescendants(widget.folder.id);
-                        final destinations = all
-                            .where((f) => !invalid.contains(f.id))
-                            .toList();
+                        final byParent = <String?, List<Folder>>{};
+                        for (final f in all) {
+                          if (invalid.contains(f.id)) continue;
+                          byParent
+                              .putIfAbsent(f.parentId, () => <Folder>[])
+                              .add(f);
+                        }
+                        final ordered = <Folder>[];
+                        void visit(String? parentId, int depth) {
+                          for (final f
+                              in byParent[parentId] ?? const <Folder>[]) {
+                            ordered.add(f);
+                            visit(f.id, depth + 1);
+                          }
+                        }
+
+                        visit(null, 0);
+                        final destinations = ordered;
                         if (!context.mounted) return;
                         final result = await showDialog<String?>(
                           context: context,
                           builder: (dialogContext) {
                             return AlertDialog(
-                              title: const Text('Move folder'),
+                              title: Text(
+                                AppLocalizations.of(dialogContext)
+                                    .moveFolderTitle,
+                              ),
                               content: SizedBox(
                                 width: double.maxFinite,
                                 child: ListView(
                                   shrinkWrap: true,
                                   children: <Widget>[
                                     ListTile(
-                                      title: const Text('Root'),
+                                      title: Text(
+                                        AppLocalizations.of(dialogContext)
+                                            .moveFolderRoot,
+                                      ),
                                       onTap: () =>
                                           Navigator.of(dialogContext).pop(''),
                                     ),
@@ -486,7 +512,10 @@ class _FolderTreeNodeState extends ConsumerState<_FolderTreeNode> {
                                 TextButton(
                                   onPressed: () =>
                                       Navigator.of(dialogContext).pop(),
-                                  child: const Text('Cancel'),
+                                  child: Text(
+                                    AppLocalizations.of(dialogContext)
+                                        .moveFolderCancel,
+                                  ),
                                 ),
                               ],
                             );
@@ -498,8 +527,13 @@ class _FolderTreeNodeState extends ConsumerState<_FolderTreeNode> {
                           result.isEmpty ? null : result,
                         );
                       },
-                      itemBuilder: (_) => <PopupMenuEntry<String>>[
-                        PopupMenuItem(value: 'move', child: const Text('Move')),
+                      itemBuilder: (ctx) => <PopupMenuEntry<String>>[
+                        PopupMenuItem(
+                          value: 'move',
+                          child: Text(
+                            AppLocalizations.of(ctx).moveFolderAction,
+                          ),
+                        ),
                         PopupMenuItem(
                           value: 'delete',
                           child: Text(strings.deleteFolder),

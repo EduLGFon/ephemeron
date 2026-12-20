@@ -189,10 +189,6 @@ mixin _NoteCrudOps on _NoteRepositoryBase {
     )..where((e) => e.id.equals(eventId))).getSingleOrNull();
   }
 
-  Future<void> moveNote(String id, String? folderId) async {
-    await updateNote(id, folderId: () => folderId);
-  }
-
   Future<void> setPinned(String id, bool pinned) async {
     await (_db.update(_db.notes)..where((t) => t.id.equals(id))).write(
       NotesCompanion(

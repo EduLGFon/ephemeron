@@ -451,5 +451,9 @@
   "moreWeeklyReview": "Revisão semanal",
   "moreCustomizeNavigation": "Personalizar navegação",
   "shellScreensBar": "Barra de telas",
-  "destinationStream": "Stream"
+  "destinationStream": "Stream",
+  "moveFolderTitle": "Mover pasta",
+  "moveFolderRoot": "Raiz",
+  "moveFolderCancel": "Cancelar",
+  "moveFolderAction": "Mover"
 }

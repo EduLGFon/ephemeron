@@ -35,6 +35,8 @@ import 'markdown_preview.dart';
 import '../../quick_add/presentation/open_quick_add.dart';
 import 'notes_strings.dart';
 
+import 'package:ephemeron/l10n/src/app_localizations.dart';
+
 part 'notes_screen/notes_screen_view.dart';
 part 'notes_screen/dialogs.dart';
 part 'notes_screen/notes_list.dart';
