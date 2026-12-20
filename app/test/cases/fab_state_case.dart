@@ -621,9 +621,7 @@ void main() {
       );
       expect(c.state.userSet, contains(FabField.date));
 
-      c.open(
-        QuickCreateRequest(kind: QuickAddKind.event),
-      );
+      c.open(QuickCreateRequest(kind: QuickAddKind.event));
       final state = c.state;
       expect(state.kind, QuickAddKind.event);
       expect(state.plainTitle, '');
