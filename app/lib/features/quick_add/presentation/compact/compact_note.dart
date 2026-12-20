@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:ephemeron/core/design/tokens.dart';
-import 'package:ephemeron/data/drift/app_database.dart' show Folder;
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:ephemeron/features/notes/presentation/markdown_editing_controller.dart';
 import 'package:ephemeron/features/notes/presentation/markdown_preview.dart';
@@ -199,59 +198,16 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
     }
   }
 
-  List<({Folder folder, int depth})> _allFoldersFrom(List<Folder> folders) {
-    final byParent = <String?, List<Folder>>{};
-    for (final folder in folders) {
-      byParent.putIfAbsent(folder.parentId, () => <Folder>[]).add(folder);
-    }
-    final result = <({Folder folder, int depth})>[];
-    void visit(String? parentId, int depth) {
-      for (final folder in byParent[parentId] ?? const <Folder>[]) {
-        result.add((folder: folder, depth: depth));
-        visit(folder.id, depth + 1);
-      }
-    }
-
-    visit(null, 0);
-    return result;
-  }
-
-  List<Folder> _collectFoldersFromProviders() {
-    final result = <Folder>[];
-    void visit(String? parentId) {
-      final children =
-          ref.read(foldersProvider(parentId)).value ?? const <Folder>[];
-      for (final folder in children) {
-        result.add(folder);
-        visit(folder.id);
-      }
-    }
-
-    visit(null);
-    return result;
-  }
-
-  List<({Folder folder, int depth})> _allFolders() {
-    var folders = ref.watch(allFoldersProvider).value;
-    if (folders == null || folders.isEmpty) {
-      folders = _collectFoldersFromProviders();
-    }
-    return _allFoldersFrom(folders);
-  }
-
   Future<void> _pickFolder(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
-    final all = _allFolders();
+    final folders = ref.read(foldersProvider(null)).value ?? const [];
     final draft = ref.read(quickAddControllerProvider).draft;
     final selectedId = draft is NoteDraft ? draft.folderId : null;
 
     final entries = <WheelEntry>[
       WheelEntry(label: l10n.fabNone, value: null),
-      for (final entry in all)
-        WheelEntry(
-          label: '${'  ' * entry.depth}${entry.folder.name}',
-          value: entry.folder.id,
-        ),
+      for (final folder in folders)
+        WheelEntry(label: folder.name, value: folder.id),
     ];
     var selectedIndex = 0;
     for (var i = 0; i < entries.length; i++) {
@@ -282,8 +238,9 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
     final l10n = AppLocalizations.of(context);
     final folderId = draft.folderId;
     if (folderId == null) return l10n.fabFolder;
-    for (final entry in _allFolders()) {
-      if (entry.folder.id == folderId) return entry.folder.name;
+    final folders = ref.watch(foldersProvider(null)).value ?? const [];
+    for (final folder in folders) {
+      if (folder.id == folderId) return folder.name;
     }
     return l10n.fabFolder;
   }
@@ -300,13 +257,12 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
       _lastLoadedId = state.entityId;
       _saveStatus = NoteSaveStatus.idle;
       _lastSavedAt = null;
-      _editMode = false;
+      _editMode = true;
       _lastAutosaveSig = null;
     }
     if (!state.isEdit && _lastLoadedId != null) {
       _lastLoadedId = null;
       _lastAutosaveSig = null;
-      _editMode = true;
     }
     if (state.isEdit && state.entityId != null) {
       final sig =
@@ -358,10 +314,9 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
         : Container(
             key: const ValueKey<String>('note-body-preview'),
             constraints: BoxConstraints(minHeight: widget.maximized ? 160 : 56),
-            child: MarkdownBody(
+            child: MarkdownPreview(
               body: _bodyController.text,
               onToggleTask: _toggleTask,
-              padding: const EdgeInsets.all(16),
             ),
           );
 

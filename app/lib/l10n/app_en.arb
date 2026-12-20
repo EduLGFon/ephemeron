@@ -539,9 +539,5 @@
   "moreWeeklyReview": "Weekly review",
   "moreCustomizeNavigation": "Customize navigation",
   "shellScreensBar": "Screens bar",
-  "destinationStream": "Stream",
-  "moveFolderTitle": "Move folder",
-  "moveFolderRoot": "Root",
-  "moveFolderCancel": "Cancel",
-  "moveFolderAction": "Move"
+  "destinationStream": "Stream"
 }

@@ -317,7 +317,7 @@ Future<String?> _resolveSectionId(Ref ref, String? idOrName) async {
 Future<String?> _resolveFolderId(Ref ref, String? idOrName) async {
   if (idOrName == null || idOrName.trim().isEmpty) return null;
   final value = idOrName.trim();
-  final folders = await ref.read(noteRepositoryProvider).allFolders();
+  final folders = await ref.read(foldersProvider(null).future);
   for (final folder in folders) {
     if (folder.deletedAt == null && folder.id == value) return folder.id;
   }

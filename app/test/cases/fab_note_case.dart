@@ -3,7 +3,6 @@ import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
-import 'package:ephemeron/features/notes/presentation/markdown_preview.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_create.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
@@ -136,49 +135,6 @@ void main() {
     expect(find.text('Work'), findsWidgets);
   });
 
-  testWidgets('nested folder picker flattens folders with indentation', (
-    tester,
-  ) async {
-    final parent = _folder(id: 'p', name: 'Parent');
-    final child = _folder(id: 'c', name: 'Child', parentId: 'p');
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: <Override>[
-          appDatabaseProvider.overrideWithValue(newTestDb()),
-          quickAddClockProvider.overrideWithValue(() => _fixedNow),
-          quickAddLocaleProvider.overrideWithValue('en'),
-          allFoldersProvider.overrideWithValue(
-            AsyncData<List<Folder>>(<Folder>[parent, child]),
-          ),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-            AppLocalizations.delegate,
-            ...GlobalMaterialLocalizations.delegates,
-          ],
-          supportedLocales: AppLocalizations.supportedLocales,
-          theme: EphemeronTheme.build(
-            mode: 'light',
-            platformBrightness: Brightness.light,
-          ),
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: NoteQuickAddLayout(maximized: false),
-            ),
-          ),
-        ),
-      ),
-    );
-    await _openNote(tester);
-
-    await tester.tap(find.byKey(const ValueKey<String>('note-folder-chip')));
-    await settle(tester);
-
-    expect(find.byKey(kBigWheelOverlayKey), findsOneWidget);
-    expect(find.text('Parent'), findsWidgets);
-    expect(find.text('  Child'), findsWidgets);
-  });
-
   testWidgets('pin toggle updates draft', (tester) async {
     await tester.pumpWidget(_app(tester));
     await _openNote(tester);
@@ -275,30 +231,6 @@ void main() {
       });
     },
   );
-
-  test('createNoteFromDraft resolves nested folder id', () async {
-    final db = newTestDb();
-    addTearDown(db.close);
-    final repo = NoteRepository(db, attachmentDir: null);
-    final parent = await repo.createFolder('Parent');
-    final child = await repo.createFolder('Child', parentId: parent);
-
-    final container = ProviderContainer(
-      overrides: <Override>[appDatabaseProvider.overrideWithValue(db)],
-    );
-    addTearDown(container.dispose);
-
-    final draft = NoteDraft.defaults(_fixedNow)
-        .copyWith(title: 'Nested', folderId: child);
-    await createNoteFromDraft(container.read(_refProvider), draft);
-
-    final notes = await db.select(db.notes).get();
-    expect(notes, hasLength(1));
-    expect(notes.single.folderId, child);
-    // No stray root folder created.
-    final folders = await db.select(db.folders).get();
-    expect(folders, hasLength(2));
-  });
 
   testWidgets('compact layout has no overflow at 320dp', (tester) async {
     await tester.pumpWidget(_app(tester, size: const Size(320, 700)));
@@ -411,7 +343,6 @@ void main() {
     Widget editApp(
       WidgetTester tester, {
       List<Folder> folders = const <Folder>[],
-      List<Folder>? allFolders,
       Size? size,
       bool maximized = true,
     }) {
@@ -427,10 +358,6 @@ void main() {
           quickAddLocaleProvider.overrideWithValue('en'),
           foldersProvider(null)
               .overrideWithValue(AsyncData<List<Folder>>(folders)),
-          if (allFolders != null)
-            allFoldersProvider.overrideWithValue(
-              AsyncData<List<Folder>>(allFolders),
-            ),
           attachmentStoreProvider.overrideWith((ref) async => null),
         ],
         child: MaterialApp(
@@ -460,61 +387,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
-      // Existing notes open in read mode; switch to edit for editor tests.
-      await tester.tap(find.byKey(const Key('fab-note-toggle-mode')));
-      await tester.pump();
     }
-
-    Future<void> openRead(WidgetTester tester, String noteId) async {
-      final container = _container(tester);
-      final ctrl = container.read(quickAddControllerProvider.notifier);
-      await ctrl.open(
-        QuickCreateRequest(kind: QuickAddKind.note, entityId: noteId),
-      );
-      await tester.pump();
-      await tester.pump();
-    }
-
-    testWidgets('existing note opens in read mode by default', (tester) async {
-      final repo = NoteRepository(db, attachmentDir: null);
-      final noteId = await repo.createNote(
-        title: 'Loaded title',
-        body: 'Loaded body',
-      );
-      await tester.pumpWidget(editApp(tester));
-      await openRead(tester, noteId);
-
-      expect(
-        find.byKey(const ValueKey<String>('note-body-preview')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('note-body-field')),
-        findsNothing,
-      );
-      expect(find.byType(MarkdownBody), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(seconds: 7));
-    });
-
-    testWidgets('new note stays in edit mode', (tester) async {
-      await tester.pumpWidget(editApp(tester));
-      await tester.pump();
-      final container = _container(tester);
-      final ctrl = container.read(quickAddControllerProvider.notifier);
-      ctrl.setKind(QuickAddKind.note);
-      await tester.pump();
-      await tester.pump();
-
-      expect(
-        find.byKey(const ValueKey<String>('note-body-field')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('note-body-preview')),
-        findsNothing,
-      );
-    });
 
     testWidgets('edit loads title body folder pinned', (tester) async {
       final repo = NoteRepository(db, attachmentDir: null);
@@ -683,50 +556,6 @@ void main() {
 
       final saved = await repo.getNote(noteId);
       expect(saved!.folderId, folderId);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(seconds: 7));
-    });
-
-    testWidgets('existing note moves to nested folder via picker', (
-      tester,
-    ) async {
-      final repo = NoteRepository(db, attachmentDir: null);
-      final parentId = await repo.createFolder('Parent');
-      final childId = await repo.createFolder('Child', parentId: parentId);
-      final noteId = await repo.createNote(title: 'T', body: 'b');
-      final parent = (await repo.childFolders(null)).single;
-      final child = (await repo.childFolders(parentId)).single;
-
-      await tester.pumpWidget(
-        editApp(tester, maximized: false, allFolders: <Folder>[parent, child]),
-      );
-      await openEdit(tester, noteId);
-
-      await tester.tap(find.byKey(const ValueKey<String>('note-folder-chip')));
-      await settle(tester);
-      expect(find.byKey(kBigWheelOverlayKey), findsOneWidget);
-
-      // Wheel entries are None, Parent, Child in DFS order.
-      final wheel = find.byKey(const ValueKey<String>('big-wheel-first'));
-      await tester.drag(wheel, const Offset(0, -DsSpace.x48));
-      await settle(tester);
-      await tester.drag(wheel, const Offset(0, -DsSpace.x48));
-      await settle(tester);
-
-      final draft =
-          _container(tester).read(quickAddControllerProvider).draft
-              as NoteDraft;
-      expect(draft.folderId, childId);
-
-      await tester.tapAt(const Offset(10, 10));
-      await settle(tester);
-      expect(find.text('Child'), findsWidgets);
-
-      await tester.pump(const Duration(milliseconds: 900));
-      await settle(tester);
-      final saved = await repo.getNote(noteId);
-      expect(saved!.folderId, childId);
-
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 7));
     });
