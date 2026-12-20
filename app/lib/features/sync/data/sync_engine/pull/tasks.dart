@@ -199,13 +199,18 @@ extension on SyncEngine {
       return true;
     } else if (!existing.dirty) {
       final mapped = taskFromGoogle(g, list.id, existing.id);
-      // Preserve local-only fields: dueTime, priority, tags stay.
+      final remotePriority = mapped.companion.priority.value;
+      // Preserve local-only fields (never synced via Google Tasks). Priority
+      // syncs via -pN title marker: if present, take remote; if absent, keep
+      // existing local priority (no marker must not force priority to 0).
       await (_db.update(
         _db.tasks,
       )..where((t) => t.id.equals(existing.id))).write(
         mapped.companion.copyWith(
+          priority: remotePriority == 0
+              ? Value(existing.priority)
+              : Value(remotePriority),
           dueTime: Value(existing.dueTime),
-          priority: Value(existing.priority),
           durationMin: Value(existing.durationMin),
           rrule: Value(existing.rrule),
           plannedStart: Value(existing.plannedStart),
