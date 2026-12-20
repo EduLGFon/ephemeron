@@ -2,6 +2,19 @@ part of '../notes_screen.dart';
 
 // Renders the folder/note list body for the notes screen.
 
+int _folderDepth(List<Folder> all, String id) {
+  var depth = 0;
+  String? cursor = all.firstWhere((f) => f.id == id).parentId;
+  while (cursor != null) {
+    depth++;
+    cursor = all
+        .firstWhere((f) => f.id == cursor, orElse: () => all.first)
+        .parentId;
+    if (cursor == null) break;
+  }
+  return depth;
+}
+
 class _NotesListBody extends ConsumerStatefulWidget {
   const _NotesListBody({
     super.key,
@@ -409,19 +422,82 @@ class _FolderTreeNodeState extends ConsumerState<_FolderTreeNode> {
                     PopupMenuButton<String>(
                       tooltip: strings.folderActions,
                       onSelected: (value) async {
-                        if (value != 'delete') return;
-                        final pending = ref.read(pendingOperationsProvider);
-                        final opId = await pending.scheduleFolderDelete(
-                          widget.folder.id,
-                        );
+                        if (value == 'delete') {
+                          final pending = ref.read(pendingOperationsProvider);
+                          final opId = await pending.scheduleFolderDelete(
+                            widget.folder.id,
+                          );
+                          if (!context.mounted) return;
+                          showUndoSnackBar(
+                            context,
+                            strings.deletedFolder(widget.folder.name),
+                            onUndo: () => pending.cancel(opId),
+                          );
+                          return;
+                        }
+                        if (value != 'move') return;
+                        final repo = ref.read(noteRepositoryProvider);
+                        final all = await repo.allFolders();
+                        final invalid = <String>{widget.folder.id};
+                        void collectDescendants(String id) {
+                          for (final f in all) {
+                            if (f.parentId == id) {
+                              invalid.add(f.id);
+                              collectDescendants(f.id);
+                            }
+                          }
+                        }
+
+                        collectDescendants(widget.folder.id);
+                        final destinations = all
+                            .where((f) => !invalid.contains(f.id))
+                            .toList();
                         if (!context.mounted) return;
-                        showUndoSnackBar(
-                          context,
-                          strings.deletedFolder(widget.folder.name),
-                          onUndo: () => pending.cancel(opId),
+                        final result = await showDialog<String?>(
+                          context: context,
+                          builder: (dialogContext) {
+                            return AlertDialog(
+                              title: const Text('Move folder'),
+                              content: SizedBox(
+                                width: double.maxFinite,
+                                child: ListView(
+                                  shrinkWrap: true,
+                                  children: <Widget>[
+                                    ListTile(
+                                      title: const Text('Root'),
+                                      onTap: () =>
+                                          Navigator.of(dialogContext).pop(''),
+                                    ),
+                                    for (final folder in destinations)
+                                      ListTile(
+                                        title: Text(
+                                          '${'  ' * _folderDepth(all, folder.id)}${folder.name}',
+                                        ),
+                                        onTap: () =>
+                                            Navigator.of(dialogContext)
+                                                .pop(folder.id),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              actions: <Widget>[
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(),
+                                  child: const Text('Cancel'),
+                                ),
+                              ],
+                            );
+                          },
+                        );
+                        if (result == null || !context.mounted) return;
+                        await repo.moveFolder(
+                          widget.folder.id,
+                          result.isEmpty ? null : result,
                         );
                       },
                       itemBuilder: (_) => <PopupMenuEntry<String>>[
+                        PopupMenuItem(value: 'move', child: const Text('Move')),
                         PopupMenuItem(
                           value: 'delete',
                           child: Text(strings.deleteFolder),

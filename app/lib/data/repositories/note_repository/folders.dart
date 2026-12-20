@@ -40,6 +40,13 @@ mixin _NoteFolderOps on _NoteRepositoryBase {
     return q.get();
   }
 
+  Future<List<Folder>> allFolders() async {
+    final q = _db.select(_db.folders)
+      ..where((t) => t.deletedAt.isNull())
+      ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]);
+    return q.get();
+  }
+
   Future<String> createFolder(String name, {String? parentId}) async {
     final id = newId();
     final now = nowMs();

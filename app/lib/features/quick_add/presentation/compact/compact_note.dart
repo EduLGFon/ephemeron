@@ -199,12 +199,14 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
     }
   }
 
-  List<({Folder folder, int depth})> _allFolders() {
+  List<({Folder folder, int depth})> _allFoldersFrom(List<Folder> folders) {
+    final byParent = <String?, List<Folder>>{};
+    for (final folder in folders) {
+      byParent.putIfAbsent(folder.parentId, () => <Folder>[]).add(folder);
+    }
     final result = <({Folder folder, int depth})>[];
     void visit(String? parentId, int depth) {
-      final folders =
-          ref.read(foldersProvider(parentId)).value ?? const <Folder>[];
-      for (final folder in folders) {
+      for (final folder in byParent[parentId] ?? const <Folder>[]) {
         result.add((folder: folder, depth: depth));
         visit(folder.id, depth + 1);
       }
@@ -212,6 +214,29 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
 
     visit(null, 0);
     return result;
+  }
+
+  List<Folder> _collectFoldersFromProviders() {
+    final result = <Folder>[];
+    void visit(String? parentId) {
+      final children =
+          ref.read(foldersProvider(parentId)).value ?? const <Folder>[];
+      for (final folder in children) {
+        result.add(folder);
+        visit(folder.id);
+      }
+    }
+
+    visit(null);
+    return result;
+  }
+
+  List<({Folder folder, int depth})> _allFolders() {
+    var folders = ref.watch(allFoldersProvider).value;
+    if (folders == null || folders.isEmpty) {
+      folders = _collectFoldersFromProviders();
+    }
+    return _allFoldersFrom(folders);
   }
 
   Future<void> _pickFolder(BuildContext context) async {
