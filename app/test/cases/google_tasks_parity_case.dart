@@ -1036,84 +1036,81 @@ void main() {
       }
     });
 
-    test(
-      'pull updates priority from remote marker and clears when marker removed',
-      () async {
-        final now = DateTime.now().toUtc().millisecondsSinceEpoch;
-        await db
-            .into(db.taskLists)
-            .insert(
-              TaskListsCompanion.insert(
-                id: 'list-local',
-                remoteId: const Value('l1'),
-                name: 'Work',
-                createdAt: now,
-                updatedAt: now,
-              ),
-            );
-        await db
-            .into(db.tasks)
-            .insert(
-              TasksCompanion.insert(
-                id: 'task-a',
-                listId: const Value('list-local'),
-                title: const Value('A'),
-                priority: const Value(4),
-                remoteId: const Value('ra'),
-                createdAt: now,
-                updatedAt: now,
-              ),
-            );
+    test('pull updates priority from remote marker and preserves local when marker absent', () async {
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await db
+          .into(db.taskLists)
+          .insert(
+            TaskListsCompanion.insert(
+              id: 'list-local',
+              remoteId: const Value('l1'),
+              name: 'Work',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 'task-a',
+              listId: const Value('list-local'),
+              title: const Value('A'),
+              priority: const Value(4),
+              remoteId: const Value('ra'),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
 
-        final fake = FakeTasksGoogle()
-          ..taskListsResult = [
-            {'id': 'l1', 'title': 'Work'},
-          ]
-          ..tasksByList = {
-            'l1': [
-              {
-                'id': 'ra',
-                'title': 'A -p3',
-                'status': 'needsAction',
-                'updated': '2026-01-01T00:00:00.000Z',
-              },
-            ],
-          }
-          ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
+      final fake = FakeTasksGoogle()
+        ..taskListsResult = [
+          {'id': 'l1', 'title': 'Work'},
+        ]
+        ..tasksByList = {
+          'l1': [
+            {
+              'id': 'ra',
+              'title': 'A -p3',
+              'status': 'needsAction',
+              'updated': '2026-01-01T00:00:00.000Z',
+            },
+          ],
+        }
+        ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
 
-        final engine = SyncEngine(db, clientFactory: () => fake);
-        await engine.syncNow();
+      final engine = SyncEngine(db, clientFactory: () => fake);
+      await engine.syncNow();
 
-        var row = await (db.select(
-          db.tasks,
-        )..where((t) => t.id.equals('task-a'))).getSingle();
-        expect(row.title, 'A');
-        expect(row.priority, 2); // P3 visual => stored 2
-        expect(row.dirty, isFalse);
+      var row = await (db.select(
+        db.tasks,
+      )..where((t) => t.id.equals('task-a'))).getSingle();
+      expect(row.title, 'A');
+      expect(row.priority, 2); // P3 visual => stored 2
+      expect(row.dirty, isFalse);
 
-        // Remote removes marker -> local priority cleared (not dirty locally).
-        fake
-          ..tasksByList = {
-            'l1': [
-              {
-                'id': 'ra',
-                'title': 'A renamed',
-                'status': 'needsAction',
-                'updated': '2026-01-01T00:00:01.000Z',
-              },
-            ],
-          }
-          ..nextUpdatedMin = '2026-01-01T02:00:00.000Z';
-        await engine.syncNow();
+      // Remote title has no marker -> preserve existing local priority.
+      fake
+        ..tasksByList = {
+          'l1': [
+            {
+              'id': 'ra',
+              'title': 'A renamed',
+              'status': 'needsAction',
+              'updated': '2026-01-01T00:00:01.000Z',
+            },
+          ],
+        }
+        ..nextUpdatedMin = '2026-01-01T02:00:00.000Z';
+      await engine.syncNow();
 
-        row = await (db.select(
-          db.tasks,
-        )..where((t) => t.id.equals('task-a'))).getSingle();
-        expect(row.title, 'A renamed');
-        expect(row.priority, 0);
-        expect(row.dirty, isFalse);
-      },
-    );
+      row = await (db.select(
+        db.tasks,
+      )..where((t) => t.id.equals('task-a'))).getSingle();
+      expect(row.title, 'A renamed');
+      expect(row.priority, 2); // preserved (no marker must not force to 0)
+      expect(row.dirty, isFalse);
+    });
 
     test(
       'dirty local priority is preserved when pull sees remote change',
