@@ -17,8 +17,12 @@ import '../../../domain/tasks/eisenhower.dart';
 import '../application/tasks_providers.dart';
 import '../../quick_add/presentation/open_quick_add.dart';
 
-// Compact row metrics: 32dp keeps at least one full text line at default scale
-// and lets rows grow naturally under large text scaling.
+// Compact row metrics. The ~30dp visual row height is an explicit density
+// trade-off accepted by the owner (matrix-compact-rows contract): it is
+// intentionally below the 48dp vertical touch-target guideline so many more
+// tasks fit in each quadrant. Rows still grow naturally under large text
+// scaling. The checkbox hit area below stays as wide as the dense layout
+// allows (48dp) to compensate for the short vertical target.
 const double _rowHeight = 30;
 const double _checkSize = 18;
 const double _checkmarkSize = 12;
@@ -68,7 +72,9 @@ class _MatrixTaskRowContent extends ConsumerWidget {
       if (completed) 'Completed',
     ];
     final titleStyle = text.bodyMedium?.copyWith(
-      color: late ? scheme.error : scheme.onSurface,
+      color: completed
+          ? scheme.onSurfaceVariant
+          : (late ? scheme.error : scheme.onSurface),
       decoration: completed ? TextDecoration.lineThrough : null,
       decorationColor: scheme.onSurfaceVariant,
     );
@@ -102,29 +108,31 @@ class _MatrixTaskRowContent extends ConsumerWidget {
                     DsSpace.x4,
                     0,
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          task.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: titleStyle,
-                        ),
-                      ),
-                      if (due != null) ...[
-                        const SizedBox(width: DsSpace.x4),
-                        Flexible(
+                  child: ExcludeSemantics(
+                    child: Row(
+                      children: [
+                        Expanded(
                           child: Text(
-                            due,
+                            task.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: dueStyle,
+                            style: titleStyle,
                           ),
                         ),
+                        if (due != null) ...[
+                          const SizedBox(width: DsSpace.x4),
+                          Flexible(
+                            child: Text(
+                              due,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: dueStyle,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -206,8 +214,12 @@ class _MatrixCheckbox extends StatelessWidget {
       label: completed ? 'Mark incomplete' : 'Mark complete',
       onTap: onToggle,
       child: ExcludeSemantics(
-        child: SizedBox.square(
-          dimension: _rowHeight,
+        // Keep the dense ~30dp row height, but widen the hit area to the
+        // 48dp guideline horizontally where space allows (owner-accepted
+        // trade-off: see the _rowHeight comment above).
+        child: SizedBox(
+          width: DsSpace.x48,
+          height: _rowHeight,
           child: InkResponse(
             onTap: onToggle,
             excludeFromSemantics: true,

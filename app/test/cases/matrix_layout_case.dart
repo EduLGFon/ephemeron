@@ -7,6 +7,7 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/tasks/presentation/matrix_board.dart';
+import 'package:ephemeron/features/tasks/presentation/matrix_task_row.dart';
 import 'package:ephemeron/features/tasks/presentation/matrix_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -823,6 +824,106 @@ void main() {
 
       await _dispose(tester);
     }
+  });
+
+  testWidgets('completed matrix task row uses muted title styling', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = TaskRepository(db);
+    final id = await repo.createTask(title: 'Completed row', priority: 3);
+    await repo.completeTask(id);
+    final task = await (db.select(
+      db.tasks,
+    )..where((t) => t.id.equals(id))).getSingle();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          home: Scaffold(body: MatrixTaskRow(task: task, draggable: false)),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final title = tester.widget<Text>(find.text('Completed row'));
+    final scheme = Theme.of(tester.element(find.text('Completed row')))
+        .colorScheme;
+    expect(title.style?.color, scheme.onSurfaceVariant);
+    expect(title.style?.decoration, TextDecoration.lineThrough);
+
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+  });
+
+  testWidgets('matrix task row exposes a single semantics label', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = TaskRepository(db);
+    final now = DateTime.now();
+    final id = await repo.createTask(
+      title: 'Semantics row',
+      priority: 3,
+      dueDate: _date(now.add(const Duration(days: 1))),
+    );
+
+    await _pumpMatrix(tester, db);
+    final handle = tester.ensureSemantics();
+    final row = find.byKey(ValueKey('matrix-task-$id'));
+    expect(row, findsOneWidget);
+
+    final labelFinder = find.bySemanticsLabel(RegExp('Semantics row'));
+    expect(labelFinder, findsOneWidget);
+    final data = tester.getSemantics(labelFinder).getSemanticsData();
+    expect(data.label, contains('Semantics row'));
+
+    handle.dispose();
+    await _dispose(tester);
+  });
+
+  testWidgets('matrix task row stays compact with a 48dp checkbox hit area', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = TaskRepository(db);
+    final id = await repo.createTask(title: 'Compact row', priority: 3);
+
+    await _pumpMatrix(tester, db);
+    final row = find.byKey(ValueKey('matrix-task-$id'));
+    expect(row, findsOneWidget);
+    final rowSize = tester.getSize(row);
+    expect(rowSize.height, inInclusiveRange(28, 36));
+
+    final checkbox = find.descendant(
+      of: row,
+      matching: find.bySemanticsLabel('Mark complete'),
+    );
+    expect(checkbox, findsOneWidget);
+    final checkboxSize = tester.getSize(checkbox);
+    expect(checkboxSize.width, 48);
+    expect(checkboxSize.height, lessThanOrEqualTo(36));
+
+    await _dispose(tester);
   });
 }
 
