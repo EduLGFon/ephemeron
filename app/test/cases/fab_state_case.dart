@@ -4,7 +4,14 @@ import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
+import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
+import 'package:ephemeron/features/habits/application/habits_providers.dart';
+import 'package:ephemeron/features/notes/application/notes_providers.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
 import 'package:ephemeron/features/settings/application/settings_providers.dart';
+import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/test_fixtures.dart';
 
@@ -41,6 +48,81 @@ QuickAddController _controller({DateTime? now, String locale = 'en'}) {
 }
 
 final _refProvider = Provider<Ref>((ref) => ref);
+
+Calendar _reopenCalendar(String id, String name) => Calendar(
+  id: id,
+  name: name,
+  enabled: true,
+  readOnly: false,
+  source: 'local',
+  createdAt: 0,
+  updatedAt: 0,
+  dirty: false,
+  shared: false,
+);
+
+TaskList _reopenList(String id, String name) => TaskList(
+  id: id,
+  name: name,
+  sortOrder: 0,
+  createdAt: 0,
+  updatedAt: 0,
+  dirty: false,
+);
+
+HabitSection _reopenSection(String id, String name) =>
+    HabitSection(id: id, name: name, sortOrder: 0, createdAt: 0, updatedAt: 0);
+
+Folder _reopenFolder(String id, String name) => Folder(
+  id: id,
+  parentId: null,
+  name: name,
+  sortOrder: 0,
+  createdAt: 0,
+  updatedAt: 0,
+);
+
+/// Minimal pill host for the reopen-during-close widget test, mirroring the
+/// loose (non-FAB-slot) hosting used by the shell tests.
+Widget _reopenHost(WidgetTester tester) {
+  tester.view.physicalSize = const Size(420, 900);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  return ProviderScope(
+    overrides: <Override>[
+      quickAddClockProvider.overrideWithValue(() => _now),
+      quickAddLocaleProvider.overrideWithValue('en'),
+      calendarsProvider.overrideWith(
+        (ref) => Stream.value(<Calendar>[_reopenCalendar('cal1', 'Personal')]),
+      ),
+      taskListsProvider.overrideWith(
+        (ref) => Stream.value(<TaskList>[_reopenList('l1', 'Work')]),
+      ),
+      habitSectionsProvider.overrideWith(
+        (ref) => Stream.value(<HabitSection>[_reopenSection('s1', 'Morning')]),
+      ),
+      foldersProvider(null).overrideWith(
+        (ref) => Stream.value(<Folder>[_reopenFolder('f1', 'Ideas')]),
+      ),
+      openTasksProvider(null).overrideWith((ref) => const Stream.empty()),
+      habitsProvider(false).overrideWith((ref) => const Stream.empty()),
+    ],
+    child: const MaterialApp(
+      localizationsDelegates: [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: MediaQuery(
+        data: MediaQueryData(size: Size(420, 900)),
+        child: Scaffold(
+          body: Align(alignment: Alignment.bottomCenter, child: QuickAddPill()),
+        ),
+      ),
+    ),
+  );
+}
 
 void main() {
   group('draft defaults', () {
@@ -1103,6 +1185,44 @@ void main() {
       notes = await db.select(db.notes).get();
       expect(notes, hasLength(2));
       expect(notes.last.pinned, isFalse);
+    });
+  });
+
+  group('pill reopen during close', () {
+    testWidgets('reopen during close keeps the sheet shown', (tester) async {
+      await tester.pumpWidget(_reopenHost(tester));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsOneWidget,
+      );
+
+      // Start closing, but do not let the reverse animation finish.
+      await tester.tapAt(const Offset(10, 100));
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsOneWidget,
+      );
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(QuickAddPill)),
+      );
+      container.read(quickCreatePillRequestProvider.notifier).state++;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsOneWidget,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsOneWidget,
+      );
     });
   });
 }

@@ -392,42 +392,6 @@ void main() {
       );
     });
 
-    testWidgets('reopen during close keeps the sheet shown', (tester) async {
-      await tester.pumpWidget(_host(tester));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey<String>('quick-create-card')),
-        findsOneWidget,
-      );
-
-      // Start closing, but do not let the reverse animation finish.
-      await tester.tapAt(const Offset(10, 100));
-      await tester.pump(const Duration(milliseconds: 30));
-      expect(
-        find.byKey(const ValueKey<String>('quick-create-card')),
-        findsOneWidget,
-      );
-
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(QuickAddPill)),
-      );
-      container.read(quickCreatePillRequestProvider.notifier).state++;
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 60));
-
-      expect(
-        find.byKey(const ValueKey<String>('quick-create-card')),
-        findsOneWidget,
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey<String>('quick-create-card')),
-        findsOneWidget,
-      );
-    });
-
     testWidgets('close keeps draft: title preserved after reopen', (
       tester,
     ) async {
