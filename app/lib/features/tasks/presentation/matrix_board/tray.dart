@@ -97,7 +97,7 @@ class _UnclassifiedTrayState extends State<_UnclassifiedTray> {
                   itemCount: tasks.length,
                   itemBuilder: (context, index) => Padding(
                     padding: EdgeInsets.only(
-                      bottom: index == tasks.length - 1 ? 0 : DsSpace.x4,
+                      bottom: index == tasks.length - 1 ? 0 : _rowGap,
                     ),
                     child: MatrixTaskRow(
                       key: ValueKey('matrix-task-${tasks[index].id}'),

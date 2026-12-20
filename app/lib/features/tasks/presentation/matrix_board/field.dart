@@ -84,9 +84,7 @@ class _MatrixFieldState extends State<_MatrixField> {
                       itemCount: field.tasks.length,
                       itemBuilder: (context, index) => Padding(
                         padding: EdgeInsets.only(
-                          bottom: index == field.tasks.length - 1
-                              ? 0
-                              : DsSpace.x4,
+                          bottom: index == field.tasks.length - 1 ? 0 : _rowGap,
                         ),
                         child: MatrixTaskRow(
                           key: ValueKey('matrix-task-${field.tasks[index].id}'),

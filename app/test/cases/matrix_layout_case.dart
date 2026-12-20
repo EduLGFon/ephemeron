@@ -286,7 +286,7 @@ void main() {
     final repo = TaskRepository(db);
     final now = DateTime.now();
     final ids = <String>[];
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 24; i++) {
       ids.add(
         await repo.createTask(
           title: 'Do first $i',
@@ -306,7 +306,7 @@ void main() {
       final rect = tester.getRect(finder);
       return rect.top >= listRect.top && rect.bottom <= listRect.bottom;
     });
-    expect(visibleRows.length, greaterThanOrEqualTo(6));
+    expect(visibleRows.length, greaterThanOrEqualTo(12));
     expect(find.byKey(ValueKey('matrix-task-${ids.last}')), findsNothing);
 
     await tester.drag(
@@ -319,7 +319,7 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('800x1200 shows at least six compact task rows', (
+  testWidgets('800x1200 shows twelve compact single-line rows', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -331,7 +331,7 @@ void main() {
     final repo = TaskRepository(db);
     final now = DateTime.now();
     final ids = <String>[];
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 24; i++) {
       ids.add(
         await repo.createTask(
           title: 'Do first $i',
@@ -349,14 +349,22 @@ void main() {
       final finder = find.byKey(ValueKey('matrix-task-$id'));
       if (finder.evaluate().isEmpty) return false;
       final rect = tester.getRect(finder);
-      return rect.top >= listRect.top && rect.top < listRect.bottom;
+      return rect.top >= listRect.top && rect.bottom <= listRect.bottom;
     });
-    expect(visibleRows.length, greaterThanOrEqualTo(6));
+    expect(visibleRows.length, greaterThanOrEqualTo(12));
 
-    final rowHeight = tester
-        .getSize(find.byKey(ValueKey('matrix-task-${ids.first}')))
-        .height;
-    expect(rowHeight, inInclusiveRange(44, 58));
+    final firstRow = find.byKey(ValueKey('matrix-task-${ids.first}'));
+    final rowHeight = tester.getSize(firstRow).height;
+    expect(rowHeight, inInclusiveRange(28, 36));
+
+    // Title and due metadata share a single line.
+    final rowTexts = find.descendant(of: firstRow, matching: find.byType(Text));
+    expect(rowTexts, findsNWidgets(2));
+    final titleCenter = tester.getCenter(
+      find.descendant(of: firstRow, matching: find.text('Do first 0')),
+    );
+    final dueCenter = tester.getCenter(rowTexts.at(1));
+    expect((titleCenter.dy - dueCenter.dy).abs(), lessThan(2));
 
     await _dispose(tester);
   });
@@ -373,7 +381,7 @@ void main() {
     final repo = TaskRepository(db);
     final now = DateTime.now();
     final ids = <String>[];
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 24; i++) {
       ids.add(
         await repo.createTask(
           title: 'Do first $i',
@@ -403,10 +411,10 @@ void main() {
     final textRect = tester.getRect(
       find.descendant(
         of: find.byKey(ValueKey('matrix-task-$lastId')),
-        matching: find.text('Do first 11'),
+        matching: find.text('Do first 23'),
       ),
     );
-    expect(find.text('Do first 11'), findsOneWidget);
+    expect(find.text('Do first 23'), findsOneWidget);
     expect(checkboxRect.bottom, lessThanOrEqualTo(cardRect.bottom));
     expect(textRect.bottom, lessThanOrEqualTo(cardRect.bottom));
 
@@ -424,7 +432,7 @@ void main() {
 
     final repo = TaskRepository(db);
     final now = DateTime.now();
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 24; i++) {
       await repo.createTask(
         title: 'Do first $i',
         priority: 3,
@@ -470,7 +478,7 @@ void main() {
 
     final repo = TaskRepository(db);
     final ids = <String>[];
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 24; i++) {
       ids.add(await repo.createTask(title: 'P1 task $i', priority: 4));
     }
 
@@ -497,7 +505,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('matrix-field-p2')),
-        matching: find.text('P1 task 11'),
+        matching: find.text('P1 task 23'),
       ),
       findsOneWidget,
     );
@@ -666,10 +674,8 @@ void main() {
     final noDueHeight = tester
         .getSize(find.byKey(ValueKey('matrix-task-$noDueId')))
         .height;
-    expect(dueHeight, greaterThanOrEqualTo(48));
-    expect(noDueHeight, greaterThanOrEqualTo(48));
-    expect(dueHeight, lessThanOrEqualTo(56));
-    expect(noDueHeight, lessThanOrEqualTo(56));
+    expect(dueHeight, inInclusiveRange(28, 36));
+    expect(noDueHeight, inInclusiveRange(28, 36));
 
     await _dispose(tester);
   });
@@ -688,7 +694,7 @@ void main() {
     final rowHeight = tester
         .getSize(find.byKey(ValueKey('matrix-task-$id')))
         .height;
-    expect(rowHeight, lessThanOrEqualTo(56));
+    expect(rowHeight, inInclusiveRange(28, 36));
 
     await _dispose(tester);
   });
