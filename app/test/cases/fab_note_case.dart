@@ -387,6 +387,9 @@ void main() {
       );
       await tester.pump();
       await tester.pump();
+      // Existing notes open in read mode; switch to edit for editor tests.
+      await tester.tap(find.byKey(const Key('fab-note-toggle-mode')));
+      await tester.pump();
     }
 
     testWidgets('edit loads title body folder pinned', (tester) async {
