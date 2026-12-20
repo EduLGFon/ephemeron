@@ -7,6 +7,7 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/tasks/presentation/matrix_board.dart';
+import 'package:ephemeron/features/tasks/presentation/matrix_task_row.dart';
 import 'package:ephemeron/features/tasks/presentation/matrix_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -286,7 +287,7 @@ void main() {
     final repo = TaskRepository(db);
     final now = DateTime.now();
     final ids = <String>[];
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 24; i++) {
       ids.add(
         await repo.createTask(
           title: 'Do first $i',
@@ -306,7 +307,7 @@ void main() {
       final rect = tester.getRect(finder);
       return rect.top >= listRect.top && rect.bottom <= listRect.bottom;
     });
-    expect(visibleRows.length, greaterThanOrEqualTo(6));
+    expect(visibleRows.length, greaterThanOrEqualTo(12));
     expect(find.byKey(ValueKey('matrix-task-${ids.last}')), findsNothing);
 
     await tester.drag(
@@ -319,7 +320,7 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('800x1200 shows at least six compact task rows', (
+  testWidgets('800x1200 shows twelve compact single-line rows', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -331,7 +332,7 @@ void main() {
     final repo = TaskRepository(db);
     final now = DateTime.now();
     final ids = <String>[];
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 24; i++) {
       ids.add(
         await repo.createTask(
           title: 'Do first $i',
@@ -349,14 +350,22 @@ void main() {
       final finder = find.byKey(ValueKey('matrix-task-$id'));
       if (finder.evaluate().isEmpty) return false;
       final rect = tester.getRect(finder);
-      return rect.top >= listRect.top && rect.top < listRect.bottom;
+      return rect.top >= listRect.top && rect.bottom <= listRect.bottom;
     });
-    expect(visibleRows.length, greaterThanOrEqualTo(6));
+    expect(visibleRows.length, greaterThanOrEqualTo(12));
 
-    final rowHeight = tester
-        .getSize(find.byKey(ValueKey('matrix-task-${ids.first}')))
-        .height;
-    expect(rowHeight, inInclusiveRange(44, 58));
+    final firstRow = find.byKey(ValueKey('matrix-task-${ids.first}'));
+    final rowHeight = tester.getSize(firstRow).height;
+    expect(rowHeight, inInclusiveRange(28, 36));
+
+    // Title and due metadata share a single line.
+    final rowTexts = find.descendant(of: firstRow, matching: find.byType(Text));
+    expect(rowTexts, findsNWidgets(2));
+    final titleCenter = tester.getCenter(
+      find.descendant(of: firstRow, matching: find.text('Do first 0')),
+    );
+    final dueCenter = tester.getCenter(rowTexts.at(1));
+    expect((titleCenter.dy - dueCenter.dy).abs(), lessThan(2));
 
     await _dispose(tester);
   });
@@ -373,7 +382,7 @@ void main() {
     final repo = TaskRepository(db);
     final now = DateTime.now();
     final ids = <String>[];
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 24; i++) {
       ids.add(
         await repo.createTask(
           title: 'Do first $i',
@@ -403,10 +412,10 @@ void main() {
     final textRect = tester.getRect(
       find.descendant(
         of: find.byKey(ValueKey('matrix-task-$lastId')),
-        matching: find.text('Do first 11'),
+        matching: find.text('Do first 23'),
       ),
     );
-    expect(find.text('Do first 11'), findsOneWidget);
+    expect(find.text('Do first 23'), findsOneWidget);
     expect(checkboxRect.bottom, lessThanOrEqualTo(cardRect.bottom));
     expect(textRect.bottom, lessThanOrEqualTo(cardRect.bottom));
 
@@ -424,7 +433,7 @@ void main() {
 
     final repo = TaskRepository(db);
     final now = DateTime.now();
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 24; i++) {
       await repo.createTask(
         title: 'Do first $i',
         priority: 3,
@@ -470,7 +479,7 @@ void main() {
 
     final repo = TaskRepository(db);
     final ids = <String>[];
-    for (var i = 0; i < 12; i++) {
+    for (var i = 0; i < 24; i++) {
       ids.add(await repo.createTask(title: 'P1 task $i', priority: 4));
     }
 
@@ -497,7 +506,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('matrix-field-p2')),
-        matching: find.text('P1 task 11'),
+        matching: find.text('P1 task 23'),
       ),
       findsOneWidget,
     );
@@ -666,10 +675,8 @@ void main() {
     final noDueHeight = tester
         .getSize(find.byKey(ValueKey('matrix-task-$noDueId')))
         .height;
-    expect(dueHeight, greaterThanOrEqualTo(48));
-    expect(noDueHeight, greaterThanOrEqualTo(48));
-    expect(dueHeight, lessThanOrEqualTo(56));
-    expect(noDueHeight, lessThanOrEqualTo(56));
+    expect(dueHeight, inInclusiveRange(28, 36));
+    expect(noDueHeight, inInclusiveRange(28, 36));
 
     await _dispose(tester);
   });
@@ -688,7 +695,7 @@ void main() {
     final rowHeight = tester
         .getSize(find.byKey(ValueKey('matrix-task-$id')))
         .height;
-    expect(rowHeight, lessThanOrEqualTo(56));
+    expect(rowHeight, inInclusiveRange(28, 36));
 
     await _dispose(tester);
   });
@@ -817,6 +824,106 @@ void main() {
 
       await _dispose(tester);
     }
+  });
+
+  testWidgets('completed matrix task row uses muted title styling', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = TaskRepository(db);
+    final id = await repo.createTask(title: 'Completed row', priority: 3);
+    await repo.completeTask(id);
+    final task = await (db.select(
+      db.tasks,
+    )..where((t) => t.id.equals(id))).getSingle();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          home: Scaffold(body: MatrixTaskRow(task: task, draggable: false)),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final title = tester.widget<Text>(find.text('Completed row'));
+    final scheme = Theme.of(tester.element(find.text('Completed row')))
+        .colorScheme;
+    expect(title.style?.color, scheme.onSurfaceVariant);
+    expect(title.style?.decoration, TextDecoration.lineThrough);
+
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+  });
+
+  testWidgets('matrix task row exposes a single semantics label', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = TaskRepository(db);
+    final now = DateTime.now();
+    final id = await repo.createTask(
+      title: 'Semantics row',
+      priority: 3,
+      dueDate: _date(now.add(const Duration(days: 1))),
+    );
+
+    await _pumpMatrix(tester, db);
+    final handle = tester.ensureSemantics();
+    final row = find.byKey(ValueKey('matrix-task-$id'));
+    expect(row, findsOneWidget);
+
+    final labelFinder = find.bySemanticsLabel(RegExp('Semantics row'));
+    expect(labelFinder, findsOneWidget);
+    final data = tester.getSemantics(labelFinder).getSemanticsData();
+    expect(data.label, contains('Semantics row'));
+
+    handle.dispose();
+    await _dispose(tester);
+  });
+
+  testWidgets('matrix task row stays compact with a 48dp checkbox hit area', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = TaskRepository(db);
+    final id = await repo.createTask(title: 'Compact row', priority: 3);
+
+    await _pumpMatrix(tester, db);
+    final row = find.byKey(ValueKey('matrix-task-$id'));
+    expect(row, findsOneWidget);
+    final rowSize = tester.getSize(row);
+    expect(rowSize.height, inInclusiveRange(28, 36));
+
+    final checkbox = find.descendant(
+      of: row,
+      matching: find.bySemanticsLabel('Mark complete'),
+    );
+    expect(checkbox, findsOneWidget);
+    final checkboxSize = tester.getSize(checkbox);
+    expect(checkboxSize.width, 48);
+    expect(checkboxSize.height, lessThanOrEqualTo(36));
+
+    await _dispose(tester);
   });
 }
 

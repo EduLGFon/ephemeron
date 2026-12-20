@@ -23,6 +23,8 @@ part 'matrix_board/field.dart';
 part 'matrix_board/tray.dart';
 
 const double _gap = DsSpace.x4;
+// Tight gap between compact single-line task rows so more rows fit per field.
+const double _rowGap = 2;
 // Compact unclassified tray cap; populated trays scroll inside it.
 const double _trayMaxHeight = 96;
 const double _trayGap = DsSpace.x8;
