@@ -276,6 +276,30 @@ void main() {
     },
   );
 
+  test('createNoteFromDraft resolves nested folder id', () async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    final repo = NoteRepository(db, attachmentDir: null);
+    final parent = await repo.createFolder('Parent');
+    final child = await repo.createFolder('Child', parentId: parent);
+
+    final container = ProviderContainer(
+      overrides: <Override>[appDatabaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+
+    final draft = NoteDraft.defaults(_fixedNow)
+        .copyWith(title: 'Nested', folderId: child);
+    await createNoteFromDraft(container.read(_refProvider), draft);
+
+    final notes = await db.select(db.notes).get();
+    expect(notes, hasLength(1));
+    expect(notes.single.folderId, child);
+    // No stray root folder created.
+    final folders = await db.select(db.folders).get();
+    expect(folders, hasLength(2));
+  });
+
   testWidgets('compact layout has no overflow at 320dp', (tester) async {
     await tester.pumpWidget(_app(tester, size: const Size(320, 700)));
     await _openNote(tester);
