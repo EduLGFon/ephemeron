@@ -40,6 +40,32 @@ mixin _NoteFolderOps on _NoteRepositoryBase {
     return q.get();
   }
 
+  Future<List<Folder>> allFolders() async {
+    final q = _db.select(_db.folders)
+      ..where(
+        (t) =>
+            t.deletedAt.isNull() &
+            t.id.isNotInQuery(
+              pendingIdsQuery(_db, entity: 'folder', ops: const {'delete'}),
+            ),
+      )
+      ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]);
+    return q.get();
+  }
+
+  Stream<List<Folder>> watchAllFolders() {
+    final q = _db.select(_db.folders)
+      ..where(
+        (t) =>
+            t.deletedAt.isNull() &
+            t.id.isNotInQuery(
+              pendingIdsQuery(_db, entity: 'folder', ops: const {'delete'}),
+            ),
+      )
+      ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]);
+    return q.watch();
+  }
+
   Future<String> createFolder(String name, {String? parentId}) async {
     final id = newId();
     final now = nowMs();
