@@ -52,6 +52,7 @@ class PillShell extends ConsumerStatefulWidget {
 class _PillShellState extends ConsumerState<PillShell>
     with SingleTickerProviderStateMixin {
   bool _open = false;
+  bool _closing = false;
   final GlobalKey _layoutKey = GlobalKey();
   late final AnimationController _sheetController;
 
@@ -103,12 +104,19 @@ class _PillShellState extends ConsumerState<PillShell>
   }
 
   void _openPill([QuickCreateRequest? request]) {
-    if (_open) return;
+    if (_open && !_closing) return;
+    if (!mounted) return;
+    // Cancel an in-flight close so a rapid reopen does not leave the sheet
+    // half-dismissed.
+    if (_closing) {
+      _closing = false;
+      _sheetController.stop();
+    }
     _pillOpen.state = true;
-    // The portal is unmounted while the pill is closed, so showing it here
-    // only records the request; the overlay child attaches on the rebuild.
-    if (!_sheetPortal.isShowing) _sheetPortal.show();
     setState(() => _open = true);
+    // The portal is unmounted while the pill is closed, so showing it after
+    // the state flip lets the overlay child attach on the rebuild.
+    if (!_sheetPortal.isShowing) _sheetPortal.show();
     unawaited(ref.read(quickAddControllerProvider.notifier).open(request));
     if (AppMotion.reduced(context)) {
       _sheetController.value = 1;
@@ -118,20 +126,27 @@ class _PillShellState extends ConsumerState<PillShell>
   }
 
   void _close() {
+    if (!_open || _closing) return;
+    _closing = true;
     _pillOpen.state = false;
     ref.read(quickAddControllerProvider.notifier).close();
     if (AppMotion.reduced(context)) {
       _sheetPortal.hide();
       setState(() => _open = false);
       _sheetController.value = 0;
+      _closing = false;
       return;
     }
     _sheetController.reverse().whenComplete(() {
-      if (!mounted) return;
+      if (!mounted) {
+        _closing = false;
+        return;
+      }
       // Hide the overlay explicitly instead of relying on the rebuild to
       // detach it, so the portal lifecycle stays deterministic.
       _sheetPortal.hide();
       setState(() => _open = false);
+      _closing = false;
     });
   }
 
@@ -218,13 +233,22 @@ class _PillShellState extends ConsumerState<PillShell>
   @override
   Widget build(BuildContext context) {
     ref.listen<int>(quickCreatePillRequestProvider, (previous, next) {
-      if (next != previous) _openPill();
+      if (next != previous) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _openPill();
+        });
+      }
     });
     ref.listen<QuickCreateRequest?>(quickCreateRequestProvider, (
       previous,
       next,
     ) {
-      if (next != null && next != previous) _openPill(next);
+      if (next != null && next != previous) {
+        final request = next;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _openPill(request);
+        });
+      }
     });
 
     final state = ref.watch(quickAddControllerProvider);

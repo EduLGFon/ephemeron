@@ -267,6 +267,57 @@ void main() {
     expect(find.text('Unsaved changes'), findsNothing);
   });
 
+  testWidgets('onSave throwing re-prompts on next dismiss', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: Builder(
+            builder: (ctx) {
+              return ElevatedButton(
+                onPressed: () => showAppSheet<void>(
+                  ctx,
+                  isDirty: () => true,
+                  onSave: () async {
+                    throw StateError('boom');
+                  },
+                  builder: (sheetCtx) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ElevatedButton(
+                        key: const Key('close'),
+                        onPressed: () => Navigator.of(sheetCtx).pop(),
+                        child: const Text('close'),
+                      ),
+                    ],
+                  ),
+                ),
+                child: const Text('open'),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await settle(tester);
+
+    await tester.tap(find.byKey(const Key('close')));
+    await settle(tester);
+    expect(find.text('Unsaved changes'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(find.text('Unsaved changes'), findsNothing);
+    expect(find.text('close'), findsOneWidget);
+
+    // A subsequent dismiss must re-prompt instead of being swallowed.
+    await tester.tap(find.byKey(const Key('close')));
+    await settle(tester);
+    expect(find.text('Unsaved changes'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+  });
+
   testWidgets('rapid double pop shows one prompt', (tester) async {
     await tester.pumpWidget(
       _app(

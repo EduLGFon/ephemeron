@@ -92,6 +92,9 @@ class QuickAddController extends Notifier<QuickAddState> {
       mode: mode,
       isEdit: mode == QuickCreateMode.edit,
       scope: request?.scope,
+      plainTitle: keepDraft ? state.plainTitle : (request?.initialTitle ?? ''),
+      tokens: keepDraft ? state.tokens : const <ParsedToken>[],
+      userSet: keepDraft ? state.userSet : const <FabField>{},
     );
     if (request?.entityId != null) {
       await _loadEntity(
@@ -146,6 +149,7 @@ class QuickAddController extends Notifier<QuickAddState> {
         state = state.copyWith(
           error: 'unsupported_restored_draft',
           busy: false,
+          plainTitle: '',
         );
         return;
       }
