@@ -963,6 +963,35 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets(
+      'slow scroll down from a scrolled position stays hidden on release',
+      (tester) async {
+        await tester.pumpWidget(
+          _shellFabHost(tester, content: scrollableContent()),
+        );
+        await tester.pumpAndSettle();
+        expect(pillKey, findsOneWidget);
+
+        // Scroll down first so the pill is hidden from a non-zero offset,
+        // then scroll down slowly: no single update crosses the threshold.
+        await tester.drag(find.byType(ListView), const Offset(0, -400));
+        await tester.pumpAndSettle();
+        expect(pillKey, findsNothing);
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(ListView)),
+        );
+        for (var i = 0; i < 30; i++) {
+          await gesture.moveBy(const Offset(0, -6));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(pillKey, findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('entering a non-scrollable destination reveals the pill', (
       tester,
     ) async {
