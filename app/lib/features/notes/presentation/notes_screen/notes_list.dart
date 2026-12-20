@@ -4,13 +4,15 @@ part of '../notes_screen.dart';
 
 int _folderDepth(List<Folder> all, String id) {
   var depth = 0;
-  String? cursor = all.firstWhere((f) => f.id == id).parentId;
-  while (cursor != null) {
+  final byId = <String, Folder>{for (final f in all) f.id: f};
+  final visited = <String>{id};
+  String? cursor = byId[id]?.parentId;
+  while (cursor != null && !visited.contains(cursor)) {
+    visited.add(cursor);
+    final parent = byId[cursor];
+    if (parent == null) break;
     depth++;
-    cursor = all
-        .firstWhere((f) => f.id == cursor, orElse: () => all.first)
-        .parentId;
-    if (cursor == null) break;
+    cursor = parent.parentId;
   }
   return depth;
 }
