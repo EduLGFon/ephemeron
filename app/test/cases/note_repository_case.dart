@@ -521,4 +521,16 @@ void main() {
     final notes = await repo.notesInFolder(null);
     expect(notes.map((n) => n.id).toList(), ['b', 'c', 'a']);
   });
+
+  test('moveNote moves between folders and root', () async {
+    final repo = NoteRepository(db, attachmentDir: null);
+    final f1 = await repo.createFolder('F1');
+    final f2 = await repo.createFolder('F2');
+    final n = await repo.createNote(title: 'N', folderId: f1);
+    await repo.moveNote(n, f2);
+    expect((await repo.notesInFolder(f2)).map((e) => e.id), contains(n));
+    expect((await repo.notesInFolder(f1)).map((e) => e.id), isNot(contains(n)));
+    await repo.moveNote(n, null);
+    expect((await repo.notesInFolder(null)).map((e) => e.id), contains(n));
+  });
 }

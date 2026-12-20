@@ -3,6 +3,7 @@ import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
+import 'package:ephemeron/features/notes/presentation/markdown_preview.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_create.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
@@ -133,6 +134,49 @@ void main() {
     await tester.tapAt(const Offset(10, 10));
     await settle(tester);
     expect(find.text('Work'), findsWidgets);
+  });
+
+  testWidgets('nested folder picker flattens folders with indentation', (
+    tester,
+  ) async {
+    final parent = _folder(id: 'p', name: 'Parent');
+    final child = _folder(id: 'c', name: 'Child', parentId: 'p');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: <Override>[
+          quickAddClockProvider.overrideWithValue(() => _fixedNow),
+          quickAddLocaleProvider.overrideWithValue('en'),
+          foldersProvider(null)
+              .overrideWithValue(AsyncData<List<Folder>>(<Folder>[parent])),
+          foldersProvider('p')
+              .overrideWithValue(AsyncData<List<Folder>>(<Folder>[child])),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: EphemeronTheme.build(
+            mode: 'light',
+            platformBrightness: Brightness.light,
+          ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: NoteQuickAddLayout(maximized: false),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _openNote(tester);
+
+    await tester.tap(find.byKey(const ValueKey<String>('note-folder-chip')));
+    await settle(tester);
+
+    expect(find.byKey(kBigWheelOverlayKey), findsOneWidget);
+    expect(find.text('Parent'), findsWidgets);
+    expect(find.text('  Child'), findsWidgets);
   });
 
   testWidgets('pin toggle updates draft', (tester) async {
@@ -391,6 +435,57 @@ void main() {
       await tester.tap(find.byKey(const Key('fab-note-toggle-mode')));
       await tester.pump();
     }
+
+    Future<void> openRead(WidgetTester tester, String noteId) async {
+      final container = _container(tester);
+      final ctrl = container.read(quickAddControllerProvider.notifier);
+      await ctrl.open(
+        QuickCreateRequest(kind: QuickAddKind.note, entityId: noteId),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('existing note opens in read mode by default', (tester) async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final noteId = await repo.createNote(
+        title: 'Loaded title',
+        body: 'Loaded body',
+      );
+      await tester.pumpWidget(editApp(tester));
+      await openRead(tester, noteId);
+
+      expect(
+        find.byKey(const ValueKey<String>('note-body-preview')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('note-body-field')),
+        findsNothing,
+      );
+      expect(find.byType(MarkdownBody), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('new note stays in edit mode', (tester) async {
+      await tester.pumpWidget(editApp(tester));
+      await tester.pump();
+      final container = _container(tester);
+      final ctrl = container.read(quickAddControllerProvider.notifier);
+      ctrl.setKind(QuickAddKind.note);
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.byKey(const ValueKey<String>('note-body-field')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('note-body-preview')),
+        findsNothing,
+      );
+    });
 
     testWidgets('edit loads title body folder pinned', (tester) async {
       final repo = NoteRepository(db, attachmentDir: null);
