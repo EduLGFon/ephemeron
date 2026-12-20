@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/data/mappers/google_task_mapper.dart';
 import 'package:ephemeron/data/remote/google_api_client.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/sync/data/sync_engine.dart';
@@ -891,6 +892,316 @@ void main() {
           db.tasks,
         )..where((t) => t.id.equals('task-a'))).getSingle();
         expect(stillDirty.dirty, isTrue);
+      },
+    );
+
+    test('pull decodes -pN priority marker from Google task title', () async {
+      final fake = FakeTasksGoogle()
+        ..taskListsResult = [
+          {'id': 'l1', 'title': 'Work'},
+        ]
+        ..tasksByList = {
+          'l1': [
+            {
+              'id': 't1',
+              'title': 'Buy milk -p2',
+              'status': 'needsAction',
+              'updated': '2026-01-01T00:00:00.000Z',
+            },
+            {
+              'id': 't2',
+              'title': 'No priority',
+              'status': 'needsAction',
+              'updated': '2026-01-01T00:00:01.000Z',
+            },
+            {
+              'id': 't3',
+              'title': '-p1',
+              'status': 'needsAction',
+              'updated': '2026-01-01T00:00:02.000Z',
+            },
+          ],
+        }
+        ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
+
+      final engine = SyncEngine(db, clientFactory: () => fake);
+      await engine.syncNow();
+
+      final rows = await (db.select(
+        db.tasks,
+      )..orderBy([(t) => OrderingTerm.asc(t.remoteId)])).get();
+      expect(rows.length, 3);
+      final t1 = rows.firstWhere((t) => t.remoteId == 't1');
+      expect(t1.title, 'Buy milk');
+      expect(t1.priority, 3); // P2 visual => stored 3
+      final t2 = rows.firstWhere((t) => t.remoteId == 't2');
+      expect(t2.title, 'No priority');
+      expect(t2.priority, 0);
+      final t3 = rows.firstWhere((t) => t.remoteId == 't3');
+      expect(t3.title, '');
+      expect(t3.priority, 4); // P1 visual => stored 4
+    });
+
+    test('push encodes local priority as -pN marker in Google title', () async {
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await db
+          .into(db.taskLists)
+          .insert(
+            TaskListsCompanion.insert(
+              id: 'list-local',
+              remoteId: const Value('l1'),
+              name: 'Work',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 'task-a',
+              listId: const Value('list-local'),
+              title: const Value('Ship it'),
+              priority: const Value(4),
+              sortOrder: const Value(0),
+              dirty: const Value(true),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 'task-b',
+              listId: const Value('list-local'),
+              title: const Value('Later'),
+              priority: const Value(1),
+              sortOrder: const Value(1),
+              dirty: const Value(true),
+              createdAt: now + 1,
+              updatedAt: now + 1,
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 'task-c',
+              listId: const Value('list-local'),
+              title: const Value('No prio'),
+              priority: const Value(0),
+              sortOrder: const Value(2),
+              dirty: const Value(true),
+              createdAt: now + 2,
+              updatedAt: now + 2,
+            ),
+          );
+      for (final id in ['task-a', 'task-b', 'task-c']) {
+        await db
+            .into(db.outbox)
+            .insert(
+              OutboxCompanion.insert(
+                id: 'op-$id',
+                entity: 'task',
+                entityId: id,
+                op: 'create',
+                createdAt: now,
+              ),
+            );
+      }
+
+      final fake = FakeTasksGoogle()
+        ..taskListsResult = [
+          {'id': 'l1', 'title': 'Work'},
+        ]
+        ..tasksByList = {'l1': <Map<String, dynamic>>[]}
+        ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
+
+      final engine = SyncEngine(db, clientFactory: () => fake);
+      await engine.syncNow();
+
+      expect(fake.insertedTasks, hasLength(3));
+      final byId = {
+        for (final row in fake.insertedTasks)
+          (row['body'] as Map<String, dynamic>)['title'] as String: row,
+      };
+      expect(byId.containsKey('Ship it -p1'), isTrue);
+      expect(byId.containsKey('Later -p4'), isTrue);
+      expect(byId.containsKey('No prio'), isTrue);
+      // No marker leaked into notes.
+      for (final row in fake.insertedTasks) {
+        final body = row['body'] as Map<String, dynamic>;
+        expect((body['notes'] as String?)?.contains('-p'), isNot(true));
+      }
+    });
+
+    test(
+      'pull updates priority from remote marker and clears when marker removed',
+      () async {
+        final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+        await db
+            .into(db.taskLists)
+            .insert(
+              TaskListsCompanion.insert(
+                id: 'list-local',
+                remoteId: const Value('l1'),
+                name: 'Work',
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+        await db
+            .into(db.tasks)
+            .insert(
+              TasksCompanion.insert(
+                id: 'task-a',
+                listId: const Value('list-local'),
+                title: const Value('A'),
+                priority: const Value(4),
+                remoteId: const Value('ra'),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+
+        final fake = FakeTasksGoogle()
+          ..taskListsResult = [
+            {'id': 'l1', 'title': 'Work'},
+          ]
+          ..tasksByList = {
+            'l1': [
+              {
+                'id': 'ra',
+                'title': 'A -p3',
+                'status': 'needsAction',
+                'updated': '2026-01-01T00:00:00.000Z',
+              },
+            ],
+          }
+          ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
+
+        final engine = SyncEngine(db, clientFactory: () => fake);
+        await engine.syncNow();
+
+        var row = await (db.select(
+          db.tasks,
+        )..where((t) => t.id.equals('task-a'))).getSingle();
+        expect(row.title, 'A');
+        expect(row.priority, 2); // P3 visual => stored 2
+        expect(row.dirty, isFalse);
+
+        // Remote removes marker -> local priority cleared (not dirty locally).
+        fake
+          ..tasksByList = {
+            'l1': [
+              {
+                'id': 'ra',
+                'title': 'A renamed',
+                'status': 'needsAction',
+                'updated': '2026-01-01T00:00:01.000Z',
+              },
+            ],
+          }
+          ..nextUpdatedMin = '2026-01-01T02:00:00.000Z';
+        await engine.syncNow();
+
+        row = await (db.select(
+          db.tasks,
+        )..where((t) => t.id.equals('task-a'))).getSingle();
+        expect(row.title, 'A renamed');
+        expect(row.priority, 0);
+        expect(row.dirty, isFalse);
+      },
+    );
+
+    test(
+      'dirty local priority is preserved when pull sees remote change',
+      () async {
+        final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+        await db
+            .into(db.taskLists)
+            .insert(
+              TaskListsCompanion.insert(
+                id: 'list-local',
+                remoteId: const Value('l1'),
+                name: 'Work',
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+        await db
+            .into(db.tasks)
+            .insert(
+              TasksCompanion.insert(
+                id: 'task-a',
+                listId: const Value('list-local'),
+                title: const Value('Local title'),
+                priority: const Value(4),
+                remoteId: const Value('ra'),
+                dirty: const Value(true),
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+
+        final fake = FakeTasksGoogle()
+          ..taskListsResult = [
+            {'id': 'l1', 'title': 'Work'},
+          ]
+          ..tasksByList = {
+            'l1': [
+              {
+                'id': 'ra',
+                'title': 'Remote title -p4',
+                'status': 'needsAction',
+                'updated': '2026-01-01T00:00:00.000Z',
+              },
+            ],
+          }
+          ..nextUpdatedMin = '2026-01-01T01:00:00.000Z';
+
+        final engine = SyncEngine(db, clientFactory: () => fake);
+        await engine.syncNow();
+
+        final row = await (db.select(
+          db.tasks,
+        )..where((t) => t.id.equals('task-a'))).getSingle();
+        // Local dirty wins: title and priority preserved, marker not leaked.
+        expect(row.title, 'Local title');
+        expect(row.priority, 4);
+        expect(row.dirty, isTrue);
+      },
+    );
+
+    test(
+      'mapper encode/decode round-trips priority without leaking marker',
+      () {
+        expect(encodeGoogleTaskTitle('Buy milk', 3), 'Buy milk -p2');
+        expect(encodeGoogleTaskTitle('Buy milk', 0), 'Buy milk');
+        expect(
+          encodeGoogleTaskTitle('  Buy milk -p2  '.trim(), 4),
+          'Buy milk -p1',
+        );
+        expect(decodeGoogleTaskTitle('Buy milk -p2'), (
+          title: 'Buy milk',
+          priority: 3,
+        ));
+        expect(decodeGoogleTaskTitle('Buy milk'), (
+          title: 'Buy milk',
+          priority: 0,
+        ));
+        expect(decodeGoogleTaskTitle('Buy milk -P1'), (
+          title: 'Buy milk',
+          priority: 4,
+        ));
+        expect(decodeGoogleTaskTitle(null), (title: '', priority: 0));
+
+        final encoded = encodeGoogleTaskTitle('Task', 2);
+        final decoded = decodeGoogleTaskTitle(encoded);
+        expect(decoded.title, 'Task');
+        expect(decoded.priority, 2);
+        expect(decoded.title.contains('-p'), isFalse);
       },
     );
   });
