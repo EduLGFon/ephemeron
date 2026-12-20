@@ -411,6 +411,7 @@ void main() {
     Widget editApp(
       WidgetTester tester, {
       List<Folder> folders = const <Folder>[],
+      List<Folder>? allFolders,
       Size? size,
       bool maximized = true,
     }) {
@@ -426,6 +427,10 @@ void main() {
           quickAddLocaleProvider.overrideWithValue('en'),
           foldersProvider(null)
               .overrideWithValue(AsyncData<List<Folder>>(folders)),
+          if (allFolders != null)
+            allFoldersProvider.overrideWithValue(
+              AsyncData<List<Folder>>(allFolders),
+            ),
           attachmentStoreProvider.overrideWith((ref) async => null),
         ],
         child: MaterialApp(
@@ -678,6 +683,50 @@ void main() {
 
       final saved = await repo.getNote(noteId);
       expect(saved!.folderId, folderId);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('existing note moves to nested folder via picker', (
+      tester,
+    ) async {
+      final repo = NoteRepository(db, attachmentDir: null);
+      final parentId = await repo.createFolder('Parent');
+      final childId = await repo.createFolder('Child', parentId: parentId);
+      final noteId = await repo.createNote(title: 'T', body: 'b');
+      final parent = (await repo.childFolders(null)).single;
+      final child = (await repo.childFolders(parentId)).single;
+
+      await tester.pumpWidget(
+        editApp(tester, maximized: false, allFolders: <Folder>[parent, child]),
+      );
+      await openEdit(tester, noteId);
+
+      await tester.tap(find.byKey(const ValueKey<String>('note-folder-chip')));
+      await settle(tester);
+      expect(find.byKey(kBigWheelOverlayKey), findsOneWidget);
+
+      // Wheel entries are None, Parent, Child in DFS order.
+      final wheel = find.byKey(const ValueKey<String>('big-wheel-first'));
+      await tester.drag(wheel, const Offset(0, -DsSpace.x48));
+      await settle(tester);
+      await tester.drag(wheel, const Offset(0, -DsSpace.x48));
+      await settle(tester);
+
+      final draft =
+          _container(tester).read(quickAddControllerProvider).draft
+              as NoteDraft;
+      expect(draft.folderId, childId);
+
+      await tester.tapAt(const Offset(10, 10));
+      await settle(tester);
+      expect(find.text('Child'), findsWidgets);
+
+      await tester.pump(const Duration(milliseconds: 900));
+      await settle(tester);
+      final saved = await repo.getNote(noteId);
+      expect(saved!.folderId, childId);
+
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 7));
     });
