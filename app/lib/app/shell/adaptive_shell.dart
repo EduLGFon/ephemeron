@@ -2,6 +2,7 @@
 // whole navigation chrome, publishes it through AppLayoutScope, and never
 // re-measures inside branch screens. On large screens as many destination
 // buttons as fit are shown; the rest move to the More overflow.
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,35 +22,144 @@ import '../../features/quick_add/presentation/quick_add_pill.dart';
 
 /// Whether the floating quick-create pill should be visible. Scrolling down
 /// hides it, scrolling up (or returning to the top) reveals it again.
+/// Entering a destination also reveals it, and on screens with nothing to
+/// scroll a vertical drag reveals it (see [_FabScrollAware]).
 final fabVisibleProvider = StateProvider<bool>((ref) => true);
 
-class _FabScrollAware extends ConsumerWidget {
-  const _FabScrollAware({required this.child});
+class _FabScrollAware extends ConsumerStatefulWidget {
+  const _FabScrollAware({required this.child, required this.currentIndex});
 
   final Widget child;
 
+  /// Index of the visible destination. A change means a new screen is on
+  /// show, so the pill starts visible there even if the previous screen
+  /// scrolled it away and the new screen cannot scroll at all.
+  final int currentIndex;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: (notification) {
-        if (notification.depth != 0) return false;
-        if (notification is ScrollUpdateNotification) {
-          final delta = notification.scrollDelta ?? 0;
-          if (delta > 12) {
-            ref.read(fabVisibleProvider.notifier).state = false;
-          } else if (delta < -12) {
-            ref.read(fabVisibleProvider.notifier).state = true;
-          }
-        } else if (notification is ScrollStartNotification &&
-            notification.metrics.pixels <= 0) {
-          ref.read(fabVisibleProvider.notifier).state = true;
-        } else if (notification is ScrollEndNotification &&
-            notification.metrics.pixels <= 0) {
-          ref.read(fabVisibleProvider.notifier).state = true;
+  ConsumerState<_FabScrollAware> createState() => _FabScrollAwareState();
+}
+
+class _FabScrollAwareState extends ConsumerState<_FabScrollAware> {
+  /// Cumulative vertical drag distance that counts as a reveal swipe on a
+  /// screen that emits no scroll notifications.
+  static const double _dragRevealThreshold = 18;
+
+  int? _dragPointer;
+  Offset? _dragStart;
+  bool _scrolledDownDuringDrag = false;
+
+  /// Signed scroll movement in the current direction. Compared against the
+  /// 12px threshold cumulatively so a slow scroll (many small updates) hides
+  /// and reveals just like a fast one.
+  double _scrollDeltaAccum = 0;
+
+  void _setFabVisible(bool visible) {
+    if (ref.read(fabVisibleProvider) != visible) {
+      ref.read(fabVisibleProvider.notifier).state = visible;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _FabScrollAware oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex != widget.currentIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _setFabVisible(true);
+      });
+    }
+  }
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is ScrollUpdateNotification) {
+      final delta = notification.scrollDelta ?? 0;
+      // Any downward scroll movement counts, not just a single update over
+      // the hide threshold: a slow scroll emits many small positive deltas,
+      // and must still suppress the reveal-on-release in [_finishDrag].
+      if (delta > 0) {
+        _scrolledDownDuringDrag = true;
+        if (_scrollDeltaAccum < 0) _scrollDeltaAccum = 0;
+        _scrollDeltaAccum += delta;
+        if (_scrollDeltaAccum > 12) {
+          _setFabVisible(false);
         }
-        return false;
-      },
-      child: child,
+      } else if (delta < 0) {
+        if (_scrollDeltaAccum > 0) _scrollDeltaAccum = 0;
+        _scrollDeltaAccum += delta;
+        if (_scrollDeltaAccum < -12) {
+          _setFabVisible(true);
+        }
+      }
+    } else if (notification is ScrollStartNotification) {
+      _scrollDeltaAccum = 0;
+      if (notification.metrics.pixels <= 0) {
+        _setFabVisible(true);
+      }
+    } else if (notification is ScrollEndNotification &&
+        notification.metrics.pixels <= 0) {
+      _setFabVisible(true);
+    }
+    return false;
+  }
+
+  /// A downward finger drag is the scroll-up gesture, so it reveals the pill
+  /// immediately. This also covers non-scrollable screens, which emit no
+  /// scroll notifications for the handler above to reveal on. A [Listener]
+  /// is used instead of a gesture detector so the drag never competes with
+  /// (or steals) a child scrollable's gesture.
+  void _onPointerMove(PointerEvent event) {
+    final start = _dragStart;
+    if (start == null || event.pointer != _dragPointer) return;
+    final delta = event.position - start;
+    if (delta.dy <= _dragRevealThreshold) return;
+    if (delta.dy.abs() <= delta.dx.abs()) return;
+    _setFabVisible(true);
+  }
+
+  /// An upward finger drag ends a scroll-down on a scrollable screen (which
+  /// must keep the pill hidden), but on a screen where nothing scrolled it
+  /// is the only reveal gesture available, so reveal on release.
+  void _finishDrag(PointerEvent event, {required bool revealUpwardDrag}) {
+    final start = _dragStart;
+    final pointer = _dragPointer;
+    final scrolledDown = _scrolledDownDuringDrag;
+    _dragPointer = null;
+    _dragStart = null;
+    _scrolledDownDuringDrag = false;
+    if (start == null || event.pointer != pointer) return;
+    final delta = event.position - start;
+    if (delta.dy.abs() < _dragRevealThreshold) return;
+    if (delta.dy.abs() <= delta.dx.abs()) return;
+    if (delta.dy > 0) {
+      _setFabVisible(true);
+    } else if (revealUpwardDrag && !scrolledDown) {
+      _setFabVisible(true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScrollNotification,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (event) {
+          _dragPointer = event.pointer;
+          _dragStart = event.position;
+          _scrolledDownDuringDrag = false;
+          _scrollDeltaAccum = 0;
+        },
+        onPointerMove: _onPointerMove,
+        onPointerUp: (event) => _finishDrag(event, revealUpwardDrag: true),
+        onPointerCancel: (event) => _finishDrag(event, revealUpwardDrag: false),
+        onPointerSignal: (event) {
+          if (event is PointerScrollEvent && event.scrollDelta.dy < 0) {
+            _setFabVisible(true);
+          }
+        },
+        child: widget.child,
+      ),
     );
   }
 }
@@ -167,7 +277,7 @@ class AdaptiveShell extends StatelessWidget {
         ? NavigationDestinationLabelBehavior.alwaysHide
         : NavigationDestinationLabelBehavior.alwaysShow;
     return Scaffold(
-      body: _FabScrollAware(child: content),
+      body: _FabScrollAware(currentIndex: currentIndex, child: content),
       floatingActionButton: _PillFab(show: routeCurrent),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       // NavigationBar wraps its content in a bottom SafeArea, so the selection
@@ -288,7 +398,9 @@ class AdaptiveShell extends StatelessWidget {
             ),
           ),
           const VerticalDivider(width: 1),
-          Expanded(child: _FabScrollAware(child: content)),
+          Expanded(
+            child: _FabScrollAware(currentIndex: currentIndex, child: content),
+          ),
         ],
       ),
       floatingActionButton: _PillFab(show: routeCurrent),
@@ -317,7 +429,9 @@ class AdaptiveShell extends StatelessWidget {
             ),
           ),
           const VerticalDivider(width: 1),
-          Expanded(child: _FabScrollAware(child: content)),
+          Expanded(
+            child: _FabScrollAware(currentIndex: currentIndex, child: content),
+          ),
         ],
       ),
       floatingActionButton: _PillFab(show: routeCurrent),
