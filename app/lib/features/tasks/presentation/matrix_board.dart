@@ -13,7 +13,6 @@ import '../../../core/design/components/app_surface.dart';
 import '../../../core/design/components/app_wheel.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
-import '../../../core/ui/app_motion.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../domain/tasks/eisenhower.dart';
 import '../application/tasks_providers.dart';
@@ -23,12 +22,18 @@ part 'matrix_board/drop_zone.dart';
 part 'matrix_board/field.dart';
 part 'matrix_board/tray.dart';
 
-const double _gap = DsSpace.x8;
-// Reserve for the unclassified tray (compact cap 112) plus the vertical gaps
-// and the bottom FAB padding so the 2x2 board fills most of the viewport on
-// tall screens.
-const double _boardHeightReserve = 232;
-const double _trayMaxHeight = 112;
+const double _gap = DsSpace.x4;
+// Compact unclassified tray cap; populated trays scroll inside it.
+const double _trayMaxHeight = 96;
+const double _trayGap = DsSpace.x8;
+// Clearance under the tray for the 48dp quick-add pill and its margin.
+const double _fabClearance = 72;
+
+/// Effective text scale relative to the 14sp body size, clamped for tray caps.
+double _textScaleFactor(BuildContext context) {
+  final scaledBody = MediaQuery.textScalerOf(context).scale(14.0);
+  return scaledBody > 0 ? scaledBody / 14.0 : 1.0;
+}
 
 class MatrixBoardField {
   const MatrixBoardField({
@@ -87,11 +92,15 @@ class MatrixBoard extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           // Taller quadrants: derive height from the viewport so the 2x2 board
-          // fills most of the screen; clamped for small/large screens.
-          final cellHeight = ((constraints.maxHeight - _boardHeightReserve) / 2)
-              .clamp(160.0, 520.0);
+          // fills the available space above the tray and FAB clearance; the
+          // 160px floor keeps short viewports scrolling without overflow.
+          final trayScale = _textScaleFactor(context).clamp(1.0, 2.0);
+          final reserve =
+              _gap + _trayGap + _trayMaxHeight * trayScale + _fabClearance;
+          final available = constraints.maxHeight - reserve;
+          final cellHeight = available < 320.0 ? 160.0 : available / 2;
           return SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 88),
+            padding: const EdgeInsets.only(bottom: _fabClearance),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -121,7 +130,7 @@ class MatrixBoard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: DsSpace.x12),
+                const SizedBox(height: _trayGap),
                 _UnclassifiedTray(
                   key: ValueKey('matrix-unclassified-${mode.name}'),
                   tasks: unclassified,
@@ -157,10 +166,8 @@ class _MatrixSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
-    final duration = AppMotion.duration(context, DsMotion.fast);
-    // The hover ring is an overlay: opacity and scale change on drag-over,
-    // while the card's layout stays identical. PressableScale observes the
-    // press with a Listener, so the rows keep their own taps and long presses.
+    // The drag hover ring is an instant overlay: no press-scale or hover
+    // animation, while the card's layout stays identical in every state.
     final p = priority;
     final style = (p != null && p > 0) ? styleForStoredPriority(p) : null;
     final borderColor = style?.foreground(brightness);
@@ -170,10 +177,10 @@ class _MatrixSurface extends StatelessWidget {
           tonal: true,
           border: borderColor == null,
           padding: const EdgeInsets.fromLTRB(
-            DsSpace.x12,
             DsSpace.x8,
-            DsSpace.x12,
+            DsSpace.x4,
             DsSpace.x8,
+            DsSpace.x4,
           ),
           child: child,
         ),
@@ -188,31 +195,22 @@ class _MatrixSurface extends StatelessWidget {
               ),
             ),
           ),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: AnimatedOpacity(
-              opacity: hovering ? 1 : 0,
-              duration: duration,
-              curve: DsMotion.standard,
-              child: AnimatedScale(
-                scale: hovering ? 1 : 0.97,
-                duration: duration,
-                curve: DsMotion.standard,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(DsRadius.r16),
-                    border: Border.all(color: scheme.primary, width: 2),
-                  ),
+        if (hovering)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(DsRadius.r16),
+                  border: Border.all(color: scheme.primary, width: 2),
                 ),
               ),
             ),
           ),
-        ),
       ],
     );
-    surface = RepaintBoundary(child: PressableScale(child: surface));
-    // Height caps sit outside the animated surface so the inner list stays
-    // constrained for every frame when the tray becomes populated.
+    surface = RepaintBoundary(child: surface);
+    // Height caps sit outside the surface so the inner list stays constrained
+    // for every frame when the tray becomes populated.
     final constraints = this.constraints;
     if (constraints != null) {
       surface = ConstrainedBox(constraints: constraints, child: surface);

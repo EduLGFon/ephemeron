@@ -24,15 +24,25 @@ class MatrixScreen extends ConsumerWidget {
     // real error falls back to Auto.
     final mode =
         modeAsync.value ?? (modeAsync.hasError ? MatrixMode.auto : null);
+    final topInset = MediaQuery.paddingOf(context).top;
     return AppPage(
       header: AppPageHeader(
+        padding: EdgeInsets.fromLTRB(
+          DsSpace.x8,
+          topInset + DsSpace.x8,
+          DsSpace.x8,
+          DsSpace.x4,
+        ),
         title: const Text(
           'Matrix',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
       ),
-      padding: const EdgeInsets.fromLTRB(DsSpace.x16, 0, DsSpace.x16, 0),
+      // Dense board: tighter side margins and no expanded-width content cap
+      // so the 2x2 grid can use the full viewport.
+      padding: const EdgeInsets.fromLTRB(DsSpace.x8, 0, DsSpace.x8, 0),
+      maxWidth: double.infinity,
       child: mode == null
           ? const Center(
               child: SizedBox.square(
@@ -56,7 +66,7 @@ class MatrixScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.only(bottom: DsSpace.x8),
+                      padding: const EdgeInsets.only(bottom: DsSpace.x4),
                       child: _ModeSelector(mode: mode),
                     ),
                     Expanded(
