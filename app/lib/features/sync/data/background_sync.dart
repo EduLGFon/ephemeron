@@ -273,13 +273,17 @@ Future<void> syncMicrosoftCalendarAndTasksHeadless(
                   );
             await engine.syncNow();
 
-            if (onenoteEnabled) {
+            final MicrosoftGraphRequestClient? onenoteClient =
+                client is MicrosoftGraphRequestClient
+                ? client as MicrosoftGraphRequestClient
+                : null;
+            if (onenoteEnabled && onenoteClient != null) {
               final onenoteLease = SyncLease(db);
               if (await onenoteLease.tryAcquire('onenote')) {
                 try {
                   await OneNoteSyncEngine.syncAccount(
                     db,
-                    client as MicrosoftGraphRequestClient,
+                    onenoteClient,
                     account,
                     enabled: true,
                   );

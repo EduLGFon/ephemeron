@@ -269,7 +269,12 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
       SyncErrorKind? msIssue;
       if (msAccounts.isNotEmpty) {
         final msDb = ref.read(appDatabaseProvider);
-        final settings = await ref.read(settingsRepositoryProvider.future);
+        SettingsRepository? settings;
+        try {
+          settings = await ref.read(settingsRepositoryProvider.future);
+        } catch (_) {
+          settings = null;
+        }
         Locale msLocale(SettingsRepository s) {
           final code = s.localeCode;
           if (code == 'system' || code.isEmpty) {
@@ -304,7 +309,7 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
 
                 // OneNote is a Microsoft feature: run it inside the Microsoft
                 // sync pass when enabled.
-                if (settings.onenoteSyncEnabled) {
+                if (settings != null && settings.onenoteSyncEnabled) {
                   final onenoteLease = SyncLease(msDb);
                   if (await onenoteLease.tryAcquire('onenote')) {
                     try {

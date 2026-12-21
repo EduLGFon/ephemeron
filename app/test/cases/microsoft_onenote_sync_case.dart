@@ -9,6 +9,7 @@ import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
 import 'package:ephemeron/features/auth/application/auth_providers.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:ephemeron/features/sync/data/microsoft_notes_sync.dart';
+import 'package:ephemeron/features/sync/data/sync_lease.dart';
 import 'package:ephemeron/features/sync/data/onenote/models.dart';
 import 'package:ephemeron/features/sync/data/onenote/pages.dart';
 import 'package:ephemeron/features/sync/data/onenote/merge.dart';
@@ -1083,5 +1084,20 @@ void main() {
       // Content still present once.
       expect('Olá'.allMatches(second.body ?? '').length, 1);
     });
+  });
+  test('controller syncNow skips when onenote lease is held', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(oneNoteSyncControllerProvider);
+    final holder = SyncLease(db);
+    expect(await holder.tryAcquire('onenote'), isTrue);
+    await controller.syncNow();
+    expect(controller.isSyncing, isFalse);
+    expect(container.read(oneNoteSyncStatusProvider), isNull);
+    await holder.release('onenote');
   });
 }
