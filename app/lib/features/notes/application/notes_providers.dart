@@ -215,10 +215,10 @@ class OneNoteSyncController {
         }
       }
     } finally {
-      _syncing = false;
       if (lease != null) {
-        unawaited(lease.release('onenote'));
+        await lease.release('onenote');
       }
+      _syncing = false;
       _quietTimer = Timer(const Duration(seconds: 1), () {
         _quiet = false;
       });

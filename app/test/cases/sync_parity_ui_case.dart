@@ -28,6 +28,10 @@ import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/features/sync/application/sync_providers/cloud_startup_lib.dart';
 import 'package:ephemeron/features/sync/data/cloud_storage_sync.dart';
 import 'package:ephemeron/features/sync/data/background_sync.dart';
+import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
+import 'package:ephemeron/domain/microsoft/microsoft_graph_models.dart';
+import 'package:ephemeron/features/auth/data/microsoft_auth.dart';
+import 'package:ephemeron/features/sync/data/sync_lease.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'dart:convert';
@@ -141,6 +145,71 @@ Future<Event> _eventWithCategories(String id, String calendarId) async {
 }
 
 late AppDatabase db;
+
+class _HeadlessMsAuth extends MicrosoftAuth {
+  @override
+  List<String> get accounts => const <String>['ms@example.com'];
+
+  @override
+  Future<String?> restore() async => 'ms@example.com';
+
+  @override
+  Future<void> setActiveAccount(String email) async {}
+
+  @override
+  Future<String?> accessTokenFor(String account) async => 'tok';
+}
+
+class _BothGraphClient
+    implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
+  int oneNoteCalls = 0;
+
+  @override
+  Future<MsIdentity> getMe() async => const MsIdentity(id: 'u');
+
+  @override
+  Future<List<MsCalendar>> listCalendars() async => const <MsCalendar>[];
+
+  @override
+  Future<List<MsEvent>> calendarView(
+    DateTime startUtc,
+    DateTime endUtc, {
+    String? calendarId,
+  }) async => const <MsEvent>[];
+
+  @override
+  Future<List<MsTodoList>> listTodoLists() async => const <MsTodoList>[];
+
+  @override
+  Future<List<MsTodoTask>> listTodoTasks(String listId) async =>
+      const <MsTodoTask>[];
+
+  @override
+  Future<Map<String, dynamic>> requestJson(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? headers,
+  }) async {
+    if (path.contains('/onenote/')) oneNoteCalls++;
+    if (method == 'POST' && path.endsWith('/notebooks')) {
+      return <String, dynamic>{'id': 'nb1', 'displayName': 'Ephemeron'};
+    }
+    if (method == 'POST' && path.contains('/sections')) {
+      return <String, dynamic>{'id': 'sec-Notes', 'displayName': 'Notes'};
+    }
+    return <String, dynamic>{'value': <Object>[]};
+  }
+
+  @override
+  Future<String> requestText(
+    String method,
+    String path, {
+    String? body,
+    String? contentType,
+    Map<String, String>? headers,
+  }) async => '';
+}
 
 void main() {
   setUpAll(() => db = newTestDb());
@@ -872,5 +941,54 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
     await settle(tester);
+  });
+
+  test('headless Microsoft sync runs OneNote when enabled', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final db = newTestDb();
+    addTearDown(db.close);
+    final auth = _HeadlessMsAuth();
+    final client = _BothGraphClient();
+    await syncMicrosoftCalendarAndTasksHeadless(
+      db,
+      auth: auth,
+      clientFactory: (tokenFn, account) => client,
+    );
+    expect(client.oneNoteCalls, greaterThan(0));
+    expect(await SyncLease(db).tryAcquire('microsoft'), isTrue);
+    await SyncLease(db).release('microsoft');
+  });
+
+  test('headless Microsoft sync skips OneNote when disabled', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'settings.onenoteSyncEnabled': false,
+    });
+    final db = newTestDb();
+    addTearDown(db.close);
+    final auth = _HeadlessMsAuth();
+    final client = _BothGraphClient();
+    await syncMicrosoftCalendarAndTasksHeadless(
+      db,
+      auth: auth,
+      clientFactory: (tokenFn, account) => client,
+    );
+    expect(client.oneNoteCalls, 0);
+  });
+
+  test('headless Microsoft sync skips OneNote when lease held', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final db = newTestDb();
+    addTearDown(db.close);
+    final holder = SyncLease(db);
+    expect(await holder.tryAcquire('onenote'), isTrue);
+    final auth = _HeadlessMsAuth();
+    final client = _BothGraphClient();
+    await syncMicrosoftCalendarAndTasksHeadless(
+      db,
+      auth: auth,
+      clientFactory: (tokenFn, account) => client,
+    );
+    expect(client.oneNoteCalls, 0);
+    await holder.release('onenote');
   });
 }

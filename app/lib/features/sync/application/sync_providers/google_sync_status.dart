@@ -332,11 +332,18 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
                             strings.oneNoteAuthRequired;
                       } else {
                         anyPulled = true;
-                        ref
-                            .read(oneNoteSyncStatusProvider.notifier)
-                            .state = onenoteResult.deleteFailures > 0
-                            ? strings.oneNoteSyncError
-                            : strings.oneNoteSynced;
+                        if (onenoteResult.deleteFailures > 0) {
+                          hasRealError = true;
+                          msIssue = _higherSyncIssue(
+                            msIssue,
+                            SyncErrorKind.unknown,
+                          );
+                          ref.read(oneNoteSyncStatusProvider.notifier).state =
+                              strings.oneNoteSyncError;
+                        } else {
+                          ref.read(oneNoteSyncStatusProvider.notifier).state =
+                              strings.oneNoteSynced;
+                        }
                       }
                     } on MicrosoftGraphException catch (e) {
                       final kind = microsoftFailureKind(e);

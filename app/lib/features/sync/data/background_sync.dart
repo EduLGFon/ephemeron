@@ -465,6 +465,10 @@ class BackgroundSync {
     }
     try {
       await Workmanager().initialize(backgroundSyncDispatcher);
+      // Retired surface: OneNote now runs inside the Microsoft pass. Cancel
+      // any stale periodic registration from older app versions so it cannot
+      // starve or duplicate the Microsoft sync.
+      await Workmanager().cancelByUniqueName(_oneNoteTaskName);
       for (final entry in backgroundSyncPlan(intervals)) {
         if (entry.intervalMin <= 0) {
           await Workmanager().cancelByUniqueName(entry.task);
