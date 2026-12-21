@@ -442,8 +442,22 @@ void main() {
       'acct@example.com',
       enabled: true,
     );
-    // Container folders become section groups; nested leaves are created under them.
-    expect(fake.calls.any((c) => c.contains('/sectionGroups')), isTrue);
+    // Container folders become section groups via POST; nested leaves are
+    // created under them rather than flattened into a root section.
+    expect(
+      fake.calls.any(
+        (c) => c.startsWith('POST ') && c.contains('/sectionGroups'),
+      ),
+      isTrue,
+    );
+    expect(
+      fake.calls.any(
+        (c) =>
+            c.startsWith('POST ') &&
+            c.contains('/sectionGroups/grp-Parent/sections'),
+      ),
+      isTrue,
+    );
   });
 
   test('folder section names drop OneNote-forbidden characters', () {

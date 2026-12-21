@@ -1097,6 +1097,147 @@ void main() {
     );
   });
 
+  test('recreate clears note bindings when leaf becomes container', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'f1',
+            name: 'Work',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    await db
+        .into(db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: 'n1',
+            folderId: const Value('f1'),
+            title: const Value('T'),
+            body: const Value('B'),
+            createdAt: 1,
+            updatedAt: 1,
+            microsoftAccount: const Value('acct@example.com'),
+            remoteId: const Value('page-old'),
+            remoteEtag: const Value('etag-old'),
+            onenoteSectionId: const Value('sec-old'),
+          ),
+        );
+    final fake = FakeOneNote(
+      notebooks: <Map<String, dynamic>>[
+        <String, dynamic>{'id': 'nb1', 'displayName': 'One'},
+      ],
+    );
+    fake.sectionsByParent['nb1'] = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 'sec-old', 'displayName': 'Work'},
+    ];
+    fake.pagesBySection['sec-old'] = <Map<String, dynamic>>[
+      <String, dynamic>{
+        'id': 'page-old',
+        'title': 'T',
+        '@odata.etag': 'etag-old',
+      },
+    ];
+    fake.pageContent['page-old'] = '<p>B</p>';
+    final engine = OneNoteEngine(
+      db: db,
+      client: fake,
+      account: 'acct@example.com',
+    );
+    // Bind the existing folder; then turn it into a container.
+    await engine.run();
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'child',
+            parentId: const Value('f1'),
+            name: 'Child',
+            createdAt: 2,
+            updatedAt: 2,
+          ),
+        );
+    fake.calls.clear();
+    await engine.run();
+    final note = await (db.select(
+      db.notes,
+    )..where((t) => t.id.equals('n1'))).getSingle();
+    expect(note.remoteId, 'page-created');
+    expect(note.remoteEtag, 'etag-created');
+    expect(note.onenoteSectionId, 'sec-Notes');
+    expect(
+      fake.calls.any(
+        (c) => c == 'POST /me/onenote/notebooks/nb1/sectionGroups',
+      ),
+      isTrue,
+    );
+    final deleteIndex = fake.calls.indexOf(
+      'DELETE /me/onenote/sections/sec-old',
+    );
+    final repostIndex = fake.calls.indexOf(
+      'POST /me/onenote/sections/sec-Notes/pages',
+    );
+    expect(deleteIndex, greaterThanOrEqualTo(0));
+    expect(repostIndex, greaterThan(deleteIndex));
+  });
+
+  test(
+    'local move recreates section after POST and deletes old remote node',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      await db
+          .into(db.folders)
+          .insert(
+            FoldersCompanion.insert(
+              id: 'p',
+              name: 'Parent',
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      await db
+          .into(db.folders)
+          .insert(
+            FoldersCompanion.insert(
+              id: 'c',
+              parentId: const Value('p'),
+              name: 'Child',
+              createdAt: 2,
+              updatedAt: 2,
+            ),
+          );
+      final fake = FakeOneNote(
+        notebooks: <Map<String, dynamic>>[
+          <String, dynamic>{'id': 'nb1', 'displayName': 'One'},
+        ],
+      );
+      final engine = OneNoteEngine(
+        db: db,
+        client: fake,
+        account: 'acct@example.com',
+      );
+      await engine.run();
+      // Move Child to root.
+      await (db.update(db.folders)..where((t) => t.id.equals('c'))).write(
+        const FoldersCompanion(parentId: Value(null)),
+      );
+      fake.calls.clear();
+      await engine.run();
+      final postIndex = fake.calls.indexOf(
+        'POST /me/onenote/notebooks/nb1/sections',
+      );
+      final deleteIndex = fake.calls.indexOf(
+        'DELETE /me/onenote/sections/sec-Child',
+      );
+      expect(postIndex, greaterThanOrEqualTo(0));
+      expect(deleteIndex, greaterThan(postIndex));
+    },
+  );
+
   test('applies remote parent change for mapped folder', () async {
     final db = _db();
     addTearDown(db.close);

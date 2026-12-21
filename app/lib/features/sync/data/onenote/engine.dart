@@ -204,6 +204,7 @@ class OneNoteEngine {
             oldNodesToDelete.add(<String, dynamic>{
               'id': row.remoteId,
               'isGroup': row.isSectionGroup,
+              'folderId': f.id,
             });
           } else {
             sid = row.remoteId;
@@ -246,9 +247,14 @@ class OneNoteEngine {
         ..clear()
         ..addAll({for (final f in folders) f.id: f});
 
+      final oldRemoteIds = <String>{
+        for (final old in oldNodesToDelete) old['id'] as String,
+      };
+
       // Mirror any remote leaf sections not already mapped into local folders.
       for (final s in List<Map<String, dynamic>>.from(remoteSections)) {
         final sid = s['id'] as String;
+        if (oldRemoteIds.contains(sid)) continue;
         final name = (s['displayName'] as String?) ?? '';
         if (name.isEmpty || name == notesSectionName) continue;
         final exists = folders.any(
@@ -398,6 +404,18 @@ class OneNoteEngine {
           }
           pagesPulled++;
         }
+      }
+
+      // Clear bindings again for any remote-only pages pulled from old
+      // sections during Phase 4 so Phase 5 re-creates them in the new section.
+      for (final old in oldNodesToDelete) {
+        final folderId = old['folderId'] as String?;
+        if (folderId == null) continue;
+        await (db.update(
+          db.notes,
+        )..where((t) => t.folderId.equals(folderId))).write(
+          const NotesCompanion(remoteId: Value(null), remoteEtag: Value(null)),
+        );
       }
 
       // Delete old remote nodes after Phase 4 pulled their pages.
