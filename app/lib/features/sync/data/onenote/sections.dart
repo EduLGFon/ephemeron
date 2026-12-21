@@ -37,6 +37,7 @@ class OneNoteSectionsModule {
       final parentGroupId = node.parentGroupId;
       final etag = item['@odata.etag'] as String? ?? item['etag'] as String?;
       final now = nowMs();
+      String? previousParentGroupId;
 
       // Determine parent folder id from group chain.
       String? parentFolderId;
@@ -78,6 +79,7 @@ class OneNoteSectionsModule {
           )..where((t) => t.id.equals(dup.id))).go();
         }
         sectionRowId = canonical.id;
+        previousParentGroupId = canonical.parentGroupId;
         await (db.update(
           db.oneNoteSections,
         )..where((t) => t.id.equals(canonical.id))).write(
@@ -94,6 +96,7 @@ class OneNoteSectionsModule {
         );
       } else {
         sectionRowId = newId();
+        previousParentGroupId = null;
         await db
             .into(db.oneNoteSections)
             .insert(
@@ -117,11 +120,15 @@ class OneNoteSectionsModule {
       String folderId;
       if (canonicalFolder != null) {
         folderId = canonicalFolder.id;
+        final remoteParentChanged = previousParentGroupId != parentGroupId;
+        final parentIdToWrite = remoteParentChanged
+            ? parentFolderId
+            : canonicalFolder.parentId;
         await (db.update(
           db.folders,
         )..where((t) => t.id.equals(canonicalFolder.id))).write(
           FoldersCompanion(
-            parentId: Value(parentFolderId),
+            parentId: Value(parentIdToWrite),
             name: Value(
               displayName.isEmpty ? canonicalFolder.name : displayName,
             ),

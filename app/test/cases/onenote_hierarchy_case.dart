@@ -924,4 +924,95 @@ void main() {
     )..where((t) => t.id.equals('n1'))).getSingle();
     expect(note.folderId, 'f-active');
   });
+
+  test(
+    'preserves locally moved mapped folder parent when remote unchanged (root)',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      final fake = FakeOneNote();
+      fake.groupsByParent['nb1'] = <Map<String, dynamic>>[
+        <String, dynamic>{'id': 'g1', 'displayName': 'G1'},
+      ];
+      fake.sectionsByParent['g1'] = <Map<String, dynamic>>[
+        <String, dynamic>{'id': 's1', 'displayName': 'S'},
+      ];
+      final module = OneNoteSectionsModule(db, fake, 'acct@example.com');
+      await module.discover('nb1');
+      final sFolder0 = (await db.select(db.folders).get()).firstWhere(
+        (f) => f.name == 'S',
+      );
+      // move mapped folder to root locally
+      await (db.update(
+        db.folders,
+      )..where((t) => t.id.equals(sFolder0.id))).write(
+        FoldersCompanion(parentId: const Value(null), updatedAt: Value(2)),
+      );
+      await module.discover('nb1');
+      final sFolder1 = (await db.select(db.folders).get()).firstWhere(
+        (f) => f.name == 'S',
+      );
+      expect(sFolder1.parentId == null, isTrue);
+    },
+  );
+
+  test('preserves locally moved mapped folder parent when remote unchanged (into folder)', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'other',
+            name: 'Other',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    final fake = FakeOneNote();
+    fake.groupsByParent['nb1'] = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 'g1', 'displayName': 'G1'},
+    ];
+    fake.sectionsByParent['g1'] = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 's1', 'displayName': 'S'},
+    ];
+    final module = OneNoteSectionsModule(db, fake, 'acct@example.com');
+    await module.discover('nb1');
+    final sFolder0 = (await db.select(db.folders).get()).firstWhere(
+      (f) => f.name == 'S',
+    );
+    await (db.update(db.folders)..where((t) => t.id.equals(sFolder0.id))).write(
+      FoldersCompanion(parentId: const Value('other'), updatedAt: Value(2)),
+    );
+    await module.discover('nb1');
+    final sFolder1 = (await db.select(db.folders).get()).firstWhere(
+      (f) => f.name == 'S',
+    );
+    expect(sFolder1.parentId, 'other');
+  });
+
+  test('applies remote parent change for mapped folder', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final fake = FakeOneNote();
+    fake.groupsByParent['nb1'] = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 'g1', 'displayName': 'G1'},
+      <String, dynamic>{'id': 'g2', 'displayName': 'G2'},
+    ];
+    fake.sectionsByParent['g1'] = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 's1', 'displayName': 'S'},
+    ];
+    final module = OneNoteSectionsModule(db, fake, 'acct@example.com');
+    await module.discover('nb1');
+    // move remote section from g1 to g2
+    fake.sectionsByParent['g1'] = <Map<String, dynamic>>[];
+    fake.sectionsByParent['g2'] = <Map<String, dynamic>>[
+      <String, dynamic>{'id': 's1', 'displayName': 'S'},
+    ];
+    await module.discover('nb1');
+    final folders = await db.select(db.folders).get();
+    final sFolder = folders.firstWhere((f) => f.name == 'S');
+    final g2Folder = folders.firstWhere((f) => f.name == 'G2');
+    expect(sFolder.parentId, g2Folder.id);
+  });
 }
