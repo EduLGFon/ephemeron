@@ -193,27 +193,21 @@ class OneNoteEngine {
             await (db.delete(
               db.oneNoteSections,
             )..where((t) => t.id.equals(row.id))).go();
-            if (!container) {
-              await (db.update(
-                db.notes,
-              )..where((t) => t.folderId.equals(f.id))).write(
-                const NotesCompanion(
-                  remoteId: Value(null),
-                  remoteEtag: Value(null),
-                ),
-              );
-            }
+            await (db.update(
+              db.notes,
+            )..where((t) => t.folderId.equals(f.id))).write(
+              const NotesCompanion(
+                remoteId: Value(null),
+                remoteEtag: Value(null),
+              ),
+            );
             oldNodesToDelete.add(<String, dynamic>{
               'id': row.remoteId,
               'isGroup': row.isSectionGroup,
             });
           } else {
             sid = row.remoteId;
-            final legacyFlat =
-                row.parentGroupId == null &&
-                !row.isSectionGroup &&
-                row.displayName.contains(' - ');
-            if (!legacyFlat && row.displayName != f.name) {
+            if (row.displayName != f.name) {
               await sectionsModule.rename(
                 row.remoteId,
                 desiredName,
@@ -244,23 +238,6 @@ class OneNoteEngine {
         folderRemoteId[f.id] = sid;
         if (!container) {
           folderSectionId[sectionBindingKey(notebookId, f.id)] = sid;
-        }
-      }
-
-      for (final old in oldNodesToDelete) {
-        final oid = old['id'] as String;
-        final isGroup = old['isGroup'] as bool;
-        try {
-          await client.requestJson(
-            'DELETE',
-            isGroup
-                ? '/me/onenote/sectionGroups/$oid'
-                : '/me/onenote/sections/$oid',
-          );
-        } on MicrosoftGraphException catch (_) {
-          // ignore
-        } catch (_) {
-          // ignore
         }
       }
 
@@ -420,6 +397,24 @@ class OneNoteEngine {
                 );
           }
           pagesPulled++;
+        }
+      }
+
+      // Delete old remote nodes after Phase 4 pulled their pages.
+      for (final old in oldNodesToDelete) {
+        final oid = old['id'] as String;
+        final isGroup = old['isGroup'] as bool;
+        try {
+          await client.requestJson(
+            'DELETE',
+            isGroup
+                ? '/me/onenote/sectionGroups/$oid'
+                : '/me/onenote/sections/$oid',
+          );
+        } on MicrosoftGraphException catch (_) {
+          // ignore
+        } catch (_) {
+          // ignore
         }
       }
 

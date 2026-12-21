@@ -1020,6 +1020,83 @@ void main() {
     expect(sFolder1.parentId, 'other');
   });
 
+  test(
+    'creates nested section group and section for local containers',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      await db
+          .into(db.folders)
+          .insert(
+            FoldersCompanion.insert(
+              id: 'p',
+              name: 'Parent',
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      await db
+          .into(db.folders)
+          .insert(
+            FoldersCompanion.insert(
+              id: 'c',
+              parentId: const Value('p'),
+              name: 'Child',
+              createdAt: 2,
+              updatedAt: 2,
+            ),
+          );
+      final fake = FakeOneNote(
+        notebooks: <Map<String, dynamic>>[
+          <String, dynamic>{'id': 'nb1', 'displayName': 'One'},
+        ],
+      );
+      final engine = OneNoteEngine(
+        db: db,
+        client: fake,
+        account: 'acct@example.com',
+      );
+      await engine.run();
+      expect(fake.postedGroups, contains('Parent'));
+      expect(fake.postedSections, contains('Child'));
+    },
+  );
+
+  test('local rename pushes PATCH to OneNote', () async {
+    final db = _db();
+    addTearDown(db.close);
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'f1',
+            name: 'Work',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    final fake = FakeOneNote(
+      notebooks: <Map<String, dynamic>>[
+        <String, dynamic>{'id': 'nb1', 'displayName': 'One'},
+      ],
+    );
+    final engine = OneNoteEngine(
+      db: db,
+      client: fake,
+      account: 'acct@example.com',
+    );
+    await engine.run();
+    await (db.update(db.folders)..where((t) => t.id.equals('f1'))).write(
+      FoldersCompanion(name: const Value('Work2'), updatedAt: Value(2)),
+    );
+    fake.calls.clear();
+    await engine.run();
+    expect(
+      fake.calls.any((c) => c.startsWith('PATCH /me/onenote/sections/')),
+      isTrue,
+    );
+  });
+
   test('applies remote parent change for mapped folder', () async {
     final db = _db();
     addTearDown(db.close);
