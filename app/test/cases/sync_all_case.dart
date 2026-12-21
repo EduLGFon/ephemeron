@@ -468,6 +468,7 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{
         'sync.intervalMin': 0,
         'sync.lastGoogleSyncAtMs': seededLastSyncMs,
+        'settings.onenoteSyncEnabled': false,
       });
       final realDb = newTestDb();
       addTearDown(realDb.close);

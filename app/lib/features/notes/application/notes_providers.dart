@@ -18,6 +18,7 @@ import '../../../features/settings/application/settings_providers.dart';
 import '../../../features/settings/data/settings_repository.dart';
 import '../../../features/sync/data/microsoft_graph_client.dart';
 import '../../../features/sync/data/microsoft_notes_sync.dart';
+import '../../../features/sync/data/sync_lease.dart';
 import '../presentation/notes_strings.dart';
 
 final noteRepositoryProvider = Provider<NoteRepository>((ref) {
@@ -143,6 +144,12 @@ class OneNoteSyncController {
 
   Future<void> syncNow() async {
     if (_syncing) return;
+    SyncLease? lease;
+    if (ref != null) {
+      final db = ref!.read(appDatabaseProvider);
+      lease = SyncLease(db);
+      if (!await lease.tryAcquire('onenote')) return;
+    }
     _syncing = true;
     _quiet = true;
     _pendingWhileQuiet = false;
@@ -209,6 +216,9 @@ class OneNoteSyncController {
       }
     } finally {
       _syncing = false;
+      if (lease != null) {
+        unawaited(lease.release('onenote'));
+      }
       _quietTimer = Timer(const Duration(seconds: 1), () {
         _quiet = false;
       });

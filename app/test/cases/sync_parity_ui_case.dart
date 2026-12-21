@@ -620,7 +620,6 @@ void main() {
         containsAll([
           'ephemeron-periodic-sync',
           'ephemeron-contacts-sync',
-          'ephemeron-onenote-sync',
           'ephemeron-cloud-backup',
         ]),
       );
@@ -649,7 +648,7 @@ void main() {
       microsoftIntervalMin: 0,
     );
     final plan = backgroundSyncPlan(intervals);
-    expect(plan, hasLength(4));
+    expect(plan, hasLength(3));
     expect(
       plan.where((e) => e.intervalMin <= 0).map((e) => e.surface).toList(),
       [BackgroundSyncSurface.calendarTasks],

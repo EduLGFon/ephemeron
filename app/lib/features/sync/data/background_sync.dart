@@ -35,7 +35,6 @@ const _cloudBackupTaskName = 'ephemeron-cloud-backup';
 const backgroundSyncTaskNames = <String>[
   _taskName,
   _contactsTaskName,
-  _oneNoteTaskName,
   _cloudBackupTaskName,
 ];
 
@@ -52,7 +51,6 @@ const _minIntervalMin = 15;
 const _scheduledSurfaces = <BackgroundSyncSurface>[
   BackgroundSyncSurface.calendarTasks,
   BackgroundSyncSurface.contacts,
-  BackgroundSyncSurface.oneNote,
   BackgroundSyncSurface.cloudBackup,
 ];
 
@@ -245,6 +243,15 @@ Future<void> syncMicrosoftCalendarAndTasksHeadless(
     final msLease = SyncLease(db);
     if (await msLease.tryAcquire('microsoft')) {
       try {
+        bool onenoteEnabled = true;
+        try {
+          final settings = SettingsRepository(
+            await SharedPreferences.getInstance(),
+          );
+          onenoteEnabled = settings.onenoteSyncEnabled;
+        } catch (_) {
+          onenoteEnabled = false;
+        }
         for (final account in msAccounts) {
           try {
             await microsoft.setActiveAccount(account);
@@ -265,6 +272,24 @@ Future<void> syncMicrosoftCalendarAndTasksHeadless(
                     signedInAccounts: msAccounts,
                   );
             await engine.syncNow();
+
+            if (onenoteEnabled) {
+              final onenoteLease = SyncLease(db);
+              if (await onenoteLease.tryAcquire('onenote')) {
+                try {
+                  await OneNoteSyncEngine.syncAccount(
+                    db,
+                    client as MicrosoftGraphRequestClient,
+                    account,
+                    enabled: true,
+                  );
+                } catch (e) {
+                  debugPrint('[bg-sync] onenote failed type=${e.runtimeType}');
+                } finally {
+                  await onenoteLease.release('onenote');
+                }
+              }
+            }
           } catch (e) {
             debugPrint('[bg-sync] microsoft failed type=${e.runtimeType}');
           }
@@ -324,26 +349,38 @@ Future<void> _syncOneNoteHeadless(AppDatabase db) async {
     // Prefs unavailable: stay conservative and skip optional note sync.
     return;
   }
-  final microsoft = MicrosoftAuth();
+  final msLease = SyncLease(db);
+  if (!await msLease.tryAcquire('microsoft')) return;
   try {
-    await microsoft.restore();
-  } catch (e) {
-    debugPrint('[bg-sync] onenote restore type=${e.runtimeType}');
-    return;
-  }
-  for (final account in microsoft.accounts) {
+    final onenoteLease = SyncLease(db);
+    if (!await onenoteLease.tryAcquire('onenote')) return;
     try {
-      await OneNoteSyncEngine.syncAccount(
-        db,
-        HttpMicrosoftGraphClient(
-          accessToken: () => microsoft.accessTokenFor(account),
-        ),
-        account,
-        enabled: true,
-      );
-    } catch (e) {
-      debugPrint('[bg-sync] onenote failed type=${e.runtimeType}');
+      final microsoft = MicrosoftAuth();
+      try {
+        await microsoft.restore();
+      } catch (e) {
+        debugPrint('[bg-sync] onenote restore type=${e.runtimeType}');
+        return;
+      }
+      for (final account in microsoft.accounts) {
+        try {
+          await OneNoteSyncEngine.syncAccount(
+            db,
+            HttpMicrosoftGraphClient(
+              accessToken: () => microsoft.accessTokenFor(account),
+            ),
+            account,
+            enabled: true,
+          );
+        } catch (e) {
+          debugPrint('[bg-sync] onenote failed type=${e.runtimeType}');
+        }
+      }
+    } finally {
+      await onenoteLease.release('onenote');
     }
+  } finally {
+    await msLease.release('microsoft');
   }
 }
 

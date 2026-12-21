@@ -166,6 +166,11 @@ class _AppShellState extends ConsumerState<AppShell>
     if (ref.read(googleAuthProvider).accounts.isNotEmpty &&
         await _isStartupSyncDue()) {
       unawaited(ref.read(googleAutoSyncServiceProvider).syncNowAndReschedule());
+    } else if (ref.read(microsoftAuthProvider).accounts.isNotEmpty &&
+        await _isStartupSyncDue()) {
+      unawaited(
+        ref.read(microsoftAutoSyncServiceProvider).syncNowAndReschedule(),
+      );
     }
     // Handle Android share-target text and launcher shortcuts once the
     // first frame is up (needs a BuildContext for sheets/navigation).

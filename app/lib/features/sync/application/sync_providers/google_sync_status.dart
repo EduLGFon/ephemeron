@@ -269,6 +269,15 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
       SyncErrorKind? msIssue;
       if (msAccounts.isNotEmpty) {
         final msDb = ref.read(appDatabaseProvider);
+        final settings = await ref.read(settingsRepositoryProvider.future);
+        Locale msLocale(SettingsRepository s) {
+          final code = s.localeCode;
+          if (code == 'system' || code.isEmpty) {
+            return PlatformDispatcher.instance.locale;
+          }
+          return Locale(code);
+        }
+
         final msLease = SyncLease(msDb);
         if (await msLease.tryAcquire('microsoft')) {
           try {
@@ -292,6 +301,75 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
                   anyPulled = true;
                 }
                 anyAttempted = true;
+
+                // OneNote is a Microsoft feature: run it inside the Microsoft
+                // sync pass when enabled.
+                if (settings.onenoteSyncEnabled) {
+                  final onenoteLease = SyncLease(msDb);
+                  if (await onenoteLease.tryAcquire('onenote')) {
+                    try {
+                      final strings = NotesStrings(msLocale(settings));
+                      ref.read(oneNoteSyncStatusProvider.notifier).state =
+                          strings.oneNoteSyncing;
+                      final onenoteResult = await OneNoteSyncEngine.syncAccount(
+                        msDb,
+                        client,
+                        acct,
+                        enabled: true,
+                      );
+                      if (onenoteResult.authFailure) {
+                        if (!needReconnectMs.contains(acct)) {
+                          needReconnectMs.add(acct);
+                        }
+                        hasAuthFailure = true;
+                        msIssue = _higherSyncIssue(msIssue, SyncErrorKind.auth);
+                        ref.read(oneNoteSyncStatusProvider.notifier).state =
+                            strings.oneNoteAuthRequired;
+                      } else {
+                        anyPulled = true;
+                        ref
+                            .read(oneNoteSyncStatusProvider.notifier)
+                            .state = onenoteResult.deleteFailures > 0
+                            ? strings.oneNoteSyncError
+                            : strings.oneNoteSynced;
+                      }
+                    } on MicrosoftGraphException catch (e) {
+                      final kind = microsoftFailureKind(e);
+                      if (kind == SyncErrorKind.auth) {
+                        if (!needReconnectMs.contains(acct)) {
+                          needReconnectMs.add(acct);
+                        }
+                        hasAuthFailure = true;
+                      } else {
+                        hasRealError = true;
+                        msIssue = _higherSyncIssue(msIssue, kind);
+                      }
+                      final strings = NotesStrings(msLocale(settings));
+                      ref.read(oneNoteSyncStatusProvider.notifier).state =
+                          strings.oneNoteSyncError;
+                      debugPrint(
+                        '[sync] onenote account failed kind=${kind.name} status=${e.status}',
+                      );
+                    } catch (e) {
+                      debugPrint(
+                        '[sync] onenote account failed type=${e.runtimeType}',
+                      );
+                      hasRealError = true;
+                      anyAttempted = true;
+                      msIssue = _higherSyncIssue(
+                        msIssue,
+                        SyncErrorKind.unknown,
+                      );
+                      try {
+                        final strings = NotesStrings(msLocale(settings));
+                        ref.read(oneNoteSyncStatusProvider.notifier).state =
+                            strings.oneNoteSyncError;
+                      } catch (_) {}
+                    } finally {
+                      await onenoteLease.release('onenote');
+                    }
+                  }
+                }
               } on MicrosoftGraphException catch (e) {
                 // The engine handles 401/403 and To Do 404/410 itself, so this is
                 // an unsuppressed failure (calendars, events, or an exhausted
