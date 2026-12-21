@@ -103,8 +103,8 @@ int _sharedIntervalMin(int first, int second) {
 }
 
 /// Google and Microsoft share the calendar/tasks runner, so that runner stays
-/// alive while either provider is enabled. Contacts, OneNote and cloud backup
-/// have independent schedules: one provider going manual never cancels them.
+/// alive while either provider is enabled. Contacts and cloud backup have
+/// independent schedules: one provider going manual never cancels them.
 BackgroundSyncIntervals resolveBackgroundSyncIntervals({
   required int googleIntervalMin,
   required int microsoftIntervalMin,
@@ -253,12 +253,16 @@ Future<void> syncMicrosoftCalendarAndTasksHeadless(
           onenoteEnabled = false;
         }
         for (final account in msAccounts) {
-          final client = clientFactory != null
-              ? clientFactory(() => microsoft.accessTokenFor(account), account)
-              : HttpMicrosoftGraphClient(
-                  accessToken: () => microsoft.accessTokenFor(account),
-                );
+          MicrosoftGraphClient? client;
           try {
+            client = clientFactory != null
+                ? clientFactory(
+                    () => microsoft.accessTokenFor(account),
+                    account,
+                  )
+                : HttpMicrosoftGraphClient(
+                    accessToken: () => microsoft.accessTokenFor(account),
+                  );
             await microsoft.setActiveAccount(account);
             final engine = engineFactory != null
                 ? engineFactory(db, client, account, msAccounts)

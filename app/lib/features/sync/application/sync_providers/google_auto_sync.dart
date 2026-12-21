@@ -72,7 +72,7 @@ class GoogleAutoSyncService {
     _armedIntervalMin = intervalMin;
     debugPrint('[sync] auto-sync reschedule intervalMin=$intervalMin');
     // Only this provider's schedule changes. The shared scheduler keeps the
-    // contacts, OneNote and cloud tasks alive when Google goes manual.
+    // contacts and cloud tasks alive when Google goes manual.
     try {
       _ref
           .read(backgroundSyncSchedulerProvider.notifier)

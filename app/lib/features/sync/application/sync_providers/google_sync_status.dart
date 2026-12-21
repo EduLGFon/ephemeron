@@ -399,12 +399,8 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
                     await onenoteLease.release('onenote');
                   }
                 }
-              } else {
-                Locale offLocale = PlatformDispatcher.instance.locale;
-                try {
-                  offLocale = msLocale(settings!);
-                } catch (_) {}
-                final strings = NotesStrings(offLocale);
+              } else if (settings != null) {
+                final strings = NotesStrings(msLocale(settings));
                 ref.read(oneNoteSyncStatusProvider.notifier).state =
                     strings.oneNoteSyncOff;
               }

@@ -1,6 +1,7 @@
 // Startup sync gate: skip the launch sync when the last sync is still
 // within the settled auto-sync interval.
 import 'package:ephemeron/features/sync/application/sync_providers.dart';
+import 'package:ephemeron/app/shell/app_shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -53,6 +54,30 @@ void main() {
     final future = now.add(const Duration(minutes: 5));
     expect(
       isStartupSyncDue(intervalMin: 30, lastSyncAt: future, now: now),
+      isFalse,
+    );
+  });
+
+  test('microsoft-only startup sync triggers when due', () {
+    expect(
+      shouldTriggerMicrosoftStartupSync(
+        hasMicrosoftAccounts: true,
+        isDue: true,
+      ),
+      isTrue,
+    );
+    expect(
+      shouldTriggerMicrosoftStartupSync(
+        hasMicrosoftAccounts: true,
+        isDue: false,
+      ),
+      isFalse,
+    );
+    expect(
+      shouldTriggerMicrosoftStartupSync(
+        hasMicrosoftAccounts: false,
+        isDue: true,
+      ),
       isFalse,
     );
   });
