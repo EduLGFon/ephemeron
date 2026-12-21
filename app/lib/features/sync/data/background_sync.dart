@@ -35,7 +35,6 @@ const _cloudBackupTaskName = 'ephemeron-cloud-backup';
 const backgroundSyncTaskNames = <String>[
   _taskName,
   _contactsTaskName,
-  _oneNoteTaskName,
   _cloudBackupTaskName,
 ];
 
@@ -52,7 +51,6 @@ const _minIntervalMin = 15;
 const _scheduledSurfaces = <BackgroundSyncSurface>[
   BackgroundSyncSurface.calendarTasks,
   BackgroundSyncSurface.contacts,
-  BackgroundSyncSurface.oneNote,
   BackgroundSyncSurface.cloudBackup,
 ];
 
@@ -105,8 +103,8 @@ int _sharedIntervalMin(int first, int second) {
 }
 
 /// Google and Microsoft share the calendar/tasks runner, so that runner stays
-/// alive while either provider is enabled. Contacts, OneNote and cloud backup
-/// have independent schedules: one provider going manual never cancels them.
+/// alive while either provider is enabled. Contacts and cloud backup have
+/// independent schedules: one provider going manual never cancels them.
 BackgroundSyncIntervals resolveBackgroundSyncIntervals({
   required int googleIntervalMin,
   required int microsoftIntervalMin,
@@ -245,10 +243,19 @@ Future<void> syncMicrosoftCalendarAndTasksHeadless(
     final msLease = SyncLease(db);
     if (await msLease.tryAcquire('microsoft')) {
       try {
+        bool onenoteEnabled = true;
+        try {
+          final settings = SettingsRepository(
+            await SharedPreferences.getInstance(),
+          );
+          onenoteEnabled = settings.onenoteSyncEnabled;
+        } catch (_) {
+          onenoteEnabled = false;
+        }
         for (final account in msAccounts) {
+          MicrosoftGraphClient? client;
           try {
-            await microsoft.setActiveAccount(account);
-            final client = clientFactory != null
+            client = clientFactory != null
                 ? clientFactory(
                     () => microsoft.accessTokenFor(account),
                     account,
@@ -256,6 +263,7 @@ Future<void> syncMicrosoftCalendarAndTasksHeadless(
                 : HttpMicrosoftGraphClient(
                     accessToken: () => microsoft.accessTokenFor(account),
                   );
+            await microsoft.setActiveAccount(account);
             final engine = engineFactory != null
                 ? engineFactory(db, client, account, msAccounts)
                 : MicrosoftSyncEngine(
@@ -267,6 +275,28 @@ Future<void> syncMicrosoftCalendarAndTasksHeadless(
             await engine.syncNow();
           } catch (e) {
             debugPrint('[bg-sync] microsoft failed type=${e.runtimeType}');
+          }
+
+          final MicrosoftGraphRequestClient? onenoteClient =
+              client is MicrosoftGraphRequestClient
+              ? client as MicrosoftGraphRequestClient
+              : null;
+          if (onenoteEnabled && onenoteClient != null) {
+            final onenoteLease = SyncLease(db);
+            if (await onenoteLease.tryAcquire('onenote')) {
+              try {
+                await OneNoteSyncEngine.syncAccount(
+                  db,
+                  onenoteClient,
+                  account,
+                  enabled: true,
+                );
+              } catch (e) {
+                debugPrint('[bg-sync] onenote failed type=${e.runtimeType}');
+              } finally {
+                await onenoteLease.release('onenote');
+              }
+            }
           }
         }
       } finally {
@@ -324,26 +354,38 @@ Future<void> _syncOneNoteHeadless(AppDatabase db) async {
     // Prefs unavailable: stay conservative and skip optional note sync.
     return;
   }
-  final microsoft = MicrosoftAuth();
+  final msLease = SyncLease(db);
+  if (!await msLease.tryAcquire('microsoft')) return;
   try {
-    await microsoft.restore();
-  } catch (e) {
-    debugPrint('[bg-sync] onenote restore type=${e.runtimeType}');
-    return;
-  }
-  for (final account in microsoft.accounts) {
+    final onenoteLease = SyncLease(db);
+    if (!await onenoteLease.tryAcquire('onenote')) return;
     try {
-      await OneNoteSyncEngine.syncAccount(
-        db,
-        HttpMicrosoftGraphClient(
-          accessToken: () => microsoft.accessTokenFor(account),
-        ),
-        account,
-        enabled: true,
-      );
-    } catch (e) {
-      debugPrint('[bg-sync] onenote failed type=${e.runtimeType}');
+      final microsoft = MicrosoftAuth();
+      try {
+        await microsoft.restore();
+      } catch (e) {
+        debugPrint('[bg-sync] onenote restore type=${e.runtimeType}');
+        return;
+      }
+      for (final account in microsoft.accounts) {
+        try {
+          await OneNoteSyncEngine.syncAccount(
+            db,
+            HttpMicrosoftGraphClient(
+              accessToken: () => microsoft.accessTokenFor(account),
+            ),
+            account,
+            enabled: true,
+          );
+        } catch (e) {
+          debugPrint('[bg-sync] onenote failed type=${e.runtimeType}');
+        }
+      }
+    } finally {
+      await onenoteLease.release('onenote');
     }
+  } finally {
+    await msLease.release('microsoft');
   }
 }
 
@@ -424,6 +466,10 @@ class BackgroundSync {
     }
     try {
       await Workmanager().initialize(backgroundSyncDispatcher);
+      // Retired surface: OneNote now runs inside the Microsoft pass. Cancel
+      // any stale periodic registration from older app versions so it cannot
+      // starve or duplicate the Microsoft sync.
+      await Workmanager().cancelByUniqueName(_oneNoteTaskName);
       for (final entry in backgroundSyncPlan(intervals)) {
         if (entry.intervalMin <= 0) {
           await Workmanager().cancelByUniqueName(entry.task);

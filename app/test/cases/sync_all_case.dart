@@ -16,6 +16,7 @@ import 'package:ephemeron/features/sync/data/background_sync.dart';
 import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
 import 'package:ephemeron/features/sync/data/sync_engine.dart';
 import 'package:ephemeron/features/sync/data/sync_lease.dart';
+import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -468,6 +469,7 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{
         'sync.intervalMin': 0,
         'sync.lastGoogleSyncAtMs': seededLastSyncMs,
+        'settings.onenoteSyncEnabled': false,
       });
       final realDb = newTestDb();
       addTearDown(realDb.close);
@@ -546,4 +548,125 @@ void main() {
       ]);
     },
   );
+
+  test('foreground Microsoft sync runs OneNote and updates status', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final realDb = newTestDb();
+    addTearDown(realDb.close);
+    final container = ProviderContainer(
+      overrides: [
+        googleAuthProvider.overrideWithValue(_FakeTickGoogleAuth()),
+        microsoftAuthProvider.overrideWithValue(_FakeTickMicrosoftAuth()),
+        appDatabaseProvider.overrideWithValue(realDb),
+      ],
+    );
+    addTearDown(container.dispose);
+    MockClient graph() => MockClient((req) async {
+      if (req.url.path.endsWith('/notebooks') && req.method == 'POST') {
+        return http.Response('{"id":"nb1","displayName":"Ephemeron"}', 200);
+      }
+      if (req.url.path.contains('/sections') && req.method == 'POST') {
+        return http.Response('{"id":"sec-Notes","displayName":"Notes"}', 200);
+      }
+      return http.Response('{"value":[]}', 200);
+    });
+    await http.runWithClient(
+      () => container
+          .read(syncStatusProvider.notifier)
+          .syncNow(includeGoogle: false),
+      graph,
+    );
+    expect(container.read(syncStatusProvider), SyncStatus.synced);
+    expect(container.read(oneNoteSyncStatusProvider), 'Synced');
+  });
+
+  test('foreground Microsoft sync skips OneNote when disabled', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'settings.onenoteSyncEnabled': false,
+    });
+    final realDb = newTestDb();
+    addTearDown(realDb.close);
+    final container = ProviderContainer(
+      overrides: [
+        googleAuthProvider.overrideWithValue(_FakeTickGoogleAuth()),
+        microsoftAuthProvider.overrideWithValue(_FakeTickMicrosoftAuth()),
+        appDatabaseProvider.overrideWithValue(realDb),
+      ],
+    );
+    addTearDown(container.dispose);
+    MockClient graph() => MockClient((_) async {
+      return http.Response('{"value":[]}', 200);
+    });
+    await http.runWithClient(
+      () => container
+          .read(syncStatusProvider.notifier)
+          .syncNow(includeGoogle: false),
+      graph,
+    );
+    expect(container.read(syncStatusProvider), SyncStatus.synced);
+    expect(container.read(oneNoteSyncStatusProvider), 'OneNote sync off');
+  });
+
+  test('foreground Microsoft sync surfaces OneNote auth failure', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final realDb = newTestDb();
+    addTearDown(realDb.close);
+    final container = ProviderContainer(
+      overrides: [
+        googleAuthProvider.overrideWithValue(_FakeTickGoogleAuth()),
+        microsoftAuthProvider.overrideWithValue(_FakeTickMicrosoftAuth()),
+        appDatabaseProvider.overrideWithValue(realDb),
+      ],
+    );
+    addTearDown(container.dispose);
+    MockClient graph() => MockClient((req) async {
+      if (req.url.path.contains('/onenote/')) {
+        return http.Response('{"error":"unauthorized"}', 401);
+      }
+      return http.Response('{"value":[]}', 200);
+    });
+    await http.runWithClient(
+      () => container
+          .read(syncStatusProvider.notifier)
+          .syncNow(includeGoogle: false),
+      graph,
+    );
+    expect(container.read(syncStatusProvider), SyncStatus.error);
+    expect(
+      container.read(microsoftReconsentAccountsProvider),
+      contains('ms@example.com'),
+    );
+    expect(
+      container.read(oneNoteSyncStatusProvider),
+      'Microsoft auth required',
+    );
+  });
+
+  test('foreground Microsoft sync surfaces OneNote non-auth failure', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final realDb = newTestDb();
+    addTearDown(realDb.close);
+    final container = ProviderContainer(
+      overrides: [
+        googleAuthProvider.overrideWithValue(_FakeTickGoogleAuth()),
+        microsoftAuthProvider.overrideWithValue(_FakeTickMicrosoftAuth()),
+        appDatabaseProvider.overrideWithValue(realDb),
+      ],
+    );
+    addTearDown(container.dispose);
+    MockClient graph() => MockClient((req) async {
+      if (req.url.path.contains('/onenote/')) {
+        return http.Response('{"error":"server"}', 500);
+      }
+      return http.Response('{"value":[]}', 200);
+    });
+    await http.runWithClient(
+      () => container
+          .read(syncStatusProvider.notifier)
+          .syncNow(includeGoogle: false),
+      graph,
+    );
+    expect(container.read(syncStatusProvider), SyncStatus.error);
+    expect(container.read(oneNoteSyncStatusProvider), 'Sync failed.');
+  });
 }

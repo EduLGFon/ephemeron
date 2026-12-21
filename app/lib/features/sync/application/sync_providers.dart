@@ -20,6 +20,9 @@ export '../../settings/data/backup_service/cloud_backup.dart'
     show CloudBackupStartupOutcome;
 
 import 'package:flutter/foundation.dart';
+
+import 'dart:ui' show Locale, PlatformDispatcher;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
@@ -29,10 +32,13 @@ import '../../auth/application/auth_providers.dart';
 import '../../auth/domain/account_email.dart';
 import '../data/cloud_storage_sync.dart' show CloudProvider;
 import '../data/microsoft_sync_engine.dart';
+import '../data/microsoft_notes_sync.dart';
 import '../data/microsoft_graph_client.dart';
 import '../../calendar/application/calendar_providers.dart';
 import '../../settings/application/settings_providers.dart';
 import '../../settings/data/settings_repository.dart';
+import '../../notes/application/notes_providers.dart';
+import '../../notes/presentation/notes_strings.dart';
 import '../../../core/power/power_saving_manager.dart';
 import '../data/background_sync.dart';
 import 'sync_providers/cloud_startup_lib.dart';

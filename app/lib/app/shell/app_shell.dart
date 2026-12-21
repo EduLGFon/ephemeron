@@ -55,6 +55,12 @@ part 'app_shell/sheet_restore.dart';
 part 'app_shell/shortcuts.dart';
 part 'app_shell/widget_actions.dart';
 
+/// Testable gate for the Microsoft-only startup sync branch.
+bool shouldTriggerMicrosoftStartupSync({
+  required bool hasMicrosoftAccounts,
+  required bool isDue,
+}) => hasMicrosoftAccounts && isDue;
+
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.navigationShell});
 
@@ -166,6 +172,13 @@ class _AppShellState extends ConsumerState<AppShell>
     if (ref.read(googleAuthProvider).accounts.isNotEmpty &&
         await _isStartupSyncDue()) {
       unawaited(ref.read(googleAutoSyncServiceProvider).syncNowAndReschedule());
+    } else if (shouldTriggerMicrosoftStartupSync(
+      hasMicrosoftAccounts: ref.read(microsoftAuthProvider).accounts.isNotEmpty,
+      isDue: await _isStartupSyncDue(),
+    )) {
+      unawaited(
+        ref.read(microsoftAutoSyncServiceProvider).syncNowAndReschedule(),
+      );
     }
     // Handle Android share-target text and launcher shortcuts once the
     // first frame is up (needs a BuildContext for sheets/navigation).
