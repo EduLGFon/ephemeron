@@ -287,11 +287,11 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
         if (await msLease.tryAcquire('microsoft')) {
           try {
             for (final acct in msAccounts) {
+              final client = HttpMicrosoftGraphClient(
+                accessToken: () => msAuth.accessTokenFor(acct),
+              );
               try {
                 await msAuth.setActiveAccount(acct);
-                final client = HttpMicrosoftGraphClient(
-                  accessToken: () => msAuth.accessTokenFor(acct),
-                );
                 final engine = MicrosoftSyncEngine(
                   msDb,
                   client,
@@ -306,86 +306,7 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
                   anyPulled = true;
                 }
                 anyAttempted = true;
-
-                // OneNote is a Microsoft feature: run it inside the Microsoft
-                // sync pass when enabled.
-                if (settings != null && settings.onenoteSyncEnabled) {
-                  final onenoteLease = SyncLease(msDb);
-                  if (await onenoteLease.tryAcquire('onenote')) {
-                    try {
-                      final strings = NotesStrings(msLocale(settings));
-                      ref.read(oneNoteSyncStatusProvider.notifier).state =
-                          strings.oneNoteSyncing;
-                      final onenoteResult = await OneNoteSyncEngine.syncAccount(
-                        msDb,
-                        client,
-                        acct,
-                        enabled: true,
-                      );
-                      if (onenoteResult.authFailure) {
-                        if (!needReconnectMs.contains(acct)) {
-                          needReconnectMs.add(acct);
-                        }
-                        hasAuthFailure = true;
-                        msIssue = _higherSyncIssue(msIssue, SyncErrorKind.auth);
-                        ref.read(oneNoteSyncStatusProvider.notifier).state =
-                            strings.oneNoteAuthRequired;
-                      } else {
-                        anyPulled = true;
-                        if (onenoteResult.deleteFailures > 0) {
-                          hasRealError = true;
-                          msIssue = _higherSyncIssue(
-                            msIssue,
-                            SyncErrorKind.unknown,
-                          );
-                          ref.read(oneNoteSyncStatusProvider.notifier).state =
-                              strings.oneNoteSyncError;
-                        } else {
-                          ref.read(oneNoteSyncStatusProvider.notifier).state =
-                              strings.oneNoteSynced;
-                        }
-                      }
-                    } on MicrosoftGraphException catch (e) {
-                      final kind = microsoftFailureKind(e);
-                      if (kind == SyncErrorKind.auth) {
-                        if (!needReconnectMs.contains(acct)) {
-                          needReconnectMs.add(acct);
-                        }
-                        hasAuthFailure = true;
-                      } else {
-                        hasRealError = true;
-                        msIssue = _higherSyncIssue(msIssue, kind);
-                      }
-                      final strings = NotesStrings(msLocale(settings));
-                      ref.read(oneNoteSyncStatusProvider.notifier).state =
-                          strings.oneNoteSyncError;
-                      debugPrint(
-                        '[sync] onenote account failed kind=${kind.name} status=${e.status}',
-                      );
-                    } catch (e) {
-                      debugPrint(
-                        '[sync] onenote account failed type=${e.runtimeType}',
-                      );
-                      hasRealError = true;
-                      anyAttempted = true;
-                      msIssue = _higherSyncIssue(
-                        msIssue,
-                        SyncErrorKind.unknown,
-                      );
-                      try {
-                        final strings = NotesStrings(msLocale(settings));
-                        ref.read(oneNoteSyncStatusProvider.notifier).state =
-                            strings.oneNoteSyncError;
-                      } catch (_) {}
-                    } finally {
-                      await onenoteLease.release('onenote');
-                    }
-                  }
-                }
               } on MicrosoftGraphException catch (e) {
-                // The engine handles 401/403 and To Do 404/410 itself, so this is
-                // an unsuppressed failure (calendars, events, or an exhausted
-                // transient retry). Classify it; log status only, never content.
                 final kind = microsoftFailureKind(e);
                 if (kind == SyncErrorKind.auth) {
                   needReconnectMs.add(acct);
@@ -405,6 +326,87 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
                 hasRealError = true;
                 anyAttempted = true;
                 msIssue = _higherSyncIssue(msIssue, SyncErrorKind.unknown);
+              }
+
+              // OneNote is a Microsoft feature: run it inside the Microsoft
+              // sync pass when enabled.
+              if (settings != null && settings.onenoteSyncEnabled) {
+                final onenoteLease = SyncLease(msDb);
+                if (await onenoteLease.tryAcquire('onenote')) {
+                  try {
+                    final strings = NotesStrings(msLocale(settings));
+                    ref.read(oneNoteSyncStatusProvider.notifier).state =
+                        strings.oneNoteSyncing;
+                    final onenoteResult = await OneNoteSyncEngine.syncAccount(
+                      msDb,
+                      client,
+                      acct,
+                      enabled: true,
+                    );
+                    if (onenoteResult.authFailure) {
+                      if (!needReconnectMs.contains(acct)) {
+                        needReconnectMs.add(acct);
+                      }
+                      hasAuthFailure = true;
+                      msIssue = _higherSyncIssue(msIssue, SyncErrorKind.auth);
+                      ref.read(oneNoteSyncStatusProvider.notifier).state =
+                          strings.oneNoteAuthRequired;
+                    } else {
+                      anyPulled = true;
+                      if (onenoteResult.deleteFailures > 0) {
+                        hasRealError = true;
+                        msIssue = _higherSyncIssue(
+                          msIssue,
+                          SyncErrorKind.unknown,
+                        );
+                        ref.read(oneNoteSyncStatusProvider.notifier).state =
+                            strings.oneNoteSyncError;
+                      } else {
+                        ref.read(oneNoteSyncStatusProvider.notifier).state =
+                            strings.oneNoteSynced;
+                      }
+                    }
+                  } on MicrosoftGraphException catch (e) {
+                    final kind = microsoftFailureKind(e);
+                    if (kind == SyncErrorKind.auth) {
+                      if (!needReconnectMs.contains(acct)) {
+                        needReconnectMs.add(acct);
+                      }
+                      hasAuthFailure = true;
+                    } else {
+                      hasRealError = true;
+                      msIssue = _higherSyncIssue(msIssue, kind);
+                    }
+                    final strings = NotesStrings(msLocale(settings));
+                    ref.read(oneNoteSyncStatusProvider.notifier).state =
+                        strings.oneNoteSyncError;
+                    debugPrint(
+                      '[sync] onenote account failed kind=${kind.name} status=${e.status}',
+                    );
+                  } catch (e) {
+                    debugPrint(
+                      '[sync] onenote account failed type=${e.runtimeType}',
+                    );
+                    hasRealError = true;
+                    anyAttempted = true;
+                    msIssue = _higherSyncIssue(msIssue, SyncErrorKind.unknown);
+                    try {
+                      final strings = NotesStrings(msLocale(settings));
+                      ref.read(oneNoteSyncStatusProvider.notifier).state =
+                          strings.oneNoteSyncError;
+                    } catch (_) {}
+                  } finally {
+                    await onenoteLease.release('onenote');
+                  }
+                }
+              } else {
+                Locale offLocale = PlatformDispatcher.instance.locale;
+                try {
+                  offLocale = msLocale(settings!);
+                } catch (_) {}
+                final strings = NotesStrings(offLocale);
+                ref.read(oneNoteSyncStatusProvider.notifier).state =
+                    strings.oneNoteSyncOff;
               }
             }
             ref

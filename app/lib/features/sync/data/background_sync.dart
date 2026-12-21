@@ -253,16 +253,13 @@ Future<void> syncMicrosoftCalendarAndTasksHeadless(
           onenoteEnabled = false;
         }
         for (final account in msAccounts) {
+          final client = clientFactory != null
+              ? clientFactory(() => microsoft.accessTokenFor(account), account)
+              : HttpMicrosoftGraphClient(
+                  accessToken: () => microsoft.accessTokenFor(account),
+                );
           try {
             await microsoft.setActiveAccount(account);
-            final client = clientFactory != null
-                ? clientFactory(
-                    () => microsoft.accessTokenFor(account),
-                    account,
-                  )
-                : HttpMicrosoftGraphClient(
-                    accessToken: () => microsoft.accessTokenFor(account),
-                  );
             final engine = engineFactory != null
                 ? engineFactory(db, client, account, msAccounts)
                 : MicrosoftSyncEngine(
@@ -272,30 +269,30 @@ Future<void> syncMicrosoftCalendarAndTasksHeadless(
                     signedInAccounts: msAccounts,
                   );
             await engine.syncNow();
-
-            final MicrosoftGraphRequestClient? onenoteClient =
-                client is MicrosoftGraphRequestClient
-                ? client as MicrosoftGraphRequestClient
-                : null;
-            if (onenoteEnabled && onenoteClient != null) {
-              final onenoteLease = SyncLease(db);
-              if (await onenoteLease.tryAcquire('onenote')) {
-                try {
-                  await OneNoteSyncEngine.syncAccount(
-                    db,
-                    onenoteClient,
-                    account,
-                    enabled: true,
-                  );
-                } catch (e) {
-                  debugPrint('[bg-sync] onenote failed type=${e.runtimeType}');
-                } finally {
-                  await onenoteLease.release('onenote');
-                }
-              }
-            }
           } catch (e) {
             debugPrint('[bg-sync] microsoft failed type=${e.runtimeType}');
+          }
+
+          final MicrosoftGraphRequestClient? onenoteClient =
+              client is MicrosoftGraphRequestClient
+              ? client as MicrosoftGraphRequestClient
+              : null;
+          if (onenoteEnabled && onenoteClient != null) {
+            final onenoteLease = SyncLease(db);
+            if (await onenoteLease.tryAcquire('onenote')) {
+              try {
+                await OneNoteSyncEngine.syncAccount(
+                  db,
+                  onenoteClient,
+                  account,
+                  enabled: true,
+                );
+              } catch (e) {
+                debugPrint('[bg-sync] onenote failed type=${e.runtimeType}');
+              } finally {
+                await onenoteLease.release('onenote');
+              }
+            }
           }
         }
       } finally {
