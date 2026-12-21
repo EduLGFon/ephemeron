@@ -174,6 +174,53 @@ class FakeGraphServer
       final name = body?['displayName'];
       return <String, dynamic>{'id': 'sec-$name', 'displayName': name} as T;
     }
+    if (method == 'GET' && path == '/me/onenote/notebooks/nb1/sectionGroups') {
+      return <String, dynamic>{'value': <Object>[]} as T;
+    }
+    if (method == 'POST' && path == '/me/onenote/notebooks/nb1/sectionGroups') {
+      final name = body?['displayName'];
+      return <String, dynamic>{'id': 'grp-$name', 'displayName': name} as T;
+    }
+    final nestedGroupPost = RegExp(
+      r'^/me/onenote/sectionGroups/([^/]+)/sectionGroups$',
+    ).firstMatch(path);
+    if (method == 'POST' && nestedGroupPost != null) {
+      final name = body?['displayName'];
+      return <String, dynamic>{'id': 'grp-$name', 'displayName': name} as T;
+    }
+    final nestedSectionPost = RegExp(
+      r'^/me/onenote/sectionGroups/([^/]+)/sections$',
+    ).firstMatch(path);
+    if (method == 'POST' && nestedSectionPost != null) {
+      final name = body?['displayName'];
+      return <String, dynamic>{'id': 'sec-$name', 'displayName': name} as T;
+    }
+    final nestedGroupGet = RegExp(
+      r'^/me/onenote/sectionGroups/([^/]+)/sectionGroups$',
+    ).firstMatch(path);
+    if (method == 'GET' && nestedGroupGet != null) {
+      return <String, dynamic>{'value': <Object>[]} as T;
+    }
+    final nestedSectionGet = RegExp(
+      r'^/me/onenote/sectionGroups/([^/]+)/sections$',
+    ).firstMatch(path);
+    if (method == 'GET' && nestedSectionGet != null) {
+      return <String, dynamic>{'value': <Object>[]} as T;
+    }
+    if (method == 'PATCH' &&
+        (path.startsWith('/me/onenote/sections/') ||
+            path.startsWith('/me/onenote/sectionGroups/'))) {
+      final name = body?['displayName'];
+      return <String, dynamic>{
+        '@odata.etag': 'etag-updated',
+        'displayName': name,
+      } as T;
+    }
+    if (method == 'DELETE' &&
+        (path.startsWith('/me/onenote/sections/') ||
+            path.startsWith('/me/onenote/sectionGroups/'))) {
+      return <String, dynamic>{} as T;
+    }
     // Pages list.
     if (method == 'GET' &&
         path.startsWith('/me/onenote/sections/') &&

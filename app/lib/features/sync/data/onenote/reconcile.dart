@@ -1111,9 +1111,25 @@ class OneNoteReconcileModule {
       if (f.microsoftAccount != null && f.microsoftAccount != account) continue;
       final sid = f.onenoteSectionId ?? f.remoteId;
       if (sid == null || sid.isEmpty) continue;
+      final sectionRows =
+          await (db.select(db.oneNoteSections)..where(
+                (t) => t.account.equals(account) & t.remoteId.equals(sid),
+              ))
+              .get();
+      final childFolders = await (db.select(
+        db.folders,
+      )..where((t) => t.parentId.equals(f.id) & t.deletedAt.isNull())).get();
+      final isGroup = sectionRows.isNotEmpty
+          ? sectionRows.first.isSectionGroup
+          : childFolders.isNotEmpty;
       var gone = false;
       try {
-        await client.requestJson('DELETE', '/me/onenote/sections/$sid');
+        await client.requestJson(
+          'DELETE',
+          isGroup
+              ? '/me/onenote/sectionGroups/$sid'
+              : '/me/onenote/sections/$sid',
+        );
         gone = true;
       } on MicrosoftGraphException catch (e) {
         if (e.isNotFound || e.isGone) {

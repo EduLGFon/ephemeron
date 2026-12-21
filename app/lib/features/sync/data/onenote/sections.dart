@@ -38,6 +38,7 @@ class OneNoteSectionsModule {
       final etag = item['@odata.etag'] as String? ?? item['etag'] as String?;
       final now = nowMs();
       String? previousParentGroupId;
+      String? previousDisplayName;
 
       // Determine parent folder id from group chain.
       String? parentFolderId;
@@ -80,6 +81,7 @@ class OneNoteSectionsModule {
         }
         sectionRowId = canonical.id;
         previousParentGroupId = canonical.parentGroupId;
+        previousDisplayName = canonical.displayName;
         await (db.update(
           db.oneNoteSections,
         )..where((t) => t.id.equals(canonical.id))).write(
@@ -130,7 +132,10 @@ class OneNoteSectionsModule {
           FoldersCompanion(
             parentId: Value(parentIdToWrite),
             name: Value(
-              displayName.isEmpty ? canonicalFolder.name : displayName,
+              (previousDisplayName != null &&
+                      previousDisplayName == displayName)
+                  ? canonicalFolder.name
+                  : (displayName.isEmpty ? canonicalFolder.name : displayName),
             ),
             updatedAt: Value(now),
             microsoftAccount: Value(account),
@@ -141,39 +146,62 @@ class OneNoteSectionsModule {
           ),
         );
       } else {
-        // Adopt a pre-existing unmapped local folder with the same name and
-        // parent context instead of inserting a duplicate mirror folder.
-        final nameForMatch = displayName.isEmpty ? '' : displayName;
-        final adoptCandidates =
-            await (db.select(db.folders)..where(
-                  (t) =>
-                      (t.microsoftAccount.equals(account) |
-                          t.microsoftAccount.isNull()) &
-                      t.deletedAt.isNull() &
-                      (t.onenoteNotebookId.equals(notebookId) |
-                          t.onenoteNotebookId.isNull()) &
-                      t.name.equals(nameForMatch) &
-                      (parentFolderId == null
-                          ? t.parentId.isNull()
-                          : t.parentId.equals(parentFolderId)) &
-                      t.remoteId.isNull() &
-                      t.onenoteSectionId.isNull(),
-                ))
-                .get();
-        adoptCandidates.sort((a, b) {
-          final c = a.createdAt.compareTo(b.createdAt);
-          if (c != 0) return c;
-          return a.id.compareTo(b.id);
-        });
-        if (adoptCandidates.isNotEmpty) {
-          final adopted = adoptCandidates.first;
+        // D65 migration: a legacy flat section name ("A - B - C") can map to
+        // an existing nested local folder chain instead of creating a duplicate
+        // "A - B - C" folder.
+        String? pathFolderId;
+        if (displayName.contains(' - ')) {
+          final segments = displayName
+              .split(' - ')
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toList();
+          if (segments.length >= 2) {
+            String? parentId;
+            String? currentId;
+            var ok = true;
+            for (final seg in segments) {
+              final cands =
+                  await (db.select(db.folders)..where(
+                        (t) =>
+                            t.deletedAt.isNull() &
+                            t.name.equals(seg) &
+                            (parentId == null
+                                ? t.parentId.isNull()
+                                : t.parentId.equals(parentId)),
+                      ))
+                      .get();
+              if (cands.isEmpty) {
+                ok = false;
+                break;
+              }
+              cands.sort((a, b) {
+                final c = a.createdAt.compareTo(b.createdAt);
+                if (c != 0) return c;
+                return a.id.compareTo(b.id);
+              });
+              currentId = cands.first.id;
+              parentId = currentId;
+            }
+            if (ok) pathFolderId = currentId;
+          }
+        }
+
+        if (pathFolderId != null) {
+          final adopted = await (db.select(
+            db.folders,
+          )..where((t) => t.id.equals(pathFolderId!))).getSingle();
+          final remoteParentChanged = previousParentGroupId != parentGroupId;
+          final parentIdToWrite = remoteParentChanged
+              ? parentFolderId
+              : adopted.parentId;
           folderId = adopted.id;
           await (db.update(
             db.folders,
           )..where((t) => t.id.equals(adopted.id))).write(
             FoldersCompanion(
-              parentId: Value(parentFolderId),
-              name: Value(displayName.isEmpty ? adopted.name : displayName),
+              parentId: Value(parentIdToWrite),
+              name: Value(adopted.name),
               updatedAt: Value(now),
               microsoftAccount: Value(account),
               remoteId: Value(remoteId),
@@ -183,24 +211,67 @@ class OneNoteSectionsModule {
             ),
           );
         } else {
-          folderId = newId();
-          await db
-              .into(db.folders)
-              .insert(
-                FoldersCompanion.insert(
-                  id: folderId,
-                  parentId: Value(parentFolderId),
-                  name: displayName,
-                  createdAt: now,
-                  updatedAt: now,
-                  microsoftAccount: Value(account),
-                  remoteId: Value(remoteId),
-                  remoteEtag: Value(etag),
-                  onenoteNotebookId: Value(notebookId),
-                  onenoteSectionId: Value(remoteId),
-                ),
-              );
-        }
+          // Adopt a pre-existing unmapped local folder with the same name and
+          // parent context instead of inserting a duplicate mirror folder.
+          final nameForMatch = displayName.isEmpty ? '' : displayName;
+          final adoptCandidates =
+              await (db.select(db.folders)..where(
+                    (t) =>
+                        (t.microsoftAccount.equals(account) |
+                            t.microsoftAccount.isNull()) &
+                        t.deletedAt.isNull() &
+                        (t.onenoteNotebookId.equals(notebookId) |
+                            t.onenoteNotebookId.isNull()) &
+                        t.name.equals(nameForMatch) &
+                        (parentFolderId == null
+                            ? t.parentId.isNull()
+                            : t.parentId.equals(parentFolderId)) &
+                        t.remoteId.isNull() &
+                        t.onenoteSectionId.isNull(),
+                  ))
+                  .get();
+          adoptCandidates.sort((a, b) {
+            final c = a.createdAt.compareTo(b.createdAt);
+            if (c != 0) return c;
+            return a.id.compareTo(b.id);
+          });
+          if (adoptCandidates.isNotEmpty) {
+            final adopted = adoptCandidates.first;
+            folderId = adopted.id;
+            await (db.update(
+              db.folders,
+            )..where((t) => t.id.equals(adopted.id))).write(
+              FoldersCompanion(
+                parentId: Value(parentFolderId),
+                name: Value(displayName.isEmpty ? adopted.name : displayName),
+                updatedAt: Value(now),
+                microsoftAccount: Value(account),
+                remoteId: Value(remoteId),
+                remoteEtag: Value(etag ?? adopted.remoteEtag),
+                onenoteNotebookId: Value(notebookId),
+                onenoteSectionId: Value(remoteId),
+              ),
+            );
+          } else {
+            folderId = newId();
+            await db
+                .into(db.folders)
+                .insert(
+                  FoldersCompanion.insert(
+                    id: folderId,
+                    parentId: Value(parentFolderId),
+                    name: displayName,
+                    createdAt: now,
+                    updatedAt: now,
+                    microsoftAccount: Value(account),
+                    remoteId: Value(remoteId),
+                    remoteEtag: Value(etag),
+                    onenoteNotebookId: Value(notebookId),
+                    onenoteSectionId: Value(remoteId),
+                  ),
+                );
+          }
+        } // close pathFolderId else
       }
 
       // Link section row to folder.
@@ -240,9 +311,19 @@ class OneNoteSectionsModule {
   }) async {
     final resolved = await _resolveNotebook(notebookId);
     final remoteNotebookId = resolved[0];
+    final String path;
+    if (parentGroupId == null) {
+      path = isGroup
+          ? '/me/onenote/notebooks/$remoteNotebookId/sectionGroups'
+          : '/me/onenote/notebooks/$remoteNotebookId/sections';
+    } else {
+      path = isGroup
+          ? '/me/onenote/sectionGroups/$parentGroupId/sectionGroups'
+          : '/me/onenote/sectionGroups/$parentGroupId/sections';
+    }
     final created = await client.requestJson(
       'POST',
-      '/me/onenote/notebooks/$remoteNotebookId/sections',
+      path,
       body: {'displayName': displayName},
     );
     final remoteId = created['id'] as String;
@@ -258,6 +339,93 @@ class OneNoteSectionsModule {
     );
     return remoteId;
   }
+
+  Future<void> rename(
+    String remoteId,
+    String displayName, {
+    bool? isGroup,
+  }) async {
+    final rows =
+        await (db.select(db.oneNoteSections)..where(
+              (t) => t.account.equals(account) & t.remoteId.equals(remoteId),
+            ))
+            .get();
+    final group =
+        isGroup ?? (rows.isNotEmpty ? rows.first.isSectionGroup : false);
+    final path = group
+        ? '/me/onenote/sectionGroups/$remoteId'
+        : '/me/onenote/sections/$remoteId';
+    final response = await client.requestJson(
+      'PATCH',
+      path,
+      body: {'displayName': displayName},
+    );
+    final etag =
+        response['@odata.etag'] as String? ?? response['etag'] as String?;
+    final now = nowMs();
+    await (db.update(db.oneNoteSections)..where(
+          (t) => t.account.equals(account) & t.remoteId.equals(remoteId),
+        ))
+        .write(
+          OneNoteSectionsCompanion(
+            displayName: Value(displayName),
+            etag: etag == null ? const Value.absent() : Value(etag),
+            lastSyncedUtc: Value(now),
+          ),
+        );
+    final folders =
+        await (db.select(db.folders)..where(
+              (t) =>
+                  t.microsoftAccount.equals(account) &
+                  t.deletedAt.isNull() &
+                  (t.remoteId.equals(remoteId) |
+                      t.onenoteSectionId.equals(remoteId)),
+            ))
+            .get();
+    for (final folder in folders) {
+      await (db.update(db.folders)..where((t) => t.id.equals(folder.id))).write(
+        FoldersCompanion(
+          remoteEtag: etag == null ? const Value.absent() : Value(etag),
+          updatedAt: Value(now),
+        ),
+      );
+    }
+  }
+
+  Future<void> renameSection(String remoteId, String displayName) =>
+      rename(remoteId, displayName, isGroup: false);
+  Future<void> renameSectionGroup(String remoteId, String displayName) =>
+      rename(remoteId, displayName, isGroup: true);
+  Future<void> renameGroup(String remoteId, String displayName) =>
+      renameSectionGroup(remoteId, displayName);
+
+  Future<void> delete(String remoteId, {bool? isGroup}) async {
+    final rows =
+        await (db.select(db.oneNoteSections)..where(
+              (t) => t.account.equals(account) & t.remoteId.equals(remoteId),
+            ))
+            .get();
+    final group =
+        isGroup ?? (rows.isNotEmpty ? rows.first.isSectionGroup : false);
+    final path = group
+        ? '/me/onenote/sectionGroups/$remoteId'
+        : '/me/onenote/sections/$remoteId';
+    try {
+      await client.requestJson('DELETE', path);
+    } on MicrosoftGraphException catch (e) {
+      if (!(e.isNotFound || e.isGone)) rethrow;
+    }
+    await (db.delete(db.oneNoteSections)..where(
+          (t) => t.account.equals(account) & t.remoteId.equals(remoteId),
+        ))
+        .go();
+  }
+
+  Future<void> deleteSection(String remoteId) =>
+      delete(remoteId, isGroup: false);
+  Future<void> deleteSectionGroup(String remoteId) =>
+      delete(remoteId, isGroup: true);
+  Future<void> deleteGroup(String remoteId) => deleteSectionGroup(remoteId);
 
   Future<void> _upsertOne(
     String notebookId,

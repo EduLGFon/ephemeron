@@ -79,30 +79,38 @@ class OneNoteEngine {
         if (name.isNotEmpty) sectionByName[name] = s;
       }
 
-      Future<String> ensureSection(String name, {String? folderId}) async {
-        final existing = sectionByName[name];
-        if (existing != null) return existing['id'] as String;
+      Future<String> ensureSection(
+        String name, {
+        String? folderId,
+        String? parentGroupId,
+        bool isGroup = false,
+      }) async {
+        if (parentGroupId == null && !isGroup) {
+          final existing = sectionByName[name];
+          if (existing != null) return existing['id'] as String;
+        }
         final sid = await sectionsModule.ensure(
           notebookId,
           name,
           localFolderId: folderId,
+          parentGroupId: parentGroupId,
+          isGroup: isGroup,
         );
-        final created = <String, dynamic>{'id': sid, 'displayName': name};
-        sectionByName[name] = created;
-        remoteSections.add(created);
+        if (parentGroupId == null && !isGroup) {
+          final created = <String, dynamic>{'id': sid, 'displayName': name};
+          sectionByName[name] = created;
+          remoteSections.add(created);
+        }
         return sid;
       }
 
       const notesSectionName = 'Notes';
       final notesSectionId = await ensureSection(notesSectionName);
 
-      // Phase 3: local folders.
+      // Phase 3: local folders (true hierarchy).
       var folders = await _allFolders(db);
       final byId = <String, Folder>{for (final f in folders) f.id: f};
 
-      // OneNoteSections rows keyed by their mirrored local folder, so we can
-      // tell which local folders are already-linked leaf sections vs. section
-      // groups or arbitrary local-only folders.
       final sectionRows = await (db.select(
         db.oneNoteSections,
       )..where((t) => t.account.equals(account))).get();
@@ -111,7 +119,6 @@ class OneNoteEngine {
         if (r.localFolderId == null) continue;
         final linkedFolder = byId[r.localFolderId!];
         if (linkedFolder == null) continue;
-        // Keep section/folder bindings scoped to the current notebook.
         if (linkedFolder.onenoteNotebookId != null &&
             linkedFolder.onenoteNotebookId != notebookId) {
           continue;
@@ -119,91 +126,135 @@ class OneNoteEngine {
         sectionByFolder[r.localFolderId!] = r;
       }
 
-      // Folders that are parents of another folder are containers, not leaf
-      // sections; never turn them into sections.
-      final parentFolderIds = folders
-          .map((f) => f.parentId)
-          .whereType<String>()
-          .toSet();
+      final childrenOf = <String?, List<Folder>>{};
+      for (final f in folders) {
+        childrenOf.putIfAbsent(f.parentId, () => <Folder>[]).add(f);
+      }
+      bool isContainer(String id) => (childrenOf[id]?.isNotEmpty ?? false);
 
-      String sectionNameForFolder(String folderId) {
-        final parts = <String>[];
-        String? cur = folderId;
-        final seen = <String>{};
-        while (cur != null && !seen.contains(cur)) {
-          seen.add(cur);
-          final f = byId[cur];
-          if (f == null) break;
-          parts.insert(0, f.name);
-          cur = f.parentId;
-        }
-        return oneNoteSectionNameForPath(parts);
+      int depthOf(String id, Set<String> seen) {
+        final f = byId[id];
+        if (f == null || f.parentId == null || seen.contains(id)) return 0;
+        seen.add(id);
+        return 1 + depthOf(f.parentId!, seen);
       }
 
-      for (final f in folders) {
+      final orderedFolders = [...folders]
+        ..sort(
+          (a, b) =>
+              depthOf(a.id, <String>{}).compareTo(depthOf(b.id, <String>{})),
+        );
+
+      final folderRemoteId = <String, String?>{};
+      final oldNodesToDelete = <Map<String, dynamic>>[];
+
+      String? parentRemoteGroupIdOf(Folder f) {
+        if (f.parentId == null) return null;
+        return folderRemoteId[f.parentId];
+      }
+
+      for (final f in orderedFolders) {
         if (f.microsoftAccount != null && f.microsoftAccount != account) {
           continue;
         }
-        // Do not hijack folders already bound to another notebook.
         if (f.onenoteNotebookId != null && f.onenoteNotebookId != notebookId) {
           continue;
         }
-        if (sectionByFolder[f.id]?.isSectionGroup == true) continue;
-        if (parentFolderIds.contains(f.id)) continue;
-        String sid;
+
+        final container = isContainer(f.id);
+        final desiredName = oneNoteSectionNameForPath(<String>[f.name]);
+        final pRemote = parentRemoteGroupIdOf(f);
         final row = sectionByFolder[f.id];
-        if (row != null) {
-          // Already-linked leaf section: reuse stored remote id, no POST.
-          sid = row.remoteId;
-          if (!sectionByName.containsKey(row.displayName) &&
-              row.displayName.isNotEmpty) {
-            sectionByName[row.displayName] = <String, dynamic>{
-              'id': sid,
-              'displayName': row.displayName,
-            };
-          }
-        } else {
-          final name = sectionNameForFolder(f.id);
-          sid = await ensureSection(name, folderId: f.id);
-        }
-        folderSectionId[sectionBindingKey(notebookId, f.id)] = sid;
-        final desiredRemoteId = f.remoteId ?? sid;
-        final changed =
-            f.microsoftAccount != account ||
-            f.remoteId != desiredRemoteId ||
-            f.onenoteNotebookId != notebookId ||
-            f.onenoteSectionId != sid;
-        if (changed) {
-          await (db.update(db.folders)..where((t) => t.id.equals(f.id))).write(
-            FoldersCompanion(
-              microsoftAccount: Value(account),
-              remoteId: Value(desiredRemoteId),
-              remoteEtag: Value(f.remoteEtag),
-              onenoteNotebookId: Value(notebookId),
-              onenoteSectionId: Value(sid),
-              updatedAt: Value(nowMs()),
-            ),
+
+        String sid;
+        if (row == null) {
+          sid = await ensureSection(
+            desiredName,
+            folderId: f.id,
+            parentGroupId: pRemote,
+            isGroup: container,
           );
+        } else {
+          final typeMismatch = row.isSectionGroup != container;
+          final parentChanged = row.parentGroupId != pRemote;
+          if (typeMismatch || parentChanged) {
+            sid = await sectionsModule.ensure(
+              notebookId,
+              desiredName,
+              localFolderId: f.id,
+              parentGroupId: pRemote,
+              isGroup: container,
+            );
+            await (db.update(
+              db.oneNoteSections,
+            )..where((t) => t.id.equals(row.id))).write(
+              const OneNoteSectionsCompanion(localFolderId: Value(null)),
+            );
+            await (db.delete(
+              db.oneNoteSections,
+            )..where((t) => t.id.equals(row.id))).go();
+            oldNodesToDelete.add(<String, dynamic>{
+              'id': row.remoteId,
+              'isGroup': row.isSectionGroup,
+              'folderId': f.id,
+            });
+          } else {
+            sid = row.remoteId;
+            if (row.displayName != desiredName) {
+              await sectionsModule.rename(
+                row.remoteId,
+                desiredName,
+                isGroup: container,
+              );
+            }
+            final changed =
+                f.microsoftAccount != account ||
+                f.remoteId != sid ||
+                f.onenoteNotebookId != notebookId ||
+                f.onenoteSectionId != sid;
+            if (changed) {
+              await (db.update(
+                db.folders,
+              )..where((t) => t.id.equals(f.id))).write(
+                FoldersCompanion(
+                  microsoftAccount: Value(account),
+                  remoteId: Value(sid),
+                  remoteEtag: Value(f.remoteEtag),
+                  onenoteNotebookId: Value(notebookId),
+                  onenoteSectionId: Value(sid),
+                  updatedAt: Value(nowMs()),
+                ),
+              );
+            }
+          }
+        }
+        folderRemoteId[f.id] = sid;
+        if (!container) {
+          folderSectionId[sectionBindingKey(notebookId, f.id)] = sid;
         }
       }
 
+      folders = await _allFolders(db);
+      byId
+        ..clear()
+        ..addAll({for (final f in folders) f.id: f});
+
+      final oldRemoteIds = <String>{
+        for (final old in oldNodesToDelete) old['id'] as String,
+      };
+
+      // Mirror any remote leaf sections not already mapped into local folders.
       for (final s in List<Map<String, dynamic>>.from(remoteSections)) {
         final sid = s['id'] as String;
+        if (oldRemoteIds.contains(sid)) continue;
         final name = (s['displayName'] as String?) ?? '';
         if (name.isEmpty || name == notesSectionName) continue;
-        final exists =
-            folders.any(
-              (f) =>
-                  (f.onenoteNotebookId == null ||
-                      f.onenoteNotebookId == notebookId) &&
-                  (f.onenoteSectionId == sid || f.remoteId == sid),
-            ) ||
-            folders.any(
-              (f) =>
-                  (f.onenoteNotebookId == null ||
-                      f.onenoteNotebookId == notebookId) &&
-                  sectionNameForFolder(f.id) == name,
-            );
+        final exists = folders.any(
+          (f) =>
+              (f.onenoteNotebookId == null ||
+                  f.onenoteNotebookId == notebookId) &&
+              (f.onenoteSectionId == sid || f.remoteId == sid),
+        );
         if (exists) continue;
         final newId = newIdValue();
         await db
@@ -230,57 +281,35 @@ class OneNoteEngine {
       byId
         ..clear()
         ..addAll({for (final f in folders) f.id: f});
-      // Refresh sectionByFolder for newly mirrored folders? They may now have
-      // OneNoteSections rows from discover(); reload.
-      final refreshedRows = await (db.select(
-        db.oneNoteSections,
-      )..where((t) => t.account.equals(account))).get();
-      sectionByFolder.clear();
-      for (final r in refreshedRows) {
-        if (r.localFolderId == null) continue;
-        final linkedFolder = byId[r.localFolderId!];
-        if (linkedFolder == null) continue;
-        if (linkedFolder.onenoteNotebookId != null &&
-            linkedFolder.onenoteNotebookId != notebookId) {
-          continue;
+
+      String sectionNameForFolder(String folderId) {
+        final parts = <String>[];
+        String? cur = folderId;
+        final seen = <String>{};
+        while (cur != null && !seen.contains(cur)) {
+          seen.add(cur);
+          final f = byId[cur];
+          if (f == null) break;
+          parts.insert(0, f.name);
+          cur = f.parentId;
         }
-        sectionByFolder[r.localFolderId!] = r;
+        return oneNoteSectionNameForPath(parts);
       }
-      final refreshedParentIds = folders
-          .map((f) => f.parentId)
-          .whereType<String>()
-          .toSet();
-      for (final f in folders) {
-        if (f.microsoftAccount != null && f.microsoftAccount != account) {
-          continue;
-        }
-        // Do not bind a folder owned by another notebook to this notebook.
-        if (f.onenoteNotebookId != null && f.onenoteNotebookId != notebookId) {
-          continue;
-        }
-        // use refreshed parent set
-        if (refreshedParentIds.contains(f.id)) continue;
-        if (sectionByFolder[f.id]?.isSectionGroup == true) continue;
-        final bindingKey = sectionBindingKey(notebookId, f.id);
-        if (!folderSectionId.containsKey(bindingKey)) {
-          final row = sectionByFolder[f.id];
-          if (row != null) {
-            folderSectionId[bindingKey] = row.remoteId;
-          } else {
-            final name = sectionNameForFolder(f.id);
-            folderSectionId[bindingKey] =
-                sectionByName[name]?['id'] as String? ??
-                await ensureSection(name);
-          }
-        }
-      }
+
+      final oldFolderByRemoteId = <String, String>{
+        for (final old in oldNodesToDelete)
+          old['id'] as String: old['folderId'] as String,
+      };
 
       // Phase 4: pull remote pages.
       for (final s in remoteSections) {
         final sid = s['id'] as String;
         final name = (s['displayName'] as String?) ?? '';
-        String? folderId;
-        if (name == notesSectionName) {
+        String? folderId = oldFolderByRemoteId[sid];
+        if (folderId != null) {
+          // Pages from a replaced remote node stay bound to their original
+          // local folder while matching existing notes by remote id.
+        } else if (name == notesSectionName) {
           folderId = null;
         } else {
           final f = folders.firstWhere(
@@ -377,61 +406,43 @@ class OneNoteEngine {
         }
       }
 
+      // Clear bindings for notes in replaced folders so Phase 5 re-creates
+      // them under the new section after their old pages were pulled above.
+      for (final old in oldNodesToDelete) {
+        final folderId = old['folderId'] as String;
+        await (db.update(
+          db.notes,
+        )..where((t) => t.folderId.equals(folderId))).write(
+          const NotesCompanion(
+            remoteId: Value(null),
+            remoteEtag: Value(null),
+            onenoteSectionId: Value(null),
+          ),
+        );
+      }
+
+      // Delete old remote nodes after Phase 4 pulled their pages.
+      for (final old in oldNodesToDelete) {
+        final oid = old['id'] as String;
+        final isGroup = old['isGroup'] as bool;
+        try {
+          await client.requestJson(
+            'DELETE',
+            isGroup
+                ? '/me/onenote/sectionGroups/$oid'
+                : '/me/onenote/sections/$oid',
+          );
+        } on MicrosoftGraphException catch (e) {
+          if (!(e.isNotFound || e.isGone)) rethrow;
+        }
+      }
+
       // Phase 5: push local changes.
       final localFolders = await _allFolders(db);
-      final phase5SectionRows = await (db.select(
-        db.oneNoteSections,
-      )..where((t) => t.account.equals(account))).get();
-      final phase5SectionByFolder = <String, OneNoteSection>{
-        for (final r in phase5SectionRows)
-          if (r.localFolderId != null) r.localFolderId!: r,
-      };
-      final phase5ParentIds = localFolders
-          .map((f) => f.parentId)
-          .whereType<String>()
-          .toSet();
       final phase5ById = <String, Folder>{
         for (final f in localFolders) f.id: f,
       };
-      String phase5NameForFolder(String folderId) {
-        final parts = <String>[];
-        String? cur = folderId;
-        final seen = <String>{};
-        while (cur != null && !seen.contains(cur)) {
-          seen.add(cur);
-          final f = phase5ById[cur];
-          if (f == null) break;
-          parts.insert(0, f.name);
-          cur = f.parentId;
-        }
-        if (parts.isEmpty) return notesSectionName;
-        return parts.join(' / ');
-      }
 
-      for (final f in localFolders) {
-        if (f.microsoftAccount != null && f.microsoftAccount != account) {
-          continue;
-        }
-        // Do not claim folders already bound to another notebook.
-        if (f.onenoteNotebookId != null && f.onenoteNotebookId != notebookId) {
-          continue;
-        }
-        // Skip section groups and container folders.
-        if (phase5SectionByFolder[f.id]?.isSectionGroup == true) continue;
-        if (phase5ParentIds.contains(f.id)) continue;
-        final bindingKey = sectionBindingKey(notebookId, f.id);
-        if (folderSectionId.containsKey(bindingKey)) continue;
-        final row = phase5SectionByFolder[f.id];
-        if (row != null) {
-          folderSectionId[bindingKey] = row.remoteId;
-        } else {
-          final name = phase5NameForFolder(f.id);
-          folderSectionId[bindingKey] = await ensureSection(
-            name,
-            folderId: f.id,
-          );
-        }
-      }
       final localNotes = await _allNotesForPush(db);
       for (final note in localNotes) {
         // A note owned by another selected notebook must not be pushed,
