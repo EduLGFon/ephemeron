@@ -16,6 +16,7 @@ import 'package:ephemeron/features/sync/data/background_sync.dart';
 import 'package:ephemeron/features/sync/data/microsoft_graph_client.dart';
 import 'package:ephemeron/features/sync/data/sync_engine.dart';
 import 'package:ephemeron/features/sync/data/sync_lease.dart';
+import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -547,4 +548,35 @@ void main() {
       ]);
     },
   );
+
+  test('foreground Microsoft sync runs OneNote and updates status', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final realDb = newTestDb();
+    addTearDown(realDb.close);
+    final container = ProviderContainer(
+      overrides: [
+        googleAuthProvider.overrideWithValue(_FakeTickGoogleAuth()),
+        microsoftAuthProvider.overrideWithValue(_FakeTickMicrosoftAuth()),
+        appDatabaseProvider.overrideWithValue(realDb),
+      ],
+    );
+    addTearDown(container.dispose);
+    MockClient graph() => MockClient((req) async {
+      if (req.url.path.endsWith('/notebooks') && req.method == 'POST') {
+        return http.Response('{"id":"nb1","displayName":"Ephemeron"}', 200);
+      }
+      if (req.url.path.contains('/sections') && req.method == 'POST') {
+        return http.Response('{"id":"sec-Notes","displayName":"Notes"}', 200);
+      }
+      return http.Response('{"value":[]}', 200);
+    });
+    await http.runWithClient(
+      () => container
+          .read(syncStatusProvider.notifier)
+          .syncNow(includeGoogle: false),
+      graph,
+    );
+    expect(container.read(syncStatusProvider), SyncStatus.synced);
+    expect(container.read(oneNoteSyncStatusProvider), 'Synced');
+  });
 }
