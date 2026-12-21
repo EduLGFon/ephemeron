@@ -1683,4 +1683,59 @@ void main() {
       );
     });
   });
+
+  test('soft-deleted mapped section pushes DELETE sections', () async {
+    final db = _db();
+    addTearDown(db.close);
+    final client = FakeGraphServer();
+    _stubSectionGroups(client);
+    final now = DateTime.utc(2026, 1, 1).millisecondsSinceEpoch;
+    await db
+        .into(db.oneNoteNotebooks)
+        .insert(
+          OneNoteNotebooksCompanion.insert(
+            id: 'nb-local-sec',
+            account: account,
+            remoteId: 'nb1',
+            displayName: const Value('NB'),
+            lastSyncedUtc: Value(now),
+          ),
+        );
+    await db
+        .into(db.folders)
+        .insert(
+          FoldersCompanion.insert(
+            id: 'f-sec',
+            name: 'Section',
+            createdAt: now,
+            updatedAt: now,
+            deletedAt: Value(now),
+            microsoftAccount: Value(account),
+            onenoteNotebookId: const Value('nb1'),
+            remoteId: const Value('sec-1'),
+            onenoteSectionId: const Value('sec-1'),
+          ),
+        );
+    await db
+        .into(db.oneNoteSections)
+        .insert(
+          OneNoteSectionsCompanion.insert(
+            id: 'sec-map',
+            account: account,
+            notebookId: 'nb-local-sec',
+            remoteId: 'sec-1',
+            displayName: const Value('Section'),
+            isSectionGroup: const Value(false),
+            localFolderId: const Value('f-sec'),
+            lastSyncedUtc: Value(now),
+          ),
+        );
+    final module = OneNoteReconcileModule(db, client, account);
+    await module.reconcile(scope: ReconciliationScope.incremental);
+    expect(client.calls, contains('DELETE /me/onenote/sections/sec-1'));
+    expect(
+      client.calls,
+      isNot(contains('DELETE /me/onenote/sectionGroups/sec-1')),
+    );
+  });
 }

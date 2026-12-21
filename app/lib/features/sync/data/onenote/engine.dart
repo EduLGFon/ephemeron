@@ -193,14 +193,6 @@ class OneNoteEngine {
             await (db.delete(
               db.oneNoteSections,
             )..where((t) => t.id.equals(row.id))).go();
-            await (db.update(
-              db.notes,
-            )..where((t) => t.folderId.equals(f.id))).write(
-              const NotesCompanion(
-                remoteId: Value(null),
-                remoteEtag: Value(null),
-              ),
-            );
             oldNodesToDelete.add(<String, dynamic>{
               'id': row.remoteId,
               'isGroup': row.isSectionGroup,
@@ -208,7 +200,7 @@ class OneNoteEngine {
             });
           } else {
             sid = row.remoteId;
-            if (row.displayName != f.name) {
+            if (row.displayName != desiredName) {
               await sectionsModule.rename(
                 row.remoteId,
                 desiredName,
@@ -304,12 +296,20 @@ class OneNoteEngine {
         return oneNoteSectionNameForPath(parts);
       }
 
+      final oldFolderByRemoteId = <String, String>{
+        for (final old in oldNodesToDelete)
+          old['id'] as String: old['folderId'] as String,
+      };
+
       // Phase 4: pull remote pages.
       for (final s in remoteSections) {
         final sid = s['id'] as String;
         final name = (s['displayName'] as String?) ?? '';
-        String? folderId;
-        if (name == notesSectionName) {
+        String? folderId = oldFolderByRemoteId[sid];
+        if (folderId != null) {
+          // Pages from a replaced remote node stay bound to their original
+          // local folder while matching existing notes by remote id.
+        } else if (name == notesSectionName) {
           folderId = null;
         } else {
           final f = folders.firstWhere(
@@ -406,15 +406,18 @@ class OneNoteEngine {
         }
       }
 
-      // Clear bindings again for any remote-only pages pulled from old
-      // sections during Phase 4 so Phase 5 re-creates them in the new section.
+      // Clear bindings for notes in replaced folders so Phase 5 re-creates
+      // them under the new section after their old pages were pulled above.
       for (final old in oldNodesToDelete) {
-        final folderId = old['folderId'] as String?;
-        if (folderId == null) continue;
+        final folderId = old['folderId'] as String;
         await (db.update(
           db.notes,
         )..where((t) => t.folderId.equals(folderId))).write(
-          const NotesCompanion(remoteId: Value(null), remoteEtag: Value(null)),
+          const NotesCompanion(
+            remoteId: Value(null),
+            remoteEtag: Value(null),
+            onenoteSectionId: Value(null),
+          ),
         );
       }
 
@@ -429,10 +432,8 @@ class OneNoteEngine {
                 ? '/me/onenote/sectionGroups/$oid'
                 : '/me/onenote/sections/$oid',
           );
-        } on MicrosoftGraphException catch (_) {
-          // ignore
-        } catch (_) {
-          // ignore
+        } on MicrosoftGraphException catch (e) {
+          if (!(e.isNotFound || e.isGone)) rethrow;
         }
       }
 

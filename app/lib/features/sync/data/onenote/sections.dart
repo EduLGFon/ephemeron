@@ -355,16 +355,41 @@ class OneNoteSectionsModule {
     final path = group
         ? '/me/onenote/sectionGroups/$remoteId'
         : '/me/onenote/sections/$remoteId';
-    await client.requestJson('PATCH', path, body: {'displayName': displayName});
+    final response = await client.requestJson(
+      'PATCH',
+      path,
+      body: {'displayName': displayName},
+    );
+    final etag =
+        response['@odata.etag'] as String? ?? response['etag'] as String?;
+    final now = nowMs();
     await (db.update(db.oneNoteSections)..where(
           (t) => t.account.equals(account) & t.remoteId.equals(remoteId),
         ))
         .write(
           OneNoteSectionsCompanion(
             displayName: Value(displayName),
-            lastSyncedUtc: Value(nowMs()),
+            etag: etag == null ? const Value.absent() : Value(etag),
+            lastSyncedUtc: Value(now),
           ),
         );
+    final folders =
+        await (db.select(db.folders)..where(
+              (t) =>
+                  t.microsoftAccount.equals(account) &
+                  t.deletedAt.isNull() &
+                  (t.remoteId.equals(remoteId) |
+                      t.onenoteSectionId.equals(remoteId)),
+            ))
+            .get();
+    for (final folder in folders) {
+      await (db.update(db.folders)..where((t) => t.id.equals(folder.id))).write(
+        FoldersCompanion(
+          remoteEtag: etag == null ? const Value.absent() : Value(etag),
+          updatedAt: Value(now),
+        ),
+      );
+    }
   }
 
   Future<void> renameSection(String remoteId, String displayName) =>

@@ -1118,7 +1118,7 @@ class OneNoteReconcileModule {
               .get();
       final childFolders = await (db.select(
         db.folders,
-      )..where((t) => t.parentId.equals(f.id))).get();
+      )..where((t) => t.parentId.equals(f.id) & t.deletedAt.isNull())).get();
       final isGroup = sectionRows.isNotEmpty
           ? sectionRows.first.isSectionGroup
           : childFolders.isNotEmpty;
