@@ -25,6 +25,7 @@ class FakeOneNote implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
       <String, List<Map<String, dynamic>>>{};
   final Map<String, String> pageContent = <String, String>{};
   final List<String> postedSections = <String>[];
+  final List<String> postedGroups = <String>[];
   final List<String> calls = <String>[];
 
   @override
@@ -108,16 +109,44 @@ class FakeOneNote implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
         'value': pagesBySection[id] ?? <Map<String, dynamic>>[],
       };
     }
+    final groupPost = RegExp(
+      r'^/me/onenote/(notebooks/[^/]+|sectionGroups/[^/]+)/sectionGroups$',
+    ).firstMatch(path);
+    if (method == 'POST' && groupPost != null) {
+      final name = body?['displayName'] as String? ?? '';
+      postedGroups.add(name);
+      return <String, dynamic>{'id': 'grp-$name', 'displayName': name};
+    }
+    final sectionPost = RegExp(
+      r'^/me/onenote/(notebooks/[^/]+|sectionGroups/[^/]+)/sections$',
+    ).firstMatch(path);
+    if (method == 'POST' && sectionPost != null) {
+      final name = body?['displayName'] as String? ?? '';
+      postedSections.add(name);
+      return <String, dynamic>{'id': 'sec-$name', 'displayName': name};
+    }
     if (method == 'POST' && path.contains('/sections')) {
       final name = body?['displayName'] as String? ?? '';
       postedSections.add(name);
       return <String, dynamic>{'id': 'sec-$name', 'displayName': name};
+    }
+    if (method == 'PATCH' &&
+        (path.contains('/sections/') || path.contains('/sectionGroups/'))) {
+      final name = body?['displayName'] as String? ?? '';
+      return <String, dynamic>{
+        'id': path.split('/').last,
+        'displayName': name,
+        '@odata.etag': 'etag-updated',
+      };
     }
     if (method == 'POST' && path.contains('/pages')) {
       return <String, dynamic>{
         'id': 'page-created',
         '@odata.etag': 'etag-created',
       };
+    }
+    if (method == 'DELETE') {
+      return <String, dynamic>{};
     }
     return <String, dynamic>{};
   }

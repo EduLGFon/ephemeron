@@ -88,7 +88,28 @@ class FakeOneNote implements MicrosoftGraphClient, MicrosoftGraphRequestClient {
         ],
       };
     }
+    if (method == 'GET' && p == '/me/onenote/notebooks/nb1/sectionGroups') {
+      return {'value': <Object>[]};
+    }
     if (method == 'POST' && p == '/me/onenote/notebooks/nb1/sections') {
+      final name = body?['displayName'];
+      return {'id': 'sec-$name', 'displayName': name};
+    }
+    if (method == 'POST' && p == '/me/onenote/notebooks/nb1/sectionGroups') {
+      final name = body?['displayName'];
+      return {'id': 'grp-$name', 'displayName': name};
+    }
+    final syncNestedGroupPost = RegExp(
+      r'^/me/onenote/sectionGroups/([^/]+)/sectionGroups$',
+    ).firstMatch(p);
+    if (method == 'POST' && syncNestedGroupPost != null) {
+      final name = body?['displayName'];
+      return {'id': 'grp-$name', 'displayName': name};
+    }
+    final syncNestedSectionPost = RegExp(
+      r'^/me/onenote/sectionGroups/([^/]+)/sections$',
+    ).firstMatch(p);
+    if (method == 'POST' && syncNestedSectionPost != null) {
       final name = body?['displayName'];
       return {'id': 'sec-$name', 'displayName': name};
     }
@@ -421,8 +442,8 @@ void main() {
       'acct@example.com',
       enabled: true,
     );
-    // Section creation call should include the flattened, valid name.
-    expect(fake.calls.any((c) => c.contains('Parent - Child')), isTrue);
+    // Container folders become section groups; nested leaves are created under them.
+    expect(fake.calls.any((c) => c.contains('/sectionGroups')), isTrue);
   });
 
   test('folder section names drop OneNote-forbidden characters', () {

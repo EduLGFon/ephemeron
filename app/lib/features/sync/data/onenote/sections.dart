@@ -38,6 +38,7 @@ class OneNoteSectionsModule {
       final etag = item['@odata.etag'] as String? ?? item['etag'] as String?;
       final now = nowMs();
       String? previousParentGroupId;
+      String? previousDisplayName;
 
       // Determine parent folder id from group chain.
       String? parentFolderId;
@@ -80,6 +81,7 @@ class OneNoteSectionsModule {
         }
         sectionRowId = canonical.id;
         previousParentGroupId = canonical.parentGroupId;
+        previousDisplayName = canonical.displayName;
         await (db.update(
           db.oneNoteSections,
         )..where((t) => t.id.equals(canonical.id))).write(
@@ -130,7 +132,10 @@ class OneNoteSectionsModule {
           FoldersCompanion(
             parentId: Value(parentIdToWrite),
             name: Value(
-              displayName.isEmpty ? canonicalFolder.name : displayName,
+              (previousDisplayName != null &&
+                      previousDisplayName == displayName)
+                  ? canonicalFolder.name
+                  : (displayName.isEmpty ? canonicalFolder.name : displayName),
             ),
             updatedAt: Value(now),
             microsoftAccount: Value(account),
@@ -240,9 +245,19 @@ class OneNoteSectionsModule {
   }) async {
     final resolved = await _resolveNotebook(notebookId);
     final remoteNotebookId = resolved[0];
+    final String path;
+    if (parentGroupId == null) {
+      path = isGroup
+          ? '/me/onenote/notebooks/$remoteNotebookId/sectionGroups'
+          : '/me/onenote/notebooks/$remoteNotebookId/sections';
+    } else {
+      path = isGroup
+          ? '/me/onenote/sectionGroups/$parentGroupId/sectionGroups'
+          : '/me/onenote/sectionGroups/$parentGroupId/sections';
+    }
     final created = await client.requestJson(
       'POST',
-      '/me/onenote/notebooks/$remoteNotebookId/sections',
+      path,
       body: {'displayName': displayName},
     );
     final remoteId = created['id'] as String;
@@ -258,6 +273,68 @@ class OneNoteSectionsModule {
     );
     return remoteId;
   }
+
+  Future<void> rename(
+    String remoteId,
+    String displayName, {
+    bool? isGroup,
+  }) async {
+    final rows =
+        await (db.select(db.oneNoteSections)..where(
+              (t) => t.account.equals(account) & t.remoteId.equals(remoteId),
+            ))
+            .get();
+    final group =
+        isGroup ?? (rows.isNotEmpty ? rows.first.isSectionGroup : false);
+    final path = group
+        ? '/me/onenote/sectionGroups/$remoteId'
+        : '/me/onenote/sections/$remoteId';
+    await client.requestJson('PATCH', path, body: {'displayName': displayName});
+    await (db.update(db.oneNoteSections)..where(
+          (t) => t.account.equals(account) & t.remoteId.equals(remoteId),
+        ))
+        .write(
+          OneNoteSectionsCompanion(
+            displayName: Value(displayName),
+            lastSyncedUtc: Value(nowMs()),
+          ),
+        );
+  }
+
+  Future<void> renameSection(String remoteId, String displayName) =>
+      rename(remoteId, displayName, isGroup: false);
+  Future<void> renameSectionGroup(String remoteId, String displayName) =>
+      rename(remoteId, displayName, isGroup: true);
+  Future<void> renameGroup(String remoteId, String displayName) =>
+      renameSectionGroup(remoteId, displayName);
+
+  Future<void> delete(String remoteId, {bool? isGroup}) async {
+    final rows =
+        await (db.select(db.oneNoteSections)..where(
+              (t) => t.account.equals(account) & t.remoteId.equals(remoteId),
+            ))
+            .get();
+    final group =
+        isGroup ?? (rows.isNotEmpty ? rows.first.isSectionGroup : false);
+    final path = group
+        ? '/me/onenote/sectionGroups/$remoteId'
+        : '/me/onenote/sections/$remoteId';
+    try {
+      await client.requestJson('DELETE', path);
+    } on MicrosoftGraphException catch (e) {
+      if (!(e.isNotFound || e.isGone)) rethrow;
+    }
+    await (db.delete(db.oneNoteSections)..where(
+          (t) => t.account.equals(account) & t.remoteId.equals(remoteId),
+        ))
+        .go();
+  }
+
+  Future<void> deleteSection(String remoteId) =>
+      delete(remoteId, isGroup: false);
+  Future<void> deleteSectionGroup(String remoteId) =>
+      delete(remoteId, isGroup: true);
+  Future<void> deleteGroup(String remoteId) => deleteSectionGroup(remoteId);
 
   Future<void> _upsertOne(
     String notebookId,
