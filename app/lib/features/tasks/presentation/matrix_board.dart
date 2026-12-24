@@ -179,7 +179,7 @@ class _MatrixSurface extends StatelessWidget {
           tonal: true,
           border: borderColor == null,
           padding: const EdgeInsets.fromLTRB(
-            DsSpace.x8,
+            DsSpace.x4,
             DsSpace.x4,
             DsSpace.x8,
             DsSpace.x4,

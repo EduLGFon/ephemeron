@@ -896,7 +896,7 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('matrix task row stays compact with a 48dp checkbox hit area', (
+  testWidgets('matrix task row stays compact with a 22dp checkbox hit area', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -920,8 +920,11 @@ void main() {
     );
     expect(checkbox, findsOneWidget);
     final checkboxSize = tester.getSize(checkbox);
-    expect(checkboxSize.width, 48);
+    expect(checkboxSize.width, 22);
     expect(checkboxSize.height, lessThanOrEqualTo(36));
+    final rowRect = tester.getRect(row);
+    final checkboxRect = tester.getRect(checkbox);
+    expect(checkboxRect.left - rowRect.left, lessThanOrEqualTo(4));
 
     await _dispose(tester);
   });

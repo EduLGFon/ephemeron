@@ -21,11 +21,12 @@ import '../../quick_add/presentation/open_quick_add.dart';
 // trade-off accepted by the owner (matrix-compact-rows contract): it is
 // intentionally below the 48dp vertical touch-target guideline so many more
 // tasks fit in each quadrant. Rows still grow naturally under large text
-// scaling. The checkbox hit area below stays as wide as the dense layout
-// allows (48dp) to compensate for the short vertical target.
+// scaling. The checkbox keeps a compact 22dp hit width aligned to the field
+// edge so its margin stays tight and the title keeps the available width.
 const double _rowHeight = 30;
 const double _checkSize = 18;
 const double _checkmarkSize = 12;
+const double _checkHitWidth = 22;
 
 class MatrixTaskRow extends ConsumerWidget {
   const MatrixTaskRow({super.key, required this.task, required this.draggable});
@@ -103,7 +104,7 @@ class _MatrixTaskRowContent extends ConsumerWidget {
                 constraints: const BoxConstraints(minHeight: _rowHeight),
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(
-                    DsSpace.x4,
+                    2,
                     0,
                     DsSpace.x4,
                     0,
@@ -214,17 +215,17 @@ class _MatrixCheckbox extends StatelessWidget {
       label: completed ? 'Mark incomplete' : 'Mark complete',
       onTap: onToggle,
       child: ExcludeSemantics(
-        // Keep the dense ~30dp row height, but widen the hit area to the
-        // 48dp guideline horizontally where space allows (owner-accepted
-        // trade-off: see the _rowHeight comment above).
+        // Compact hit width aligned to the field edge keeps the checkbox
+        // margin tight and maximizes the title width.
         child: SizedBox(
-          width: DsSpace.x48,
+          width: _checkHitWidth,
           height: _rowHeight,
-          child: InkResponse(
-            onTap: onToggle,
-            excludeFromSemantics: true,
-            radius: DsSpace.x16,
-            child: Center(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: InkResponse(
+              onTap: onToggle,
+              excludeFromSemantics: true,
+              radius: 14,
               child: Container(
                 width: _checkSize,
                 height: _checkSize,
