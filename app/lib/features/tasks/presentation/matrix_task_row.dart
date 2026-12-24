@@ -72,15 +72,16 @@ class _MatrixTaskRowContent extends ConsumerWidget {
       if (late) 'Overdue',
       if (completed) 'Completed',
     ];
-    final titleStyle = text.bodyMedium?.copyWith(
-      color: completed
-          ? scheme.onSurfaceVariant
-          : (late ? scheme.error : scheme.onSurface),
+    final titleStyle = text.bodySmall?.copyWith(
+      color: completed ? scheme.onSurfaceVariant : scheme.onSurface,
+      fontWeight: FontWeight.w500,
+      height: 1.2,
       decoration: completed ? TextDecoration.lineThrough : null,
       decorationColor: scheme.onSurfaceVariant,
     );
-    final dueStyle = text.bodySmall?.copyWith(
+    final dueStyle = text.labelSmall?.copyWith(
       color: late ? scheme.error : scheme.onSurfaceVariant,
+      height: 1.1,
     );
     void openEditor() => openQuickAddTaskEditContext(context, taskId: task.id);
 
@@ -105,33 +106,31 @@ class _MatrixTaskRowContent extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(
                     2,
-                    0,
                     DsSpace.x4,
-                    0,
+                    DsSpace.x4,
+                    DsSpace.x4,
                   ),
                   child: ExcludeSemantics(
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: Text(
-                            task.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: titleStyle,
-                          ),
+                        Text(
+                          task.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: titleStyle,
                         ),
-                        if (due != null) ...[
-                          const SizedBox(width: DsSpace.x4),
-                          Flexible(
+                        if (due != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 1),
                             child: Text(
                               due,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.end,
                               style: dueStyle,
                             ),
                           ),
-                        ],
                       ],
                     ),
                   ),
@@ -142,17 +141,7 @@ class _MatrixTaskRowContent extends ConsumerWidget {
         ),
       ],
     );
-    final borderColor = priorityStyle?.foreground(theme.brightness);
-    final decorated = borderColor == null
-        ? row
-        : Container(
-            decoration: BoxDecoration(
-              border: Border.all(color: borderColor, width: 1.5),
-              borderRadius: BorderRadius.circular(DsRadius.r8),
-            ),
-            child: row,
-          );
-    return Material(type: MaterialType.transparency, child: decorated);
+    return Material(type: MaterialType.transparency, child: row);
   }
 
   String? _dueLabel(BuildContext context) {

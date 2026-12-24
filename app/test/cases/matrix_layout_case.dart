@@ -307,7 +307,7 @@ void main() {
       final rect = tester.getRect(finder);
       return rect.top >= listRect.top && rect.bottom <= listRect.bottom;
     });
-    expect(visibleRows.length, greaterThanOrEqualTo(12));
+    expect(visibleRows.length, greaterThanOrEqualTo(10));
     expect(find.byKey(ValueKey('matrix-task-${ids.last}')), findsNothing);
 
     await tester.drag(
@@ -320,7 +320,7 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('800x1200 shows twelve compact single-line rows', (
+  testWidgets('800x1200 shows compact two-line rows', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -352,20 +352,20 @@ void main() {
       final rect = tester.getRect(finder);
       return rect.top >= listRect.top && rect.bottom <= listRect.bottom;
     });
-    expect(visibleRows.length, greaterThanOrEqualTo(12));
+    expect(visibleRows.length, greaterThanOrEqualTo(10));
 
     final firstRow = find.byKey(ValueKey('matrix-task-${ids.first}'));
     final rowHeight = tester.getSize(firstRow).height;
-    expect(rowHeight, inInclusiveRange(28, 36));
+    expect(rowHeight, inInclusiveRange(28, 44));
 
-    // Title and due metadata share a single line.
+    // Title takes the full row width; due metadata sits below it.
     final rowTexts = find.descendant(of: firstRow, matching: find.byType(Text));
     expect(rowTexts, findsNWidgets(2));
     final titleCenter = tester.getCenter(
       find.descendant(of: firstRow, matching: find.text('Do first 0')),
     );
     final dueCenter = tester.getCenter(rowTexts.at(1));
-    expect((titleCenter.dy - dueCenter.dy).abs(), lessThan(2));
+    expect(dueCenter.dy, greaterThan(titleCenter.dy));
 
     await _dispose(tester);
   });
@@ -675,7 +675,7 @@ void main() {
     final noDueHeight = tester
         .getSize(find.byKey(ValueKey('matrix-task-$noDueId')))
         .height;
-    expect(dueHeight, inInclusiveRange(28, 36));
+    expect(dueHeight, inInclusiveRange(28, 44));
     expect(noDueHeight, inInclusiveRange(28, 36));
 
     await _dispose(tester);
@@ -788,27 +788,26 @@ void main() {
         );
       }
 
-      void expectNeutralTray() {
+      void expectNeutral(String fieldId, String title, String reason) {
         expect(
-          _priorityBorderColor(tester, const ValueKey('matrix-unclassified')),
+          _priorityBorderColor(tester, ValueKey('matrix-field-$fieldId')),
           isNull,
-          reason: 'unclassified has no priority border ($brightness)',
+          reason: '$fieldId has no priority border ($brightness)',
         );
-        final titleWidget = tester.widget<Text>(find.text('Unclassified'));
-        final scheme = Theme.of(tester.element(find.text('Unclassified')))
-            .colorScheme;
-        expect(
-          titleWidget.style?.color,
-          scheme.onSurface,
-          reason: 'unclassified title neutral ($brightness)',
-        );
+        final titleWidget = tester.widget<Text>(find.text(title));
+        final scheme = Theme.of(tester.element(find.text(title))).colorScheme;
+        expect(titleWidget.style?.color, scheme.onSurface, reason: reason);
       }
 
-      // Auto mode: doFirst/schedule/delegate/eliminate -> 4/3/2/1.
-      expectQuadrant('doFirst', 'Do first', 4);
-      expectQuadrant('schedule', 'Schedule', 3);
-      expectQuadrant('delegate', 'Delegate', 2);
-      expectQuadrant('eliminate', 'Eliminate', 1);
+      void expectNeutralTray() {
+        expectNeutral('unclassified', 'Unclassified', 'tray title neutral');
+      }
+
+      // Auto mode quadrants stay neutral; priority colors only explicit buckets.
+      expectNeutral('doFirst', 'Do first', 'auto quadrant neutral');
+      expectNeutral('schedule', 'Schedule', 'auto quadrant neutral');
+      expectNeutral('delegate', 'Delegate', 'auto quadrant neutral');
+      expectNeutral('eliminate', 'Eliminate', 'auto quadrant neutral');
       expectNeutralTray();
 
       // Priority mode: p1/p2/p3/p4 -> 4/3/2/1.

@@ -40,10 +40,13 @@ class _MatrixFieldState extends State<_MatrixField> {
 
   Widget _buildCard(BuildContext context, {required bool hovering}) {
     final theme = Theme.of(context);
+    // Priority coloring belongs to the explicit Priority buckets; Auto
+    // quadrants stay neutral so only task titles carry visual weight.
+    final priority = widget.mode == MatrixMode.priority ? field.priority : null;
     return _MatrixSurface(
       key: ValueKey('matrix-field-${field.id}'),
       hovering: hovering,
-      priority: field.priority,
+      priority: priority,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -51,7 +54,7 @@ class _MatrixFieldState extends State<_MatrixField> {
             title: field.title,
             count: field.tasks.length,
             countKey: ValueKey('matrix-count-${field.id}'),
-            priority: field.priority,
+            priority: priority,
           ),
           Expanded(
             child: field.tasks.isEmpty
