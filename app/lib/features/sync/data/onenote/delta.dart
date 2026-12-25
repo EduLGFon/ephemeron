@@ -339,8 +339,16 @@ class OneNoteDeltaModule {
         etag != null &&
         previous.etag == etag &&
         (modifiedUtc == null || previous.remoteModifiedUtc == modifiedUtc);
+    final legacyEncoded =
+        !dirty &&
+        previous?.remoteHtml != null &&
+        previous?.baseBody != null &&
+        containsNumericHtmlEntities(previous!.baseBody!);
     // ETag short-circuit: unchanged remote page => no body download, no DB write.
-    if (etagUnchanged && !dirty && previous.remoteHtml != null) {
+    if (etagUnchanged &&
+        !dirty &&
+        previous.remoteHtml != null &&
+        !legacyEncoded) {
       return const _ApplyOutcome(skipped: true);
     }
 
@@ -362,6 +370,10 @@ class OneNoteDeltaModule {
       );
       markdown = htmlToMarkdown(html);
       downloaded = true;
+    } else if (legacyEncoded && html != null) {
+      // Heal legacy pre-decode rows from the cached HTML without a download.
+      final decoded = htmlToMarkdown(html);
+      if (decoded != markdown) markdown = decoded;
     }
 
     final level = _order(page['level']) ?? previous?.level ?? 1;

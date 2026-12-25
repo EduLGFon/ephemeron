@@ -133,6 +133,15 @@ class OneNotePagesModule {
           _contentPath(remoteId, page['contentUrl']),
         );
         markdown = stripLeadingTitleHeading(htmlToMarkdown(html), title);
+      } else if (html != null &&
+          markdown != null &&
+          !dirty &&
+          containsNumericHtmlEntities(markdown)) {
+        // Legacy rows parsed before numeric entities were decoded keep their
+        // raw entities while the etag stays unchanged. Re-derive from the
+        // cached HTML so the stored note heals without another download.
+        final decoded = stripLeadingTitleHeading(htmlToMarkdown(html), title);
+        if (decoded != markdown) markdown = decoded;
       }
 
       final level =

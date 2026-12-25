@@ -339,6 +339,54 @@ void main() {
     },
   );
 
+  test('unchanged legacy row with raw entities heals from cached HTML without download', () async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    await seedSection(db);
+    final fake = FakeDeltaServer();
+    fake.pages[secRemote] = [
+      {
+        'id': 'p1',
+        'title': 'Café',
+        'lastModifiedDateTime': '2025-01-01T10:00:00Z',
+        '@odata.etag': 'e1',
+      },
+    ];
+    fake.html['p1'] = '<p>Ol&#225; &#227; gest&#227;o</p>';
+    final module = OneNoteDeltaModule(db, fake, account, sleep: (_) async {});
+    await module.pull(secRemote, notebookId: nbLocal);
+
+    // Simulate a row stored before numeric entities were decoded.
+    await (db.update(
+      db.notes,
+    )).write(const NotesCompanion(body: Value('Ol&#225; &#227; gest&#227;o')));
+    await (db.update(
+      db.oneNotePages,
+    )..where((t) => t.remoteId.equals('p1'))).write(
+      const OneNotePagesCompanion(
+        baseBody: Value('Ol&#225; &#227; gest&#227;o'),
+      ),
+    );
+    await db
+        .into(db.oneNoteSyncCursors)
+        .insertOnConflictUpdate(
+          OneNoteSyncCursorsCompanion.insert(
+            key: OneNoteDeltaModule.cursorKey(account, secRemote),
+            value: const Value('2024-12-31T00:00:00Z'),
+          ),
+        );
+
+    final getsBefore = fake.contentGets.length;
+    final result = await module.pull(secRemote, notebookId: nbLocal);
+    expect(result.downloads, 0);
+    expect(fake.contentGets.length, getsBefore);
+    expect(result.skipped, 0);
+    final note = await db.select(db.notes).getSingle();
+    expect(note.body, 'Olá ã gestão');
+    final page = await pageByRemote(db, 'p1');
+    expect(page!.baseBody, 'Olá ã gestão');
+  });
+
   test(
     'cursor advances only after successful full pass; failure is resumable',
     () async {

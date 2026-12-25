@@ -72,6 +72,13 @@ String htmlToMarkdown(String html) => htmlToMarkdownDetailed(html).output;
 /// Decodes HTML entities (named + decimal/hex numeric) in [text].
 String decodeHtmlEntities(String text) => _unescape(text);
 
+final _numericHtmlEntityPattern = RegExp(r'&#(?:x[0-9a-fA-F]+|[0-9]+);');
+
+/// True when [text] still contains decimal or hex HTML entities. Used to
+/// detect pre-decode OneNote rows stored before entities were decoded.
+bool containsNumericHtmlEntities(String text) =>
+    _numericHtmlEntityPattern.hasMatch(text);
+
 /// Normalizes text for title/body comparisons: decodes entities and collapses
 /// whitespace.
 String normalizeForCompare(String text) =>

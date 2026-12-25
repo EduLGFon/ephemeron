@@ -966,6 +966,60 @@ void main() {
     });
 
     test(
+      'pull heals pre-decode row from cached HTML without downloading',
+      () async {
+        final db = _db();
+        addTearDown(db.close);
+        await _seedEntitySection(db);
+        final fake = _FakeGraphEntity();
+        await db
+            .into(db.notes)
+            .insert(
+              NotesCompanion.insert(
+                id: 'n1',
+                title: const Value('Café'),
+                body: const Value('Ol&#225; &#227; &#231; &#170; &#xE7;'),
+                createdAt: 1,
+                updatedAt: 1,
+                dirty: const Value(false),
+                remoteId: const Value('page-1'),
+                microsoftAccount: const Value('acct@example.com'),
+              ),
+            );
+        await db
+            .into(db.oneNotePages)
+            .insert(
+              OneNotePagesCompanion.insert(
+                id: 'pg1',
+                noteId: const Value('n1'),
+                account: 'acct@example.com',
+                notebookId: 'nb-local',
+                sectionId: 'sec-local',
+                remoteId: 'page-1',
+                etag: const Value('etag-1'),
+                baseTitle: const Value('Café'),
+                baseBody: const Value('Ol&#225; &#227; &#231; &#170; &#xE7;'),
+                remoteHtml: Value(fake.remoteHtml),
+              ),
+            );
+        final pages = OneNotePagesModule(db, fake, 'acct@example.com');
+        await pages.pull('sec-1');
+
+        expect(fake.calls.where((c) => c.contains('/content')), isEmpty);
+        final note = await (db.select(
+          db.notes,
+        )..where((t) => t.id.equals('n1'))).getSingle();
+        expect(note.body, contains('Olá'));
+        expect(note.body, isNot(contains('&#')));
+        final page = await (db.select(
+          db.oneNotePages,
+        )..where((t) => t.id.equals('pg1'))).getSingle();
+        expect(page.baseBody, contains('Olá'));
+        expect(page.baseBody, isNot(contains('&#')));
+      },
+    );
+
+    test(
       'push does not prepend title into body (strips matching heading)',
       () async {
         final db = _db();
