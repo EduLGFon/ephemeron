@@ -15,6 +15,7 @@ void main() {
     expect(repo.taskSort, 'due');
     expect(repo.taskListSort, 'custom');
     expect(repo.taskDueTomorrowReminder, isTrue);
+    expect(repo.showHabitsInAllDayViews, isTrue);
 
     // New shell defaults: Stream off, Today first, 24h clock.
     expect(repo.streamEnabled, isFalse);
@@ -36,6 +37,9 @@ void main() {
     await repo.setTaskListSort('created');
     expect(repo.taskSort, 'name');
     expect(repo.taskListSort, 'created');
+    await repo.setShowHabitsInAllDayViews(false);
+    expect(repo.showHabitsInAllDayViews, isFalse);
+    expect(prefs.getBool('calendar.showHabitsInAllDayViews'), isFalse);
   });
 
   test(

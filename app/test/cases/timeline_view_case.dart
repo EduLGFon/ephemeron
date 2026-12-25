@@ -531,6 +531,51 @@ void main() {
     await _tearDown(tester, db);
   });
 
+  testWidgets('disabling all-day habits hides only the all-day strip', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'calendar.showHabitsInAllDayViews': false,
+    });
+    final db = _db();
+    final repo = HabitRepository(db);
+    final timedId = await repo.createHabit(
+      name: 'Timed habit',
+      frequency: 'daily',
+      startDate: '2020-01-01',
+      reminderTime: '09:30',
+    );
+    final allDayId = await repo.createHabit(
+      name: 'All-day habit',
+      frequency: 'daily',
+      startDate: '2020-01-01',
+    );
+    final today = DateTime.now();
+    await _seed(db);
+    await _pump(tester, db, today, 1);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final dayKey = habitDateKey(today);
+    expect(
+      find.byKey(ValueKey('timeline-habit-$timedId-$dayKey')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(ValueKey('timeline-habit-$allDayId-$dayKey')),
+      findsNothing,
+    );
+    final allDayStrip = find.byType(TimelineAllDayStrip);
+    expect(
+      find.descendant(of: allDayStrip, matching: find.text('All-day habit')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: allDayStrip, matching: find.text('Timed habit')),
+      findsNothing,
+    );
+    await _tearDown(tester, db);
+  });
+
   testWidgets('multi-day view shows all days and scrolls', (
     WidgetTester tester,
   ) async {

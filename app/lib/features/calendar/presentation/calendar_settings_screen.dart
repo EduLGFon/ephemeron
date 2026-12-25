@@ -43,12 +43,13 @@ class _CalendarSettingsScreenState
     extends ConsumerState<CalendarSettingsScreen> {
   late Future<bool> _hasMappings;
   int _weekStartDay = SettingsRepository.defaultWeekStart;
+  bool _showHabitsInAllDayViews = true;
 
   @override
   void initState() {
     super.initState();
     _hasMappings = _service.hasMappings();
-    _loadWeekStart();
+    _loadPreferences();
   }
 
   DeviceCalendarImportService get _service =>
@@ -115,6 +116,13 @@ class _CalendarSettingsScreenState
             orElse: () => const ListTile(title: Text('Loading…')),
           ),
           const Divider(),
+          SwitchListTile(
+            key: const ValueKey('calendar-show-all-day-habits'),
+            title: const Text('Show habits in all-day views'),
+            subtitle: const Text('Month grid, agenda and all-day strip.'),
+            value: _showHabitsInAllDayViews,
+            onChanged: _setShowHabitsInAllDayViews,
+          ),
           ListTile(
             title: const Text('Week starts on'),
             trailing: DropdownButton<int>(
@@ -154,13 +162,32 @@ class _CalendarSettingsScreenState
     );
   }
 
-  Future<void> _loadWeekStart() async {
+  Future<void> _loadPreferences() async {
     try {
       final repo = await ref.read(settingsRepositoryProvider.future);
       if (!mounted) return;
-      setState(() => _weekStartDay = repo.weekStart);
+      setState(() {
+        _weekStartDay = repo.weekStart;
+        _showHabitsInAllDayViews = repo.showHabitsInAllDayViews;
+      });
     } catch (_) {
-      // The default is still usable when preferences cannot be read.
+      // The defaults are still usable when preferences cannot be read.
+    }
+  }
+
+  Future<void> _setShowHabitsInAllDayViews(bool value) async {
+    final previous = _showHabitsInAllDayViews;
+    setState(() => _showHabitsInAllDayViews = value);
+    try {
+      final repo = await ref.read(settingsRepositoryProvider.future);
+      await repo.setShowHabitsInAllDayViews(value);
+      if (mounted) ref.invalidate(settingsRepositoryProvider);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _showHabitsInAllDayViews = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save this setting.')),
+      );
     }
   }
 

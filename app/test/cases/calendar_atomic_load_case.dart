@@ -566,4 +566,67 @@ void main() {
 
     await _tearDown(tester);
   });
+
+  testWidgets('agenda hides habit rows when all-day habits are disabled', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'calendar.showHabitsInAllDayViews': false,
+    });
+    final day = _rangeA.anchor;
+    final start = DateTime(day.year, day.month, day.day, 10);
+    final cache = CalendarRange(
+      fromUtc: DateTime(day.year, day.month, day.day).toUtc(),
+      toUtc: DateTime(
+        day.year,
+        day.month,
+        day.day,
+      ).add(const Duration(days: 1)).toUtc(),
+    );
+    final occurrence = OccurrenceCacheData(
+      id: 'occ-only-event',
+      eventId: 'event-only',
+      title: 'Alpha One',
+      startUtc: start.toUtc().millisecondsSinceEpoch,
+      endUtc: start
+          .add(const Duration(hours: 1))
+          .toUtc()
+          .millisecondsSinceEpoch,
+      dayKey: dateKey(day),
+      sourceType: 'event',
+    );
+    final habit = HabitCalendarEntry(
+      habitId: 'h1',
+      habitName: 'Hidden habit',
+      dayKey: dateKey(day),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          calendarStateProvider.overrideWith(() => _FixedWindow(_rangeA)),
+          calendarCacheRangeProvider.overrideWith(
+            () => _FixedCacheRange(cache),
+          ),
+          windowOccurrencesProvider.overrideWith(
+            (ref, range) => Stream.value(<OccurrenceCacheData>[occurrence]),
+          ),
+          calendarHabitEntriesProvider.overrideWith(
+            (ref, range) => Stream.value(<HabitCalendarEntry>[habit]),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: AgendaView())),
+      ),
+    );
+    await _pumpTwice(tester);
+
+    expect(find.text('Alpha One'), findsOneWidget);
+    expect(find.text('Hidden habit'), findsNothing);
+    expect(
+      find.byKey(ValueKey('agenda-habit-h1-${dateKey(day)}')),
+      findsNothing,
+    );
+    await _tearDown(tester);
+  });
 }

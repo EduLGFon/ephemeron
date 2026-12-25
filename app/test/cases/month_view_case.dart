@@ -435,6 +435,35 @@ void main() {
     await _tearDown(tester);
   });
 
+  testWidgets('hiding all-day habits removes month markers and agenda rows', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'calendar.showHabitsInAllDayViews': false,
+    });
+    final repo = HabitRepository(db);
+    final id = await repo.createHabit(
+      name: 'Hidden habit',
+      frequency: 'daily',
+      startDate: '2020-01-01',
+    );
+    final today = DateTime.now();
+    final day = DateTime(today.year, today.month, today.day);
+    await _seed(db, [(id: 'e1', title: 'Standup', day: day, hour: 10)]);
+    await _pumpMonth(tester, db, today);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(
+      find.byKey(ValueKey('month-habit-$id-${habitDateKey(today)}')),
+      findsNothing,
+    );
+    expect(find.text('Hidden habit'), findsNothing);
+    await _revealAgenda(tester);
+    expect(find.byKey(const ValueKey('month-agenda-e1')), findsOneWidget);
+    expect(find.text('Hidden habit'), findsNothing);
+    await _tearDown(tester);
+  });
+
   testWidgets('tapping an agenda event opens its details', (
     WidgetTester tester,
   ) async {

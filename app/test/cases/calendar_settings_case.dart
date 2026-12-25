@@ -155,4 +155,39 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     },
   );
+
+  testWidgets('all-day habits switch persists the calendar preference', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: CalendarSettingsScreen()),
+      ),
+    );
+    await settle(tester);
+    final switchFinder = find.byKey(
+      const ValueKey('calendar-show-all-day-habits'),
+    );
+    expect(tester.widget<SwitchListTile>(switchFinder).value, isTrue);
+
+    await tester.tap(switchFinder);
+    await settle(tester);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('calendar.showHabitsInAllDayViews'), isFalse);
+    expect(tester.widget<SwitchListTile>(switchFinder).value, isFalse);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    container.dispose();
+    await tester.pump(const Duration(milliseconds: 1));
+  });
 }

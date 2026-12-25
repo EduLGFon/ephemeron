@@ -10,6 +10,7 @@ import '../../../domain/habits/habit_calendar_entry.dart';
 import '../../../domain/sources/source_label.dart';
 import '../../auth/application/auth_providers.dart';
 import '../../habits/application/habits_providers.dart';
+import '../../settings/application/settings_providers.dart';
 import '../application/calendar_state.dart';
 
 final occurrenceRepositoryProvider = Provider<OccurrenceRepository>((ref) {
@@ -109,6 +110,13 @@ final calendarHabitEntriesProvider =
           .watch(habitRepositoryProvider)
           .watchCalendarEntries(fromKey, toKey);
     });
+
+/// Whether habits show on all-day calendar surfaces (month grid, agenda,
+/// all-day strip). Timed habits in the hourly timeline grid stay visible.
+final showHabitsInAllDayViewsProvider = Provider<bool>((ref) {
+  final repo = ref.watch(settingsRepositoryProvider).value;
+  return repo?.showHabitsInAllDayViews ?? true;
+});
 
 /// Display source for an event occurrence. Loaded once per cache range so
 /// timeline, agenda and month views can show labels without per-row queries.

@@ -32,16 +32,17 @@ class _AgendaViewState extends ConsumerState<AgendaView> {
     final ready = built == range;
     // Hold the list back until CalendarScreen materializes this range, so a
     // switch never flashes rows from the previous range or a partial set.
+    final showHabits = ref.watch(showHabitsInAllDayViewsProvider);
     final occAsync = ready ? ref.watch(windowOccurrencesProvider(range)) : null;
-    final habitAsync = ready
+    final habitAsync = ready && showHabits
         ? ref.watch(calendarHabitEntriesProvider(range))
         : null;
-    if (occAsync == null || habitAsync == null) {
+    if (occAsync == null || (showHabits && habitAsync == null)) {
       return const Center(child: CircularProgressIndicator());
     }
     // Both streams gate the agenda; a habit failure must not render as an
     // empty day list either.
-    if (occAsync.hasError || habitAsync.hasError) {
+    if (occAsync.hasError || (showHabits && (habitAsync?.hasError ?? false))) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -59,7 +60,9 @@ class _AgendaViewState extends ConsumerState<AgendaView> {
       );
     }
     final occs = occAsync.value;
-    final habits = habitAsync.value;
+    final habits = showHabits
+        ? habitAsync?.value
+        : const <HabitCalendarEntry>[];
     if (occs == null || habits == null) {
       return const Center(child: CircularProgressIndicator());
     }

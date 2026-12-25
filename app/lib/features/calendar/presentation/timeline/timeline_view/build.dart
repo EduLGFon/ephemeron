@@ -19,6 +19,7 @@ extension _TimelineViewBuild on _TimelineViewState {
         occAsync.isLoading ||
         habitAsync == null ||
         habitAsync.isLoading;
+    final showAllDayHabits = ref.watch(showHabitsInAllDayViewsProvider);
     final occs = occAsync?.value ?? const <OccurrenceCacheData>[];
     final habitEntries = habitAsync?.value ?? const <HabitCalendarEntry>[];
     final stripAnchor = timelineStripAnchor(widget.anchor);
@@ -41,7 +42,7 @@ extension _TimelineViewBuild on _TimelineViewState {
       if (!timelineIsVisibleDay(stripAnchor, stripCount, h.dayKey)) continue;
       if (h.isTimed) {
         timedHabits.add(h);
-      } else {
+      } else if (showAllDayHabits) {
         allDayHabits.add(h);
       }
     }

@@ -44,20 +44,23 @@ class _MonthViewState extends ConsumerState<MonthView> {
     final ready = built == range;
     // Wait for CalendarScreen to materialize the range before subscribing,
     // so cells never mix rows from the previous and the new range.
+    final showHabits = ref.watch(showHabitsInAllDayViewsProvider);
     final occAsync = ready ? ref.watch(windowOccurrencesProvider(range)) : null;
-    final habitAsync = ready
+    final habitAsync = ready && showHabits
         ? ref.watch(calendarHabitEntriesProvider(range))
         : null;
     final errored =
-        (occAsync?.hasError ?? false) || (habitAsync?.hasError ?? false);
+        (occAsync?.hasError ?? false) ||
+        (showHabits && (habitAsync?.hasError ?? false));
     final loading =
         !ready ||
         occAsync == null ||
         occAsync.isLoading ||
-        habitAsync == null ||
-        habitAsync.isLoading;
+        (showHabits && (habitAsync == null || habitAsync.isLoading));
     final occurrences = occAsync?.value ?? const <OccurrenceCacheData>[];
-    final habitEntries = habitAsync?.value ?? const <HabitCalendarEntry>[];
+    final habitEntries = showHabits
+        ? (habitAsync?.value ?? const <HabitCalendarEntry>[])
+        : const <HabitCalendarEntry>[];
     final habitsByDay = <String, List<HabitCalendarEntry>>{};
     for (final h in habitEntries) {
       habitsByDay.putIfAbsent(h.dayKey, () => []).add(h);

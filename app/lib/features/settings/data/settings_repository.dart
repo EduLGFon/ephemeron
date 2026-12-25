@@ -299,6 +299,14 @@ class SettingsRepository {
   String get calendarView => _prefs.getString(_kCalView) ?? 'month';
   Future<void> setCalendarView(String v) => _prefs.setString(_kCalView, v);
 
+  /// Whether habits show on all-day calendar surfaces (month grid, agenda,
+  /// all-day strip). Defaults to true to preserve prior behavior.
+  static const _kShowHabitsAllDay = 'calendar.showHabitsInAllDayViews';
+  bool get showHabitsInAllDayViews =>
+      _prefs.getBool(_kShowHabitsAllDay) ?? true;
+  Future<void> setShowHabitsInAllDayViews(bool v) =>
+      _prefs.setBool(_kShowHabitsAllDay, v);
+
   /// First day of week used when the user has never chosen one.
   ///
   /// Sunday matches the calendar's default layout; Monday stays available as

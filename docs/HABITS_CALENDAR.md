@@ -18,6 +18,9 @@ currentStreak keeps run ending yesterday when today scheduled and no done/skippe
 ## Timed vs all-day
 Habit with reminder time -> timed block (HH:mm in Habits.reminderTime; parsed to minutes on HabitCalendarEntry.timeMinutes; fixed 30 min height in hour grid). Without reminder -> all-day strip (TimelineAllDayStrip, caps rows, +N overflow). Invalid/empty reminder falls back to all-day. Month/agenda show all scheduled habits.
 
+## All-day views visibility
+Calendar settings has `Show habits in all-day views` (default on). Turning it off hides habit markers in the month grid, month selected-day agenda, agenda view and timeline all-day strip. Timed habits in the hourly timeline grid remain visible. Stored in SharedPreferences as `calendar.showHabitsInAllDayViews`.
+
 ## Marker behavior
 HabitCalendarMarker shared compact widget (all-day strip, month grid, selected-day list, agenda). Tap/long-press opens the FAB habit detail pane (no direct toggle). Month markers share per-day slots with events; combined before slot calc so +N more correct. Agenda/month selected-day: habits above events; day with only habits not empty.
 
