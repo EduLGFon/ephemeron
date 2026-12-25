@@ -12,8 +12,8 @@ mixin _RingScreenLifecycle on _RingScreenStateBase {
     unawaited(_setImmersive(true));
     unawaited(_setWakelock(true));
     _startAutoSnooze();
-    // Audio starts only after the first frame is laid out, never from the
-    // native delivery path.
+    // Short full-screen audio starts after the first frame. Full_long may
+    // already be ringing from the native fire path; startRing attaches to it.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _attachRouterListener();

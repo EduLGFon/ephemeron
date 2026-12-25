@@ -82,6 +82,7 @@ Decision: app open/resume marks overdue scheduled/snoozed rows missed and cancel
 ## D37 - Alarm ring containment
 Date: 2026-11-16
 Decision: full-screen audio starts only after RingScreen first frame via startRing channel; deliveries older than 2 min or without trustworthy fire time become missed; leaving without action auto-snoozes 10 min.
+Superseded by: D76 (full_long starts natively; short full-screen still follows this rule).
 ## D38 - Google token recovery
 Date: 2026-11-16
 Decision: storing account independent of token; transient failures keep account; 401 clears access token and retries once silently; 403 is definitive; startup never interactive.
@@ -295,3 +296,9 @@ Date: 2026-12-17
 Decision: Phase 1 Android widgets use an app-aware palette resolved from app settings (Match app default; Light/Dark/Transparent overrides kept). A pure-Dart WidgetPalette resolver maps theme/brightness/accent/background to ARGB keys pushed as widget extras; native providers read the same keys with legacy theme fallbacks. The month widget renders a full 6-week grid with per-day event/habit pills, selected-day agenda, responsive height tiers, and an in-widget day-selection broadcast receiver (writes selected_key and re-renders; no app launch).
 Reason: phase 1 widgets rendered as plain white boxes with thin content and did not match the app theme; the month widget needed calendar-like context instead of day dots only.
 Consequences: new palette contract (bg/surface_alt/on_surface/on_surface_variant/outline/accent/on_accent/accent_soft/is_dark) and month payload keys (days, selected_key) are shared by Dart binders/headless push and native providers; legacy non-phase-1 widget families still use the generic shell and remain follow-up; iOS/widgets beyond phase 1 unchanged.
+
+## D76 - Long full-screen alarm rings natively and survives app resume
+Date: 2026-12-25
+Decision: full_long starts its looping clock-style ring from the native fire path even when unlocked and RingScreen is not visible; full_short still starts audio from RingScreen after the first frame. Dart overdue reconciliation queries the native active ring request code before settling fired rows so an active long ring is not marked missed/cancelled on resume. Audibility enforcement, max alarm-volume boost/restore and exclusive transient audio focus apply only to full_long; full_short keeps normal alarm-stream audio. Supersedes D37 for full_long containment.
+Reason: full_long is a clock-style alarm and must sound while the device is unlocked; losing it when the app opens after 2 minutes defeats that contract, and boosting full_short ignored user alarm volume.
+Consequences: full_long may ring without a visible RingScreen, dismiss/snooze stop it natively, and live device verification of native ring flow remains required.

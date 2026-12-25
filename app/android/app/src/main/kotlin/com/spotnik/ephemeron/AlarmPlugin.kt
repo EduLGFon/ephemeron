@@ -437,6 +437,9 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
                 for (rc in AlarmStore.requestCodes(context)) cancel(rc)
                 result.success(null)
             }
+            "activeRingRequestCode" -> {
+                result.success(AlarmRingService.activeRequestCodeOrNull())
+            }
             "startRing" -> {
                 val rc = call.argument<Int>("requestCode")
                     ?: return result.error("ARG", "no code", null)

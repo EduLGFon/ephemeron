@@ -15,8 +15,7 @@ mixin _AlarmReconcileOps on _AlarmRepositoryBase {
     int firedGraceMs = 2 * msPerMinute,
     int? activeRequestCode,
   }) async {
-    final activeCode =
-        activeRequestCode ?? AlarmScheduler.activeRingRequestCode;
+    var activeCode = activeRequestCode ?? AlarmScheduler.activeRingRequestCode;
     final rows = await _db.select(_db.alarmsIndex).get();
     final overdue = rows
         .where(
@@ -29,6 +28,11 @@ mixin _AlarmReconcileOps on _AlarmRepositoryBase {
     final fired = rows.where((r) => r.state == 'fired').toList()
       ..sort((a, b) => b.fireAtUtc.compareTo(a.fireAtUtc));
     final graceStartMs = nowMs - firedGraceMs;
+    if (activeCode == null && fired.isNotEmpty) {
+      // Full_long starts natively at fire time before RingScreen exists.
+      // Ask native which row owns the ring so resume cannot settle it.
+      activeCode = await AlarmScheduler.activeNativeRingRequestCode();
+    }
     String? keepId;
     if (activeCode != null) {
       // An actively ringing row stays alive even past the normal grace: the

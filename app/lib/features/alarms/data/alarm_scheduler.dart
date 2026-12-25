@@ -125,10 +125,12 @@ class AlarmScheduler {
     await _channel.invokeMethod<void>('cancelAll');
   }
 
-  /// Starts the native ring for a stored row. RingScreen calls this only
-  /// after its first frame so sound never plays outside the visible screen.
-  /// A successful start makes [activeRingRequestCode] protect the row from
-  /// overdue reconciliation until it is stopped or resolved.
+  /// Attaches to the native ring for a stored row. Full-screen short alerts
+  /// start here from RingScreen after its first frame; full_long alerts may
+  /// already be ringing from the native fire path, in which case this is
+  /// idempotent and records ownership. A successful start makes
+  /// [activeRingRequestCode] protect the row from overdue reconciliation
+  /// until it is stopped or resolved.
   static Future<bool> startRing(int requestCode) async {
     if (defaultTargetPlatform != TargetPlatform.android) return true;
     try {
@@ -140,6 +142,18 @@ class AlarmScheduler {
       return started;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Asks native code which request code currently owns a ring, if any.
+  /// Full_long starts natively at fire time, so Dart may not have observed
+  /// startRing yet when reconciliation runs.
+  static Future<int?> activeNativeRingRequestCode() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      return await _channel.invokeMethod<int>('activeRingRequestCode');
+    } catch (_) {
+      return null;
     }
   }
 

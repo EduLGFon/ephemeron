@@ -89,6 +89,12 @@ void main() {
     expect(AlarmPreset.fullScreenLong.usesFullScreen, isTrue);
     expect(AlarmPreset.notification.usesFullScreen, isFalse);
     expect(AlarmPreset.fullScreenLong.maxRepeats, 30);
+    expect(
+      AlarmPreset.fullScreenLong.description,
+      contains('Clock-style full-screen alarm'),
+    );
+    expect(AlarmPreset.fullScreenLong.description, contains('alarm volume'));
+    expect(AlarmPreset.fullScreenShort.description, contains('short sound'));
   });
 
   test('reminder offsets parse and label', () {

@@ -51,13 +51,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('ephemeron/alarms');
   final calls = <MethodCall>[];
+  int? nativeActiveRing;
   setUp(() {
     calls.clear();
+    nativeActiveRing = null;
     AlarmScheduler.activeRingRequestCode = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           calls.add(call);
           if (call.method == 'startRing') return true;
+          if (call.method == 'activeRingRequestCode') return nativeActiveRing;
           return null;
         });
   });
@@ -231,6 +234,24 @@ void main() {
       expect(cancelledCodes(), isNot(contains(6101)));
     },
   );
+
+  test('native active long ring protects stale fired row on resume', () async {
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await _insertRow(
+      db,
+      id: 'native-active-fired',
+      fireAtUtc: now - 5 * msPerMinute,
+      state: 'fired',
+      requestCode: 6301,
+      preset: 'full_long',
+    );
+    nativeActiveRing = 6301;
+    final settled = await AlarmRepository(db).reconcileOverdue(nowMs: now);
+    expect(settled, 0);
+    expect((await row(db, 'native-active-fired'))!.state, 'fired');
+    expect(cancelledCodes(), isNot(contains(6301)));
+    expect(calls.any((c) => c.method == 'activeRingRequestCode'), isTrue);
+  });
 
   test('scheduler active ring code protects a fired row by default', () async {
     final now = DateTime.now().toUtc().millisecondsSinceEpoch;

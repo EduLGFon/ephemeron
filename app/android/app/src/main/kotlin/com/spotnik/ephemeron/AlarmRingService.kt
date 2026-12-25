@@ -46,6 +46,8 @@ class AlarmRingService : Service() {
         fun isRingActiveFor(requestCode: Int): Boolean =
             activeRequestCode == requestCode
 
+        fun activeRequestCodeOrNull(): Int? = activeRequestCode
+
         fun shouldRing(preset: String, kind: String): Boolean {
             if (kind == "reminder") return false
             return AlarmPlugin.normalizePreset(preset) != "notification"
@@ -199,19 +201,23 @@ class AlarmRingService : Service() {
 
         val handler = Handler(Looper.getMainLooper())
 
-        // Strong alerts must behave like the system clock alarm: play on the
-        // alarm stream even in silent/vibrate mode, enforce audibility, request
-        // exclusive transient focus and keep the CPU awake while ringing.
-        val attrs = AudioAttributes.Builder()
+        // Full-screen long alerts behave like the system clock alarm: play
+        // on the alarm stream even in silent/vibrate mode, enforce audibility,
+        // request exclusive transient focus and keep the CPU awake while
+        // ringing. Short full-screen alerts keep normal alarm-stream audio.
+        val strong = norm == "full_long"
+        val attrsBuilder = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .setFlags(AudioAttributes.FLAG_AUDIBILITY_ENFORCED)
-            .build()
+        if (strong) {
+            attrsBuilder.setFlags(AudioAttributes.FLAG_AUDIBILITY_ENFORCED)
+        }
+        val attrs = attrsBuilder.build()
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        val previousAlarmVolume = boostAlarmVolume(audioManager)
+        val previousAlarmVolume = if (strong) boostAlarmVolume(audioManager) else null
         val focusListener = AudioManager.OnAudioFocusChangeListener { _ -> }
         var focusRequest: AudioFocusRequest? = null
-        if (audioManager != null) {
+        if (strong && audioManager != null) {
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     val request = AudioFocusRequest.Builder(
@@ -235,7 +241,7 @@ class AlarmRingService : Service() {
             }
         }
         val wakeLock = acquireWakeLock()
-        val vibrator = startLongVibration(norm == "full_long")
+        val vibrator = startLongVibration(strong)
 
         var player: MediaPlayer? = null
         try {
@@ -251,9 +257,9 @@ class AlarmRingService : Service() {
             if (uri != null) {
                 mp.setDataSource(this, uri)
                 mp.setAudioAttributes(attrs)
-                mp.isLooping = (norm == "full_long")
+                mp.isLooping = strong
                 mp.prepare()
-                mp.setVolume(1f, 1f)
+                if (strong) mp.setVolume(1f, 1f)
                 mp.start()
                 player = mp
             } else {
