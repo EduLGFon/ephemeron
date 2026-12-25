@@ -93,6 +93,76 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('long titles wrap to two lines with due date below', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final repo = TaskRepository(db);
+    final now = DateTime.now();
+    final id = await repo.createTask(
+      title: 'A very long task title that needs two full lines to read',
+      priority: 3,
+      dueDate: _date(now.add(const Duration(days: 1))),
+    );
+
+    await _pumpMatrix(tester, db);
+    final row = find.byKey(ValueKey('matrix-task-$id'));
+    final title = find.descendant(
+      of: row,
+      matching: find.text(
+        'A very long task title that needs two full lines to read',
+      ),
+    );
+    expect(tester.widget<Text>(title).maxLines, 2);
+    final texts = find.descendant(of: row, matching: find.byType(Text));
+    expect(texts, findsNWidgets(2));
+    expect(
+      tester.getCenter(texts.at(1)).dy,
+      greaterThan(tester.getCenter(title).dy),
+    );
+
+    await _dispose(tester);
+  });
+
+  testWidgets('field titles stay centered at 3x text', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(3.0)),
+            child: const MatrixScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(tester.takeException(), isNull);
+    final card = find.byKey(const ValueKey('matrix-field-doFirst'));
+    final titleRect = tester.getRect(
+      find.descendant(of: card, matching: find.text('Do first')),
+    );
+    final cardRect = tester.getRect(card);
+    expect((titleRect.center.dx - cardRect.center.dx).abs(), lessThan(4));
+
+    await _dispose(tester);
+  });
+
   testWidgets('board uses compact margins and fills the viewport', (
     WidgetTester tester,
   ) async {
@@ -785,6 +855,15 @@ void main() {
       find.descendant(of: lateRow, matching: find.byType(Text)),
     );
     expect(texts.any((text) => text.style?.color == error), isTrue);
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(of: lateRow, matching: find.text('Late task')),
+          )
+          .style
+          ?.color,
+      error,
+    );
     expect(find.text('Future task'), findsOneWidget);
 
     await _dispose(tester);

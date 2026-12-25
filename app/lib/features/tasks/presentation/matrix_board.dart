@@ -23,7 +23,7 @@ part 'matrix_board/field.dart';
 part 'matrix_board/tray.dart';
 
 const double _gap = DsSpace.x4;
-// Tight gap between compact single-line task rows so more rows fit per field.
+// Tight gap between compact task rows so more rows fit per field.
 const double _rowGap = 2;
 // Compact unclassified tray cap; populated trays scroll inside it.
 const double _trayMaxHeight = 96;
@@ -239,7 +239,19 @@ class _FieldHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final p = priority;
-    final countInset = MediaQuery.textScalerOf(context).scale(DsSpace.x16);
+    final countStyle = DsType.numeric(
+      (theme.textTheme.labelMedium ?? const TextStyle()).copyWith(
+        color: scheme.onSurfaceVariant,
+      ),
+    );
+    final countPainter = TextPainter(
+      text: TextSpan(text: '$count', style: countStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final countInset = countPainter.width + DsSpace.x4;
+    countPainter.dispose();
     return Stack(
       alignment: AlignmentDirectional.center,
       children: [
@@ -260,15 +272,7 @@ class _FieldHeader extends StatelessWidget {
         ),
         Align(
           alignment: AlignmentDirectional.centerEnd,
-          child: Text(
-            '$count',
-            key: countKey,
-            style: DsType.numeric(
-              (theme.textTheme.labelMedium ?? const TextStyle()).copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
+          child: Text('$count', key: countKey, style: countStyle),
         ),
       ],
     );

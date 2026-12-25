@@ -1,6 +1,6 @@
-// Task row for the matrix board. Compact single-line presentation keeps the
-// quadrants dense: title and due metadata share one line, priority stays on the
-// border and semantics, and the row remains tap-to-edit with a separate
+// Task row for the matrix board. Compact two-line presentation keeps the
+// quadrants dense: the title wraps up to two lines with due metadata below,
+// priority stays in semantics, and the row remains tap-to-edit with a separate
 // complete control. Draggable wrapping stays at the outer edge so drag/drop
 // semantics do not change.
 import 'package:material_ui/material_ui.dart';
@@ -73,7 +73,9 @@ class _MatrixTaskRowContent extends ConsumerWidget {
       if (completed) 'Completed',
     ];
     final titleStyle = text.bodySmall?.copyWith(
-      color: completed ? scheme.onSurfaceVariant : scheme.onSurface,
+      color: completed
+          ? scheme.onSurfaceVariant
+          : (late ? scheme.error : scheme.onSurface),
       fontWeight: FontWeight.w500,
       height: 1.2,
       decoration: completed ? TextDecoration.lineThrough : null,
