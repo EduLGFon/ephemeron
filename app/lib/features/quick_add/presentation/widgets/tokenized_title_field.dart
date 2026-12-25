@@ -69,9 +69,13 @@ class _TokenizedTitleFieldState extends ConsumerState<TokenizedTitleField> {
   }
 
   void _onChanged(String text) {
-    if (_controller.value.composing.isValid) return;
     final notifier = ref.read(quickAddControllerProvider.notifier);
+    // Keep the draft title in sync even while the IME is composing: adb,
+    // hardware keyboards and some IMEs leave the composing range valid for
+    // the whole edit, which used to leave draft.title empty and Create
+    // disabled. Token parsing stays deferred until composition ends.
     notifier.setPlainTitle(text);
+    if (_controller.value.composing.isValid) return;
     final trailingSpace =
         text.isNotEmpty && _isWhitespace(text.codeUnitAt(text.length - 1));
     if (trailingSpace) {

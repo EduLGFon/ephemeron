@@ -96,7 +96,9 @@ void main() {
     expect(state.plainTitle, 'tomorrow');
   });
 
-  testWidgets('IME composing blocks commit', (tester) async {
+  testWidgets('IME composing blocks commit but still syncs the draft title', (
+    tester,
+  ) async {
     await tester.pumpWidget(_app(tester));
     await tester.tap(find.byType(TextField));
     await tester.pump();
@@ -108,8 +110,15 @@ void main() {
       ),
     );
     await tester.pump();
-    final state = _container(tester).read(quickAddControllerProvider);
+    final container = _container(tester);
+    final state = container.read(quickAddControllerProvider);
     expect(state.tokens, isEmpty);
+    expect(state.plainTitle, 'tomorrow ');
+    expect(state.draft.title, 'tomorrow ');
+    expect(
+      container.read(quickAddControllerProvider.notifier).canSubmit,
+      isTrue,
+    );
   });
 
   testWidgets('highlight span tints recognized token', (tester) async {
