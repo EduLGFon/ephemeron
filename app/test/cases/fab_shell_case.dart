@@ -694,13 +694,12 @@ void main() {
   });
 
   group('quickAddSummary', () {
-    test('event summary includes date, time and duration', () async {
+    test('event summary includes date, start and end time', () async {
       final l10n = await _l10n();
       final draft = EventDraft.defaults(_fixedNow);
       final summary = quickAddSummary(draft, l10n, _fixedNow);
       expect(summary, contains(l10n.fabToday));
-      expect(summary, contains('10:00'));
-      expect(summary, contains('1h'));
+      expect(summary, contains('10:00 - 11:00'));
       expect(summary, contains(' · '));
     });
 

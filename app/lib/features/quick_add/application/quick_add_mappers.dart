@@ -60,20 +60,34 @@ EventDraft eventToDraft(Event event) {
           event.endUtc!,
           isUtc: true,
         ).toLocal();
-  final duration = (start != null && end != null)
-      ? end.difference(start).inMinutes
-      : 60;
+  final startAt = start ?? DateTime.now();
+  final endAt = (end != null && end.isAfter(startAt))
+      ? end
+      : startAt.add(const Duration(hours: 1));
+  final allDayStart = _parseDate(event.startDate);
+  final allDayEndExclusive = _parseDate(event.endDate);
+  final allDayDays =
+      event.isAllDay &&
+          allDayStart != null &&
+          allDayEndExclusive != null &&
+          allDayEndExclusive.isAfter(allDayStart)
+      ? allDayEndExclusive.difference(allDayStart).inDays
+      : 1;
+  final allDayLast = event.isAllDay
+      ? (allDayStart ?? DateTime.now()).add(Duration(days: allDayDays - 1))
+      : endAt;
   return EventDraft(
     title: event.title,
     description: event.notes ?? '',
     calendarId: event.calendarId,
     isAllDay: event.isAllDay,
-    date: event.isAllDay && event.startDate != null
-        ? (_parseDate(event.startDate) ?? DateTime.now())
-        : (start ?? DateTime.now()),
+    date: event.isAllDay ? (allDayStart ?? DateTime.now()) : startAt,
     startMinute: start == null ? 0 : start.hour * 60 + start.minute,
-    durationMin: duration < 1 ? 60 : duration,
-    allDayDays: 1,
+    endDate: dateOnly(allDayLast),
+    endMinute: event.isAllDay
+        ? (start == null ? 0 : start.hour * 60 + start.minute)
+        : endAt.hour * 60 + endAt.minute,
+    allDayDays: allDayDays,
     rrule: event.rrule,
     timezone: event.tzId,
     location: event.location ?? '',

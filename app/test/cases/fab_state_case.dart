@@ -808,6 +808,19 @@ void main() {
       expect(args.alarmPreset, 'full_short');
     });
 
+    test('event mapping keeps explicit end date and time', () {
+      final draft = EventDraft.defaults(_now).copyWith(
+        title: 'Overnight',
+        date: DateTime(2026, 3, 4),
+        startMinute: 23 * 60 + 30,
+        endDate: DateTime(2026, 3, 5),
+        endMinute: 1 * 60 + 15,
+      );
+      final args = buildEventArgs(draft, calendarId: 'cal-1');
+      expect(args.startUtc, DateTime(2026, 3, 4, 23, 30).toUtc());
+      expect(args.endUtc, DateTime(2026, 3, 5, 1, 15).toUtc());
+    });
+
     test('event mapping uses exclusive all-day end dates', () {
       final draft = EventDraft.defaults(_now).copyWith(
         title: 'Trip',

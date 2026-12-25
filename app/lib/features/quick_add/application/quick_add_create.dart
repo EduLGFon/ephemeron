@@ -193,14 +193,8 @@ class NoWritableCalendar implements Exception {
 EventCreateArgs buildEventArgs(EventDraft draft, {required String calendarId}) {
   final date = dateOnly(draft.date);
   final allDayDays = draft.allDayDays < 1 ? 1 : draft.allDayDays;
-  final start = DateTime(
-    date.year,
-    date.month,
-    date.day,
-    draft.startMinute ~/ 60,
-    draft.startMinute % 60,
-  );
-  final end = start.add(Duration(minutes: draft.durationMin));
+  final start = date.add(Duration(minutes: draft.startMinute));
+  final end = dateOnly(draft.endDate).add(Duration(minutes: draft.endMinute));
   return EventCreateArgs(
     calendarId: calendarId,
     title: draft.title.trim(),

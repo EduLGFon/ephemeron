@@ -35,6 +35,9 @@ const Object _unset = Object();
 DateTime dateOnly(DateTime value) =>
     DateTime(value.year, value.month, value.day);
 
+DateTime _dateMinute(DateTime date, int minuteOfDay) =>
+    dateOnly(date).add(Duration(minutes: minuteOfDay));
+
 /// Next full hour as minutes since midnight, matching the legacy pill.
 int nextFullHourMinute(DateTime now) =>
     now.add(const Duration(hours: 1)).hour * 60;
@@ -47,7 +50,8 @@ class EventDraft extends QuickAddDraft {
     required this.isAllDay,
     required this.date,
     required this.startMinute,
-    required this.durationMin,
+    required this.endDate,
+    required this.endMinute,
     required this.allDayDays,
     this.rrule,
     this.timezone,
@@ -62,21 +66,27 @@ class EventDraft extends QuickAddDraft {
        reminderMinutes = List<int>.unmodifiable(reminderMinutes),
        categories = List<String>.unmodifiable(categories);
 
-  factory EventDraft.defaults(DateTime now) => EventDraft(
-    title: '',
-    description: '',
-    isAllDay: false,
-    date: dateOnly(now),
-    startMinute: nextFullHourMinute(now),
-    durationMin: 60,
-    allDayDays: 1,
-    location: '',
-    createMeet: false,
-    guests: const <String>[],
-    reminderMinutes: const <int>[ReminderOptions.m10],
-    alarmPreset: AlarmPreset.notification,
-    categories: const <String>[],
-  );
+  factory EventDraft.defaults(DateTime now) {
+    final date = dateOnly(now);
+    final startMinute = nextFullHourMinute(now);
+    final end = _dateMinute(date, startMinute).add(const Duration(hours: 1));
+    return EventDraft(
+      title: '',
+      description: '',
+      isAllDay: false,
+      date: date,
+      startMinute: startMinute,
+      endDate: dateOnly(end),
+      endMinute: end.hour * 60 + end.minute,
+      allDayDays: 1,
+      location: '',
+      createMeet: false,
+      guests: const <String>[],
+      reminderMinutes: const <int>[ReminderOptions.m10],
+      alarmPreset: AlarmPreset.notification,
+      categories: const <String>[],
+    );
+  }
 
   @override
   final String title;
@@ -86,11 +96,21 @@ class EventDraft extends QuickAddDraft {
   final String? calendarId;
   final bool isAllDay;
 
-  /// Local day at midnight.
+  /// Local start day at midnight.
   final DateTime date;
   final int startMinute;
-  final int durationMin;
+
+  /// Local end day at midnight and minutes since midnight.
+  final DateTime endDate;
+  final int endMinute;
   final int allDayDays;
+
+  DateTime get startDate => date;
+  DateTime get startDateTime => _dateMinute(date, startMinute);
+  DateTime get endDateTime => _dateMinute(endDate, endMinute);
+
+  /// Derived timed duration kept for compatibility and compact summaries.
+  int get durationMin => endDateTime.difference(startDateTime).inMinutes;
   final String? rrule;
 
   /// Null means the device timezone.
@@ -113,6 +133,8 @@ class EventDraft extends QuickAddDraft {
     bool? isAllDay,
     DateTime? date,
     int? startMinute,
+    DateTime? endDate,
+    int? endMinute,
     int? durationMin,
     int? allDayDays,
     Object? rrule = _unset,
@@ -125,6 +147,24 @@ class EventDraft extends QuickAddDraft {
     AlarmPreset? alarmPreset,
     List<String>? categories,
   }) {
+    final newDate = date ?? this.date;
+    final newStartMinute = startMinute ?? this.startMinute;
+    final newStart = _dateMinute(newDate, newStartMinute);
+    DateTime newEnd;
+    if (endDate != null || endMinute != null) {
+      newEnd = _dateMinute(
+        endDate ?? this.endDate,
+        endMinute ?? this.endMinute,
+      );
+    } else if (durationMin != null) {
+      newEnd = newStart.add(Duration(minutes: durationMin));
+    } else {
+      newEnd = endDateTime.add(newStart.difference(startDateTime));
+    }
+    if (!newEnd.isAfter(newStart)) {
+      newEnd = newStart.add(const Duration(hours: 1));
+    }
+    final resolvedEnd = dateOnly(newEnd);
     return EventDraft(
       title: title ?? this.title,
       description: description ?? this.description,
@@ -132,9 +172,10 @@ class EventDraft extends QuickAddDraft {
           ? this.calendarId
           : calendarId as String?,
       isAllDay: isAllDay ?? this.isAllDay,
-      date: date ?? this.date,
-      startMinute: startMinute ?? this.startMinute,
-      durationMin: durationMin ?? this.durationMin,
+      date: newDate,
+      startMinute: newStartMinute,
+      endDate: resolvedEnd,
+      endMinute: newEnd.hour * 60 + newEnd.minute,
       allDayDays: allDayDays ?? this.allDayDays,
       rrule: identical(rrule, _unset) ? this.rrule : rrule as String?,
       timezone: identical(timezone, _unset)

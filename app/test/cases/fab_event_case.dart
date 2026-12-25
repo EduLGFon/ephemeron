@@ -89,6 +89,15 @@ void main() {
     expect(state.userSet, contains(FabField.date));
   });
 
+  testWidgets('timed wheels edit start and end date/time', (tester) async {
+    await pumpLayout(tester);
+    expect(find.text('START DATE'), findsOneWidget);
+    expect(find.text('START'), findsOneWidget);
+    expect(find.text('END DATE'), findsOneWidget);
+    expect(find.text('END'), findsOneWidget);
+    expect(find.text('LENGTH'), findsNothing);
+  });
+
   testWidgets('all-day swaps wheels', (tester) async {
     final container = await pumpLayout(tester);
     final notifier = container.read(quickAddControllerProvider.notifier);
@@ -180,7 +189,10 @@ void main() {
 
   testWidgets('color dot selection updates draft', (tester) async {
     final container = await pumpLayout(tester, maximized: true);
-    await tester.tap(find.byKey(const ValueKey<String>('2')));
+    final dot = find.byKey(const ValueKey<String>('2'));
+    await tester.ensureVisible(dot);
+    await tester.pumpAndSettle();
+    await tester.tap(dot);
     await tester.pump();
     final draft =
         container.read(quickAddControllerProvider).draft as EventDraft;
@@ -189,7 +201,10 @@ void main() {
 
   testWidgets('meet toggle updates draft', (tester) async {
     final container = await pumpLayout(tester, maximized: true);
-    await tester.tap(find.text('Google Meet'));
+    final meet = find.text('Google Meet');
+    await tester.ensureVisible(meet);
+    await tester.pumpAndSettle();
+    await tester.tap(meet);
     await tester.pump();
     final draft =
         container.read(quickAddControllerProvider).draft as EventDraft;

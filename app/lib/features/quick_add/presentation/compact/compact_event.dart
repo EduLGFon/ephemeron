@@ -201,8 +201,10 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
   List<WheelEntry>? _dateEntriesCache;
   DateTime? _dateEntriesDay;
   AppLocalizations? _dateEntriesL10n;
-  List<WheelEntry>? _lengthEntriesCache;
-  AppLocalizations? _lengthEntriesL10n;
+  List<WheelEntry>? _endDateEntriesCache;
+  DateTime? _endDateEntriesStart;
+  int? _endDateEntriesSpan;
+  AppLocalizations? _endDateEntriesL10n;
   List<WheelEntry>? _repeatEntriesCache;
   String? _repeatEntriesRrule;
   AppLocalizations? _repeatEntriesL10n;
@@ -302,23 +304,39 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
     return entries;
   }
 
-  List<WheelEntry> _lengthEntries(AppLocalizations l10n) {
-    final cached = _lengthEntriesCache;
-    if (cached != null && identical(_lengthEntriesL10n, l10n)) return cached;
-    final entries = <WheelEntry>[
-      WheelEntry(label: '15m', value: 15),
-      WheelEntry(label: '30m', value: 30),
-      WheelEntry(label: '45m', value: 45),
-      WheelEntry(label: '1h', value: 60),
-      WheelEntry(label: '1.5h', value: 90),
-      WheelEntry(label: '2h', value: 120),
-      WheelEntry(label: '3h', value: 180),
-      WheelEntry(label: '4h', value: 240),
-      WheelEntry(label: '8h', value: 480),
-      WheelEntry(label: l10n.fabAllDay, value: -1),
-    ];
-    _lengthEntriesCache = entries;
-    _lengthEntriesL10n = l10n;
+  List<WheelEntry> _endDateEntries(
+    BuildContext context,
+    AppLocalizations l10n,
+    DateTime startDate,
+    DateTime endDate,
+    DateTime today,
+  ) {
+    final start = _dateOnly(startDate);
+    final end = _dateOnly(endDate);
+    var span = end.difference(start).inDays;
+    if (span < 0) span = 0;
+    final maxSpan = span > 60 ? span : 60;
+    final cached = _endDateEntriesCache;
+    if (cached != null &&
+        identical(_endDateEntriesL10n, l10n) &&
+        _endDateEntriesStart == start &&
+        _endDateEntriesSpan == maxSpan) {
+      return cached;
+    }
+    final entries = <WheelEntry>[];
+    for (var i = 0; i <= maxSpan; i++) {
+      final d = start.add(Duration(days: i));
+      final label = d == today
+          ? l10n.fabToday
+          : d == _dateOnly(today.add(const Duration(days: 1)))
+          ? l10n.fabTomorrow
+          : '${DeviceDateFormat.weekday(context, d)} ${DeviceDateFormat.shortDate(context, d)}';
+      entries.add(WheelEntry(label: label, value: d));
+    }
+    _endDateEntriesCache = entries;
+    _endDateEntriesStart = start;
+    _endDateEntriesSpan = maxSpan;
+    _endDateEntriesL10n = l10n;
     return entries;
   }
 
@@ -421,13 +439,17 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
     );
     if (dateSelectedIndex < 0) dateSelectedIndex = 0;
 
-    // Length entries (unit symbols are not localized words).
-    final lengthEntries = _lengthEntries(l10n);
-    int lengthSelectedIndex = lengthEntries.indexWhere(
-      (e) => e.value == draft.durationMin,
+    final endDateEntries = _endDateEntries(
+      context,
+      l10n,
+      draft.date,
+      draft.endDate,
+      today,
     );
-    if (draft.isAllDay) lengthSelectedIndex = lengthEntries.length - 1;
-    if (lengthSelectedIndex < 0) lengthSelectedIndex = 0;
+    int endDateSelectedIndex = endDateEntries.indexWhere(
+      (e) => _dateOnly(e.value as DateTime) == _dateOnly(draft.endDate),
+    );
+    if (endDateSelectedIndex < 0) endDateSelectedIndex = 0;
 
     // Repeat entries
     final repeatEntries2 = _repeatEntries(l10n, draft.rrule);
@@ -442,6 +464,20 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
       (e) => e.value == draft.allDayDays,
     );
     if (daysSelectedIndex < 0) daysSelectedIndex = 0;
+
+    final repeatColumn = WheelColumnSpec(
+      label: l10n.fabRepeat,
+      entries: repeatEntries2,
+      selectedIndex: repeatSelectedIndex,
+      loop: true,
+      onSelected: (i) {
+        final v = repeatEntries2[i].value as String?;
+        controller.updateDraft(
+          (d) => (d as EventDraft).copyWith(rrule: v),
+          userField: FabField.repeat,
+        );
+      },
+    );
 
     final columns = draft.isAllDay
         ? <WheelColumnSpec>[
@@ -471,23 +507,11 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
                 );
               },
             ),
-            WheelColumnSpec(
-              label: l10n.fabRepeat,
-              entries: repeatEntries2,
-              selectedIndex: repeatSelectedIndex,
-              loop: true,
-              onSelected: (i) {
-                final v = repeatEntries2[i].value as String?;
-                controller.updateDraft(
-                  (d) => (d as EventDraft).copyWith(rrule: v),
-                  userField: FabField.repeat,
-                );
-              },
-            ),
+            repeatColumn,
           ]
         : <WheelColumnSpec>[
             WheelColumnSpec(
-              label: l10n.fabDate,
+              label: l10n.fabStartDate,
               entries: dateEntries,
               selectedIndex: dateSelectedIndex,
               loop: true,
@@ -507,41 +531,31 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
                 userField: FabField.time,
               ),
             ),
+            repeatColumn,
+          ];
+    final endColumns = draft.isAllDay
+        ? const <WheelColumnSpec>[]
+        : <WheelColumnSpec>[
             WheelColumnSpec(
-              label: l10n.fabLength,
-              entries: lengthEntries,
-              selectedIndex: lengthSelectedIndex,
-              loop: true,
+              label: l10n.fabEndDate,
+              entries: endDateEntries,
+              selectedIndex: endDateSelectedIndex,
+              loop: false,
               onSelected: (i) {
-                final v = lengthEntries[i].value as int;
-                if (v == -1) {
-                  controller.updateDraft(
-                    (d) => (d as EventDraft).copyWith(isAllDay: true),
-                    userField: FabField.duration,
-                  );
-                } else {
-                  controller.updateDraft(
-                    (d) => (d as EventDraft).copyWith(
-                      durationMin: v,
-                      isAllDay: false,
-                    ),
-                    userField: FabField.duration,
-                  );
-                }
-              },
-            ),
-            WheelColumnSpec(
-              label: l10n.fabRepeat,
-              entries: repeatEntries2,
-              selectedIndex: repeatSelectedIndex,
-              loop: true,
-              onSelected: (i) {
-                final v = repeatEntries2[i].value as String?;
+                final v = endDateEntries[i].value as DateTime;
                 controller.updateDraft(
-                  (d) => (d as EventDraft).copyWith(rrule: v),
-                  userField: FabField.repeat,
+                  (d) => (d as EventDraft).copyWith(endDate: _dateOnly(v)),
+                  userField: FabField.duration,
                 );
               },
+            ),
+            ...timeWheelColumns(
+              label: l10n.fabEnd,
+              minuteOfDay: draft.endMinute,
+              onChanged: (v) => controller.updateDraft(
+                (d) => (d as EventDraft).copyWith(endMinute: v),
+                userField: FabField.duration,
+              ),
             ),
           ];
 
@@ -595,7 +609,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
       );
     }
 
-    Future<void> openColumnAlternative(int index) async {
+    Future<void> openStartColumn(int index) async {
       if (draft.isAllDay) {
         if (index == 0) {
           final picked = await showDateInput(context, initial: draft.date);
@@ -648,26 +662,38 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
             userField: FabField.time,
           );
         }
-      } else if (index == 3) {
-        final minutes = await showNumberInput(
+      } else {
+        await pickRepeat();
+      }
+    }
+
+    Future<void> openEndColumn(int index) async {
+      if (index == 0) {
+        final picked = await showDateInput(
           context,
-          value: draft.durationMin,
-          title: l10n.fabLength,
-          min: 5,
-          max: 24 * 60,
+          initial: draft.endDate,
+          firstDate: _dateOnly(draft.date),
         );
         if (!mounted) return;
-        if (minutes != null) {
+        if (picked != null) {
           controller.updateDraft(
-            (d) => (d as EventDraft).copyWith(
-              durationMin: minutes,
-              isAllDay: false,
-            ),
+            (d) => (d as EventDraft).copyWith(endDate: _dateOnly(picked)),
             userField: FabField.duration,
           );
         }
       } else {
-        await pickRepeat();
+        final minute = await showTimeInput(
+          context,
+          minuteOfDay: draft.endMinute,
+          title: l10n.fabEnd,
+        );
+        if (!mounted) return;
+        if (minute != null && minute >= 0) {
+          controller.updateDraft(
+            (d) => (d as EventDraft).copyWith(endMinute: minute),
+            userField: FabField.duration,
+          );
+        }
       }
     }
 
@@ -702,8 +728,12 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
         ),
       ),
       const SizedBox(height: DsSpace.x8),
-      // Wheels
-      SharedBandWheelRow(columns: columns, onTapColumn: openColumnAlternative),
+      // Wheels: timed events edit start and end date/time explicitly.
+      SharedBandWheelRow(columns: columns, onTapColumn: openStartColumn),
+      if (!draft.isAllDay) ...[
+        const SizedBox(height: DsSpace.x8),
+        SharedBandWheelRow(columns: endColumns, onTapColumn: openEndColumn),
+      ],
       const SizedBox(height: DsSpace.x8),
       // Presets
       PresetRow<_EventPreset>(

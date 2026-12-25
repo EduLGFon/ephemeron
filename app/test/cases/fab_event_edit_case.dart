@@ -219,8 +219,32 @@ void main() {
     expect(draft.title, 'Slot');
     expect(draft.date, DateTime(2026, 5, 14));
     expect(draft.startMinute, 15 * 60 + 30);
+    expect(draft.endDate, DateTime(2026, 5, 14));
+    expect(draft.endMinute, 16 * 60 + 30);
     expect(draft.durationMin, 60);
     expect(draft.isAllDay, isFalse);
+  });
+
+  test('explicit slot request preserves end date across days', () async {
+    final h = newFabContractHarness();
+    final start = DateTime(2026, 5, 14, 23, 30);
+    final end = DateTime(2026, 5, 16, 1, 15);
+    await h.ctrl.open(
+      QuickCreateRequest(
+        kind: QuickAddKind.event,
+        initialTitle: 'Overnight',
+        initialDate: start,
+        initialStart: start,
+        initialEnd: end,
+      ),
+    );
+    final draft =
+        h.container.read(quickAddControllerProvider).draft as EventDraft;
+    expect(draft.date, DateTime(2026, 5, 14));
+    expect(draft.startMinute, 23 * 60 + 30);
+    expect(draft.endDate, DateTime(2026, 5, 16));
+    expect(draft.endMinute, 1 * 60 + 15);
+    expect(draft.durationMin, 25 * 60 + 45);
   });
 
   test('explicit all-day request starts an all-day draft', () async {

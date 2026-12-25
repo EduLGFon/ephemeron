@@ -32,8 +32,14 @@ String _eventSummary(EventDraft draft, AppLocalizations l10n, DateTime today) {
       parts.add('${draft.allDayDays} ${l10n.fabDays}');
     }
   } else {
-    parts.add(formatHhmm(draft.startMinute ~/ 60, draft.startMinute % 60));
-    parts.add(_durationLabel(draft.durationMin));
+    final start = formatHhmm(draft.startMinute ~/ 60, draft.startMinute % 60);
+    final end = formatHhmm(draft.endMinute ~/ 60, draft.endMinute % 60);
+    final sameDay = dateOnly(draft.date) == dateOnly(draft.endDate);
+    parts.add(
+      sameDay
+          ? '$start - $end'
+          : '$start - ${_dateLabel(draft.endDate, today, l10n)} $end',
+    );
   }
   return parts.join(' · ');
 }
@@ -109,13 +115,4 @@ String _formatAmount(double amount) {
   final rounded = amount.roundToDouble();
   if ((amount - rounded).abs() < 0.000001) return rounded.toInt().toString();
   return amount.toString();
-}
-
-String _durationLabel(int minutes) {
-  if (minutes % 60 == 0) return '${minutes ~/ 60}h';
-  if (minutes > 60 && minutes % 30 == 0) {
-    final hours = minutes ~/ 60;
-    return '$hours.5h';
-  }
-  return '${minutes}m';
 }

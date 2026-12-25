@@ -412,9 +412,6 @@ class QuickAddController extends Notifier<QuickAddState> {
 
     final startDt = start();
     final endDt = end();
-    final durationMin = (startDt != null && endDt != null)
-        ? endDt.difference(startDt).inMinutes
-        : null;
     return base.copyWith(
       title: str('title') ?? base.title,
       description: str('notes') ?? base.description,
@@ -431,9 +428,8 @@ class QuickAddController extends Notifier<QuickAddState> {
       startMinute: startDt == null
           ? base.startMinute
           : startDt.hour * 60 + startDt.minute,
-      durationMin: durationMin == null || durationMin < 1
-          ? base.durationMin
-          : durationMin,
+      endDate: endDt == null ? null : dateOnly(endDt),
+      endMinute: endDt == null ? null : endDt.hour * 60 + endDt.minute,
       rrule: d.containsKey('rrule') ? str('rrule') : base.rrule,
       timezone: d.containsKey('tzId') ? str('tzId') : base.timezone,
       colorId: d.containsKey('colorId') ? str('colorId') : base.colorId,
@@ -681,12 +677,18 @@ class QuickAddController extends Notifier<QuickAddState> {
           break;
       }
     }
-    // initialStart (minute of day)
+    // initialStart (minute of day, plus the start date when no
+    // explicit initialDate was supplied)
     if (request.initialStart != null) {
       final m = request.initialStart!.hour * 60 + request.initialStart!.minute;
       switch (draft) {
         case EventDraft d:
-          draft = d.copyWith(startMinute: m);
+          draft = d.copyWith(
+            startMinute: m,
+            date: request.initialDate == null
+                ? dateOnly(request.initialStart!)
+                : null,
+          );
         case TaskDraft d:
           draft = d.copyWith(dueTimeMinute: m, plannedStartMinute: m);
         case HabitDraft d:
@@ -699,17 +701,18 @@ class QuickAddController extends Notifier<QuickAddState> {
     }
     // initialEnd
     if (request.initialEnd != null && request.initialStart != null) {
-      final mins = request.initialEnd!
-          .difference(request.initialStart!)
-          .inMinutes;
+      final end = request.initialEnd!;
+      final mins = end.difference(request.initialStart!).inMinutes;
       if (mins > 0) {
         switch (draft) {
           case EventDraft d:
-            draft = d.copyWith(durationMin: mins);
+            draft = d.copyWith(
+              endDate: dateOnly(end),
+              endMinute: end.hour * 60 + end.minute,
+            );
           case TaskDraft d:
             draft = d.copyWith(
-              plannedEndMinute:
-                  request.initialEnd!.hour * 60 + request.initialEnd!.minute,
+              plannedEndMinute: end.hour * 60 + end.minute,
               durationMin: mins,
             );
           case CountdownDraft():
