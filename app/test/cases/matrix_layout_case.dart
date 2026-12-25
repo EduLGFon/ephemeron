@@ -53,6 +53,46 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('field titles are centered in their cards', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await _pumpMatrix(tester, db);
+    for (final (fieldId, title) in const [
+      ('doFirst', 'Do first'),
+      ('schedule', 'Schedule'),
+      ('delegate', 'Delegate'),
+      ('eliminate', 'Eliminate'),
+    ]) {
+      final card = find.byKey(ValueKey('matrix-field-$fieldId'));
+      final titleRect = tester.getRect(
+        find.descendant(of: card, matching: find.text(title)),
+      );
+      final cardRect = tester.getRect(card);
+      expect(
+        (titleRect.center.dx - cardRect.center.dx).abs(),
+        lessThan(4),
+        reason: '$fieldId title centered',
+      );
+    }
+    final trayRect = tester.getRect(
+      find.byKey(const ValueKey('matrix-unclassified')),
+    );
+    final trayTitleRect = tester.getRect(find.text('Unclassified'));
+    expect(
+      (trayTitleRect.center.dx - trayRect.center.dx).abs(),
+      lessThan(4),
+      reason: 'tray title centered',
+    );
+
+    await _dispose(tester);
+  });
+
   testWidgets('board uses compact margins and fills the viewport', (
     WidgetTester tester,
   ) async {

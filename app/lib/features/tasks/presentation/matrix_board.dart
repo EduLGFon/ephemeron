@@ -239,11 +239,15 @@ class _FieldHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final p = priority;
-    return Row(
+    final countInset = MediaQuery.textScalerOf(context).scale(DsSpace.x16);
+    return Stack(
+      alignment: AlignmentDirectional.center,
       children: [
-        Expanded(
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: countInset),
           child: Text(
             title,
+            textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleSmall?.copyWith(
@@ -254,13 +258,15 @@ class _FieldHeader extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: DsSpace.x8),
-        Text(
-          '$count',
-          key: countKey,
-          style: DsType.numeric(
-            (theme.textTheme.labelMedium ?? const TextStyle()).copyWith(
-              color: scheme.onSurfaceVariant,
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Text(
+            '$count',
+            key: countKey,
+            style: DsType.numeric(
+              (theme.textTheme.labelMedium ?? const TextStyle()).copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
