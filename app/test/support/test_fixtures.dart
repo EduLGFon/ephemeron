@@ -49,9 +49,12 @@ Future<void> settle(
   Duration step = const Duration(milliseconds: 50),
   Duration max = const Duration(seconds: 2),
 }) async {
-  final deadline = DateTime.now().add(max);
-  while (DateTime.now().isBefore(deadline)) {
+  // Bound by virtual test time, not wall-clock time: under heavy parallel
+  // test load wall-clock deadlines can expire before animations settle.
+  var elapsed = Duration.zero;
+  while (elapsed < max) {
     await tester.pump(step);
+    elapsed += step;
     if (!tester.binding.hasScheduledFrame) {
       return;
     }
