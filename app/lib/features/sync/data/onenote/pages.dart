@@ -136,7 +136,8 @@ class OneNotePagesModule {
       } else if (html != null &&
           markdown != null &&
           !dirty &&
-          containsNumericHtmlEntities(markdown)) {
+          containsNumericHtmlEntities(markdown) &&
+          containsNumericHtmlEntities(html)) {
         // Legacy rows parsed before numeric entities were decoded keep their
         // raw entities while the etag stays unchanged. Re-derive from the
         // cached HTML so the stored note heals without another download.

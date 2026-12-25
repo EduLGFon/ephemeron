@@ -1011,11 +1011,13 @@ void main() {
         )..where((t) => t.id.equals('n1'))).getSingle();
         expect(note.body, contains('Olá'));
         expect(note.body, isNot(contains('&#')));
+        expect(note.body, isNot(contains('Café')));
         final page = await (db.select(
           db.oneNotePages,
         )..where((t) => t.id.equals('pg1'))).getSingle();
         expect(page.baseBody, contains('Olá'));
         expect(page.baseBody, isNot(contains('&#')));
+        expect(page.baseBody, isNot(contains('Café')));
       },
     );
 

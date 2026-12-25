@@ -352,22 +352,18 @@ void main() {
         '@odata.etag': 'e1',
       },
     ];
-    fake.html['p1'] = '<p>Ol&#225; &#227; gest&#227;o</p>';
+    fake.html['p1'] = '<h1>Café</h1><p>Ol&#225; &#227; gest&#227;o</p>';
     final module = OneNoteDeltaModule(db, fake, account, sleep: (_) async {});
     await module.pull(secRemote, notebookId: nbLocal);
 
-    // Simulate a row stored before numeric entities were decoded.
-    await (db.update(
-      db.notes,
-    )).write(const NotesCompanion(body: Value('Ol&#225; &#227; gest&#227;o')));
-    await (db.update(
-      db.oneNotePages,
-    )..where((t) => t.remoteId.equals('p1'))).write(
-      const OneNotePagesCompanion(
-        baseBody: Value('Ol&#225; &#227; gest&#227;o'),
-      ),
-    );
-    await db
+    // Simulate a row stored before numeric entities were decoded and before
+    // the leading title heading was stripped.
+    const legacyBody = '# Café\n\nOl&#225; &#227; gest&#227;o';
+    await (db.update(db.notes))
+        .write(const NotesCompanion(body: Value(legacyBody)));
+    await (db.update(db.oneNotePages)..where((t) => t.remoteId.equals('p1')))
+        .write(const OneNotePagesCompanion(baseBody: Value(legacyBody)));
+    Future<void> rewindCursor() => db
         .into(db.oneNoteSyncCursors)
         .insertOnConflictUpdate(
           OneNoteSyncCursorsCompanion.insert(
@@ -375,6 +371,7 @@ void main() {
             value: const Value('2024-12-31T00:00:00Z'),
           ),
         );
+    await rewindCursor();
 
     final getsBefore = fake.contentGets.length;
     final result = await module.pull(secRemote, notebookId: nbLocal);
@@ -383,9 +380,60 @@ void main() {
     expect(result.skipped, 0);
     final note = await db.select(db.notes).getSingle();
     expect(note.body, 'Olá ã gestão');
+    expect(note.body, isNot(contains('Café')));
     final page = await pageByRemote(db, 'p1');
     expect(page!.baseBody, 'Olá ã gestão');
+
+    // Healed rows return to the ETag short-circuit on the next sync.
+    await rewindCursor();
+    final second = await module.pull(secRemote, notebookId: nbLocal);
+    expect(second.downloads, 0);
+    expect(second.writes, 0);
+    expect(second.skipped, 1);
+    expect(fake.contentGets.length, getsBefore);
   });
+
+  test(
+    'literal entity text stays intact and still uses the ETag short-circuit',
+    () async {
+      final db = newTestDb();
+      addTearDown(db.close);
+      await seedSection(db);
+      final fake = FakeDeltaServer();
+      fake.pages[secRemote] = [
+        {
+          'id': 'p1',
+          'title': 'Literal',
+          'lastModifiedDateTime': '2025-01-01T10:00:00Z',
+          '@odata.etag': 'e1',
+        },
+      ];
+      fake.html['p1'] = '<p>literal &amp;#227; text</p>';
+      final module = OneNoteDeltaModule(db, fake, account, sleep: (_) async {});
+      await module.pull(secRemote, notebookId: nbLocal);
+      final note = await db.select(db.notes).getSingle();
+      expect(note.body, 'literal &#227; text');
+
+      await db
+          .into(db.oneNoteSyncCursors)
+          .insertOnConflictUpdate(
+            OneNoteSyncCursorsCompanion.insert(
+              key: OneNoteDeltaModule.cursorKey(account, secRemote),
+              value: const Value('2024-12-31T00:00:00Z'),
+            ),
+          );
+      final getsBefore = fake.contentGets.length;
+      final result = await module.pull(secRemote, notebookId: nbLocal);
+      expect(result.downloads, 0);
+      expect(result.writes, 0);
+      expect(result.skipped, 1);
+      expect(fake.contentGets.length, getsBefore);
+      expect(
+        (await db.select(db.notes).getSingle()).body,
+        'literal &#227; text',
+      );
+    },
+  );
 
   test(
     'cursor advances only after successful full pass; failure is resumable',

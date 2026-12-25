@@ -339,11 +339,17 @@ class OneNoteDeltaModule {
         etag != null &&
         previous.etag == etag &&
         (modifiedUtc == null || previous.remoteModifiedUtc == modifiedUtc);
+    final cachedHtml = previous?.remoteHtml;
+    final cachedBody = previous?.baseBody;
+    // Only heal rows whose cached HTML also still has raw numeric entities:
+    // literal "&#...;" text arrives escaped as "&amp;#...;" and must not keep
+    // bypassing the ETag short-circuit forever.
     final legacyEncoded =
         !dirty &&
-        previous?.remoteHtml != null &&
-        previous?.baseBody != null &&
-        containsNumericHtmlEntities(previous!.baseBody!);
+        cachedHtml != null &&
+        cachedBody != null &&
+        containsNumericHtmlEntities(cachedBody) &&
+        containsNumericHtmlEntities(cachedHtml);
     // ETag short-circuit: unchanged remote page => no body download, no DB write.
     if (etagUnchanged &&
         !dirty &&
@@ -368,11 +374,11 @@ class OneNoteDeltaModule {
           _contentPath(remoteId, page['contentUrl']),
         ),
       );
-      markdown = htmlToMarkdown(html);
+      markdown = stripLeadingTitleHeading(htmlToMarkdown(html), title);
       downloaded = true;
     } else if (legacyEncoded && html != null) {
       // Heal legacy pre-decode rows from the cached HTML without a download.
-      final decoded = htmlToMarkdown(html);
+      final decoded = stripLeadingTitleHeading(htmlToMarkdown(html), title);
       if (decoded != markdown) markdown = decoded;
     }
 
