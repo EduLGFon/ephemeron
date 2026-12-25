@@ -71,7 +71,7 @@ class _TasksListState extends State<_TasksList> {
     final hasHeader = overdue.isNotEmpty;
     return RepaintBoundary(
       child: ListView.builder(
-        padding: const EdgeInsets.only(bottom: DsSpace.x24),
+        padding: const EdgeInsets.only(bottom: DsSpace.x48 + DsSpace.x48),
         itemCount: ordered.length + (hasHeader ? 1 : 0),
         itemBuilder: (context, index) {
           if (hasHeader && index == 0) {

@@ -160,7 +160,8 @@ class _StartViewState extends ConsumerState<_StartView> {
     final habitsAsync = ref.watch(linkableHabitsProvider);
     final paused = widget.paused;
     return ListView(
-      padding: const EdgeInsets.only(bottom: DsSpace.x48),
+      // Clear the floating quick-create pill at the end of the scroll.
+      padding: const EdgeInsets.only(bottom: DsSpace.x48 + DsSpace.x48),
       children: [
         if (paused != null) ...[
           _PausedBanner(

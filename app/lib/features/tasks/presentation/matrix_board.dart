@@ -257,16 +257,19 @@ class _FieldHeader extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsets.symmetric(horizontal: countInset),
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: p != null && p > 0
-                  ? styleForStoredPriority(p).foreground(theme.brightness)
-                  : scheme.onSurface,
-              fontWeight: FontWeight.w600,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              softWrap: false,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: p != null && p > 0
+                    ? styleForStoredPriority(p).foreground(theme.brightness)
+                    : scheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),

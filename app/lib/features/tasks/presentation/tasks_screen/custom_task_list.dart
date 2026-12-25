@@ -56,7 +56,7 @@ class _CustomTaskListState extends ConsumerState<_CustomTaskList> {
     return RepaintBoundary(
       child: ReorderableListView.builder(
         buildDefaultDragHandles: false,
-        padding: const EdgeInsets.only(bottom: DsSpace.x24),
+        padding: const EdgeInsets.only(bottom: DsSpace.x48 + DsSpace.x48),
         itemCount: _tasks.length,
         onReorderItem: _onReorder,
         proxyDecorator: (child, index, animation) => Material(

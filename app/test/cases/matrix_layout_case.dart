@@ -9,6 +9,7 @@ import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/tasks/presentation/matrix_board.dart';
 import 'package:ephemeron/features/tasks/presentation/matrix_task_row.dart';
 import 'package:ephemeron/features/tasks/presentation/matrix_screen.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -160,6 +161,56 @@ void main() {
     final cardRect = tester.getRect(card);
     expect((titleRect.center.dx - cardRect.center.dx).abs(), lessThan(4));
 
+    await _dispose(tester);
+  });
+
+  testWidgets('titles and mode labels stay single-line at 320dp/200%', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(2),
+            ),
+            child: const MatrixScreen(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(tester.takeException(), isNull);
+    for (final title in const [
+      'Do first',
+      'Schedule',
+      'Delegate',
+      'Eliminate',
+      'Auto',
+      'Priority',
+    ]) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(title));
+      expect(
+        paragraph.didExceedMaxLines,
+        isFalse,
+        reason: '$title must not ellipsize',
+      );
+      expect(
+        tester.widget<Text>(find.text(title)).maxLines,
+        1,
+        reason: '$title must stay on one line',
+      );
+    }
     await _dispose(tester);
   });
 

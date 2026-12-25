@@ -27,7 +27,10 @@ class TimelineHourGutter extends StatelessWidget {
           for (var h = 0; h < 24; h++)
             Positioned(
               top: timelineHourLabelTop(h, hourHeight),
+              left: 0,
               right: 4,
+              // Both edges pin the width so FittedBox can scale the label
+              // down at large text instead of spilling left past the gutter.
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerRight,

@@ -243,7 +243,9 @@ class _NotesListBodyState extends ConsumerState<_NotesListBody> {
                 findChildIndexCallback: (key) => noteIndices[key],
               ),
             ),
-          const SliverToBoxAdapter(child: SizedBox(height: DsSpace.x24)),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: DsSpace.x48 + DsSpace.x48),
+          ),
         ],
       ),
     );

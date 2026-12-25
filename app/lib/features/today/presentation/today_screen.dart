@@ -237,7 +237,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: DsSpace.x48),
+                  const SizedBox(height: DsSpace.x48 + DsSpace.x48),
                 ],
               ),
             ),

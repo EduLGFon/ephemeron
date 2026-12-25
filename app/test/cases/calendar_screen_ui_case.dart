@@ -7,6 +7,7 @@ import 'package:ephemeron/core/design/components/app_states.dart';
 import 'package:ephemeron/core/design/layout.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
+import 'package:ephemeron/domain/habits/habit_calendar_entry.dart';
 import 'package:ephemeron/features/calendar/application/calendar_cache_coordinator.dart';
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/calendar/application/calendar_state.dart';
@@ -395,6 +396,56 @@ void main() {
     expect(midnight.top, greaterThanOrEqualTo(strip.bottom));
     expect(midnight.top, greaterThanOrEqualTo(allDay.bottom));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('week timeline fits 320dp at 200 percent text', (tester) async {
+    final occurrence = OccurrenceCacheData(
+      id: 'all-day-fit',
+      eventId: 'all-day-fit-event',
+      title: 'Holiday',
+      colorId: '1',
+      startUtc: DateTime.utc(2026, 11, 4).millisecondsSinceEpoch,
+      endUtc: DateTime.utc(2026, 11, 5).millisecondsSinceEpoch - 1,
+      dayKey: '2026-11-04',
+      sourceType: 'event',
+    );
+    await _pumpCalendar(
+      tester,
+      db,
+      size: const Size(320, 640),
+      textScale: 2,
+      overrides: <Override>[
+        calendarStateProvider.overrideWith(
+          () => _FixedWindow(
+            CalendarWindow(
+              anchor: _anchor,
+              view: CalendarViewKind.multiDay,
+              dayCount: 7,
+            ),
+          ),
+        ),
+        windowOccurrencesProvider.overrideWith(
+          (ref, range) => Stream.value(<OccurrenceCacheData>[occurrence]),
+        ),
+        calendarHabitEntriesProvider.overrideWith(
+          (ref, range) => Stream.value(const <HabitCalendarEntry>[]),
+        ),
+      ],
+    );
+    await _pumpFrames(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TimelineView), findsOneWidget);
+    final allDay = tester.getRect(find.text('All-day'));
+    expect(allDay.left, greaterThanOrEqualTo(0));
+    expect(allDay.bottom, lessThanOrEqualTo(640));
+    final hour = tester.getRect(find.text('00:00'));
+    expect(hour.left, greaterThanOrEqualTo(0));
+    expect(hour.right, lessThanOrEqualTo(timelineGutterWidth));
+    final chip = tester.getRect(find.text('Holiday'));
+    expect(chip.left, greaterThanOrEqualTo(timelineGutterWidth));
+    expect(chip.right, lessThanOrEqualTo(320));
+    await _tearDown(tester, db);
   });
 
   testWidgets('dirty occurrences rebuild through a fresh coordinator', (

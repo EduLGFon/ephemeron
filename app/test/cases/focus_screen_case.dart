@@ -85,6 +85,28 @@ void main() {
     await settle(tester);
   });
 
+  testWidgets('start view scroll end clears the floating quick-create pill', (
+    WidgetTester tester,
+  ) async {
+    _mockPlatformChannels();
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: FocusScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final list = tester.widget<ListView>(find.byType(ListView));
+    final padding = list.padding!.resolve(TextDirection.ltr);
+    expect(padding.bottom, greaterThanOrEqualTo(64));
+    await tester.pumpWidget(Container());
+    await settle(tester);
+  });
+
   testWidgets('cold-start pending next phase starts a break session', (
     WidgetTester tester,
   ) async {

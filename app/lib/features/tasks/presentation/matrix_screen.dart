@@ -96,34 +96,45 @@ class _ModeSelector extends ConsumerWidget {
       ref.read(matrixModeProvider.notifier).select(next);
     }
 
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: SegmentedButton<MatrixMode>(
-        segments: <ButtonSegment<MatrixMode>>[
-          ButtonSegment<MatrixMode>(
-            value: MatrixMode.auto,
-            label: KeyedSubtree(
-              key: const Key('matrix-mode-auto'),
-              child: const Text('Auto'),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep each label on one line: at narrow widths/large text, scale the
+        // label down rather than breaking "Priority" mid-word.
+        final labelWidth = (constraints.maxWidth / 2 - 64).clamp(40.0, 240.0);
+        Widget label(Key key, String text) => KeyedSubtree(
+          key: key,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: labelWidth),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(text, maxLines: 1, softWrap: false),
             ),
-            icon: const Icon(Icons.auto_awesome_outlined),
           ),
-          ButtonSegment<MatrixMode>(
-            value: MatrixMode.priority,
-            label: KeyedSubtree(
-              key: const Key('matrix-mode-priority'),
-              child: const Text('Priority'),
-            ),
-            icon: const Icon(Icons.flag_outlined),
+        );
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SegmentedButton<MatrixMode>(
+            segments: <ButtonSegment<MatrixMode>>[
+              ButtonSegment<MatrixMode>(
+                value: MatrixMode.auto,
+                label: label(const Key('matrix-mode-auto'), 'Auto'),
+                icon: const Icon(Icons.auto_awesome_outlined),
+              ),
+              ButtonSegment<MatrixMode>(
+                value: MatrixMode.priority,
+                label: label(const Key('matrix-mode-priority'), 'Priority'),
+                icon: const Icon(Icons.flag_outlined),
+              ),
+            ],
+            selected: <MatrixMode>{mode},
+            onSelectionChanged: (selection) {
+              if (selection.isNotEmpty) select(selection.first);
+            },
+            style: SegmentedButton.styleFrom(minimumSize: const Size(0, 48)),
+            showSelectedIcon: false,
           ),
-        ],
-        selected: <MatrixMode>{mode},
-        onSelectionChanged: (selection) {
-          if (selection.isNotEmpty) select(selection.first);
-        },
-        style: SegmentedButton.styleFrom(minimumSize: const Size(0, 48)),
-        showSelectedIcon: false,
-      ),
+        );
+      },
     );
   }
 }

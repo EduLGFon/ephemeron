@@ -189,7 +189,11 @@ class _RunningViewState extends ConsumerState<_RunningView>
         12 * msPerHour;
     final isStopwatch = widget.session.targetEndUtc == null;
     return ListView(
-      padding: const EdgeInsets.only(top: DsSpace.x8, bottom: DsSpace.x48),
+      // Clear the floating quick-create pill at the end of the scroll.
+      padding: const EdgeInsets.only(
+        top: DsSpace.x8,
+        bottom: DsSpace.x48 + DsSpace.x48,
+      ),
       children: [
         if (abandoned)
           Padding(
