@@ -22,6 +22,7 @@ import 'package:ephemeron/features/weekly_review/application/weekly_review_provi
 import 'package:ephemeron/features/weekly_review/presentation/weekly_review_screen.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -528,6 +529,21 @@ void main() {
       (await SharedPreferences.getInstance()).getBool('settings.dynamicColor'),
       isFalse,
     );
+
+    // Tapping the row label (not only the small switch) toggles, and the
+    // merged semantics node exposes a labelled tap/toggle target.
+    await tester.tap(find.text('Show Stream'));
+    await settle(tester);
+    expect(
+      (await SharedPreferences.getInstance()).getBool('settings.streamEnabled'),
+      isTrue,
+    );
+    final rowSemantics = tester
+        .getSemantics(find.byKey(const ValueKey('settings-stream')))
+        .getSemanticsData();
+    expect(rowSemantics.label, contains('Show Stream'));
+    expect(rowSemantics.hasAction(SemanticsAction.tap), isTrue);
+    expect(rowSemantics.flagsCollection.isToggled.name, 'isTrue');
 
     await tester.tap(find.byKey(const ValueKey('settings-back')));
     await settle(tester);

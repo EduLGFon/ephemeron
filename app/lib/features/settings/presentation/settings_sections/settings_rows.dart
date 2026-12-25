@@ -170,13 +170,19 @@ class _SettingsRow extends StatelessWidget {
       );
     }
     // The InkWell owns the gesture; PressableScale only observes the press
-    // so a tap can never fire two handlers.
-    return PressableScale(
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: content,
+    // so a tap can never fire two handlers. Merge semantics so the whole row
+    // is one labelled button for TalkBack/uiautomator.
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: PressableScale(
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: content,
+            ),
+          ),
         ),
       ),
     );
@@ -203,11 +209,17 @@ class _SettingsSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SettingsRow(
-      title: title,
-      subtitle: subtitle,
-      icon: icon,
-      trailing: Switch(key: switchKey, value: value, onChanged: onChanged),
+    final change = onChanged;
+    // The whole row toggles, not just the small switch, and MergeSemantics
+    // exposes one labelled toggle node to TalkBack/uiautomator.
+    return MergeSemantics(
+      child: _SettingsRow(
+        title: title,
+        subtitle: subtitle,
+        icon: icon,
+        onTap: change == null ? null : () => change(!value),
+        trailing: Switch(key: switchKey, value: value, onChanged: change),
+      ),
     );
   }
 }
