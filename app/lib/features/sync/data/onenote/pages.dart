@@ -133,16 +133,16 @@ class OneNotePagesModule {
           _contentPath(remoteId, page['contentUrl']),
         );
         markdown = stripLeadingTitleHeading(htmlToMarkdown(html), title);
-      } else if (html != null &&
-          markdown != null &&
-          !dirty &&
-          containsNumericHtmlEntities(markdown) &&
-          containsNumericHtmlEntities(html)) {
-        // Legacy rows parsed before numeric entities were decoded keep their
-        // raw entities while the etag stays unchanged. Re-derive from the
-        // cached HTML so the stored note heals without another download.
-        final decoded = stripLeadingTitleHeading(htmlToMarkdown(html), title);
-        if (decoded != markdown) markdown = decoded;
+      } else if (html != null && markdown != null && !dirty) {
+        final legacyEntity = sharesNumericHtmlEntity(markdown, html);
+        final legacyHeading =
+            stripLeadingTitleHeading(markdown, title) != markdown;
+        if (legacyEntity || legacyHeading) {
+          // Legacy rows keep raw entities or the duplicate title heading while
+          // the etag stays unchanged. Re-derive from cached HTML once.
+          final decoded = stripLeadingTitleHeading(htmlToMarkdown(html), title);
+          if (decoded != markdown) markdown = decoded;
+        }
       }
 
       final level =

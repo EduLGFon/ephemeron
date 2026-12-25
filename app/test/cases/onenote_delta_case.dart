@@ -403,12 +403,13 @@ void main() {
       fake.pages[secRemote] = [
         {
           'id': 'p1',
-          'title': 'Literal',
+          'title': 'Café',
           'lastModifiedDateTime': '2025-01-01T10:00:00Z',
           '@odata.etag': 'e1',
         },
       ];
-      fake.html['p1'] = '<p>literal &amp;#227; text</p>';
+      // Raw entity in the title heading plus a literal escaped entity in text.
+      fake.html['p1'] = '<h1>Caf&#233;</h1><p>literal &amp;#227; text</p>';
       final module = OneNoteDeltaModule(db, fake, account, sleep: (_) async {});
       await module.pull(secRemote, notebookId: nbLocal);
       final note = await db.select(db.notes).getSingle();
@@ -434,6 +435,50 @@ void main() {
       );
     },
   );
+
+  test('unchanged row with duplicate title heading heals without entities or download', () async {
+    final db = newTestDb();
+    addTearDown(db.close);
+    await seedSection(db);
+    final fake = FakeDeltaServer();
+    fake.pages[secRemote] = [
+      {
+        'id': 'p1',
+        'title': 'Café',
+        'lastModifiedDateTime': '2025-01-01T10:00:00Z',
+        '@odata.etag': 'e1',
+      },
+    ];
+    fake.html['p1'] = '<p>body</p>';
+    final module = OneNoteDeltaModule(db, fake, account, sleep: (_) async {});
+    await module.pull(secRemote, notebookId: nbLocal);
+    await (db.update(db.notes))
+        .write(const NotesCompanion(body: Value('# Café\n\nbody')));
+    await (db.update(db.oneNotePages)..where((t) => t.remoteId.equals('p1')))
+        .write(const OneNotePagesCompanion(baseBody: Value('# Café\n\nbody')));
+    Future<void> rewindCursor() => db
+        .into(db.oneNoteSyncCursors)
+        .insertOnConflictUpdate(
+          OneNoteSyncCursorsCompanion.insert(
+            key: OneNoteDeltaModule.cursorKey(account, secRemote),
+            value: const Value('2024-12-31T00:00:00Z'),
+          ),
+        );
+    await rewindCursor();
+    final getsBefore = fake.contentGets.length;
+    final result = await module.pull(secRemote, notebookId: nbLocal);
+    expect(result.downloads, 0);
+    expect(fake.contentGets.length, getsBefore);
+    expect(result.skipped, 0);
+    expect((await db.select(db.notes).getSingle()).body, 'body');
+    expect((await pageByRemote(db, 'p1'))!.baseBody, 'body');
+
+    await rewindCursor();
+    final second = await module.pull(secRemote, notebookId: nbLocal);
+    expect(second.downloads, 0);
+    expect(second.writes, 0);
+    expect(second.skipped, 1);
+  });
 
   test(
     'cursor advances only after successful full pass; failure is resumable',

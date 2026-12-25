@@ -74,10 +74,15 @@ String decodeHtmlEntities(String text) => _unescape(text);
 
 final _numericHtmlEntityPattern = RegExp(r'&#(?:x[0-9a-fA-F]+|[0-9]+);');
 
-/// True when [text] still contains decimal or hex HTML entities. Used to
-/// detect pre-decode OneNote rows stored before entities were decoded.
-bool containsNumericHtmlEntities(String text) =>
-    _numericHtmlEntityPattern.hasMatch(text);
+/// True when [text] contains a numeric HTML entity that also appears raw in
+/// [html]. Distinguishes legacy pre-decode bodies from literal entity text
+/// (which arrives escaped in HTML as "&amp;#...;").
+bool sharesNumericHtmlEntity(String text, String html) {
+  for (final match in _numericHtmlEntityPattern.allMatches(text)) {
+    if (html.contains(match.group(0)!)) return true;
+  }
+  return false;
+}
 
 /// Normalizes text for title/body comparisons: decodes entities and collapses
 /// whitespace.

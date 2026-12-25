@@ -341,20 +341,24 @@ class OneNoteDeltaModule {
         (modifiedUtc == null || previous.remoteModifiedUtc == modifiedUtc);
     final cachedHtml = previous?.remoteHtml;
     final cachedBody = previous?.baseBody;
-    // Only heal rows whose cached HTML also still has raw numeric entities:
-    // literal "&#...;" text arrives escaped as "&amp;#...;" and must not keep
-    // bypassing the ETag short-circuit forever.
-    final legacyEncoded =
-        !dirty &&
-        cachedHtml != null &&
-        cachedBody != null &&
-        containsNumericHtmlEntities(cachedBody) &&
-        containsNumericHtmlEntities(cachedHtml);
+    // Heal legacy rows once from cached HTML: either the body shares a raw
+    // numeric entity with the HTML, or it still has a duplicate title heading.
+    String? healedBody;
+    if (!dirty && cachedHtml != null && cachedBody != null) {
+      final legacyEntity = sharesNumericHtmlEntity(cachedBody, cachedHtml);
+      final legacyHeading =
+          stripLeadingTitleHeading(cachedBody, title) != cachedBody;
+      if (legacyEntity || legacyHeading) {
+        final decoded = stripLeadingTitleHeading(
+          htmlToMarkdown(cachedHtml),
+          title,
+        );
+        if (decoded != cachedBody) healedBody = decoded;
+      }
+    }
+    final needsHeal = healedBody != null;
     // ETag short-circuit: unchanged remote page => no body download, no DB write.
-    if (etagUnchanged &&
-        !dirty &&
-        previous.remoteHtml != null &&
-        !legacyEncoded) {
+    if (etagUnchanged && !dirty && cachedHtml != null && !needsHeal) {
       return const _ApplyOutcome(skipped: true);
     }
 
@@ -376,10 +380,9 @@ class OneNoteDeltaModule {
       );
       markdown = stripLeadingTitleHeading(htmlToMarkdown(html), title);
       downloaded = true;
-    } else if (legacyEncoded && html != null) {
+    } else if (needsHeal) {
       // Heal legacy pre-decode rows from the cached HTML without a download.
-      final decoded = stripLeadingTitleHeading(htmlToMarkdown(html), title);
-      if (decoded != markdown) markdown = decoded;
+      markdown = healedBody;
     }
 
     final level = _order(page['level']) ?? previous?.level ?? 1;
