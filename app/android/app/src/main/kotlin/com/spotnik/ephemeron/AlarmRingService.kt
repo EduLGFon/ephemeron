@@ -7,12 +7,18 @@ import android.content.pm.ServiceInfo
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.core.content.ContextCompat
 
 class AlarmRingService : Service() {
@@ -117,6 +123,12 @@ class AlarmRingService : Service() {
         val blink: Runnable,
         val torchOff: Runnable,
         val cameraId: String?,
+        val audioManager: AudioManager?,
+        val focusRequest: AudioFocusRequest?,
+        val focusListener: AudioManager.OnAudioFocusChangeListener?,
+        val vibrator: Vibrator?,
+        val wakeLock: PowerManager.WakeLock?,
+        val previousAlarmVolume: Int?,
     )
 
     private val actives = mutableMapOf<Int, Active>()
@@ -187,21 +199,61 @@ class AlarmRingService : Service() {
 
         val handler = Handler(Looper.getMainLooper())
 
+        // Strong alerts must behave like the system clock alarm: play on the
+        // alarm stream even in silent/vibrate mode, enforce audibility, request
+        // exclusive transient focus and keep the CPU awake while ringing.
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .setFlags(AudioAttributes.FLAG_AUDIBILITY_ENFORCED)
+            .build()
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val previousAlarmVolume = boostAlarmVolume(audioManager)
+        val focusListener = AudioManager.OnAudioFocusChangeListener { _ -> }
+        var focusRequest: AudioFocusRequest? = null
+        if (audioManager != null) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    val request = AudioFocusRequest.Builder(
+                        AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
+                    )
+                        .setAudioAttributes(attrs)
+                        .setOnAudioFocusChangeListener(focusListener)
+                        .build()
+                    audioManager.requestAudioFocus(request)
+                    focusRequest = request
+                } else {
+                    @Suppress("DEPRECATION")
+                    audioManager.requestAudioFocus(
+                        focusListener,
+                        AudioManager.STREAM_ALARM,
+                        AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
+                    )
+                }
+            } catch (_: Exception) {
+                focusRequest = null
+            }
+        }
+        val wakeLock = acquireWakeLock()
+        val vibrator = startLongVibration(norm == "full_long")
+
         var player: MediaPlayer? = null
         try {
             val mp = MediaPlayer()
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            try {
+                mp.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
+            } catch (_: Exception) {
+            }
+            val uri = RingtoneManager.getActualDefaultRingtoneUri(
+                this, RingtoneManager.TYPE_ALARM,
+            ) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             if (uri != null) {
                 mp.setDataSource(this, uri)
-                mp.setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
+                mp.setAudioAttributes(attrs)
                 mp.isLooping = (norm == "full_long")
                 mp.prepare()
+                mp.setVolume(1f, 1f)
                 mp.start()
                 player = mp
             } else {
@@ -253,9 +305,81 @@ class AlarmRingService : Service() {
             handler.postDelayed(torchOff, 30000)
         }
 
-        actives[rc] = Active(player, handler, blink, torchOff, cameraId)
+        actives[rc] = Active(
+            player = player,
+            handler = handler,
+            blink = blink,
+            torchOff = torchOff,
+            cameraId = cameraId,
+            audioManager = audioManager,
+            focusRequest = focusRequest,
+            focusListener = focusListener,
+            vibrator = vibrator,
+            wakeLock = wakeLock,
+            previousAlarmVolume = previousAlarmVolume,
+        )
         activeRequestCode = rc
         return START_NOT_STICKY
+    }
+
+    private fun boostAlarmVolume(audioManager: AudioManager?): Int? {
+        if (audioManager == null) return null
+        return try {
+            val current = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
+            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            if (max > 0 && current < max) {
+                audioManager.setStreamVolume(AudioManager.STREAM_ALARM, max, 0)
+                current
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun restoreAlarmVolume(audioManager: AudioManager?, previous: Int?) {
+        if (audioManager == null || previous == null) return
+        try {
+            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, previous, 0)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun acquireWakeLock(): PowerManager.WakeLock? {
+        return try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ephemeron:alarm-ring")?.apply {
+                setReferenceCounted(false)
+                acquire(31 * 60 * 1000L)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun startLongVibration(strong: Boolean): Vibrator? {
+        if (!strong) return null
+        return try {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)
+                    ?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                (getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
+            } ?: return null
+            if (!vibrator.hasVibrator()) return null
+            val pattern = longArrayOf(0L, 600L, 300L, 600L, 300L, 1200L)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(pattern, 0)
+            }
+            vibrator
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun stopRing(rc: Int) {
@@ -268,6 +392,27 @@ class AlarmRingService : Service() {
             active.player?.release()
         } catch (_: Exception) {
         }
+        try {
+            active.vibrator?.cancel()
+        } catch (_: Exception) {
+        }
+        try {
+            active.wakeLock?.release()
+        } catch (_: Exception) {
+        }
+        try {
+            active.audioManager?.let { am ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    active.focusRequest != null
+                ) {
+                    am.abandonAudioFocusRequest(active.focusRequest)
+                } else if (active.focusListener != null) {
+                    @Suppress("DEPRECATION")
+                    am.abandonAudioFocus(active.focusListener)
+                }
+            }
+        } catch (_: Exception) {
+        }
         active.handler.removeCallbacks(active.blink)
         active.handler.removeCallbacks(active.torchOff)
         if (active.cameraId != null) {
@@ -277,7 +422,10 @@ class AlarmRingService : Service() {
             } catch (_: Exception) {
             }
         }
-        if (actives.isEmpty()) activeRequestCode = null
+        if (actives.isEmpty()) {
+            activeRequestCode = null
+            restoreAlarmVolume(active.audioManager, active.previousAlarmVolume)
+        }
     }
 
     override fun onDestroy() {

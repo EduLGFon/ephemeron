@@ -112,7 +112,7 @@ mixin _RingScreenView on _RingScreenStateBase {
                                 const Padding(
                                   padding: EdgeInsets.only(top: 8),
                                   child: Text(
-                                    'Repeats every minute until resolved.',
+                                    'Clock alarm: plays at full alarm volume even when muted.',
                                     style: TextStyle(
                                       color: Colors.redAccent,
                                       fontSize: 13,

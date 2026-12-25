@@ -78,17 +78,24 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
                     "notification" -> NotificationManager.IMPORTANCE_DEFAULT
                     else -> NotificationManager.IMPORTANCE_HIGH
                 }
-                nm.createNotificationChannel(
-                    NotificationChannel("alarm_$p", "Alarm $p", importance).apply {
-                        if (norm == "full_long") {
-                            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
-                            enableVibration(true)
-                            vibrationPattern = longArrayOf(0, 500, 250, 500, 250, 1000)
-                        } else if (norm == "full_short") {
-                            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                val channel = NotificationChannel("alarm_$p", "Alarm $p", importance).apply {
+                    if (norm == "full_long") {
+                        lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                        enableVibration(true)
+                        vibrationPattern = longArrayOf(0, 500, 250, 500, 250, 1000)
+                    } else if (norm == "full_short") {
+                        lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                    }
+                    // Best effort: when the user granted notification policy
+                    // access, let alarm notifications bypass Do Not Disturb too.
+                    if (norm != "notification" && nm.isNotificationPolicyAccessGranted) {
+                        try {
+                            setBypassDnd(true)
+                        } catch (_: SecurityException) {
                         }
                     }
-                )
+                }
+                nm.createNotificationChannel(channel)
             }
             nm.createNotificationChannel(
                 NotificationChannel(
@@ -324,12 +331,18 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
                     sourceType, sourceId, phase, intendedAt,
                 )
             )
-            // Sound is not started here. RingScreen calls startRing after
-            // its first laid-out frame, so audio never plays outside it.
+            // The strong long alert is a clock-style alarm: start the native
+            // looping ring immediately, even when the device is unlocked and
+            // the full-screen intent degrades to a heads-up notification.
+            // Short full-screen alerts keep their existing RingScreen start.
+            if (enabled && wantsFull && normalizePreset(preset) == "full_long") {
+                startRing(context, requestCode)
+            }
         }
 
         /** Starts audio for a stored firing row; called from RingScreen. */
         fun startRing(context: Context, requestCode: Int): Boolean {
+            if (AlarmRingService.isRingActiveFor(requestCode)) return true
             val row = AlarmStore.rowForRequestCode(context, requestCode) ?: return false
             if (row.state != "fired") return false
             if (row.kind != "alarm" || !usesFullScreen(row.preset)) return false

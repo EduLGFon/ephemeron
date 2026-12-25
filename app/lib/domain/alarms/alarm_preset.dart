@@ -45,8 +45,8 @@ extension AlarmPresetInfo on AlarmPreset {
       'Full-screen alert with short sound. '
           'While using your phone you get a notification instead.',
     AlarmPreset.fullScreenLong =>
-      'Full-screen alert with constant long sound and vibration. '
-          'While using your phone you get a notification instead. '
+      'Clock-style full-screen alarm with continuous sound and vibration. '
+          'Plays at alarm volume even when the phone is muted or in silent mode. '
           'Repeats every minute until resolved.',
   };
 
