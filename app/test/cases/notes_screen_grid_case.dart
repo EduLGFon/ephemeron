@@ -66,6 +66,39 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('grid and list scroll ends clear the shell FAB', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seed(db);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: NotesScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+
+    double bottomSpacerHeight(String viewKey) {
+      final view = tester.widget<CustomScrollView>(find.byKey(Key(viewKey)));
+      final last = view.slivers.last as SliverToBoxAdapter;
+      return (last.child as SizedBox).height!;
+    }
+
+    expect(bottomSpacerHeight('notes-grid'), greaterThanOrEqualTo(64));
+    await tester.tap(find.byTooltip('List view'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    expect(bottomSpacerHeight('notes-list'), greaterThanOrEqualTo(64));
+
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.runAsync(db.close);
+  });
+
   testWidgets('prefs initialized to list renders list on first build', (
     tester,
   ) async {

@@ -72,6 +72,11 @@ void main() {
       find.bySemanticsLabel(RegExp('Focus time remaining')),
       findsOneWidget,
     );
+    final list = tester.widget<ListView>(find.byType(ListView));
+    expect(
+      list.padding!.resolve(TextDirection.ltr).bottom,
+      greaterThanOrEqualTo(64),
+    );
     await tester.tap(find.text('Finish'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));

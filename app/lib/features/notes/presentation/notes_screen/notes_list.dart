@@ -292,7 +292,9 @@ class _NotesListBodyState extends ConsumerState<_NotesListBody> {
                 mainAxisExtent: _cardExtent(context),
               ),
             ),
-          const SliverToBoxAdapter(child: SizedBox(height: DsSpace.x24)),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: DsSpace.x48 + DsSpace.x48),
+          ),
         ],
       ),
     );
