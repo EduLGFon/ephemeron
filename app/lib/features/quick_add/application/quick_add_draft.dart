@@ -35,8 +35,18 @@ const Object _unset = Object();
 DateTime dateOnly(DateTime value) =>
     DateTime(value.year, value.month, value.day);
 
-DateTime _dateMinute(DateTime date, int minuteOfDay) =>
-    dateOnly(date).add(Duration(minutes: minuteOfDay));
+/// Calendar-day arithmetic that keeps the same local wall-clock date across
+/// DST transitions (Duration.add on a local midnight can shift the hour/day).
+DateTime addCalendarDays(DateTime date, int days) =>
+    DateTime(date.year, date.month, date.day + days);
+
+DateTime _dateMinute(DateTime date, int minuteOfDay) => DateTime(
+  date.year,
+  date.month,
+  date.day,
+  minuteOfDay ~/ 60,
+  minuteOfDay % 60,
+);
 
 /// Next full hour as minutes since midnight, matching the legacy pill.
 int nextFullHourMinute(DateTime now) =>
@@ -69,7 +79,7 @@ class EventDraft extends QuickAddDraft {
   factory EventDraft.defaults(DateTime now) {
     final date = dateOnly(now);
     final startMinute = nextFullHourMinute(now);
-    final end = _dateMinute(date, startMinute).add(const Duration(hours: 1));
+    final end = _dateMinute(date, startMinute + 60);
     return EventDraft(
       title: '',
       description: '',

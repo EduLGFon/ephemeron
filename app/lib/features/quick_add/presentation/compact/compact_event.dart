@@ -102,14 +102,14 @@ final List<_EventPreset> _eventPresets = <_EventPreset>[
     (l) => l.fabTomorrow9,
     (d, now) => d.copyWith(
       isAllDay: false,
-      date: _dateOnly(now.add(const Duration(days: 1))),
+      date: addCalendarDays(_dateOnly(now), 1),
       startMinute: 9 * 60,
       durationMin: 60,
       rrule: null,
     ),
     (d, now) =>
         !d.isAllDay &&
-        _dateOnly(d.date) == _dateOnly(now.add(const Duration(days: 1))) &&
+        _dateOnly(d.date) == addCalendarDays(_dateOnly(now), 1) &&
         d.startMinute == 9 * 60,
   ),
   _EventPreset(
@@ -118,7 +118,7 @@ final List<_EventPreset> _eventPresets = <_EventPreset>[
     (d, now) {
       var date = _dateOnly(now);
       while (date.weekday != DateTime.monday || date == _dateOnly(now)) {
-        date = date.add(const Duration(days: 1));
+        date = addCalendarDays(date, 1);
       }
       return d.copyWith(
         isAllDay: false,
@@ -131,7 +131,7 @@ final List<_EventPreset> _eventPresets = <_EventPreset>[
     (d, now) {
       var date = _dateOnly(now);
       while (date.weekday != DateTime.monday || date == _dateOnly(now)) {
-        date = date.add(const Duration(days: 1));
+        date = addCalendarDays(date, 1);
       }
       return !d.isAllDay &&
           _dateOnly(d.date) == date &&
@@ -151,7 +151,7 @@ final List<_EventPreset> _eventPresets = <_EventPreset>[
     (d, now) {
       var date = _dateOnly(now);
       while (date.weekday != DateTime.saturday) {
-        date = date.add(const Duration(days: 1));
+        date = addCalendarDays(date, 1);
       }
       return d.copyWith(
         isAllDay: false,
@@ -164,7 +164,7 @@ final List<_EventPreset> _eventPresets = <_EventPreset>[
     (d, now) {
       var date = _dateOnly(now);
       while (date.weekday != DateTime.saturday) {
-        date = date.add(const Duration(days: 1));
+        date = addCalendarDays(date, 1);
       }
       return !d.isAllDay &&
           _dateOnly(d.date) == date &&
@@ -204,6 +204,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
   List<WheelEntry>? _endDateEntriesCache;
   DateTime? _endDateEntriesStart;
   int? _endDateEntriesSpan;
+  DateTime? _endDateEntriesToday;
   AppLocalizations? _endDateEntriesL10n;
   List<WheelEntry>? _repeatEntriesCache;
   String? _repeatEntriesRrule;
@@ -272,13 +273,10 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
     }
     final entries = <WheelEntry>[
       WheelEntry(label: l10n.fabToday, value: today),
-      WheelEntry(
-        label: l10n.fabTomorrow,
-        value: today.add(const Duration(days: 1)),
-      ),
+      WheelEntry(label: l10n.fabTomorrow, value: addCalendarDays(today, 1)),
     ];
     for (var i = 2; i <= 14; i++) {
-      final d = today.add(Duration(days: i));
+      final d = addCalendarDays(today, i);
       entries.add(
         WheelEntry(
           label:
@@ -288,8 +286,8 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
       );
     }
     for (var w = 3; w <= 52; w++) {
-      final d = today.add(Duration(days: w * 7));
-      if (d.isAfter(today.add(const Duration(days: 365)))) break;
+      final d = addCalendarDays(today, w * 7);
+      if (d.isAfter(addCalendarDays(today, 365))) break;
       entries.add(
         WheelEntry(
           label:
@@ -320,15 +318,16 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
     if (cached != null &&
         identical(_endDateEntriesL10n, l10n) &&
         _endDateEntriesStart == start &&
-        _endDateEntriesSpan == maxSpan) {
+        _endDateEntriesSpan == maxSpan &&
+        _endDateEntriesToday == today) {
       return cached;
     }
     final entries = <WheelEntry>[];
     for (var i = 0; i <= maxSpan; i++) {
-      final d = start.add(Duration(days: i));
+      final d = addCalendarDays(start, i);
       final label = d == today
           ? l10n.fabToday
-          : d == _dateOnly(today.add(const Duration(days: 1)))
+          : d == addCalendarDays(today, 1)
           ? l10n.fabTomorrow
           : '${DeviceDateFormat.weekday(context, d)} ${DeviceDateFormat.shortDate(context, d)}';
       entries.add(WheelEntry(label: label, value: d));
@@ -336,6 +335,7 @@ class _EventQuickAddLayoutState extends ConsumerState<EventQuickAddLayout> {
     _endDateEntriesCache = entries;
     _endDateEntriesStart = start;
     _endDateEntriesSpan = maxSpan;
+    _endDateEntriesToday = today;
     _endDateEntriesL10n = l10n;
     return entries;
   }

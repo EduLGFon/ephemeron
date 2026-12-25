@@ -1,14 +1,16 @@
 import 'package:drift/native.dart';
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart'
-    show AppDatabase, Calendar, CalendarsCompanion, Contact;
+    show AppDatabase, Calendar, CalendarsCompanion, Contact, Event;
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/domain/alarms/alarm_preset.dart';
 import 'package:ephemeron/features/calendar/application/calendar_providers.dart';
 import 'package:ephemeron/features/contacts/application/contacts_providers.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_create.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_mappers.dart';
 import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_event.dart';
 import 'package:ephemeron/features/quick_add/presentation/widgets/big_wheel_overlay.dart';
@@ -96,6 +98,62 @@ void main() {
     expect(find.text('END DATE'), findsOneWidget);
     expect(find.text('END'), findsOneWidget);
     expect(find.text('LENGTH'), findsNothing);
+  });
+
+  test('event draft preserves wall-clock times across DST and end edits', () {
+    final draft = EventDraft(
+      title: 'Standup',
+      description: '',
+      isAllDay: false,
+      date: DateTime(2026, 3, 8),
+      startMinute: 10 * 60,
+      endDate: DateTime(2026, 3, 8),
+      endMinute: 11 * 60,
+      allDayDays: 1,
+      location: '',
+      createMeet: false,
+      guests: const <String>[],
+      reminderMinutes: const <int>[],
+      alarmPreset: AlarmPreset.notification,
+      categories: const <String>[],
+    );
+    final args = buildEventArgs(draft, calendarId: 'cal');
+    expect(args.startUtc, DateTime(2026, 3, 8, 10).toUtc());
+    expect(args.endUtc, DateTime(2026, 3, 8, 11).toUtc());
+
+    final allDayArgs = buildEventArgs(
+      draft.copyWith(isAllDay: true, allDayDays: 1),
+      calendarId: 'cal',
+    );
+    expect(allDayArgs.startDate, '2026-03-08');
+    expect(allDayArgs.endDate, '2026-03-09');
+
+    final nextDay = draft.copyWith(
+      endDate: DateTime(2026, 3, 9),
+      endMinute: 9 * 60,
+    );
+    expect(nextDay.endDate, DateTime(2026, 3, 9));
+    expect(nextDay.endMinute, 9 * 60);
+
+    final corrected = draft.copyWith(endMinute: 10 * 60);
+    expect(corrected.endMinute, 11 * 60);
+
+    final event = Event(
+      id: 'e1',
+      calendarId: 'cal',
+      title: 'Standup',
+      isAllDay: false,
+      startUtc: DateTime(2026, 3, 8, 10).toUtc().millisecondsSinceEpoch,
+      endUtc: DateTime(2026, 3, 8, 11).toUtc().millisecondsSinceEpoch,
+      status: 'confirmed',
+      createMeet: false,
+      dirty: false,
+      createdAt: 0,
+      updatedAt: 0,
+    );
+    final roundTrip = buildEventArgs(eventToDraft(event), calendarId: 'cal');
+    expect(roundTrip.startUtc, DateTime(2026, 3, 8, 10).toUtc());
+    expect(roundTrip.endUtc, DateTime(2026, 3, 8, 11).toUtc());
   });
 
   testWidgets('all-day swaps wheels', (tester) async {

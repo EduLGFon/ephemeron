@@ -322,9 +322,13 @@ class QuickAddController extends Notifier<QuickAddState> {
     if (draft.isAllDay) {
       final base = dateOnly(draft.date);
       final target = DateTime(occLocal.year, occLocal.month, occLocal.day);
-      final shift = target.difference(base).inDays;
+      final shift = DateTime.utc(
+        target.year,
+        target.month,
+        target.day,
+      ).difference(DateTime.utc(base.year, base.month, base.day)).inDays;
       if (shift == 0) return draft;
-      return draft.copyWith(date: base.add(Duration(days: shift)));
+      return draft.copyWith(date: addCalendarDays(base, shift));
     }
     return draft.copyWith(
       date: dateOnly(occLocal),

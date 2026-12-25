@@ -74,7 +74,7 @@ EventDraft eventToDraft(Event event) {
       ? allDayEndExclusive.difference(allDayStart).inDays
       : 1;
   final allDayLast = event.isAllDay
-      ? (allDayStart ?? DateTime.now()).add(Duration(days: allDayDays - 1))
+      ? addCalendarDays(allDayStart ?? DateTime.now(), allDayDays - 1)
       : endAt;
   return EventDraft(
     title: event.title,

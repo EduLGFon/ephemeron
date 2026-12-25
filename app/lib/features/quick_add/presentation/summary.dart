@@ -77,7 +77,7 @@ String _dateLabel(DateTime date, DateTime today, AppLocalizations l10n) {
   final d = DateTime(date.year, date.month, date.day);
   final t = DateTime(today.year, today.month, today.day);
   if (d == t) return l10n.fabToday;
-  if (d == t.add(const Duration(days: 1))) return l10n.fabTomorrow;
+  if (d == addCalendarDays(t, 1)) return l10n.fabTomorrow;
   return DateFormat.yMMMd().format(d);
 }
 
