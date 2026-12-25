@@ -98,6 +98,21 @@ mixin _NoteFolderOps on _NoteRepositoryBase {
     return chain;
   }
 
+  /// Renames a folder. Empty or unchanged names are a no-op.
+  Future<void> renameFolder(String folderId, String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    final folder = await (_db.select(
+      _db.folders,
+    )..where((t) => t.id.equals(folderId))).getSingleOrNull();
+    if (folder == null || folder.deletedAt != null || folder.name == trimmed) {
+      return;
+    }
+    await (_db.update(_db.folders)..where((t) => t.id.equals(folderId))).write(
+      FoldersCompanion(name: Value(trimmed), updatedAt: Value(nowMs())),
+    );
+  }
+
   /// Moves a folder; refuses moves into itself or its own descendants.
   Future<void> moveFolder(String folderId, String? newParentId) async {
     if (newParentId == folderId) return;

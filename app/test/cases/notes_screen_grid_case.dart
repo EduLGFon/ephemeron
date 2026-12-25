@@ -614,6 +614,51 @@ void main() {
     },
   );
 
+  testWidgets('renaming folder updates name and keeps hierarchy', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await insertFolder(db, 'parent', 'Parent', sortOrder: 0);
+    await insertFolder(db, 'child', 'Child', parentId: 'parent');
+    await pumpNotesScreen(tester, db);
+
+    final slot = find.byKey(const ValueKey('folder-slot-parent'));
+    await tester.tap(
+      find.descendant(of: slot, matching: find.byTooltip('Folder actions')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('Rename folder'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final dialog = find.byType(AlertDialog);
+    expect(dialog, findsOneWidget);
+    final field = find.descendant(of: dialog, matching: find.byType(TextField));
+    expect(tester.widget<TextField>(field).controller?.text, 'Parent');
+    await tester.enterText(field, 'Renamed');
+    await tester.tap(find.descendant(of: dialog, matching: find.text('Save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+
+    final renamed = await (db.select(
+      db.folders,
+    )..where((t) => t.id.equals('parent'))).getSingle();
+    expect(renamed.name, 'Renamed');
+    expect(renamed.parentId, isNull);
+    final child = await (db.select(
+      db.folders,
+    )..where((t) => t.id.equals('child'))).getSingle();
+    expect(child.parentId, 'parent');
+    expect(find.text('Renamed'), findsWidgets);
+
+    await tester.pumpWidget(Container());
+    await tester.pumpAndSettle();
+    await db.close();
+  });
+
   testWidgets('moving folder into another folder persists new parent', (
     tester,
   ) async {

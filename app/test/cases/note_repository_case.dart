@@ -522,6 +522,33 @@ void main() {
     expect(notes.map((n) => n.id).toList(), ['b', 'c', 'a']);
   });
 
+  test('renameFolder trims, preserves hierarchy and ignores empty', () async {
+    final repo = NoteRepository(db, attachmentDir: null);
+    final root = await repo.createFolder('Old');
+    final child = await repo.createFolder('Child', parentId: root);
+    final before = await (db.select(
+      db.folders,
+    )..where((t) => t.id.equals(root))).getSingle();
+    await repo.renameFolder(root, '  New name  ');
+    final after = await (db.select(
+      db.folders,
+    )..where((t) => t.id.equals(root))).getSingle();
+    expect(after.name, 'New name');
+    expect(after.parentId, isNull);
+    expect(after.updatedAt, greaterThanOrEqualTo(before.updatedAt));
+    expect((await repo.breadcrumbs(child)).map((f) => f.name), [
+      'New name',
+      'Child',
+    ]);
+    await repo.renameFolder(root, '   ');
+    expect(
+      (await (db.select(
+        db.folders,
+      )..where((t) => t.id.equals(root))).getSingle()).name,
+      'New name',
+    );
+  });
+
   test('moveFolder refuses cycle into descendant', () async {
     final repo = NoteRepository(db, attachmentDir: null);
     final parent = await repo.createFolder('Parent');

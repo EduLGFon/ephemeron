@@ -35,6 +35,8 @@ class NotesStrings {
   String get untitled => '(untitled)';
   String get pinned => 'Pinned';
   String get folderActions => 'Folder actions';
+  String get renameFolder => 'Rename folder';
+  String get save => 'Save';
   String get deleteFolder => 'Delete folder';
   String get expandFolder => 'Expand folder';
   String get collapseFolder => 'Collapse folder';

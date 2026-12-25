@@ -424,6 +424,21 @@ class _FolderTreeNodeState extends ConsumerState<_FolderTreeNode> {
                     PopupMenuButton<String>(
                       tooltip: strings.folderActions,
                       onSelected: (value) async {
+                        if (value == 'rename') {
+                          final newName = await showPromptDialog(
+                            context,
+                            title: strings.renameFolder,
+                            hint: strings.folderNameHint,
+                            initial: widget.folder.name,
+                            confirmLabel: strings.save,
+                          );
+                          if (newName == null || newName.isEmpty) return;
+                          if (!context.mounted) return;
+                          await ref
+                              .read(noteRepositoryProvider)
+                              .renameFolder(widget.folder.id, newName);
+                          return;
+                        }
                         if (value == 'delete') {
                           final pending = ref.read(pendingOperationsProvider);
                           final opId = await pending.scheduleFolderDelete(
@@ -528,6 +543,10 @@ class _FolderTreeNodeState extends ConsumerState<_FolderTreeNode> {
                         );
                       },
                       itemBuilder: (ctx) => <PopupMenuEntry<String>>[
+                        PopupMenuItem(
+                          value: 'rename',
+                          child: Text(strings.renameFolder),
+                        ),
                         PopupMenuItem(
                           value: 'move',
                           child: Text(
