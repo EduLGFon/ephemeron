@@ -21,12 +21,3 @@ final contactsSearchProvider = FutureProvider.family<List<Contact>, String>((
 ) async {
   return ref.watch(contactsRepositoryProvider).search(query);
 });
-
-/// Convenience search function for non-provider call sites (e.g. pickers).
-Future<List<Contact>> searchContacts(
-  ContactsRepository repository,
-  String query, {
-  int limit = 20,
-}) {
-  return repository.search(query, limit: limit);
-}

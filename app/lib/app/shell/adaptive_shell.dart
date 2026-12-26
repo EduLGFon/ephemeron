@@ -164,8 +164,8 @@ class _FabScrollAwareState extends ConsumerState<_FabScrollAware> {
   }
 }
 
-/// Adaptive navigation bar for switching between screens. [name] names the
-/// bar for assistive technology; every destination keeps its own label.
+/// Adaptive navigation bar for switching between screens. Every destination
+/// keeps its own label.
 class AdaptiveShell extends StatelessWidget {
   const AdaptiveShell({
     super.key,
@@ -179,12 +179,6 @@ class AdaptiveShell extends StatelessWidget {
     required this.onSettings,
     this.onSearch,
   });
-
-  /// Semantic name of the navigation bar.
-  static String nameOf(BuildContext context) {
-    final loc = Localizations.of<AppLocalizations>(context, AppLocalizations);
-    return loc?.shellScreensBar ?? 'Screens bar';
-  }
 
   final int currentIndex;
   final Widget content;
@@ -439,9 +433,6 @@ class AdaptiveShell extends StatelessWidget {
     );
   }
 }
-
-/// Friendly alias; canonical name is [AdaptiveShell].
-typedef ScreensBar = AdaptiveShell;
 
 class _Sidebar extends StatelessWidget {
   const _Sidebar({

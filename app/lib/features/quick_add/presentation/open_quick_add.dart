@@ -217,29 +217,6 @@ void openQuickAddNoteEditContext(
   );
 }
 
-/// Opens the pill in note create mode with optional preseed.
-void openQuickAddNoteCreateContext(
-  BuildContext context, {
-  String? initialTitle,
-  String? initialText,
-  String? containerId,
-  String? linkedType,
-  String? linkedId,
-}) {
-  _open(
-    context,
-    QuickCreateRequest(
-      kind: QuickAddKind.note,
-      initialTitle: initialTitle,
-      initialText: initialText,
-      containerId: containerId,
-      linkedType: linkedType,
-      linkedId: linkedId,
-      mode: QuickCreateMode.create,
-    ),
-  );
-}
-
 /// Opens the pill in detail/action mode for an existing entity.
 void openQuickAddDetailContext(
   BuildContext context, {

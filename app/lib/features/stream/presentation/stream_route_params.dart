@@ -20,8 +20,6 @@ String? _normalizedStreamZoom(String? value) {
       : null;
 }
 
-bool isValidStreamZoom(String? value) => _normalizedStreamZoom(value) != null;
-
 String normalizeStreamZoom(String? value) =>
     _normalizedStreamZoom(value) ?? streamDefaultZoom;
 
@@ -79,9 +77,6 @@ class StreamRouteParams {
   final DateTime date;
   final String zoom;
 
-  String get dateSegment => formatStreamDate(date);
-  String get zoomSegment => normalizeStreamZoom(zoom);
-
   @override
   bool operator ==(Object other) =>
       other is StreamRouteParams && other.date == date && other.zoom == zoom;
@@ -101,36 +96,3 @@ StreamRouteParams parseStreamRouteParams({
     zoom: normalizeStreamZoom(zoom),
   );
 }
-
-StreamRouteParams parseStreamRoutePath(
-  String path, {
-  DateTime? now,
-  DateTime Function()? clock,
-}) {
-  final segments = path.split('/').where((s) => s.isNotEmpty).toList();
-  String? date;
-  String? zoom;
-  if (segments.length >= 2) {
-    date = segments[segments.length - 2];
-    zoom = segments.last;
-  } else if (segments.length == 1) {
-    date = segments.last;
-  }
-  return parseStreamRouteParams(date: date, zoom: zoom, now: now, clock: clock);
-}
-
-// Backwards/alternative naming aliases.
-String streamDateSegment(DateTime date) => formatStreamDate(date);
-DateTime? parseStreamDate(String? raw) => tryParseStreamDate(raw);
-DateTime streamDateForSegment(
-  String? raw, {
-  DateTime? now,
-  DateTime Function()? clock,
-}) => resolveStreamDate(raw, now: now, clock: clock);
-String streamZoomForSegment(String? raw) => normalizeStreamZoom(raw);
-StreamRouteParams streamRouteParams({
-  String? date,
-  String? zoom,
-  DateTime? now,
-  DateTime Function()? clock,
-}) => parseStreamRouteParams(date: date, zoom: zoom, now: now, clock: clock);

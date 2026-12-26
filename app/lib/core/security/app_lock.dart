@@ -16,9 +16,6 @@ class AppLock {
     }
   }
 
-  /// Alias kept for callers/tests that use a different name.
-  static Future<bool> isAvailable() => isSupported();
-
   /// Returns true on success. Returns false when the user cancels.
   /// Throws [LocalAuthException] for other failures so the UI can show
   /// a reason instead of leaving a dead Unlock button.

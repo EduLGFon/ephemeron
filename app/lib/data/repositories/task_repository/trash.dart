@@ -55,13 +55,4 @@ mixin _TaskTrashOps on _TaskRepositoryBase {
             .get();
     return [for (final t in old) t.id];
   }
-
-  /// Purges items deleted more than [olderThanDays] ago (default 30).
-  Future<int> emptyTrash({int olderThanDays = 30}) async {
-    final ids = await oldTrashIds(olderThanDays: olderThanDays);
-    for (final id in ids) {
-      await purgeTask(id);
-    }
-    return ids.length;
-  }
 }

@@ -49,20 +49,6 @@ mixin _HabitStatsOps on _HabitRepositoryBase {
     );
   }
 
-  Future<double> weeklyRate(String habitId, String todayKey) async {
-    final today = parseKey(todayKey);
-    var done = 0, total = 0;
-    for (var i = 0; i < 7; i++) {
-      final key = habitDateKey(today.subtract(Duration(days: i)));
-      final log = await logFor(habitId, key);
-      if (log == null) continue;
-      total++;
-      if (log.done) done++;
-    }
-    if (total == 0) return 0;
-    return done / total;
-  }
-
   Stream<HabitStatsSummary?> watchHabitStats(String habitId, String todayKey) {
     final q = _db.select(_db.habits).join([
       leftOuterJoin(

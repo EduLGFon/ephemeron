@@ -74,6 +74,3 @@ class WeekView extends StatefulWidget {
   @override
   State<WeekView> createState() => _WeekViewState();
 }
-
-typedef StreamWeekView = WeekView;
-typedef WeekLevelView = WeekView;

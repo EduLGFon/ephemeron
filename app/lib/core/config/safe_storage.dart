@@ -479,21 +479,6 @@ class SafeSecureStorage {
     return googleExpiryMsFor(e);
   }
 
-  Future<void> saveGoogleTokens({
-    required String accessToken,
-    String? refreshToken,
-    required int expiryMs,
-  }) async {
-    final e = await googleEmail;
-    if (e == null) return;
-    await saveGoogleTokensFor(
-      account: e,
-      accessToken: accessToken,
-      refreshToken: refreshToken,
-      expiryMs: expiryMs,
-    );
-  }
-
   Future<void> clearGoogle() async {
     final accs = await googleAccounts();
     for (final a in accs) {

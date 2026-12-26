@@ -72,9 +72,6 @@ class MonthView extends StatefulWidget {
   State<MonthView> createState() => _MonthViewState();
 }
 
-typedef StreamMonthView = MonthView;
-typedef MonthLevelView = MonthView;
-
 List<List<int>> monthHabitStreakGroups(Set<int> doneDays) {
   final sorted = doneDays.toList()..sort();
   final groups = <List<int>>[];

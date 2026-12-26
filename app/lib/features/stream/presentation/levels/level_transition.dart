@@ -27,8 +27,6 @@ class LevelTransition extends StatefulWidget {
   State<LevelTransition> createState() => _LevelTransitionState();
 }
 
-typedef StreamLevelTransition = LevelTransition;
-
 class _LevelTransitionState extends State<LevelTransition>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;

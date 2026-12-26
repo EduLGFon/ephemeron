@@ -5,9 +5,6 @@
 // Sound uses SystemSound (no new dependencies); long preset repeats.
 import 'dart:async';
 
-// drift query extensions.
-// ignore: unused_import
-import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';

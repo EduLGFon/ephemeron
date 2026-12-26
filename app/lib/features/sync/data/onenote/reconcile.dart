@@ -7,15 +7,6 @@ import '../microsoft_graph_client.dart';
 /// Authoritative vs incremental reconciliation.
 enum ReconciliationScope { authoritative, incremental }
 
-/// Alias for [ReconciliationScope].
-enum OneNoteReconciliationScope { authoritative, incremental }
-
-/// Alias for [ReconciliationScope].
-enum OneNoteReconcileScope { authoritative, incremental }
-
-/// Alias for [ReconciliationScope].
-enum ReconcileScope { authoritative, incremental }
-
 /// Options for one reconcile pass. [scope] defaults to incremental so an
 /// ambiguous call never escalates to remote deletions.
 class OneNoteReconciliationOptions {
@@ -34,35 +25,6 @@ class OneNoteReconciliationOptions {
   bool get authoritative => scope == ReconciliationScope.authoritative;
 }
 
-/// Alias for [OneNoteReconciliationOptions].
-class OneNoteReconcileOptions extends OneNoteReconciliationOptions {
-  const OneNoteReconcileOptions({
-    super.scope = ReconciliationScope.incremental,
-  });
-
-  const OneNoteReconcileOptions.authoritative() : super.authoritative();
-
-  const OneNoteReconcileOptions.incremental() : super.incremental();
-}
-
-/// Alias for [OneNoteReconciliationOptions].
-class ReconciliationOptions extends OneNoteReconciliationOptions {
-  const ReconciliationOptions({super.scope = ReconciliationScope.incremental});
-
-  const ReconciliationOptions.authoritative() : super.authoritative();
-
-  const ReconciliationOptions.incremental() : super.incremental();
-}
-
-/// Alias for [OneNoteReconciliationOptions].
-class ReconcileOptions extends OneNoteReconciliationOptions {
-  const ReconcileOptions({super.scope = ReconciliationScope.incremental});
-
-  const ReconcileOptions.authoritative() : super.authoritative();
-
-  const ReconcileOptions.incremental() : super.incremental();
-}
-
 /// Reconciles OneNote remote deletions and pushes local tombstones.
 ///
 /// Pull-side deletion detection runs only for an authoritative pass. A pass is
@@ -72,9 +34,6 @@ class ReconcileOptions extends OneNoteReconciliationOptions {
 /// and perform no deletions.
 ///
 /// Push-side local tombstones run on every pass and are retry-safe.
-///
-/// Engine wiring is intentionally deferred to W3; this module exposes the API
-/// above so the engine can call [reconcile] with an explicit scope.
 class OneNoteReconcileModule {
   OneNoteReconcileModule(this.db, this.client, this.account);
 
@@ -91,282 +50,19 @@ class OneNoteReconcileModule {
   Future<int> reconcile({
     Object? optionsOrScope,
     ReconciliationScope? scope,
-    OneNoteReconciliationScope? oneNoteScope,
-    OneNoteReconcileScope? reconcileScope,
-    ReconcileScope? reconcileScopeAlias,
-    OneNoteReconciliationOptions? options,
-    OneNoteReconcileOptions? reconcileOptions,
-    ReconciliationOptions? reconciliationOptions,
-    ReconcileOptions? reconcileOpts,
     bool? authoritative,
     bool? incremental,
-    bool? full,
-    bool? complete,
-    bool? fullListing,
-    bool? fullSync,
-    bool? partial,
-    bool? filtered,
-    bool? isFull,
-    bool? isAuthoritative,
-    bool? isComplete,
     bool? isIncremental,
-  }) {
-    ReconciliationScope? resolvedScope = scope;
-    if (resolvedScope == null && oneNoteScope != null) {
-      resolvedScope = oneNoteScope == OneNoteReconciliationScope.authoritative
-          ? ReconciliationScope.authoritative
-          : ReconciliationScope.incremental;
-    }
-    if (resolvedScope == null && reconcileScope != null) {
-      resolvedScope = reconcileScope == OneNoteReconcileScope.authoritative
-          ? ReconciliationScope.authoritative
-          : ReconciliationScope.incremental;
-    }
-    if (resolvedScope == null && reconcileScopeAlias != null) {
-      resolvedScope = reconcileScopeAlias == ReconcileScope.authoritative
-          ? ReconciliationScope.authoritative
-          : ReconciliationScope.incremental;
-    }
-    if (resolvedScope == null && optionsOrScope is ReconciliationScope) {
-      resolvedScope = optionsOrScope;
-    }
-    if (resolvedScope == null && optionsOrScope is OneNoteReconciliationScope) {
-      resolvedScope = optionsOrScope == OneNoteReconciliationScope.authoritative
-          ? ReconciliationScope.authoritative
-          : ReconciliationScope.incremental;
-    }
-    if (resolvedScope == null && optionsOrScope is OneNoteReconcileScope) {
-      resolvedScope = optionsOrScope == OneNoteReconcileScope.authoritative
-          ? ReconciliationScope.authoritative
-          : ReconciliationScope.incremental;
-    }
-    if (resolvedScope == null && optionsOrScope is ReconcileScope) {
-      resolvedScope = optionsOrScope == ReconcileScope.authoritative
-          ? ReconciliationScope.authoritative
-          : ReconciliationScope.incremental;
-    }
-    OneNoteReconciliationOptions? resolvedOptions =
-        options ?? reconcileOptions ?? reconciliationOptions ?? reconcileOpts;
-    if (resolvedOptions == null &&
-        optionsOrScope is OneNoteReconciliationOptions) {
-      resolvedOptions = optionsOrScope;
-    }
-    return _reconcileImpl(
-      optionsOrScope: (resolvedOptions == null && resolvedScope == null)
-          ? optionsOrScope
-          : null,
-      scope: resolvedScope,
-      options: resolvedOptions,
-      authoritative: authoritative,
-      incremental: incremental,
-      full: full,
-      complete: complete,
-      fullListing: fullListing,
-      fullSync: fullSync,
-      partial: partial,
-      filtered: filtered,
-      isFull: isFull,
-      isAuthoritative: isAuthoritative,
-      isComplete: isComplete,
-      isIncremental: isIncremental,
-    );
-  }
-
-  Future<int> _reconcileImpl({
-    Object? optionsOrScope,
-    ReconciliationScope? scope,
-    OneNoteReconciliationScope? oneNoteScope,
-    OneNoteReconcileScope? reconcileScope,
-    ReconcileScope? reconcileScopeAlias,
-    OneNoteReconciliationOptions? options,
-    OneNoteReconcileOptions? reconcileOptions,
-    ReconciliationOptions? reconciliationOptions,
-    ReconcileOptions? reconcileOpts,
-    bool? authoritative,
-    bool? incremental,
-    bool? full,
-    bool? complete,
-    bool? fullListing,
-    bool? fullSync,
-    bool? partial,
-    bool? filtered,
-    bool? isFull,
-    bool? isAuthoritative,
-    bool? isComplete,
-    bool? isIncremental,
-  }) async {
-    final auth = _resolveAuthoritative(
+  }) => _run(
+    authoritative: _resolveAuthoritative(
       optionsOrScope: optionsOrScope,
-      scope:
-          scope ??
-          oneNoteScope?.let(_scopeFromOneNote) ??
-          reconcileScope?.let(_scopeFromReconcile) ??
-          reconcileScopeAlias?.let(_scopeFromReconcileAlias),
-      options:
-          options ?? reconcileOptions ?? reconciliationOptions ?? reconcileOpts,
+      scope: scope,
       authoritative: authoritative,
       incremental: incremental,
-      full: full,
-      complete: complete,
-      fullListing: fullListing,
-      fullSync: fullSync,
-      partial: partial,
-      filtered: filtered,
-      isFull: isFull,
-      isAuthoritative: isAuthoritative,
-      isComplete: isComplete,
       isIncremental: isIncremental,
-    );
-    return _run(authoritative: auth);
-  }
-
-  Future<int> reconcileAll({
-    Object? optionsOrScope,
-    ReconciliationScope? scope,
-    bool? authoritative,
-    bool? incremental,
-    bool? full,
-    bool? complete,
-    bool? fullListing,
-    bool? fullSync,
-    bool? partial,
-    bool? filtered,
-  }) => _reconcileImpl(
-    optionsOrScope: optionsOrScope,
-    scope: scope,
-    authoritative: authoritative,
-    incremental: incremental,
-    full: full,
-    complete: complete,
-    fullListing: fullListing,
-    fullSync: fullSync,
-    partial: partial,
-    filtered: filtered,
+    ),
   );
 
-  Future<int> run({
-    Object? optionsOrScope,
-    ReconciliationScope? scope,
-    bool? authoritative,
-    bool? incremental,
-  }) => _reconcileImpl(
-    optionsOrScope: optionsOrScope,
-    scope: scope,
-    authoritative: authoritative,
-    incremental: incremental,
-  );
-
-  bool _resolveAuthoritative({
-    Object? optionsOrScope,
-    ReconciliationScope? scope,
-    OneNoteReconciliationOptions? options,
-    bool? authoritative,
-    bool? incremental,
-    bool? full,
-    bool? complete,
-    bool? fullListing,
-    bool? fullSync,
-    bool? partial,
-    bool? filtered,
-    bool? isFull,
-    bool? isAuthoritative,
-    bool? isComplete,
-    bool? isIncremental,
-  }) {
-    final explicitAuthoritative = authoritative ?? isAuthoritative;
-    if (explicitAuthoritative != null) {
-      return explicitAuthoritative &&
-          !(incremental ?? false) &&
-          !(isIncremental ?? false) &&
-          !(partial ?? false) &&
-          !(filtered ?? false);
-    }
-    if (incremental == true ||
-        isIncremental == true ||
-        partial == true ||
-        filtered == true) {
-      return false;
-    }
-    if (scope != null) {
-      return scope == ReconciliationScope.authoritative;
-    }
-    if (options != null) {
-      return options.authoritative;
-    }
-    if (optionsOrScope is ReconciliationScope) {
-      return optionsOrScope == ReconciliationScope.authoritative;
-    }
-    if (optionsOrScope is OneNoteReconciliationScope) {
-      return optionsOrScope == OneNoteReconciliationScope.authoritative;
-    }
-    if (optionsOrScope is OneNoteReconcileScope) {
-      return optionsOrScope == OneNoteReconcileScope.authoritative;
-    }
-    if (optionsOrScope is ReconcileScope) {
-      return optionsOrScope == ReconcileScope.authoritative;
-    }
-    if (optionsOrScope is OneNoteReconciliationOptions) {
-      return optionsOrScope.authoritative;
-    }
-    if (optionsOrScope is bool) {
-      return optionsOrScope &&
-          !(incremental ?? false) &&
-          !(isIncremental ?? false) &&
-          !(partial ?? false) &&
-          !(filtered ?? false);
-    }
-    if (optionsOrScope is Map) {
-      final m = optionsOrScope;
-      if (m['incremental'] == true ||
-          m['partial'] == true ||
-          m['filtered'] == true) {
-        return false;
-      }
-      if (m['authoritative'] is bool) return m['authoritative'] as bool;
-      if (m['scope'] is String) {
-        return (m['scope'] as String).toLowerCase() == 'authoritative';
-      }
-    }
-    // Authoritative must be explicit. A bare/ambiguous call defaults to
-    // incremental (no remote deletions) to avoid data loss on partial listings.
-    final explicitFull = full ?? isFull;
-    final explicitComplete = complete ?? isComplete;
-    final explicitListing = fullListing;
-    final explicitSync = fullSync;
-    final explicitInc = isIncremental;
-    if (explicitFull == true ||
-        explicitComplete == true ||
-        explicitListing == true ||
-        explicitSync == true) {
-      // Explicit positive completeness flags request authoritative unless
-      // contradicted by incremental/partial signals.
-      final inc = explicitInc ?? false;
-      return (explicitFull ?? true) &&
-          (explicitComplete ?? true) &&
-          (explicitListing ?? true) &&
-          (explicitSync ?? true) &&
-          !inc;
-    }
-    if (explicitInc == true) return false;
-    return false;
-  }
-
-  ReconciliationScope _scopeFromOneNote(OneNoteReconciliationScope s) =>
-      s == OneNoteReconciliationScope.authoritative
-      ? ReconciliationScope.authoritative
-      : ReconciliationScope.incremental;
-
-  ReconciliationScope _scopeFromReconcile(OneNoteReconcileScope s) =>
-      s == OneNoteReconcileScope.authoritative
-      ? ReconciliationScope.authoritative
-      : ReconciliationScope.incremental;
-
-  ReconciliationScope _scopeFromReconcileAlias(ReconcileScope s) =>
-      s == ReconcileScope.authoritative
-      ? ReconciliationScope.authoritative
-      : ReconciliationScope.incremental;
-
-  // Granular entry points kept for callers/tests.
   Future<int> reconcileRemote({
     Set<String>? notebookIds,
     Set<String>? sectionIds,
@@ -377,18 +73,13 @@ class OneNoteReconcileModule {
     bool? authoritative,
     bool? incremental,
     bool? full,
-    bool? complete,
   }) async {
     final auth = _resolveAuthoritative(
       optionsOrScope: optionsOrScope,
       authoritative: authoritative,
       incremental: incremental,
-      full: full,
-      complete: complete,
     );
-    final hasRetainedSets =
-        notebookIds != null || sectionIds != null || pageIds != null;
-    if (hasRetainedSets) {
+    if (notebookIds != null || sectionIds != null || pageIds != null) {
       return _runWithRetained(
         authoritative: auth,
         retainedNotebookIds: notebookIds,
@@ -398,45 +89,11 @@ class OneNoteReconcileModule {
         sectionId: sectionId,
       );
     }
-    // Explicit authority must not widen scope. A full scan requires an explicit
-    // full/complete signal in addition to explicit authoritative.
+    // Explicit authority must not widen scope: a full scan requires an
+    // explicit full signal in addition to explicit authority.
     final allowFullScan =
-        authoritative == true &&
-        (full == true || complete == true) &&
-        incremental != true;
-    if (allowFullScan) {
-      return _run(authoritative: true);
-    }
-    // Unknown/null retained sets: push tombstones only, no remote deletions.
-    return _run(authoritative: false);
-  }
-
-  Future<int> reconcileRemoteDeletions({
-    Set<String>? retainedNotebookIds,
-    Set<String>? retainedSectionIds,
-    Set<String>? retainedPageIds,
-    Set<String>? remoteNotebookIds,
-    Set<String>? remoteSectionIds,
-    Set<String>? remotePageIds,
-    String? notebookId,
-    String? sectionId,
-    Object? optionsOrScope,
-    bool? authoritative,
-    bool? incremental,
-  }) async {
-    final auth = _resolveAuthoritative(
-      optionsOrScope: optionsOrScope,
-      authoritative: authoritative,
-      incremental: incremental,
-    );
-    return _runWithRetained(
-      authoritative: auth,
-      retainedNotebookIds: retainedNotebookIds ?? remoteNotebookIds,
-      retainedSectionIds: retainedSectionIds ?? remoteSectionIds,
-      retainedPageIds: retainedPageIds ?? remotePageIds,
-      notebookId: notebookId,
-      sectionId: sectionId,
-    );
+        authoritative == true && full == true && incremental != true;
+    return _run(authoritative: allowFullScan);
   }
 
   Future<int> reconcileDeletedNotebooks({
@@ -457,34 +114,6 @@ class OneNoteReconcileModule {
     );
   }
 
-  Future<int> reconcileNotebooks({
-    Set<String>? remoteIds,
-    Set<String>? retainedRemoteIds,
-    Object? optionsOrScope,
-    bool? authoritative,
-    bool? incremental,
-  }) => reconcileDeletedNotebooks(
-    remoteIds: remoteIds,
-    retainedRemoteIds: retainedRemoteIds,
-    optionsOrScope: optionsOrScope,
-    authoritative: authoritative,
-    incremental: incremental,
-  );
-
-  Future<int> reconcileRemoteNotebooks({
-    Set<String>? remoteIds,
-    Set<String>? retainedRemoteIds,
-    Object? optionsOrScope,
-    bool? authoritative,
-    bool? incremental,
-  }) => reconcileDeletedNotebooks(
-    remoteIds: remoteIds,
-    retainedRemoteIds: retainedRemoteIds,
-    optionsOrScope: optionsOrScope,
-    authoritative: authoritative,
-    incremental: incremental,
-  );
-
   Future<int> reconcileDeletedSections({
     String? notebookId,
     Set<String>? remoteIds,
@@ -504,38 +133,6 @@ class OneNoteReconcileModule {
       retainedSectionIds: remoteIds ?? retainedRemoteIds,
     );
   }
-
-  Future<int> reconcileSections({
-    String? notebookId,
-    Set<String>? remoteIds,
-    Set<String>? retainedRemoteIds,
-    Object? optionsOrScope,
-    bool? authoritative,
-    bool? incremental,
-  }) => reconcileDeletedSections(
-    notebookId: notebookId,
-    remoteIds: remoteIds,
-    retainedRemoteIds: retainedRemoteIds,
-    optionsOrScope: optionsOrScope,
-    authoritative: authoritative,
-    incremental: incremental,
-  );
-
-  Future<int> reconcileRemoteSections({
-    String? notebookId,
-    Set<String>? remoteIds,
-    Set<String>? retainedRemoteIds,
-    Object? optionsOrScope,
-    bool? authoritative,
-    bool? incremental,
-  }) => reconcileDeletedSections(
-    notebookId: notebookId,
-    remoteIds: remoteIds,
-    retainedRemoteIds: retainedRemoteIds,
-    optionsOrScope: optionsOrScope,
-    authoritative: authoritative,
-    incremental: incremental,
-  );
 
   Future<int> reconcileDeletedPages(
     String sectionId, {
@@ -573,21 +170,39 @@ class OneNoteReconcileModule {
     incremental: incremental,
   );
 
-  Future<int> reconcileRemotePages(
-    String sectionId, {
-    Set<String>? remoteIds,
-    Set<String>? retainedRemoteIds,
+  bool _resolveAuthoritative({
     Object? optionsOrScope,
+    ReconciliationScope? scope,
     bool? authoritative,
     bool? incremental,
-  }) => reconcileDeletedPages(
-    sectionId,
-    remoteIds: remoteIds,
-    retainedRemoteIds: retainedRemoteIds,
-    optionsOrScope: optionsOrScope,
-    authoritative: authoritative,
-    incremental: incremental,
-  );
+    bool? isIncremental,
+  }) {
+    if (incremental == true || isIncremental == true) return false;
+    if (authoritative != null) return authoritative;
+    if (scope != null) return scope == ReconciliationScope.authoritative;
+    if (optionsOrScope is OneNoteReconciliationOptions) {
+      return optionsOrScope.authoritative;
+    }
+    if (optionsOrScope is ReconciliationScope) {
+      return optionsOrScope == ReconciliationScope.authoritative;
+    }
+    if (optionsOrScope is bool) return optionsOrScope;
+    if (optionsOrScope is Map) {
+      final m = optionsOrScope;
+      if (m['incremental'] == true ||
+          m['partial'] == true ||
+          m['filtered'] == true) {
+        return false;
+      }
+      if (m['authoritative'] is bool) return m['authoritative'] as bool;
+      if (m['scope'] is String) {
+        return (m['scope'] as String).toLowerCase() == 'authoritative';
+      }
+    }
+    // Authoritative must be explicit; a bare or ambiguous call defaults to
+    // incremental (no remote deletions) to avoid data loss.
+    return false;
+  }
 
   Future<int> _run({required bool authoritative}) async {
     conflicts.clear();
@@ -774,19 +389,7 @@ class OneNoteReconcileModule {
           }
           final rid = note.remoteId;
           if (rid == null || retainedPageIds.contains(rid)) continue;
-          await (db.update(db.notes)..where((t) => t.id.equals(note.id))).write(
-            NotesCompanion(
-              deletedAt: Value(now),
-              updatedAt: Value(now),
-              dirty: const Value(false),
-              // Remote is already gone; clear remote ids so push does not re-delete.
-              remoteId: const Value(null),
-              remoteEtag: const Value(null),
-            ),
-          );
-          await (db.delete(
-            db.oneNotePages,
-          )..where((t) => t.noteId.equals(note.id))).go();
+          await _softDeleteNote(note.id, now);
           deleted++;
         }
       }
@@ -913,19 +516,7 @@ class OneNoteReconcileModule {
       }
       final rid = note.remoteId;
       if (rid == null || remotePageIds.contains(rid)) continue;
-      await (db.update(db.notes)..where((t) => t.id.equals(note.id))).write(
-        NotesCompanion(
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-          dirty: const Value(false),
-          // Remote is already gone; clear remote ids so push does not re-delete.
-          remoteId: const Value(null),
-          remoteEtag: const Value(null),
-        ),
-      );
-      await (db.delete(
-        db.oneNotePages,
-      )..where((t) => t.noteId.equals(note.id))).go();
+      await _softDeleteNote(note.id, now);
       deleted++;
     }
     return deleted;
@@ -952,19 +543,7 @@ class OneNoteReconcileModule {
       }
       final sid = note.onenoteSectionId;
       if (sid == null || globalRemoteSectionIds.contains(sid)) continue;
-      await (db.update(db.notes)..where((t) => t.id.equals(note.id))).write(
-        NotesCompanion(
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-          dirty: const Value(false),
-          // Remote is already gone; clear remote ids so push does not re-delete.
-          remoteId: const Value(null),
-          remoteEtag: const Value(null),
-        ),
-      );
-      await (db.delete(
-        db.oneNotePages,
-      )..where((t) => t.noteId.equals(note.id))).go();
+      await _softDeleteNote(note.id, now);
       count++;
     }
     return count;
@@ -995,19 +574,7 @@ class OneNoteReconcileModule {
         conflicts.add(n.id);
         continue;
       }
-      await (db.update(db.notes)..where((t) => t.id.equals(n.id))).write(
-        NotesCompanion(
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-          dirty: const Value(false),
-          // Remote is already gone; clear remote ids so push does not re-delete.
-          remoteId: const Value(null),
-          remoteEtag: const Value(null),
-        ),
-      );
-      await (db.delete(
-        db.oneNotePages,
-      )..where((t) => t.noteId.equals(n.id))).go();
+      await _softDeleteNote(n.id, now);
     }
 
     // Clean dependent section mappings for this notebook.
@@ -1051,20 +618,25 @@ class OneNoteReconcileModule {
         conflicts.add(n.id);
         continue;
       }
-      await (db.update(db.notes)..where((t) => t.id.equals(n.id))).write(
-        NotesCompanion(
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-          dirty: const Value(false),
-          // Remote is already gone; clear remote ids so push does not re-delete.
-          remoteId: const Value(null),
-          remoteEtag: const Value(null),
-        ),
-      );
-      await (db.delete(
-        db.oneNotePages,
-      )..where((t) => t.noteId.equals(n.id))).go();
+      await _softDeleteNote(n.id, now);
     }
+  }
+
+  /// Soft-deletes a note whose remote page is gone and clears its remote ids
+  /// so the next push does not try to delete it again.
+  Future<void> _softDeleteNote(String noteId, int now) async {
+    await (db.update(db.notes)..where((t) => t.id.equals(noteId))).write(
+      NotesCompanion(
+        deletedAt: Value(now),
+        updatedAt: Value(now),
+        dirty: const Value(false),
+        remoteId: const Value(null),
+        remoteEtag: const Value(null),
+      ),
+    );
+    await (db.delete(
+      db.oneNotePages,
+    )..where((t) => t.noteId.equals(noteId))).go();
   }
 
   Future<int> _pushLocalDeletions(int now) async {
@@ -1308,8 +880,4 @@ class _RemoteNode {
 
   final String id;
   final bool isGroup;
-}
-
-extension<T> on T {
-  R let<R>(R Function(T value) transform) => transform(this);
 }

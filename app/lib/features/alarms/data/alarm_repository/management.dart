@@ -188,46 +188,11 @@ mixin _AlarmManagementOps on _AlarmRepositoryBase {
         .write(const AlarmsIndexCompanion(state: Value('dismissed')));
   }
 
-  /// Cancels all pending alarms for a task entity (task, reminders,
-  /// due-tomorrow). Safe for recurring tasks' completed row.
-  Future<void> cancelForTask(String taskId) async {
-    await _cancelByEntityPattern(taskId);
-  }
-
   /// Cancels pending alarms for a habit on [dayKey] (YYYY-MM-DD local key)
   /// without removing future days' reminders.
   Future<void> cancelForHabitDay(String habitId, String dayKey) async {
     final sourceId = '$habitId@$dayKey';
     await cancelForSource('habit', sourceId);
     await cancelForSource('habit_reminder', sourceId);
-  }
-
-  Future<void> _cancelByEntityPattern(String id) async {
-    final rows =
-        await (_db.select(_db.alarmsIndex)..where(
-              (a) =>
-                  a.state.isIn(_pendingAlarmStates) &
-                  (a.sourceId.equals(id) |
-                      a.sourceId.like('$id#%') |
-                      a.sourceId.like('$id@%')),
-            ))
-            .get();
-    for (final row in rows) {
-      final code = row.requestCode;
-      if (code != null) {
-        await AlarmScheduler.cancel(code);
-      }
-      await (_db.update(_db.alarmsIndex)..where((a) => a.id.equals(row.id)))
-          .write(const AlarmsIndexCompanion(state: Value('cancelled')));
-    }
-  }
-
-  Future<void> markMissedBefore(int nowMs) async {
-    await (_db.update(_db.alarmsIndex)..where(
-          (a) =>
-              a.state.isIn(_pendingAlarmStates) &
-              a.fireAtUtc.isSmallerThanValue(nowMs),
-        ))
-        .write(const AlarmsIndexCompanion(state: Value('missed')));
   }
 }

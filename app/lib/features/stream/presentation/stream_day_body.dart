@@ -308,7 +308,6 @@ class _StreamDayBodyState extends ConsumerState<StreamDayBody> {
       onReturnToNow: _returnToNow,
       l: l,
       date: widget.date,
-      currentDayKey: habitDateKey(widget.date),
       onMarkTap: (id) => _openMark(marks, id),
       onHabitToggle: _toggleHabit,
       onCountdownTap: (_) => _openCountdowns(),

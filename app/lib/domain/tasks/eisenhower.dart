@@ -28,15 +28,6 @@ String? matrixPriorityLabel(int priority) => switch (priority) {
 /// lives in `core/design/components/app_wheel.dart`.
 enum PriorityFlag { none, p4, p3, p2, p1 }
 
-/// Flags in selector order: no flag, then low (P4) up to highest (P1).
-const List<PriorityFlag> priorityFlags = <PriorityFlag>[
-  PriorityFlag.none,
-  PriorityFlag.p4,
-  PriorityFlag.p3,
-  PriorityFlag.p2,
-  PriorityFlag.p1,
-];
-
 /// Maps a stored priority (0 none, 1 low .. 4 high) to its flag.
 PriorityFlag priorityFlag(int priority) => switch (priority) {
   4 => PriorityFlag.p1,

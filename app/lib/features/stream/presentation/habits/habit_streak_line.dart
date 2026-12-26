@@ -98,7 +98,6 @@ class HabitStreakLine extends StatelessWidget {
     required this.doneByDay,
     required this.cellWidth,
     required this.colorArgb,
-    this.currentDayKey,
     this.dayKeys,
     this.dayCount,
     this.startDate,
@@ -114,10 +113,6 @@ class HabitStreakLine extends StatelessWidget {
   final double cellWidth;
   final int colorArgb;
 
-  /// Unused day key retained for backwards compatibility; the streak line
-  /// does not highlight a single day, so this value is not read by the
-  /// widget or its painter.
-  final String? currentDayKey;
   final List<String>? dayKeys;
   final int? dayCount;
   final DateTime? startDate;

@@ -392,13 +392,6 @@ class OneNoteSectionsModule {
     }
   }
 
-  Future<void> renameSection(String remoteId, String displayName) =>
-      rename(remoteId, displayName, isGroup: false);
-  Future<void> renameSectionGroup(String remoteId, String displayName) =>
-      rename(remoteId, displayName, isGroup: true);
-  Future<void> renameGroup(String remoteId, String displayName) =>
-      renameSectionGroup(remoteId, displayName);
-
   Future<void> delete(String remoteId, {bool? isGroup}) async {
     final rows =
         await (db.select(db.oneNoteSections)..where(
@@ -420,12 +413,6 @@ class OneNoteSectionsModule {
         ))
         .go();
   }
-
-  Future<void> deleteSection(String remoteId) =>
-      delete(remoteId, isGroup: false);
-  Future<void> deleteSectionGroup(String remoteId) =>
-      delete(remoteId, isGroup: true);
-  Future<void> deleteGroup(String remoteId) => deleteSectionGroup(remoteId);
 
   Future<void> _upsertOne(
     String notebookId,

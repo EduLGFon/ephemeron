@@ -48,8 +48,6 @@ class WeeklyTargetProgress {
   final int done;
   final int target;
 
-  bool get met => done >= target;
-
   double get ratio => target <= 0 ? 0.0 : (done / target).clamp(0.0, 1.0);
 }
 

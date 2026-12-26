@@ -13,8 +13,6 @@ class CloudBackupSnapshot {
   final String name;
   final Uint8List bytes;
   final DateTime exportedAtUtc;
-
-  int get sizeBytes => bytes.length;
 }
 
 /// Why a startup cloud backup attempt ended the way it did. The UI needs the

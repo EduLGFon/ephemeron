@@ -20,7 +20,6 @@ class AppLogger {
 
   void debug(String message) => _add('DEBUG', message);
   void info(String message) => _add('INFO', message);
-  void warn(String message) => _add('WARN', message);
   void error(String message, [Object? error]) =>
       _add('ERROR', error == null ? message : '$message: $error');
 

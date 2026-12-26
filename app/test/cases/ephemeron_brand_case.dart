@@ -4,7 +4,6 @@ import 'package:ephemeron/app/shell/adaptive_shell.dart';
 import 'package:ephemeron/app/shell/ephemeron_brand_mark.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:ephemeron/core/design/components/app_headers.dart';
-import 'package:ephemeron/core/design/components/black_hole_mark.dart';
 import 'package:ephemeron/core/design/components/ephemeron_mark.dart';
 import 'package:ephemeron/features/sync/application/sync_providers.dart';
 import 'package:ephemeron/features/sync/data/sync_engine.dart';
@@ -93,13 +92,13 @@ void main() {
     }
   });
 
-  testWidgets('black hole mark paints without exceptions when animating', (
+  testWidgets('brand mark paints without exceptions when animating', (
     tester,
   ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: Center(child: BlackHoleMark(size: 32, animating: true)),
+          body: Center(child: EphemeronMark(size: 32, animating: true)),
         ),
       ),
     );
@@ -107,11 +106,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('black hole mark advances while animating', (tester) async {
+  testWidgets('brand mark advances while animating', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: Center(child: BlackHoleMark(size: 32, animating: true)),
+          body: Center(child: EphemeronMark(size: 32, animating: true)),
         ),
       ),
     );
@@ -122,12 +121,10 @@ void main() {
     expect(second, isNot(first));
   });
 
-  testWidgets('black hole mark survives repeated animation toggles', (
-    tester,
-  ) async {
+  testWidgets('brand mark survives repeated animation toggles', (tester) async {
     Widget mark(bool animating) => MaterialApp(
       home: Scaffold(
-        body: Center(child: BlackHoleMark(size: 32, animating: animating)),
+        body: Center(child: EphemeronMark(size: 32, animating: animating)),
       ),
     );
 
@@ -145,11 +142,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('black hole mark is static when not animating', (tester) async {
+  testWidgets('brand mark is static when not animating', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: Center(child: BlackHoleMark(size: 32, animating: false)),
+          body: Center(child: EphemeronMark(size: 32, animating: false)),
         ),
       ),
     );
@@ -158,13 +155,13 @@ void main() {
     expect(_blackHoleT(tester), EphemeronMarkPainter.restPhase);
   });
 
-  testWidgets('black hole mark settles to the rest phase when stopped', (
+  testWidgets('brand mark settles to the rest phase when stopped', (
     tester,
   ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: Center(child: BlackHoleMark(size: 32, animating: true)),
+          body: Center(child: EphemeronMark(size: 32, animating: true)),
         ),
       ),
     );
@@ -172,7 +169,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
-          body: Center(child: BlackHoleMark(size: 32, animating: false)),
+          body: Center(child: EphemeronMark(size: 32, animating: false)),
         ),
       ),
     );
@@ -181,12 +178,12 @@ void main() {
     expect(_blackHoleT(tester), closeTo(EphemeronMarkPainter.restPhase, 1e-6));
   });
 
-  testWidgets('black hole mark rest phase is deterministic across cycles', (
+  testWidgets('brand mark rest phase is deterministic across cycles', (
     tester,
   ) async {
     Widget mark(bool animating) => MaterialApp(
       home: Scaffold(
-        body: Center(child: BlackHoleMark(size: 32, animating: animating)),
+        body: Center(child: EphemeronMark(size: 32, animating: animating)),
       ),
     );
 
@@ -205,29 +202,28 @@ void main() {
     expect(first, closeTo(second, 1e-6));
   });
 
-  testWidgets(
-    'black hole mark resumes looping when sync restarts during settle',
-    (tester) async {
-      Widget mark(bool animating) => MaterialApp(
-        home: Scaffold(
-          body: Center(child: BlackHoleMark(size: 32, animating: animating)),
-        ),
-      );
+  testWidgets('brand mark resumes looping when sync restarts during settle', (
+    tester,
+  ) async {
+    Widget mark(bool animating) => MaterialApp(
+      home: Scaffold(
+        body: Center(child: EphemeronMark(size: 32, animating: animating)),
+      ),
+    );
 
-      await tester.pumpWidget(mark(true));
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pumpWidget(mark(false));
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.pumpWidget(mark(true));
-      await tester.pump(const Duration(milliseconds: 16));
-      final first = _blackHoleT(tester);
-      await tester.pump(const Duration(milliseconds: 400));
-      final second = _blackHoleT(tester);
-      expect(second, isNot(first));
-    },
-  );
+    await tester.pumpWidget(mark(true));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpWidget(mark(false));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpWidget(mark(true));
+    await tester.pump(const Duration(milliseconds: 16));
+    final first = _blackHoleT(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    final second = _blackHoleT(tester);
+    expect(second, isNot(first));
+  });
 
-  testWidgets('black hole mark shows the rest frame under reduced motion', (
+  testWidgets('brand mark shows the rest frame under reduced motion', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -235,7 +231,7 @@ void main() {
         home: MediaQuery(
           data: const MediaQueryData(disableAnimations: true),
           child: const Scaffold(
-            body: Center(child: BlackHoleMark(size: 32, animating: true)),
+            body: Center(child: EphemeronMark(size: 32, animating: true)),
           ),
         ),
       ),
@@ -359,9 +355,9 @@ double _brandMarkT(WidgetTester tester) {
 double _blackHoleT(WidgetTester tester) {
   final paint = tester.widget<CustomPaint>(
     find.descendant(
-      of: find.byType(BlackHoleMark),
+      of: find.byType(EphemeronMark),
       matching: find.byType(CustomPaint),
     ),
   );
-  return (paint.painter! as BlackHoleMarkPainter).t;
+  return (paint.painter! as EphemeronMarkPainter).t;
 }

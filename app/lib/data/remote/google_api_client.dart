@@ -114,9 +114,6 @@ class GoogleApiException implements Exception {
   bool get isForbidden => status == 403 && !isAuthFailure && !isRateLimited;
 
   bool get isServerError => status >= 500 && status < 600;
-
-  /// Compatibility alias: only auth failures require reconnecting.
-  bool get isPermissionDenied => isAuthFailure;
 }
 
 class CalendarPage {

@@ -1,8 +1,5 @@
 import 'dart:async';
 
-// drift query extensions (equals, select).
-// ignore: unused_import
-import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

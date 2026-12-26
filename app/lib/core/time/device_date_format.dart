@@ -35,9 +35,6 @@ class DeviceDateFormat {
   static String monthDay(BuildContext context, DateTime d) =>
       DateFormat.MMMMd(locale(context)).format(d);
 
-  static String monthYear(BuildContext context, DateTime d) =>
-      DateFormat.yMMM(locale(context)).format(d);
-
   static String monthName(BuildContext context, int month) =>
       DateFormat.MMMM(locale(context)).format(DateTime(2000, month));
 
@@ -62,12 +59,6 @@ class DeviceDateFormat {
 
   static DateFormat eeee(BuildContext context) =>
       DateFormat.EEEE(locale(context));
-
-  static DateFormat mmmm(BuildContext context) =>
-      DateFormat.MMMM(locale(context));
-
-  static DateFormat mmm(BuildContext context) =>
-      DateFormat.MMM(locale(context));
 
   static String dateIso(BuildContext context, String iso) {
     try {

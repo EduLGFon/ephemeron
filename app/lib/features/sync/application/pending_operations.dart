@@ -72,14 +72,6 @@ class PendingOperations {
   Future<String> scheduleTaskDelete(String id) =>
       _enqueue('task', id, 'delete');
 
-  Future<List<String>> scheduleTaskDeleteAll(Iterable<String> ids) async {
-    final out = <String>[];
-    for (final id in ids) {
-      out.add(await _enqueue('task', id, 'delete'));
-    }
-    return out;
-  }
-
   Future<String> scheduleTaskPurge(String id) => _enqueue('task', id, 'purge');
 
   Future<List<String>> scheduleTaskPurgeAll(Iterable<String> ids) async {

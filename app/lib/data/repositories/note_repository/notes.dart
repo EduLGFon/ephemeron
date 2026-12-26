@@ -38,12 +38,6 @@ mixin _NoteCrudOps on _NoteRepositoryBase {
     )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
-  Stream<Note?> watchNote(String id) {
-    return (_db.select(
-      _db.notes,
-    )..where((t) => t.id.equals(id))).watchSingleOrNull();
-  }
-
   Future<void> updateNote(
     String id, {
     String? title,

@@ -47,13 +47,6 @@ class GoogleAccountNotifier extends Notifier<String?> {
     state = email;
   }
 
-  /// Re-authorizes Calendar + Tasks scopes for the active account. Used by
-  /// the reconnect banner for grants made before Tasks sync existed.
-  Future<void> grantTasksScope() async {
-    await ref.read(googleAuthProvider).ensureTasksScope();
-    ref.read(googleAccountsProvider.notifier).refresh();
-  }
-
   void setSignedInEmail(String? email) => state = email;
 }
 

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/components/app_wheel.dart';
-import '../../../core/time/device_date_format.dart';
 import '../../../domain/tasks/eisenhower.dart';
 import '../../../core/time/picker_memory.dart';
 import '../../../core/time/time.dart';
@@ -295,11 +294,4 @@ String smartFilterSummary(SmartList smartList) {
   final parts = <String>[filter.dueWindow.label, filter.sort.label];
   if (filter.showCompleted) parts.add('completed included');
   return parts.join(' - ');
-}
-
-/// Exposed for date labels in the manager without importing intl there.
-String smartListDateLabel(BuildContext context, String? key) {
-  if (key == null) return 'Any date';
-  final date = DateTime.tryParse(key);
-  return date == null ? key : DeviceDateFormat.yMMMd(context).format(date);
 }

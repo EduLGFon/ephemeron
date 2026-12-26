@@ -50,7 +50,6 @@ class NotesStrings {
   String get noFilesImported => 'No files imported';
   String get linkedEventPrefix => '[event]';
 
-  String resultsFor(String query) => 'Results for "$query"';
   String get noMatchesTitle => 'No matches';
   String nothingMatched(String query) => 'Nothing matched "$query".';
   String noteCount(int count) => count == 1 ? '1 note' : '$count notes';

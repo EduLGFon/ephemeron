@@ -74,22 +74,6 @@ class PendingOperationsRepository {
       _db.pendingOperations,
     )..where((p) => p.id.equals(id))).go();
   }
-
-  Stream<Set<String>> watchEntityIds(
-    String entity, {
-    Set<String> ops = const {},
-  }) {
-    final q = _db.selectOnly(_db.pendingOperations)
-      ..addColumns([_db.pendingOperations.entityId])
-      ..where(_db.pendingOperations.entity.equals(entity));
-    if (ops.isNotEmpty) {
-      q.where(_db.pendingOperations.op.isIn(ops));
-    }
-    return q.watch().map(
-      (rows) =>
-          rows.map((r) => r.read(_db.pendingOperations.entityId)!).toSet(),
-    );
-  }
 }
 
 /// Subquery selecting entity ids with a pending operation for [entity].

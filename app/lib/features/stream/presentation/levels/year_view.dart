@@ -83,6 +83,3 @@ class YearView extends StatefulWidget {
   @override
   State<YearView> createState() => _YearViewState();
 }
-
-typedef StreamYearView = YearView;
-typedef YearLevelView = YearView;

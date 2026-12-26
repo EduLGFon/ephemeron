@@ -9,13 +9,7 @@ abstract final class StreamFeedback {
 
   static void push() => AppFeedback.tap();
 
-  static void levelChange() => AppFeedback.selection();
-
   static void streak() => AppFeedback.success();
-
-  static void timerEnd() => AppFeedback.success();
-
-  static void undoAvailable() => AppFeedback.selection();
 
   static void haptic(StreamHaptic type) {
     switch (type) {

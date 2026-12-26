@@ -190,13 +190,6 @@ extension HomeWidgetDataBinderCalendar on HomeWidgetDataBinder {
     return shifted;
   }
 
-  /// Clears the persisted anchor so the widget shows the current week.
-  Future<void> resetWeekWidgetAnchor() async {
-    final options = await WeekWidgetOptions.load();
-    await options.copyWith(anchorDayKey: () => null).save();
-    await refreshWeekCalendarNow();
-  }
-
   Future<void> _refreshMonthCalendar() async {
     try {
       final settings = await ref.read(settingsRepositoryProvider.future);

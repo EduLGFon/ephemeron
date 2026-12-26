@@ -27,10 +27,6 @@ class GestureSchoolController extends ChangeNotifier {
   bool get isFinished => _finished;
   bool get finished => _finished;
 
-  GestureSchoolStepId get currentStepId => stepIds.isEmpty
-      ? GestureSchoolStepId.scroll
-      : stepIds[_stepIndex.clamp(0, stepIds.length - 1)];
-
   void completeCurrentStep() {
     if (_finished || stepIds.isEmpty) return;
     final completed = stepIds[_stepIndex];

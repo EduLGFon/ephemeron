@@ -47,7 +47,6 @@ class TasksStrings {
   String get editSmartList => 'Edit smart list';
   String get searchEmptyTitle => 'No matches';
   String searchEmptyMessage(String query) => 'Nothing matches "$query".';
-  String get closeSearch => 'Close search';
   String get todayEmptyTitle => 'Nothing due today';
   String get todayEmptyMessage =>
       'Tasks due or planned for today show up here.';
@@ -79,7 +78,6 @@ class TasksStrings {
   String get moveToList => 'Move to list';
   String get taskActions => 'More actions';
   String get duplicateTask => 'Duplicate task';
-  String get duplicateSubtask => 'Duplicate subtask';
   String get duplicateList => 'Duplicate list';
   String get deleteTask => 'Delete task';
 

@@ -27,8 +27,6 @@ class FocusClock {
   bool _running = false;
   Timer? _timer;
 
-  bool get isRunning => _running;
-
   void start() {
     _baseElapsed = Duration.zero;
     _runStart = now();

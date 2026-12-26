@@ -54,7 +54,6 @@ class FocusStrings {
       'Keep screen on is not supported on this device.';
 
   String get pause => 'Pause';
-  String get resumeSession => 'Resume';
   String get finish => 'Finish';
   String get stop => 'Stop';
   String get cancel => 'Cancel';
@@ -68,7 +67,6 @@ class FocusStrings {
   String get discard => 'Discard session';
   String get sessionDiscarded => 'Session discarded.';
   String get undo => 'Undo';
-  String get finishNow => 'Complete';
   String get completeAndStartBreak => 'Complete and start break';
   String get completeAndStartFocus => 'Complete and start focus';
   String get startBreak => 'Start break';
@@ -92,8 +90,6 @@ class FocusStrings {
       '${isBreak ? 'Break' : 'Focus'} complete - $minutes min elapsed.';
   String creditHabit(int minutes) => 'Credited $minutes min to habit.';
 
-  String get startBreakLabel => 'Start break';
-  String get statsTitle => 'Monthly stats';
   String get pausedSemantics => 'Paused focus session';
 
   String get goalsTitle => 'Focus goals';

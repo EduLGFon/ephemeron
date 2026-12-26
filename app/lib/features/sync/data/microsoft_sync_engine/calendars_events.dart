@@ -522,8 +522,6 @@ int? _intOf(String? value) {
   return int.tryParse(value);
 }
 
-String _pad(int value, int width) => value.toString().padLeft(width, '0');
-
 String _dateOnly(String value) {
   final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
   if (digits.length < 8) {
@@ -799,14 +797,6 @@ String? graphToRrule(MsRecurrence? recurrence) {
   }
   return parts.join(';');
 }
-
-/// Parses a raw Graph `recurrence` value from requestJson into the domain type.
-MsRecurrence recurrenceFromMap(Object? value) => value is Map<String, dynamic>
-    ? MsRecurrence.fromMap(value)
-    : const MsRecurrence();
-
-String formatGraphDate(DateTime utc) =>
-    '${_pad(utc.year, 4)}-${_pad(utc.month, 2)}-${_pad(utc.day, 2)}';
 
 /// Normalized owner address from Graph, or null when Graph did not provide one.
 String? _ownerEmailOf(MsCalendar c) {

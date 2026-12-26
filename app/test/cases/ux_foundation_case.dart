@@ -1,4 +1,4 @@
-import 'package:ephemeron/core/theme/app_theme.dart';
+import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/theme/theme_tokens.dart';
 import 'package:ephemeron/core/ui/app_feedback.dart';
 import 'package:ephemeron/core/ui/app_motion.dart';
@@ -10,10 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/test_fixtures.dart';
 
 ThemeData _theme([AppBrightness brightness = AppBrightness.light]) {
-  return buildTheme(
-    primary: primaryPresets.first,
-    background: backgroundPresets.first,
-    brightness: brightness,
+  return EphemeronTheme.build(
+    mode: brightness.name,
+    platformBrightness: brightness == AppBrightness.light
+        ? Brightness.light
+        : Brightness.dark,
   );
 }
 
@@ -259,8 +260,8 @@ void main() {
       expect(theme.colorScheme.brightness, expected);
       expect(theme.textTheme.bodyMedium?.fontFamily, 'Inter');
       expect(theme.textTheme.headlineLarge?.fontFamily, 'Fraunces');
-      expect(theme.textTheme.headlineMedium?.fontFamily, 'Inter');
-      expect(theme.textTheme.headlineSmall?.fontFamily, 'Inter');
+      expect(theme.textTheme.headlineMedium?.fontFamily, 'Fraunces');
+      expect(theme.textTheme.headlineSmall?.fontFamily, 'Fraunces');
       if (brightness == AppBrightness.amoled) {
         expect(theme.scaffoldBackgroundColor, Colors.black);
         expect(theme.colorScheme.surface, Colors.black);

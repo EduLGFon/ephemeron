@@ -56,14 +56,8 @@ extension AlarmPresetInfo on AlarmPreset {
 
   bool get usesFullScreen => this != AlarmPreset.notification;
 
-  bool get loopsSound => this == AlarmPreset.fullScreenLong;
-
-  bool get vibrates => this == AlarmPreset.fullScreenLong;
-
   /// Long preset repeats every minute, capped at 30 minutes.
   int get maxRepeats => this == AlarmPreset.fullScreenLong ? 30 : 0;
-
-  String get channelId => 'alarm_$id';
 }
 
 /// Parses a stored preset string (current or legacy) to [AlarmPreset].

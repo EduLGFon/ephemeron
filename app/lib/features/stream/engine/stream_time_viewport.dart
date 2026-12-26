@@ -86,14 +86,6 @@ class StreamTimeViewport extends ChangeNotifier {
     if (notify) notifyListeners();
   }
 
-  void setZoomPreset(
-    StreamZoomPreset preset, {
-    double? focalPx,
-    bool notify = true,
-  }) {
-    setZoom(minutesPerPixelFor(preset), focalPx: focalPx, notify: notify);
-  }
-
   void panBy(double deltaPx) {
     setOffset(_offsetPx - deltaPx);
   }

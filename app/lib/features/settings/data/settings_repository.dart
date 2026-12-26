@@ -51,9 +51,6 @@ class SettingsRepository {
     return raw.map(int.parse).toList();
   }
 
-  Future<void> setNavOrder(List<int> order) =>
-      _prefs.setStringList(_kNavOrder, order.map((e) => e.toString()).toList());
-
   /// Destination ids (0..8) in the order the shell shows them.
   ///
   /// Stored values are normalized on read: unknown ids and duplicates are
@@ -322,10 +319,6 @@ class SettingsRepository {
   Future<void> setDefaultCalendarId(String v) =>
       _prefs.setString(_kDefaultCal, v);
 
-  static const _kDefaultDur = 'calendar.defaultDurationMin';
-  int get defaultDurationMin => _prefs.getInt(_kDefaultDur) ?? 60;
-  Future<void> setDefaultDurationMin(int v) => _prefs.setInt(_kDefaultDur, v);
-
   /// Google auto-sync interval in minutes. 0 means disabled.
   static const _kSyncInterval = 'sync.intervalMin';
   int get syncIntervalMin => _prefs.getInt(_kSyncInterval) ?? 30;
@@ -368,12 +361,6 @@ class SettingsRepository {
   String? getPickerDate(String key) => _prefs.getString(_pk(key, 'date'));
   Future<void> setPickerDate(String key, String ymd) =>
       _prefs.setString(_pk(key, 'date'), ymd);
-  String? getPickerTime(String key) => _prefs.getString(_pk(key, 'time'));
-  Future<void> setPickerTime(String key, String hhmm) =>
-      _prefs.setString(_pk(key, 'time'), hhmm);
-  String? getPickerDateTime(String key) => _prefs.getString(_pk(key, 'dt'));
-  Future<void> setPickerDateTime(String key, String iso) =>
-      _prefs.setString(_pk(key, 'dt'), iso);
 
   /// Last successful Google sync, for title freshness + scheduling.
   static const _kLastGoogleSync = 'sync.lastGoogleSyncAtMs';

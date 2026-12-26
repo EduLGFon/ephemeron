@@ -219,8 +219,6 @@ class _AgendaViewState extends ConsumerState<AgendaView> {
   }
 }
 
-String agendaDayKey(DateTime d) => dateKey(d);
-
 /// Human-friendly agenda group header.
 ///
 /// [weekdayShort] and [monthShort] are passed in so the label stays pure and

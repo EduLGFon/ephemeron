@@ -69,5 +69,4 @@ class HabitsStrings {
   String get heatmapSubtitle => 'Last 16 weeks, Monday first.';
   String get heatmapEmpty => 'No active habits to chart.';
   String heatmapSemantics(String name) => '$name activity, last 16 weeks';
-  String weekSummary(int done, int active) => '$done of $active weeks active';
 }

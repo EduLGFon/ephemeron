@@ -65,13 +65,6 @@ class OneNoteDeltaException implements Exception {
   final int? status;
   final Object? cause;
 
-  bool get isRetryable {
-    final s = status;
-    if (s == 429) return true;
-    if (s != null && s >= 500) return true;
-    return cause is TimeoutException;
-  }
-
   @override
   String toString() => 'OneNoteDeltaException($status): $message';
 }

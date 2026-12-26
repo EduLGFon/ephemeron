@@ -10,7 +10,6 @@ class CountdownsStrings {
       CountdownsStrings(Localizations.localeOf(context));
 
   String get title => 'Countdowns';
-  String get addCountdown => 'Add countdown';
   String get emptyTitle => 'No countdowns yet.';
   String get emptyMessage =>
       'Track birthdays, trips and anything worth waiting for.';
@@ -26,8 +25,6 @@ class CountdownsStrings {
   String get delete => 'Delete';
   String get deletedMessage => 'Countdown deleted.';
   String get undo => 'Undo';
-  String get linkedEvent => 'Event';
-  String get linkedTask => 'Task';
   String get linkedHabit => 'Habit';
   String turnsAge(int age) => 'Turns $age';
   String count(int value) => value == 1 ? '1 countdown' : '$value countdowns';

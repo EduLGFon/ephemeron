@@ -80,31 +80,6 @@ class ContactsRepository {
     );
   }
 
-  /// Upserts [inputs] in order. Each item is an independent upsert.
-  Future<void> upsertAll(
-    String account,
-    String source,
-    List<ContactUpsert> inputs,
-  ) async {
-    for (final input in inputs) {
-      final remoteId = input.remoteId.trim();
-      if (remoteId.isEmpty) continue;
-      await upsert(
-        account,
-        source,
-        ContactUpsert(
-          remoteId: remoteId,
-          email: input.email,
-          name: input.name,
-          photoUrl: input.photoUrl,
-          phones: input.phones,
-          company: input.company,
-          updatedAt: input.updatedAt,
-        ),
-      );
-    }
-  }
-
   /// Soft-deletes live rows for [account]/[source] whose remoteId was not seen
   /// in the latest remote listing. Returns the number of rows marked deleted.
   Future<int> softDeleteMissing({

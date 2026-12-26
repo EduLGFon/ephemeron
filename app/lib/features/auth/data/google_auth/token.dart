@@ -1,46 +1,6 @@
 part of '../google_auth.dart';
 
 mixin _GoogleAuthToken on _GoogleAuthBase {
-  /// Requests Calendar/Tasks scopes interactively for the active account.
-  ///
-  /// Only works while the account object from an interactive sign-in is still
-  /// in memory. After a restart the reconnect flow (`signIn`) is used instead.
-  Future<void> ensureTasksScope() async {
-    if (defaultTargetPlatform == TargetPlatform.linux ||
-        defaultTargetPlatform == TargetPlatform.windows) {
-      return;
-    }
-    await _ensureInit();
-    final account = _activeEmail;
-    if (account == null) return;
-    final googleAccount = _googleAccountFor(account);
-    // This is only reachable from an explicit user action, and it needs a live
-    // account object to request new scopes interactively. After a restart
-    // there is no such object until the user signs in again.
-    if (googleAccount == null) return;
-    // SECURITY: Authorize through the account object bound to the active
-    // email. The global client may belong to another signed-in account.
-    final authz = await googleAccount.authorizationClient.authorizeScopes(
-      AppConfig.googleScopes,
-    );
-    final token = authz.accessToken;
-    _accessTokens[account] = token;
-    await _storage.saveGoogleTokensFor(
-      account: account,
-      accessToken: token,
-      expiryMs: DateTime.now()
-          .toUtc()
-          .add(const Duration(minutes: 50))
-          .millisecondsSinceEpoch,
-    );
-    final userId = googleAccount.id;
-    if (userId.isNotEmpty) {
-      _setUserId(account, userId);
-      await _storage.saveGoogleUserIdFor(account: account, userId: userId);
-    }
-    _clearNeedsReconnect(account);
-  }
-
   @override
   Future<String?> accessToken() async {
     final account = _activeEmail;

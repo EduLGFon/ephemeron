@@ -18,7 +18,6 @@ class SettingsStrings {
   String get advancedTitle => 'Advanced';
   String get advancedSubtitle => 'Appearance, language, navigation and more.';
   String get search => 'Search settings';
-  String get closeSearch => 'Close search';
   String get searchHint => 'Search sync, theme, alarms...';
   String get searchEmptyTitle => 'No settings match';
   String get searchEmptyMessage => 'Try "sync", "theme" or "alarms".';
@@ -41,11 +40,7 @@ class SettingsStrings {
   String get cloudBackupSectionTitle => 'Cloud backup';
   String get cloudBackupSectionDescription =>
       'Encrypted snapshots in Google Drive or OneDrive.';
-  String accountsNeedReconnect(int count) => count == 1
-      ? '1 account needs reconnect'
-      : '$count accounts need reconnect';
   String get lastSyncTitle => 'Last sync';
-  String get syncedNow => 'Synced - just now';
   String syncedAt(String date) => 'Synced - $date';
   String get notSyncedYet => 'Not synced yet';
   String get errorNotSyncedYet => 'Error - has not synced yet';
@@ -79,7 +74,6 @@ class SettingsStrings {
   String get sharedCalendarsOwnerLabel => 'Owner email address';
   String get sharedCalendarsOwnerHint => 'colleague@example.com';
   String get sharedCalendarsLookUp => 'Look up calendars';
-  String get sharedCalendarsImport => 'Import selected';
   String sharedCalendarsImportCount(int count) =>
       count == 1 ? 'Import 1 calendar' : 'Import $count calendars';
   String get sharedCalendarsSelectHint =>

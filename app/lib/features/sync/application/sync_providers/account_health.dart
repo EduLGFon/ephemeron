@@ -32,8 +32,6 @@ class AccountHealthSnapshot {
 
   final List<AccountHealthEntry> entries;
 
-  bool get hasAccounts => entries.isNotEmpty;
-
   int get staleCount =>
       entries.where((e) => e.health == AccountHealth.needsReconnect).length;
 

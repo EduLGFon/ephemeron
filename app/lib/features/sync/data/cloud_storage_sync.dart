@@ -87,10 +87,6 @@ class CloudStorageException implements Exception {
   /// URL, token, email or full body.
   final String? reason;
 
-  bool get isRetryable =>
-      kind == CloudStorageErrorKind.network ||
-      kind == CloudStorageErrorKind.server;
-
   @override
   String toString() {
     final code = statusCode == null ? '' : ' status=$statusCode';

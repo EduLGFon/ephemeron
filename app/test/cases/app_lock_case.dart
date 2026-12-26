@@ -4,13 +4,14 @@ import 'package:local_auth/local_auth.dart';
 
 import 'package:ephemeron/core/security/app_lock.dart';
 import 'package:ephemeron/core/security/app_lock_screen.dart';
-import 'package:ephemeron/core/theme/app_theme.dart';
+import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/theme/theme_tokens.dart';
 
-ThemeData _theme(AppBrightness brightness) => buildTheme(
-  primary: primaryPresets.first,
-  background: backgroundPresets.first,
-  brightness: brightness,
+ThemeData _theme(AppBrightness brightness) => EphemeronTheme.build(
+  mode: brightness.name,
+  platformBrightness: brightness == AppBrightness.light
+      ? Brightness.light
+      : Brightness.dark,
 );
 
 void main() {

@@ -146,9 +146,4 @@ mixin _EventCalendarOps on _EventRepositoryBase {
       CalendarsCompanion(enabled: Value(enabled), updatedAt: Value(nowMs())),
     );
   }
-
-  Stream<List<Event>> watchExceptions(String masterId) {
-    return (dbSelect()..where((e) => e.recurringMasterId.equals(masterId)))
-        .watch();
-  }
 }
