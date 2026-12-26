@@ -46,7 +46,7 @@ and three secondary destinations.
 - Week + month + year level views: render through `StreamLevelHost` on the
   day surface (viewport/canvas).
 - Day surface shell: centered Now line, rail, scrubber, Now pill, header, route
-  (`presentation/stream_placeholder_screen.dart`, `stream_route_params.dart`).
+  (`presentation/stream_route_params.dart`).
 - Mounted on the day surface: capture bar, command palette, tray drag-to-schedule,
   peek inline editor, slipped triage, agenda toggle, gesture school, focus mode
   controls, habit gutter, countdown landmarks, week/month level switching, year

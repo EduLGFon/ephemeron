@@ -355,8 +355,8 @@ class SettingsRepository {
   Future<void> setTaskDueTomorrowReminder(bool v) =>
       _prefs.setBool(_kTaskDueTomorrow, v);
 
-  // Remembers the last confirmed date/time per picker option so editors can
-  // reopen at the user's previous choice when the field is unset.
+  // Remembers the last confirmed picker date so editors can reopen at the
+  // user's previous choice when the field is unset.
   String _pk(String key, String kind) => 'picker.$key.$kind';
   String? getPickerDate(String key) => _prefs.getString(_pk(key, 'date'));
   Future<void> setPickerDate(String key, String ymd) =>

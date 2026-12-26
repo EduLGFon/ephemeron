@@ -267,9 +267,7 @@ desktop was also not built in this pass because it needs webkit2gtk-4.0.
 
 ## Follow-ups
 
-- Delete the unused `app/lib/app/shell/app_sections.dart` in an owning unit; it
-  has no imports after the adaptive shell. The four legacy presentation files
-  checked in this unit (`core/theme/app_theme.dart`, `core/theme/theme_tokens.dart`,
+- Legacy shared files checked in this unit (`core/theme/theme_tokens.dart`,
   `core/ui/empty_state.dart`, `core/ui/app_section_header.dart`) are still used
   and were kept.
 - `tools/gen_test_runner.dart` emits import lines longer than the formatter
