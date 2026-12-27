@@ -82,6 +82,11 @@ class _PillShellState extends ConsumerState<PillShell>
       vsync: this,
       duration: const Duration(milliseconds: 220),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _open || _closing) return;
+      final pending = ref.read(quickCreateRequestProvider);
+      if (pending != null) _openPill(pending);
+    });
   }
 
   @override
@@ -104,8 +109,15 @@ class _PillShellState extends ConsumerState<PillShell>
   }
 
   void _openPill([QuickCreateRequest? request]) {
-    if (_open && !_closing) return;
     if (!mounted) return;
+    if (_open && !_closing) {
+      // Already open: apply the new request to the live sheet instead of
+      // dropping it, so nested edits switch the editor content in place.
+      if (request != null) {
+        unawaited(ref.read(quickAddControllerProvider.notifier).open(request));
+      }
+      return;
+    }
     // Cancel an in-flight close so a rapid reopen does not leave the sheet
     // half-dismissed.
     if (_closing) {
@@ -129,6 +141,9 @@ class _PillShellState extends ConsumerState<PillShell>
     if (!_open || _closing) return;
     _closing = true;
     _pillOpen.state = false;
+    if (ref.read(quickCreateRequestProvider) != null) {
+      ref.read(quickCreateRequestProvider.notifier).state = null;
+    }
     ref.read(quickAddControllerProvider.notifier).close();
     if (AppMotion.reduced(context)) {
       _sheetPortal.hide();

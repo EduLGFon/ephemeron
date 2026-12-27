@@ -173,7 +173,10 @@ class _Results extends ConsumerWidget {
               icon: Icons.checklist_outlined,
               title: t.title,
               subtitle: meta.isEmpty ? null : Text(meta),
-              onTap: () => openQuickAddTaskEditContext(context, taskId: t.id),
+              onTap: () => _openFromSearch(
+                context,
+                () => openQuickAddTaskEditContext(context, taskId: t.id),
+              ),
             );
           },
         ),
@@ -208,10 +211,13 @@ class _Results extends ConsumerWidget {
               icon: Icons.calendar_month_outlined,
               title: e.title.isEmpty ? strings.noTitle : e.title,
               subtitle: meta.isEmpty ? null : Text(meta),
-              onTap: () => openQuickAddDetailContext(
+              onTap: () => _openFromSearch(
                 context,
-                kind: QuickAddKind.event,
-                entityId: e.id,
+                () => openQuickAddDetailContext(
+                  context,
+                  kind: QuickAddKind.event,
+                  entityId: e.id,
+                ),
               ),
             );
           },
@@ -229,8 +235,10 @@ class _Results extends ConsumerWidget {
             icon: Icons.note_outlined,
             title: h.note.title.isEmpty ? strings.noTitle : h.note.title,
             subtitle: _SnippetLine(snippet: h.snippet, query: highlight),
-            onTap: () =>
-                openQuickAddNoteEditContext(context, noteId: h.note.id),
+            onTap: () => _openFromSearch(
+              context,
+              () => openQuickAddNoteEditContext(context, noteId: h.note.id),
+            ),
           ),
         ),
       );
@@ -245,7 +253,10 @@ class _Results extends ConsumerWidget {
           row: (h) => _pressableResultRow(
             icon: Icons.repeat_outlined,
             title: h.name,
-            onTap: () => openQuickAddHabitEditContext(context, habitId: h.id),
+            onTap: () => _openFromSearch(
+              context,
+              () => openQuickAddHabitEditContext(context, habitId: h.id),
+            ),
           ),
         ),
       );
@@ -263,8 +274,11 @@ class _Results extends ConsumerWidget {
             subtitle: c.targetDate == null
                 ? null
                 : Text(DeviceDateFormat.dateIso(context, c.targetDate!)),
-            onTap: () =>
-                openQuickAddCountdownEditContext(context, countdownId: c.id),
+            onTap: () => _openFromSearch(
+              context,
+              () =>
+                  openQuickAddCountdownEditContext(context, countdownId: c.id),
+            ),
           ),
         ),
       );

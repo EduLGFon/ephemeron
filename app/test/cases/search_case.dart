@@ -8,6 +8,8 @@ import 'package:ephemeron/data/repositories/habit_repository.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
 import 'package:ephemeron/features/search/presentation/search_screen.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -140,6 +142,55 @@ void main() {
     expect(find.text('Shopping'), findsOneWidget);
     expect(tester.binding.hasScheduledFrame, isFalse);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a result tap returns to the shell with the edit request', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    addTearDown(() => disposeWidgetTree(tester));
+    await _seed(db);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  key: const Key('push-search'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SearchScreen(),
+                    ),
+                  ),
+                  child: const Text('Open search'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('push-search')));
+    await settle(tester);
+    await tester.enterText(find.byKey(const Key('search-field')), 'milk');
+    await settle(tester);
+    await tester.tap(find.text('Buy milk'));
+    await settle(tester);
+
+    expect(find.byType(SearchScreen), findsNothing);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byKey(const Key('push-search'))),
+    );
+    final request = container.read(quickCreateRequestProvider);
+    expect(request?.kind, QuickAddKind.task);
+    expect(request?.entityId, isNotNull);
   });
 
   test('empty queries and wildcards are safe', () async {

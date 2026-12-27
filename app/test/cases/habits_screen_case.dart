@@ -1,4 +1,6 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:ephemeron/app/shell/adaptive_shell.dart';
+import 'package:ephemeron/app/shell/modal_visibility.dart';
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/ui/app_motion.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
@@ -11,7 +13,10 @@ import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/domain/habits/date_key.dart';
 import 'package:ephemeron/features/habits/presentation/habits_screen.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/sync/application/pending_operations.dart';
+import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -612,6 +617,62 @@ void main() {
     expect(find.text('1 selected'), findsNothing);
     // Unmount inside the test body so Drift's stream-close timer fires
     // before the pending-timer check.
+    await tester.pumpWidget(Container());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('habit edit menu opens the quick-add editor', (
+    WidgetTester tester,
+  ) async {
+    final repo = HabitRepository(db);
+    final id = await repo.createHabit(name: 'Read', startDate: '2026-01-01');
+    final visibility = ModalVisibility();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          modalVisibilityProvider.overrideWith(() => visibility),
+        ],
+        child: MaterialApp(
+          navigatorObservers: [ModalRouteObserver(visibility)],
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(420, 900)),
+            child: AdaptiveShell(
+              currentIndex: 0,
+              content: const HabitsScreen(),
+              primary: const <int>[0],
+              secondary: const <int>[],
+              onDestinationSelected: (_) {},
+              onMore: () {},
+              onSettings: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byTooltip('More options'));
+    await settle(tester);
+    await tester.tap(find.text('Edit habit').last);
+    await settle(tester);
+
+    expect(
+      find.byKey(const ValueKey<String>('quick-create-card')),
+      findsOneWidget,
+    );
+    final state = ProviderScope.containerOf(
+      tester.element(find.byType(HabitsScreen)),
+    ).read(quickAddControllerProvider);
+    expect(state.kind, QuickAddKind.habit);
+    expect(state.entityId, id);
+    expect(state.isEdit, isTrue);
+
     await tester.pumpWidget(Container());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));

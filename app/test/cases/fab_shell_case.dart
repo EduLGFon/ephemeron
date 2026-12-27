@@ -6,12 +6,14 @@ import 'package:ephemeron/features/habits/application/habits_providers.dart';
 import 'package:ephemeron/features/notes/application/notes_providers.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_countdown.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_event.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_habit.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_note.dart';
 import 'package:ephemeron/features/quick_add/presentation/compact/compact_task.dart';
 import 'package:ephemeron/features/quick_add/presentation/quick_add_pill.dart';
+import 'package:ephemeron/features/quick_add/presentation/open_quick_add.dart';
 import 'package:ephemeron/features/quick_add/presentation/pill_shell.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/features/quick_add/presentation/summary.dart';
@@ -234,6 +236,80 @@ void main() {
       container.read(quickCreatePillRequestProvider.notifier).state++;
       await tester.pumpAndSettle();
 
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'opens after a popup menu modal closes with an editor request',
+      (tester) async {
+        await tester.pumpWidget(
+          _shellFabHost(
+            tester,
+            content: Builder(
+              builder: (context) => Center(
+                child: PopupMenuButton<int>(
+                  key: const ValueKey<String>('open-edit-menu'),
+                  onSelected: (_) => openQuickAddHabitCreateContext(context),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 1, child: Text('Edit habit')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(QuickAddPill), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey<String>('open-edit-menu')));
+        await tester.pumpAndSettle();
+        // The popup modal hides the pill while the menu is open.
+        expect(find.byType(QuickAddPill), findsNothing);
+        await tester.tap(find.text('Edit habit'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey<String>('quick-create-card')),
+          findsOneWidget,
+        );
+        final state = ProviderScope.containerOf(
+          tester.element(find.byType(QuickAddPill)),
+        ).read(quickAddControllerProvider);
+        expect(state.kind, QuickAddKind.habit);
+      },
+    );
+
+    testWidgets('a request while the sheet is open switches editor content', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_host(tester));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(QuickAddPill)),
+      );
+      expect(
+        container.read(quickAddControllerProvider).kind,
+        QuickAddKind.task,
+      );
+
+      container
+          .read(quickCreateRequestProvider.notifier)
+          .state = const QuickCreateRequest(
+        kind: QuickAddKind.note,
+        entityId: 'missing-note',
+        mode: QuickCreateMode.edit,
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(quickAddControllerProvider).kind,
+        QuickAddKind.note,
+      );
       expect(
         find.byKey(const ValueKey<String>('quick-create-card')),
         findsOneWidget,

@@ -42,6 +42,17 @@ part 'search_screen/results/result_row.dart';
 part 'search_screen/results/snippet.dart';
 part 'search_screen/results/tag_tasks_sheet.dart';
 
+/// Opens the quick-add editor for a search result and returns to the shell.
+void _openFromSearch(BuildContext context, VoidCallback open) {
+  open();
+  // The quick-add pill lives in the adaptive shell; leave the pushed search
+  // route (and any tag sheet above it) so the editor is visible on return.
+  Navigator.maybeOf(
+    context,
+    rootNavigator: true,
+  )?.popUntil((route) => route.isFirst);
+}
+
 Map<SearchScope, String> _scopeLabels(AppLocalizations l) => {
   SearchScope.all: l.searchAll,
   SearchScope.tasks: l.searchTasks,

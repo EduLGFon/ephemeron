@@ -702,14 +702,13 @@ class _PillFab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sheetOpen = ref.watch(quickCreatePillOpenProvider);
-    if (!sheetOpen && !show) return const SizedBox.shrink();
-    if (ref.watch(modalVisibilityProvider) && !sheetOpen) {
-      return const SizedBox.shrink();
-    }
-    if (!ref.watch(fabVisibleProvider)) {
-      return const SizedBox.shrink();
-    }
-    return const QuickAddPill();
+    final modalOpen = ref.watch(modalVisibilityProvider);
+    final fabVisible = ref.watch(fabVisibleProvider);
+    // Keep the pill mounted while hidden so its request listener is always
+    // active. Popup menus and dialogs unmount/hide the FAB while open, and an
+    // edit callback firing as they close must not be lost before remount.
+    final hidden = !sheetOpen && (!show || modalOpen || !fabVisible);
+    return Offstage(offstage: hidden, child: const QuickAddPill());
   }
 }
 
