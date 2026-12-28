@@ -16,6 +16,7 @@ import '../../../data/drift/app_database.dart';
 import '../../../domain/tasks/eisenhower.dart';
 import '../application/tasks_providers.dart';
 import '../../quick_add/presentation/open_quick_add.dart';
+import '../../quick_add/application/quick_add_draft.dart' show QuickAddKind;
 
 // Compact row metrics. The ~30dp visual row height is an explicit density
 // trade-off accepted by the owner (matrix-compact-rows contract): it is
@@ -85,7 +86,11 @@ class _MatrixTaskRowContent extends ConsumerWidget {
       color: late ? scheme.error : scheme.onSurfaceVariant,
       height: 1.1,
     );
-    void openEditor() => openQuickAddTaskEditContext(context, taskId: task.id);
+    void openEditor() => openQuickAddDetailContext(
+      context,
+      kind: QuickAddKind.task,
+      entityId: task.id,
+    );
 
     final row = Row(
       children: [

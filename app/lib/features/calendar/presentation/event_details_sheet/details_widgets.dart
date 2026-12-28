@@ -130,7 +130,7 @@ class _LinkedNotes extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.sticky_note_2_outlined),
             title: Text(n.title.isEmpty ? '(untitled)' : n.title),
-            onTap: () => openQuickAddNoteEditContext(context, noteId: n.id),
+            onTap: () => openQuickAddNoteDetailContext(context, noteId: n.id),
           ),
       ],
     );

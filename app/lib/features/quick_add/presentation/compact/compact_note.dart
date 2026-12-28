@@ -300,7 +300,7 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
       _lastLoadedId = state.entityId;
       _saveStatus = NoteSaveStatus.idle;
       _lastSavedAt = null;
-      _editMode = false;
+      _editMode = state.preferEdit;
       _lastAutosaveSig = null;
     }
     if (!state.isEdit && _lastLoadedId != null) {

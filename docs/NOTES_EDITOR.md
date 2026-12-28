@@ -17,5 +17,8 @@ Recurring occurrences resolve the exception before showing details. Calendar cal
 ## Event notes
 Event detail stays in the FAB pill; Edit switches the same pill to event edit. Linked notes open the FAB note pane. NoteRepository exposes notesForEvent (one-shot) and watchNotesForEvent (reactive). The add-note action creates the linked note, then opens the FAB note pane with the link preset. Saved note appears immediately via the reactive stream.
 
+## Note detail pane
+Tapping a note in Notes, search, event links or note links opens the FAB note detail pane: title, folder, updated date, pinned/hashtag chips, Markdown preview with checklist toggling, pin/unpin, Copy Markdown, Duplicate, linked event navigation, Delete with undo, and Edit. Edit switches the same pill to the note pane in edit view. Deleting schedules note trash through the 6s undo buffer.
+
 ## Close and autosave
 The FAB note pane autosaves on a debounce and flushes on close. The pill owns close, so there is no route-level PopScope or back-navigation flush.

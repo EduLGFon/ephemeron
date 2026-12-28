@@ -35,7 +35,7 @@ class EntityCountdownSection extends ConsumerWidget {
         linkedId: linkedId,
       );
     } else {
-      openQuickAddCountdownEditContext(context, countdownId: countdown.id);
+      openQuickAddCountdownDetailContext(context, countdownId: countdown.id);
     }
   }
 

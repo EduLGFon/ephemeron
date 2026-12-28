@@ -58,8 +58,11 @@ class _TagTasksSheet extends ConsumerWidget {
                     title: task.title,
                     onTap: () => _openFromSearch(
                       context,
-                      () =>
-                          openQuickAddTaskEditContext(context, taskId: task.id),
+                      () => openQuickAddDetailContext(
+                        context,
+                        kind: QuickAddKind.task,
+                        entityId: task.id,
+                      ),
                     ),
                   );
                 },

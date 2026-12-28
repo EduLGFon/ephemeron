@@ -7,6 +7,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/search_actions_case.dart' as search_actions;
+import 'cases/search_case.dart' as search;
+import 'cases/search_operators_case.dart' as search_operators;
 import 'cases/session_restore_case.dart' as session_restore;
 import 'cases/settings_case.dart' as settings;
 import 'cases/settings_screen_case.dart' as settings_screen;
@@ -115,6 +118,7 @@ const _allCases = <String>{
   'design_foundation_case.dart',
   'device_calendar_import_case.dart',
   'dirty_guard_case.dart',
+  'entity_detail_panes_case.dart',
   'ephemeron_brand_case.dart',
   'event_rsvp_case.dart',
   'event_scope_case.dart',
@@ -379,6 +383,9 @@ void main() {
     );
   });
 
+  group('search_actions', search_actions.main);
+  group('search', search.main);
+  group('search_operators', search_operators.main);
   group('session_restore', session_restore.main);
   group('settings', settings.main);
   group('settings_screen', settings_screen.main);

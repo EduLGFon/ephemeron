@@ -227,7 +227,13 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
       folderId: _folderId,
       linkedEventId: widget.linkedEventId,
     );
-    if (mounted) _openById(id);
+    if (mounted) {
+      openQuickAddNoteEditContext(
+        context,
+        noteId: id,
+        linkedEventId: widget.linkedEventId,
+      );
+    }
   }
 
   Future<void> _newFromTemplate() async {
@@ -268,15 +274,8 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
     }
   }
 
-  void _openNote(Note n) => _openById(n.id);
-
-  void _openById(String id) {
-    openQuickAddNoteEditContext(
-      context,
-      noteId: id,
-      linkedEventId: widget.linkedEventId,
-    );
-  }
+  void _openNote(Note n) =>
+      openQuickAddNoteDetailContext(context, noteId: n.id);
 
   Future<void> _importFiles() async {
     final strings = NotesStrings.of(context);

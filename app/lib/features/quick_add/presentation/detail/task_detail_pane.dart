@@ -9,12 +9,14 @@ import '../../../../core/ui/app_feedback.dart';
 import '../../../../core/db/db_provider.dart';
 import '../../../../data/drift/app_database.dart';
 import '../../../../data/repositories/task_repository.dart';
+import '../../../../domain/tasks/eisenhower.dart' show matrixPriorityLabel;
 import '../../../tasks/application/tasks_providers.dart';
 import '../../../sync/application/pending_operations.dart';
 import '../../../tasks/presentation/task_source_picker.dart';
 import '../../../today/application/today_plan.dart';
 import '../../../today/presentation/today_strings.dart';
 import '../../../calendar/application/calendar_providers.dart';
+import '../../application/quick_add_draft.dart' show QuickAddKind;
 import '../open_quick_add.dart';
 
 class TaskDetailPane extends ConsumerWidget {
@@ -372,7 +374,11 @@ mixin _TaskDetailSections on _TaskDetailBase, _TaskDetailActions {
                     ),
                     title: Text(s.title),
                     onTap: () {
-                      openQuickAddTaskEditContext(context, taskId: s.id);
+                      openQuickAddDetailContext(
+                        context,
+                        kind: QuickAddKind.task,
+                        entityId: s.id,
+                      );
                     },
                   );
                 },
@@ -386,6 +392,71 @@ mixin _TaskDetailSections on _TaskDetailBase, _TaskDetailActions {
 
 mixin _TaskDetailView
     on _TaskDetailBase, _TaskDetailActions, _TaskDetailSections {
+  Future<void> _rescheduleTask(
+    BuildContext context,
+    WidgetRef ref,
+    Task task, {
+    required int days,
+  }) async {
+    final repo = ref.read(taskRepositoryProvider);
+    final target = DateTime.now().add(Duration(days: days));
+    final key = planDayKey(target);
+    final dateLabel = DeviceDateFormat.shortDate(context, target);
+    try {
+      final startIso = task.plannedStart;
+      if (startIso != null && startIso.length >= 10) {
+        final previousEnd = task.plannedEnd;
+        final startDate = DateTime.tryParse(startIso.substring(0, 10));
+        final endDate = previousEnd == null || previousEnd.length < 10
+            ? null
+            : DateTime.tryParse(previousEnd.substring(0, 10));
+        final span = startDate == null || endDate == null
+            ? 0
+            : endDate.difference(startDate).inDays;
+        final newStart = '$key${startIso.substring(10)}';
+        final newEnd = previousEnd == null
+            ? null
+            : '${planDayKey(target.add(Duration(days: span)))}${previousEnd.substring(10)}';
+        await repo.updateTask(
+          taskId,
+          plannedStart: () => newStart,
+          plannedEnd: () => newEnd,
+        );
+        if (!context.mounted) return;
+        showUndoSnackBar(
+          context,
+          'Rescheduled to $dateLabel',
+          onUndo: () => repo.updateTask(
+            taskId,
+            plannedStart: () => startIso,
+            plannedEnd: () => previousEnd,
+          ),
+        );
+      } else if (task.plannedDate != null) {
+        final previous = task.plannedDate;
+        await repo.updateTask(taskId, plannedDate: () => key);
+        if (!context.mounted) return;
+        showUndoSnackBar(
+          context,
+          'Rescheduled to $dateLabel',
+          onUndo: () => repo.updateTask(taskId, plannedDate: () => previous),
+        );
+      } else {
+        final previous = task.dueDate;
+        await repo.updateTask(taskId, dueDate: () => key);
+        if (!context.mounted) return;
+        showUndoSnackBar(
+          context,
+          'Rescheduled to $dateLabel',
+          onUndo: () => repo.updateTask(taskId, dueDate: () => previous),
+        );
+      }
+      AppFeedback.success();
+    } catch (_) {
+      if (context.mounted) showErrorSnackBar(context, 'Could not update task.');
+    }
+  }
+
   Widget buildDetail(
     BuildContext context,
     WidgetRef ref, {
@@ -497,6 +568,7 @@ mixin _TaskDetailView
                 onEdit: onEdit,
                 onClose: onClose,
               ),
+              _TaskDetailMetadata(task: task),
               const Divider(height: 1),
               ..._buildStatusActions(
                 context,
@@ -608,18 +680,40 @@ mixin _TaskDetailView
                   },
                 ),
               const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                child: Text(
+                  'Subtasks',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ),
+              _buildSubtasks(context, repo),
+              const Divider(height: 1),
+              ListTile(
+                key: const ValueKey<String>('task-detail-pin'),
+                leading: Icon(
+                  task.pinned ? Icons.push_pin_outlined : Icons.push_pin,
+                ),
+                title: Text(task.pinned ? 'Unpin task' : 'Pin task'),
+                onTap: () async {
+                  await repo.updateTask(taskId, pinned: !task.pinned);
+                  AppFeedback.tap();
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.today_outlined),
                 title: const Text('Reschedule today'),
-                onTap: () async {
-                  final repo = ref.read(taskRepositoryProvider);
-                  final target = DateTime.now();
-                  final key =
-                      '${target.year.toString().padLeft(4, '0')}-${target.month.toString().padLeft(2, '0')}-${target.day.toString().padLeft(2, '0')}';
-                  await repo.updateTask(taskId, plannedDate: () => key);
-                  AppFeedback.success();
-                  onClose();
-                },
+                onTap: () => _rescheduleTask(context, ref, task, days: 0),
+              ),
+              ListTile(
+                leading: const Icon(Icons.event_outlined),
+                title: const Text('Reschedule tomorrow'),
+                onTap: () => _rescheduleTask(context, ref, task, days: 1),
+              ),
+              ListTile(
+                leading: const Icon(Icons.date_range_outlined),
+                title: const Text('Reschedule next week'),
+                onTap: () => _rescheduleTask(context, ref, task, days: 7),
               ),
               ListTile(
                 leading: const Icon(Icons.drive_file_move_outlined),
@@ -664,15 +758,112 @@ mixin _TaskDetailView
                   onClose();
                 },
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                child: Text(
-                  'Subtasks',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-              ),
-              _buildSubtasks(context, repo),
               const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TaskDetailMetadata extends ConsumerStatefulWidget {
+  const _TaskDetailMetadata({required this.task});
+
+  final Task task;
+
+  @override
+  ConsumerState<_TaskDetailMetadata> createState() =>
+      _TaskDetailMetadataState();
+}
+
+class _TaskDetailMetadataState extends ConsumerState<_TaskDetailMetadata> {
+  late Future<List<String>> _tags;
+
+  @override
+  void initState() {
+    super.initState();
+    _tags = ref.read(taskRepositoryProvider).taskTagNames(widget.task.id);
+  }
+
+  @override
+  void didUpdateWidget(covariant _TaskDetailMetadata oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.task.id != widget.task.id) {
+      _tags = ref.read(taskRepositoryProvider).taskTagNames(widget.task.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final task = widget.task;
+    final priority = matrixPriorityLabel(task.priority);
+    final recurring = task.rrule != null && task.rrule!.isNotEmpty;
+    final notes = (task.notes ?? '').trim();
+    final theme = Theme.of(context);
+    return FutureBuilder<List<String>>(
+      future: _tags,
+      builder: (context, snap) {
+        final tags = snap.data ?? const <String>[];
+        final hasChips =
+            priority != null || task.pinned || recurring || tags.isNotEmpty;
+        if (!hasChips && notes.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (hasChips)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    if (priority != null)
+                      Chip(
+                        key: const ValueKey<String>('task-detail-priority'),
+                        avatar: const Icon(Icons.flag_outlined, size: 16),
+                        label: Text('Priority: $priority'),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    if (task.pinned)
+                      const Chip(
+                        avatar: Icon(Icons.push_pin, size: 16),
+                        label: Text('Pinned'),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    if (recurring)
+                      const Chip(
+                        avatar: Icon(Icons.repeat, size: 16),
+                        label: Text('Recurring'),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    for (final tag in tags)
+                      Chip(
+                        label: Text('#$tag'),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+              if (notes.isNotEmpty) ...[
+                if (hasChips) const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.notes_outlined,
+                        size: 16,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(notes, style: theme.textTheme.bodyMedium),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         );

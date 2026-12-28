@@ -21,6 +21,7 @@ class QuickAddState {
     this.isEdit = false,
     this.mode = QuickCreateMode.create,
     this.scope,
+    this.preferEdit = false,
   });
 
   final QuickAddKind kind;
@@ -45,6 +46,9 @@ class QuickAddState {
   final QuickCreateMode mode;
   final EditScope? scope;
 
+  /// Set when entering edit from a detail pane so editors start in edit view.
+  final bool preferEdit;
+
   QuickAddState copyWith({
     QuickAddKind? kind,
     QuickAddDraft? draft,
@@ -59,6 +63,7 @@ class QuickAddState {
     bool? isEdit,
     QuickCreateMode? mode,
     Object? scope = _unset,
+    bool? preferEdit,
   }) {
     return QuickAddState(
       kind: kind ?? this.kind,
@@ -78,6 +83,7 @@ class QuickAddState {
       isEdit: isEdit ?? this.isEdit,
       mode: mode ?? this.mode,
       scope: identical(scope, _unset) ? this.scope : scope as EditScope?,
+      preferEdit: preferEdit ?? this.preferEdit,
     );
   }
 }

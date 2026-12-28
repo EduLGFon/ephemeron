@@ -21,9 +21,11 @@ import 'compact/compact_event.dart';
 import 'compact/compact_habit.dart';
 import 'compact/compact_note.dart';
 import 'compact/compact_task.dart';
+import 'detail/countdown_detail_pane.dart';
+import 'detail/habit_detail_pane.dart';
+import 'detail/note_detail_pane.dart';
 import 'detail/task_detail_pane.dart';
 import 'detail/event_detail_pane.dart';
-import 'detail/habit_detail_pane.dart';
 import 'quick_add_pill.dart';
 import 'summary.dart';
 import 'widgets/type_segmented_control.dart';
@@ -304,6 +306,41 @@ class _PillShellState extends ConsumerState<PillShell>
     );
     final now = ref.read(quickAddClockProvider)();
     final summary = quickAddSummary(state.draft, l10n, now);
+    final entityId = state.entityId;
+    final VoidCallback enterEdit = notifier.enterEditMode;
+    final Widget? detailPane =
+        state.mode == QuickCreateMode.detail && entityId != null
+        ? switch (state.kind) {
+            QuickAddKind.event => EventDetailPane(
+              eventId: entityId,
+              onEdit: enterEdit,
+              onClose: _close,
+              occurrenceStartMs: state.occurrenceStartMs,
+            ),
+            QuickAddKind.task => TaskDetailPane(
+              taskId: entityId,
+              onEdit: enterEdit,
+              onClose: _close,
+              occurrenceStartMs: state.occurrenceStartMs,
+            ),
+            QuickAddKind.habit => HabitDetailPane(
+              habitId: entityId,
+              onEdit: enterEdit,
+              onClose: _close,
+              occurrenceStartMs: state.occurrenceStartMs,
+            ),
+            QuickAddKind.note => NoteDetailPane(
+              noteId: entityId,
+              onEdit: enterEdit,
+              onClose: _close,
+            ),
+            QuickAddKind.countdown => CountdownDetailPane(
+              countdownId: entityId,
+              onEdit: enterEdit,
+              onClose: _close,
+            ),
+          }
+        : null;
 
     // The open sheet renders on the Overlay, where it always receives real
     // screen constraints: a Scaffold only gives its floatingActionButton slot
@@ -499,58 +536,8 @@ class _PillShellState extends ConsumerState<PillShell>
                                           DsSpace.x16,
                                         ),
                                         child:
-                                            (state.mode ==
-                                                    QuickCreateMode.detail &&
-                                                state.kind ==
-                                                    QuickAddKind.event &&
-                                                state.entityId != null)
-                                            ? EventDetailPane(
-                                                eventId: state.entityId!,
-                                                onEdit: () => ref
-                                                    .read(
-                                                      quickAddControllerProvider
-                                                          .notifier,
-                                                    )
-                                                    .enterEditMode(),
-                                                onClose: _close,
-                                                occurrenceStartMs:
-                                                    state.occurrenceStartMs,
-                                              )
-                                            : (state.mode ==
-                                                      QuickCreateMode.detail &&
-                                                  state.kind ==
-                                                      QuickAddKind.task &&
-                                                  state.entityId != null)
-                                            ? TaskDetailPane(
-                                                taskId: state.entityId!,
-                                                onEdit: () => ref
-                                                    .read(
-                                                      quickAddControllerProvider
-                                                          .notifier,
-                                                    )
-                                                    .enterEditMode(),
-                                                onClose: _close,
-                                                occurrenceStartMs:
-                                                    state.occurrenceStartMs,
-                                              )
-                                            : (state.mode ==
-                                                      QuickCreateMode.detail &&
-                                                  state.kind ==
-                                                      QuickAddKind.habit &&
-                                                  state.entityId != null)
-                                            ? HabitDetailPane(
-                                                habitId: state.entityId!,
-                                                onEdit: () => ref
-                                                    .read(
-                                                      quickAddControllerProvider
-                                                          .notifier,
-                                                    )
-                                                    .enterEditMode(),
-                                                onClose: _close,
-                                                occurrenceStartMs:
-                                                    state.occurrenceStartMs,
-                                              )
-                                            : _layoutFor(state.kind, maximized),
+                                            detailPane ??
+                                            _layoutFor(state.kind, maximized),
                                       ),
                                     ),
                                     if (!maximized &&

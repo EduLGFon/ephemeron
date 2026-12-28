@@ -238,7 +238,7 @@ class _CountdownGridState extends State<_CountdownGrid> {
             strings: strings,
             onTap: _fadingIds.contains(countdown.id)
                 ? null
-                : () => openQuickAddCountdownEditContext(
+                : () => openQuickAddCountdownDetailContext(
                     context,
                     countdownId: countdown.id,
                   ),
@@ -271,7 +271,7 @@ class _CountdownGridState extends State<_CountdownGrid> {
         yearly: countdown.yearlyRepeat,
         onTap: fading
             ? null
-            : () => openQuickAddCountdownEditContext(
+            : () => openQuickAddCountdownDetailContext(
                 context,
                 countdownId: countdown.id,
               ),

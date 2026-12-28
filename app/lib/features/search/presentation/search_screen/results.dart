@@ -175,7 +175,11 @@ class _Results extends ConsumerWidget {
               subtitle: meta.isEmpty ? null : Text(meta),
               onTap: () => _openFromSearch(
                 context,
-                () => openQuickAddTaskEditContext(context, taskId: t.id),
+                () => openQuickAddDetailContext(
+                  context,
+                  kind: QuickAddKind.task,
+                  entityId: t.id,
+                ),
               ),
             );
           },
@@ -237,7 +241,7 @@ class _Results extends ConsumerWidget {
             subtitle: _SnippetLine(snippet: h.snippet, query: highlight),
             onTap: () => _openFromSearch(
               context,
-              () => openQuickAddNoteEditContext(context, noteId: h.note.id),
+              () => openQuickAddNoteDetailContext(context, noteId: h.note.id),
             ),
           ),
         ),
@@ -255,7 +259,11 @@ class _Results extends ConsumerWidget {
             title: h.name,
             onTap: () => _openFromSearch(
               context,
-              () => openQuickAddHabitEditContext(context, habitId: h.id),
+              () => openQuickAddDetailContext(
+                context,
+                kind: QuickAddKind.habit,
+                entityId: h.id,
+              ),
             ),
           ),
         ),
@@ -276,8 +284,10 @@ class _Results extends ConsumerWidget {
                 : Text(DeviceDateFormat.dateIso(context, c.targetDate!)),
             onTap: () => _openFromSearch(
               context,
-              () =>
-                  openQuickAddCountdownEditContext(context, countdownId: c.id),
+              () => openQuickAddCountdownDetailContext(
+                context,
+                countdownId: c.id,
+              ),
             ),
           ),
         ),

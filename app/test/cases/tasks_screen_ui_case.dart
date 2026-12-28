@@ -502,7 +502,7 @@ void main() {
     }
   });
 
-  testWidgets('tapping a row opens the task editor', (
+  testWidgets('tapping a row opens the task detail pane', (
     WidgetTester tester,
   ) async {
     try {
@@ -519,7 +519,7 @@ void main() {
       final req = container.read(quickCreateRequestProvider);
       expect(req?.kind, QuickAddKind.task);
       expect(req?.entityId, id);
-      expect(req?.mode, QuickCreateMode.edit);
+      expect(req?.mode, QuickCreateMode.detail);
     } finally {
       await _dispose(tester, db);
     }

@@ -44,7 +44,11 @@ class QuickAddController extends Notifier<QuickAddState> {
 
   void enterEditMode() {
     if (state.entityId == null) return;
-    state = state.copyWith(mode: QuickCreateMode.edit, isEdit: true);
+    state = state.copyWith(
+      mode: QuickCreateMode.edit,
+      isEdit: true,
+      preferEdit: true,
+    );
   }
 
   QuickAddKind get kind => state.kind;
@@ -91,6 +95,7 @@ class QuickAddController extends Notifier<QuickAddState> {
       occurrenceStartMs: request?.occurrenceStartMs,
       mode: mode,
       isEdit: mode == QuickCreateMode.edit,
+      preferEdit: false,
       scope: request?.scope,
       plainTitle: keepDraft ? state.plainTitle : (request?.initialTitle ?? ''),
       tokens: keepDraft ? state.tokens : const <ParsedToken>[],
@@ -866,6 +871,12 @@ class QuickAddController extends Notifier<QuickAddState> {
       plainTitle: title,
       tokens: tokens,
       userSet: userSet,
+      entityId: null,
+      occurrenceStartMs: null,
+      mode: QuickCreateMode.create,
+      isEdit: false,
+      preferEdit: false,
+      scope: null,
     );
   }
 

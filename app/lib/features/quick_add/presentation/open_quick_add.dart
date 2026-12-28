@@ -217,6 +217,36 @@ void openQuickAddNoteEditContext(
   );
 }
 
+/// Opens the note detail/action pane.
+void openQuickAddNoteDetailContext(
+  BuildContext context, {
+  required String noteId,
+}) {
+  _open(
+    context,
+    QuickCreateRequest(
+      kind: QuickAddKind.note,
+      entityId: noteId,
+      mode: QuickCreateMode.detail,
+    ),
+  );
+}
+
+/// Opens the countdown detail/action pane.
+void openQuickAddCountdownDetailContext(
+  BuildContext context, {
+  required String countdownId,
+}) {
+  _open(
+    context,
+    QuickCreateRequest(
+      kind: QuickAddKind.countdown,
+      entityId: countdownId,
+      mode: QuickCreateMode.detail,
+    ),
+  );
+}
+
 /// Opens the pill in detail/action mode for an existing entity.
 void openQuickAddDetailContext(
   BuildContext context, {

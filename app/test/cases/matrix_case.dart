@@ -262,7 +262,7 @@ void main() {
     await _dispose(tester, db);
   });
 
-  testWidgets('tapping task text opens the editor', (
+  testWidgets('tapping task text opens the task detail pane', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -288,7 +288,7 @@ void main() {
     final req = container.read(quickCreateRequestProvider);
     expect(req?.kind, QuickAddKind.task);
     expect(req?.entityId, id);
-    expect(req?.mode, QuickCreateMode.edit);
+    expect(req?.mode, QuickCreateMode.detail);
 
     await _dispose(tester, db);
   });

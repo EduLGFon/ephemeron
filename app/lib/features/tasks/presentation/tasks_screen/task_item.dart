@@ -64,8 +64,11 @@ class _TaskItem extends ConsumerWidget with _TaskRowActions {
               priority: task.priority == 0 ? 0 : 5 - task.priority,
               completed: completed,
               overdue: overdue || displayOverdue,
-              onTap: () =>
-                  openQuickAddTaskEditContext(context, taskId: task.id),
+              onTap: () => openQuickAddDetailContext(
+                context,
+                kind: QuickAddKind.task,
+                entityId: task.id,
+              ),
               onToggle: () => _toggleComplete(context, ref),
               trailing: _trailing(strings, scheme),
             ),

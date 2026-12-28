@@ -41,6 +41,7 @@ Microsoft sync is optional: Calendar and To Do can sync two-way when a Microsoft
 - `AGENTS.md` - agent/workspace rules.
 - `ARCHITECTURE.md` - design contract.
 - `docs/UI_REBIRTH.md` - UI design system, adaptive shell and verification report.
+- `docs/ENTITY_DETAILS.md` - tailored FAB detail/action pane for each entity kind.
 - `docs/LINUX.md` - Linux desktop prerequisites, run/build commands and headless notes.
 - `docs/` - feature specs, API, deploy, privacy, security, TODO, progress.
 

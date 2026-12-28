@@ -131,6 +131,7 @@ const _allCases = <String>{
   'design_foundation_case.dart',
   'device_calendar_import_case.dart',
   'dirty_guard_case.dart',
+  'entity_detail_panes_case.dart',
   'ephemeron_brand_case.dart',
   'event_rsvp_case.dart',
   'event_scope_case.dart',

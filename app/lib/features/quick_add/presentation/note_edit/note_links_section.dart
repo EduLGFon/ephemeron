@@ -103,7 +103,7 @@ class NoteLinksSection extends ConsumerWidget {
   }
 
   void _open(BuildContext context, String id) {
-    openQuickAddNoteEditContext(context, noteId: id);
+    openQuickAddNoteDetailContext(context, noteId: id);
   }
 
   Future<void> _create(

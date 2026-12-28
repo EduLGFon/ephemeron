@@ -94,9 +94,6 @@ import 'cases/pwa_manifest_case.dart' as pwa_manifest;
 import 'cases/quick_add_case.dart' as quick_add;
 import 'cases/recurrence_case.dart' as recurrence;
 import 'cases/safe_storage_case.dart' as safe_storage;
-import 'cases/search_actions_case.dart' as search_actions;
-import 'cases/search_case.dart' as search;
-import 'cases/search_operators_case.dart' as search_operators;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -138,6 +135,7 @@ const _allCases = <String>{
   'design_foundation_case.dart',
   'device_calendar_import_case.dart',
   'dirty_guard_case.dart',
+  'entity_detail_panes_case.dart',
   'ephemeron_brand_case.dart',
   'event_rsvp_case.dart',
   'event_scope_case.dart',
@@ -488,9 +486,6 @@ void main() {
   group('quick_add', quick_add.main);
   group('recurrence', recurrence.main);
   group('safe_storage', safe_storage.main);
-  group('search_actions', search_actions.main);
-  group('search', search.main);
-  group('search_operators', search_operators.main);
 }
 
 Set<String> _caseFilesOnDisk() {
