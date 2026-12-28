@@ -171,22 +171,6 @@ class AlarmScheduler {
     } catch (_) {}
   }
 
-  /// Test button: rings in 10 seconds with the given preset.
-  static Future<void> testAlarm([
-    AlarmPreset preset = AlarmPreset.notification,
-  ]) async {
-    await schedulePreset(
-      requestCode: 1,
-      fireAtUtcMs: DateTime.now().toUtc().millisecondsSinceEpoch + 10000,
-      preset: preset,
-      title: 'Test alarm',
-      body: 'If you see this, alarms work.',
-      sourceType: 'test',
-      sourceId: 'test',
-      kind: 'alarm',
-    );
-  }
-
   static Future<bool> canScheduleExact() async {
     if (defaultTargetPlatform != TargetPlatform.android) return false;
     try {

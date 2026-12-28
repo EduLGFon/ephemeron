@@ -69,6 +69,30 @@ mixin _AlarmRebuildOps
         if (r.requestCode != null) r.requestCode!,
     };
     final plannedCodes = {for (final p in planned) p.requestCode};
+    String decorate(PlannedAlarm p) {
+      final base = p.title.isEmpty ? p.sourceId : p.title;
+      return switch ((p.sourceType, p.allDay)) {
+        ('task_due_tomorrow', false) => decorateAlarmTitle(
+          base,
+          p.fireAtUtcMs,
+          nowUtcMs: now,
+          allDay: false,
+          includeDayLabel: false,
+        ),
+        ('task_due_tomorrow', true) => base,
+        _ => decorateAlarmTitle(
+          base,
+          p.fireAtUtcMs,
+          nowUtcMs: now,
+          allDay: p.allDay,
+        ),
+      };
+    }
+
+    // Commit all Drift mirror rows BEFORE calling native scheduling. Native
+    // AlarmStore mirrors rows back into this same SQLite file; doing native
+    // upserts from inside an open Drift transaction deadlocks/times out on the
+    // cross-connection write lock and rolls back otherwise good alarms.
     await _db.transaction(() async {
       if (preserved.isEmpty) {
         await _db.delete(_db.alarmsIndex).go();
@@ -78,23 +102,6 @@ mixin _AlarmRebuildOps
         )..where((a) => a.id.isNotIn(preservedIds))).go();
       }
       for (final p in planned) {
-        final base = p.title.isEmpty ? p.sourceId : p.title;
-        final decorated = (p.sourceType == 'task_due_tomorrow')
-            ? (p.allDay
-                  ? base
-                  : decorateAlarmTitle(
-                      base,
-                      p.fireAtUtcMs,
-                      nowUtcMs: now,
-                      allDay: false,
-                      includeDayLabel: false,
-                    ))
-            : decorateAlarmTitle(
-                base,
-                p.fireAtUtcMs,
-                nowUtcMs: now,
-                allDay: p.allDay,
-              );
         await _db
             .into(_db.alarmsIndex)
             .insert(
@@ -107,12 +114,19 @@ mixin _AlarmRebuildOps
                 requestCode: Value(p.requestCode),
                 state: const Value('scheduled'),
                 kind: Value(p.kind),
-                title: Value(decorated),
+                title: Value(decorate(p)),
                 preset: Value(p.preset),
                 phase: Value(p.phase),
                 body: Value(p.body),
               ),
             );
+      }
+    });
+    // One failed native registration must never abort the remaining window.
+    var scheduleFailures = 0;
+    for (final p in planned) {
+      final decorated = decorate(p);
+      try {
         final preset = AlarmPreset.tryParse(p.preset);
         if (p.kind == 'reminder') {
           await AlarmScheduler.scheduleReminder(
@@ -135,11 +149,25 @@ mixin _AlarmRebuildOps
             sourceId: p.sourceId,
           );
         }
+      } catch (_) {
+        scheduleFailures++;
       }
-    });
+    }
+    var cancelFailures = 0;
     for (final code
         in existingCodes.difference(preservedCodes).difference(plannedCodes)) {
-      await AlarmScheduler.cancel(code);
+      try {
+        await AlarmScheduler.cancel(code);
+      } catch (_) {
+        cancelFailures++;
+      }
+    }
+    if (scheduleFailures + cancelFailures > 0) {
+      // Non-personal diagnostic only; never log titles or source ids.
+      developer.log(
+        'window native sync failures schedule=$scheduleFailures cancel=$cancelFailures',
+        name: 'ephemeron.alarm',
+      );
     }
     return planned.length;
   }

@@ -116,6 +116,7 @@ const _allCases = <String>{
   'date_time_regressions_case.dart',
   'day_plan_case.dart',
   'db_case.dart',
+  'derived_data_coordinator_case.dart',
   'design_components_case.dart',
   'design_data_components_case.dart',
   'design_foundation_case.dart',

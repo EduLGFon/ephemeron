@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/data/repositories/countdown_repository.dart';
@@ -624,6 +627,130 @@ void main() {
     )..where((a) => a.id.equals('phase-body-row'))).getSingle();
     expect(row.phase, 'focus');
     expect(row.body, 'next body');
+  });
+
+  test('rebuildWindow commits mirror rows before native schedule calls', () async {
+    final dir = await Directory.systemTemp.createTemp('alarm-txn-test');
+    addTearDown(() async {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    });
+    final file = File('${dir.path}/alarms.sqlite');
+    final owner = AppDatabase.forTesting(NativeDatabase(file));
+    final nativePeer = AppDatabase.forTesting(NativeDatabase(file));
+    addTearDown(owner.close);
+    addTearDown(nativePeer.close);
+    await owner.select(owner.tasks).get();
+
+    await TaskRepository(owner).createTask(
+      title: 'Alarm A',
+      dueDate: _tomorrowKey(),
+      dueTime: 12 * 60,
+      alarmPreset: 'full_short',
+    );
+
+    var scheduleCalls = 0;
+    var peerWritesBlocked = 0;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'schedule') {
+        scheduleCalls++;
+        final rc = (call.arguments as Map)['requestCode'] as int;
+        try {
+          // Simulates AlarmStore's second SQLite connection writing its mirror.
+          await nativePeer.customStatement(
+            'UPDATE alarms_index SET title = title WHERE request_code = ?',
+            [rc],
+          );
+        } catch (_) {
+          peerWritesBlocked++;
+        }
+      }
+      return null;
+    });
+    try {
+      final planned = await AlarmRepository(owner)
+          .rebuildWindow(dueTomorrowEnabled: false);
+      expect(planned, greaterThan(0));
+      expect(scheduleCalls, planned);
+      expect(peerWritesBlocked, 0);
+      expect(await owner.select(owner.alarmsIndex).get(), hasLength(planned));
+    } finally {
+      messenger.setMockMethodCallHandler(channel, (call) async => null);
+    }
+  });
+
+  test(
+    'one native schedule failure does not abort the rest of the window',
+    () async {
+      await TaskRepository(db).createTask(
+        title: 'First',
+        dueDate: _tomorrowKey(),
+        dueTime: 10 * 60,
+        alarmPreset: 'full_short',
+      );
+      await TaskRepository(db).createTask(
+        title: 'Second',
+        dueDate: _tomorrowKey(),
+        dueTime: 13 * 60,
+        alarmPreset: 'full_short',
+      );
+      var scheduleAttempts = 0;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'schedule') {
+          scheduleAttempts++;
+          if (scheduleAttempts == 1) {
+            throw PlatformException(code: 'INJECTED');
+          }
+        }
+        return null;
+      });
+      try {
+        final planned = await AlarmRepository(db)
+            .rebuildWindow(dueTomorrowEnabled: false);
+        expect(planned, greaterThanOrEqualTo(2));
+        expect(scheduleAttempts, planned);
+        expect(await db.select(db.alarmsIndex).get(), hasLength(planned));
+      } finally {
+        messenger.setMockMethodCallHandler(channel, (call) async => null);
+      }
+    },
+  );
+
+  test('event alarm candidates do not depend on UI occurrence cache', () async {
+    final now = DateTime.now();
+    final start = now.add(const Duration(hours: 3)).toUtc();
+    await db
+        .into(db.calendars)
+        .insert(
+          CalendarsCompanion.insert(
+            id: 'cal-direct',
+            name: 'Direct',
+            createdAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    final evId = await EventRepository(db, OccurrenceRepository(db))
+        .createEvent(
+          calendarId: 'cal-direct',
+          title: 'Direct ring',
+          startUtc: start,
+          endUtc: start.add(const Duration(hours: 1)),
+          alarmPreset: 'full_long',
+        );
+    expect(await db.select(db.occurrenceCache).get(), isEmpty);
+
+    await AlarmRepository(db).rebuildWindow(dueTomorrowEnabled: false);
+
+    final alarms = await (db.select(
+      db.alarmsIndex,
+    )..where((a) => a.sourceType.equals('event'))).get();
+    expect(alarms, hasLength(1));
+    expect(alarms.single.preset, 'full_long');
+    expect(alarms.single.fireAtUtc, start.millisecondsSinceEpoch);
+    expect(alarms.single.sourceId, startsWith('$evId@'));
   });
 
   test('habit alarm candidates use padded canonical day keys', () async {

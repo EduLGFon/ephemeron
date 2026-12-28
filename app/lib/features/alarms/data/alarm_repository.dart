@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 // Mirrors native registrations in alarms_index and rebuilds the rolling
 // window from occurrence_cache plus timed tasks, countdowns and habits.
 // Reminders (kind=reminder, plain notification) never replace alarms
@@ -7,6 +9,7 @@ import 'package:ephemeron/core/ids/ids.dart';
 import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/habit_repository.dart';
+import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/data/services/alarm_cancel.dart';
 import 'package:ephemeron/domain/alarms/alarm_preset.dart';

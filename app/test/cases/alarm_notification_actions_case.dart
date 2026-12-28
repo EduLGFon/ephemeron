@@ -1,3 +1,5 @@
+import 'package:ephemeron/domain/alarms/alarm_preset.dart';
+
 import 'dart:async';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -333,6 +335,32 @@ void main() {
       await repo.snoozeRequest(3333, minutes: 5);
       final schedule = calls.where((c) => c.method == 'schedule').last;
       expect(schedule.arguments['useAlarmClock'], isTrue);
+    },
+  );
+
+  test(
+    'scheduleTestAlarm writes a verifiable firing-ready mirror row',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      final repo = AlarmRepository(db);
+
+      await repo.scheduleTestAlarm(AlarmPreset.fullScreenLong);
+
+      final rows = await db.select(db.alarmsIndex).get();
+      expect(rows, hasLength(1));
+      expect(rows.single.requestCode, 1);
+      expect(rows.single.state, 'scheduled');
+      expect(rows.single.preset, 'full_long');
+      final schedule = calls.where((c) => c.method == 'schedule').single;
+      expect(schedule.arguments['requestCode'], 1);
+      expect(schedule.arguments['useAlarmClock'], isTrue);
+
+      // Simulate native fire markState on the shared alarms_index row.
+      await (db.update(db.alarmsIndex)..where((a) => a.requestCode.equals(1)))
+          .write(const AlarmsIndexCompanion(state: Value('fired')));
+      final fired = await repo.byRequestCode(1);
+      expect(fired?.state, 'fired');
     },
   );
 

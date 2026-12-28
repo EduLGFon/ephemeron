@@ -25,6 +25,8 @@ import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../calendar/application/derived_data_coordinator_provider.dart';
+
 import '../../../core/config/app_config.dart';
 import '../../../core/db/db_provider.dart';
 import '../../../data/remote/google_api_client.dart';

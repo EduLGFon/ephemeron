@@ -2,16 +2,49 @@ part of '../alarm_repository.dart';
 
 mixin _AlarmEventCandidatesOps on _AlarmRepositoryBase {
   Future<List<AlarmCandidate>> _eventCandidates(int now) async {
-    final occs =
+    // Compute directly from live source events so event alarms do not depend
+    // on which month range the calendar UI currently has materialized in cache.
+    final nearStart = DateTime.fromMillisecondsSinceEpoch(
+      now - msPerDay,
+      isUtc: true,
+    );
+    final nearEnd = DateTime.fromMillisecondsSinceEpoch(
+      now + 62 * msPerDay,
+      isUtc: true,
+    );
+    final computed = await OccurrenceRepository(_db)
+        .computeWindowRows(windowStartUtc: nearStart, windowEndUtc: nearEnd);
+    final bySlot = <String, ({String eventId, int startUtc, String dayKey})>{};
+    for (final r in computed) {
+      if (r.sourceType.value != 'event') continue;
+      final eventId = r.eventId.value;
+      final startUtc = r.startUtc.value;
+      bySlot['$eventId@$startUtc'] = (
+        eventId: eventId,
+        startUtc: startUtc,
+        dayKey: r.dayKey.value,
+      );
+    }
+    // Cached farther-future rows still feed next-60 future alarms beyond 62d.
+    final toMs = nearEnd.millisecondsSinceEpoch;
+    final cachedFar =
         await (_db.select(_db.occurrenceCache)
               ..where(
                 (c) =>
-                    c.startUtc.isBiggerThanValue(now - msPerDay) &
-                    c.sourceType.equals('event'),
+                    c.sourceType.equals('event') &
+                    c.startUtc.isBiggerThanValue(toMs),
               )
               ..orderBy([(c) => OrderingTerm.asc(c.startUtc)])
-              ..limit(500))
+              ..limit(200))
             .get();
+    for (final c in cachedFar) {
+      bySlot.putIfAbsent(
+        '${c.eventId}@${c.startUtc}',
+        () => (eventId: c.eventId, startUtc: c.startUtc, dayKey: c.dayKey),
+      );
+    }
+    final occs = bySlot.values.toList()
+      ..sort((a, b) => a.startUtc.compareTo(b.startUtc));
     if (occs.isEmpty) return [];
     final eventIds = {for (final o in occs) o.eventId};
     final events = await (_db.select(

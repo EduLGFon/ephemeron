@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -105,7 +106,7 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
             )
         }
 
-        private fun putAlarmExtras(
+        internal fun putAlarmExtras(
             intent: Intent,
             requestCode: Int,
             title: String,
@@ -128,6 +129,51 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
             intent.putExtra(EXTRA_SOURCE_ID, sourceId)
             if (phase != null) intent.putExtra(EXTRA_PHASE, phase)
             if (fireAtUtcMs != null) intent.putExtra(EXTRA_FIRE_AT_UTC, fireAtUtcMs)
+        }
+
+        /** Registers one PendingIntent with exact-permission-safe fallbacks. */
+        internal fun scheduleAlarmManager(
+            am: AlarmManager,
+            context: Context,
+            requestCode: Int,
+            triggerAt: Long,
+            useClock: Boolean,
+            intent: PendingIntent,
+            title: String,
+            sourceType: String,
+            sourceId: String,
+            kind: String,
+            phase: String?,
+            fireAtUtcMs: Long,
+        ) {
+            if (useClock) {
+                val showIntent = PendingIntent.getActivity(
+                    context, requestCode,
+                    Intent(context, MainActivity::class.java).apply {
+                        putExtra("ring", true)
+                        putExtra(EXTRA_REQUEST_CODE, requestCode)
+                        putExtra(EXTRA_TITLE, title)
+                        putExtra(EXTRA_SOURCE_TYPE, sourceType)
+                        putExtra(EXTRA_SOURCE_ID, sourceId)
+                        putExtra(EXTRA_KIND, kind)
+                        if (phase != null) putExtra(EXTRA_PHASE, phase)
+                        putExtra(EXTRA_FIRE_AT_UTC, fireAtUtcMs)
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                try {
+                    am.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), intent)
+                } catch (_: SecurityException) {
+                    // Fallback keeps the alarm alive if exact permission was revoked.
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, intent)
+                }
+            } else {
+                try {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, intent)
+                } catch (_: SecurityException) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, intent)
+                }
+            }
         }
 
         private fun isNumericGoalHabit(context: Context, sourceType: String, sourceId: String): Boolean {
@@ -336,7 +382,18 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
             // the full-screen intent degrades to a heads-up notification.
             // Short full-screen alerts keep their existing RingScreen start.
             if (enabled && wantsFull && normalizePreset(preset) == "full_long") {
-                startRing(context, requestCode)
+                // Fallback from verified intent extras if a transient DB lock
+                // prevented the fired-state row write/read at delivery time.
+                if (!startRing(context, requestCode)) {
+                    AlarmRingService.start(
+                        context, requestCode, title, preset, body, kind, fullScreen,
+                        sourceType, sourceId, phase, intendedAt,
+                    )
+                    scheduleMinuteRepeat(
+                        context, requestCode, title, preset, body, kind, fullScreen,
+                        sourceType, sourceId, phase, intendedAt, 1,
+                    )
+                }
             }
         }
 
@@ -361,13 +418,13 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
                 return false
             }
             AlarmRingService.start(
-                context, requestCode, row.title, row.preset, "", row.kind, true,
-                row.sourceType, row.sourceId, null, row.fireAtUtc,
+                context, requestCode, row.title, row.preset, row.body, row.kind, true,
+                row.sourceType, row.sourceId, row.phase, row.fireAtUtc,
             )
             if (normalizePreset(row.preset) == "full_long") {
                 scheduleMinuteRepeat(
-                    context, requestCode, row.title, row.preset, "", row.kind, true,
-                    row.sourceType, row.sourceId, null, row.fireAtUtc, 1,
+                    context, requestCode, row.title, row.preset, row.body, row.kind, true,
+                    row.sourceType, row.sourceId, row.phase, row.fireAtUtc, 1,
                 )
             }
             return true
@@ -401,9 +458,18 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
                 context, requestCode, repeatIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            am.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 60000, repeat
-            )
+            val triggerAt = System.currentTimeMillis() + 60000
+            try {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, repeat)
+            } catch (_: SecurityException) {
+                try {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, repeat)
+                } catch (e: Exception) {
+                    Log.w("EphemeronAlarm", "repeat fallback failed: " + e.javaClass.simpleName)
+                }
+            } catch (e: Exception) {
+                Log.w("EphemeronAlarm", "repeat schedule failed: " + e.javaClass.simpleName)
+            }
         }
     }
 
@@ -490,26 +556,15 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        if (useClock) {
-            val showIntent = PendingIntent.getActivity(
-                context, rc,
-                Intent(context, MainActivity::class.java).apply {
-                    putExtra("ring", true)
-                    putExtra(EXTRA_REQUEST_CODE, rc)
-                    putExtra(EXTRA_TITLE, title)
-                    putExtra(EXTRA_SOURCE_TYPE, sourceType)
-                    putExtra(EXTRA_SOURCE_ID, sourceId)
-                    putExtra(EXTRA_KIND, kind)
-                    if (phase != null) putExtra(EXTRA_PHASE, phase)
-                    putExtra(EXTRA_FIRE_AT_UTC, at)
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            am.setAlarmClock(AlarmManager.AlarmClockInfo(at, showIntent), intent)
-        } else {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent)
+        scheduleAlarmManager(
+            am, context, rc, at, useClock, intent, title, sourceType, sourceId, kind, phase, at,
+        )
+        val mirrored = AlarmStore.upsert(
+            context, rc, at, title, preset, body, sourceType, sourceId, kind, phase,
+        )
+        if (!mirrored) {
+            Log.w("EphemeronAlarm", "native schedule mirror write failed")
         }
-        AlarmStore.upsert(context, rc, at)
     }
 
     private fun cancel(rc: Int) {

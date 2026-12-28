@@ -225,12 +225,28 @@ class _AlarmSettingsScreenState extends ConsumerState<AlarmSettingsScreen>
                     fullScreen: p.usesFullScreen,
                   );
                   if (!context.mounted) return;
-                  AlarmScheduler.testAlarm(p);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Test ${p.title.toLowerCase()} set (10 s)'),
-                    ),
-                  );
+                  try {
+                    await ref
+                        .read(alarmRepositoryProvider)
+                        .scheduleTestAlarm(p);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Test ${p.title.toLowerCase()} set (10 s)',
+                        ),
+                      ),
+                    );
+                  } catch (_) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Could not schedule test alarm. Check notification and exact-alarm settings.',
+                        ),
+                      ),
+                    );
+                  }
                 },
                 child: const Text('Test'),
               ),

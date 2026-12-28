@@ -21,6 +21,7 @@ import '../../features/alarms/data/fallback_alarm_engine.dart';
 import '../../features/auth/application/auth_providers.dart';
 import '../../features/auth/domain/account_email.dart';
 import '../../features/calendar/application/calendar_providers.dart';
+import '../../features/calendar/application/derived_data_coordinator_provider.dart';
 import '../../features/calendar/application/calendar_state.dart';
 import '../../features/calendar/presentation/timeline/timeline_now_controller.dart';
 import '../../features/search/application/search_providers.dart';
@@ -219,6 +220,7 @@ class _AppShellState extends ConsumerState<AppShell>
         if (!mounted) return;
         await _handleWidgetAction();
       });
+      ref.read(derivedDataCoordinatorProvider).refreshSoon();
       _scheduleWidgetRefresh();
     }
   }
@@ -252,6 +254,7 @@ class _AppShellState extends ConsumerState<AppShell>
       settingsRepositoryProvider,
       (prev, next) => _scheduleWidgetRefresh(),
     );
+    ref.watch(derivedDataCoordinatorProvider);
     final orderAsync = ref.watch(settingsRepositoryProvider);
     if (orderAsync.isLoading && !orderAsync.hasValue) {
       return const AppLoadingMoment();

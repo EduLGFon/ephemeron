@@ -461,6 +461,8 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
           );
         }
       }
+      // Also rebuild native alarms and any non-active ranges after sync writes.
+      ref.read(derivedDataCoordinatorProvider).refreshSoon();
     } catch (e) {
       debugPrint('[sync] notifier unexpected error type=${e.runtimeType}');
       state = SyncStatus.error;

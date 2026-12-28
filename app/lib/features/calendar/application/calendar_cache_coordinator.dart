@@ -51,6 +51,22 @@ class CalendarCacheCoordinator {
     _chain = rebuild.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return rebuild;
   }
+
+  /// Serializes explicit multi-range refreshes (calendar UI + Today + sync)
+  /// through the same chain. The final range becomes the claimed built range.
+  Future<void> refreshRanges(List<CalendarRange> ranges) {
+    final rebuild = _chain.then((_) async {
+      for (final range in ranges) {
+        await _repository.rebuildWindow(
+          windowStartUtc: range.fromUtc,
+          windowEndUtc: range.toUtc,
+        );
+      }
+      if (ranges.isNotEmpty) _builtRange = ranges.last;
+    });
+    _chain = rebuild.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return rebuild;
+  }
 }
 
 final calendarCacheCoordinatorProvider = Provider<CalendarCacheCoordinator>((

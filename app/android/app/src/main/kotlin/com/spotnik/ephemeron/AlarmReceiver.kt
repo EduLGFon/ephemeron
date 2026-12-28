@@ -39,8 +39,8 @@ class AlarmReceiver : BroadcastReceiver() {
             .getLongExtra(AlarmPlugin.EXTRA_FIRE_AT_UTC, -1L)
             .takeIf { it > 0 }
         if (count == 0) {
-            // Mark state and post the notification/full-screen intent only;
-            // RingScreen starts audio after it is visible.
+            // Mark fired state and post notification/FSI; full_long also
+            // starts native audio immediately and full_short starts on RingScreen.
             AlarmPlugin.fire(
                 context, rc, title, preset, body, kind, fullScreen, sourceType,
                 sourceId, phase, fireAtUtcMs,
@@ -94,27 +94,27 @@ class AlarmActionReceiver : BroadcastReceiver() {
             ACTION_SNOOZE -> {
                 val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                 val fireAt = System.currentTimeMillis() + SNOOZE_MINUTES * 60000L
+                val useClock = kind == "alarm" && AlarmPlugin.usesFullScreen(preset)
                 val fire = PendingIntent.getBroadcast(
                     context, rc,
                     Intent(context, AlarmReceiver::class.java).apply {
-                        putExtra(AlarmPlugin.EXTRA_REQUEST_CODE, rc)
-                        putExtra(AlarmPlugin.EXTRA_TITLE, title)
-                        putExtra(AlarmPlugin.EXTRA_PRESET, preset)
-                        putExtra(AlarmPlugin.EXTRA_BODY, body)
-                        putExtra(AlarmPlugin.EXTRA_KIND, kind)
-                        putExtra(AlarmPlugin.EXTRA_FULL_SCREEN, fullScreen)
-                        putExtra(AlarmPlugin.EXTRA_SOURCE_TYPE, sourceType)
-                        putExtra(AlarmPlugin.EXTRA_SOURCE_ID, sourceId)
-                        if (phase != null) putExtra(AlarmPlugin.EXTRA_PHASE, phase)
-                        putExtra(AlarmPlugin.EXTRA_FIRE_AT_UTC, fireAt)
+                        AlarmPlugin.putAlarmExtras(
+                            this, rc, title, preset, body, kind, fullScreen,
+                            sourceType, sourceId, phase, fireAt,
+                        )
                     },
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, fireAt, fire)
-                AlarmStore.upsert(context, rc, fireAt)
-                // upsert writes 'scheduled'; snoozed must be written after it
-                // so a native snooze survives the next window rebuild.
-                AlarmStore.markState(context, rc, "snoozed")
+                try {
+                    AlarmPlugin.scheduleAlarmManager(
+                        am, context, rc, fireAt, useClock, fire,
+                        title, sourceType, sourceId, kind, phase, fireAt,
+                    )
+                    // Persist snoozed atomically after OS registration succeeds.
+                    AlarmStore.setFireAtAndState(context, rc, fireAt, "snoozed")
+                } catch (e: Exception) {
+                    android.util.Log.w("EphemeronAlarm", "native snooze failed: " + e.javaClass.simpleName)
+                }
             }
             ACTION_DISMISS, ACTION_DONE -> {
                 AlarmStore.markState(context, rc, if (intent.action == ACTION_DISMISS) "dismissed" else "done")

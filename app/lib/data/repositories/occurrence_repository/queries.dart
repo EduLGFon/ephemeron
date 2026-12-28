@@ -16,9 +16,10 @@ mixin _CacheQueryOps
     );
   }
 
-  /// Rebuilds cache rows overlapping [windowStartUtc, windowEndUtc].
-  /// Returns the number of rows inserted.
-  Future<int> rebuildWindow({
+  /// Computes materialized occurrence rows for [windowStartUtc, windowEndUtc]
+  /// from source tables without mutating occurrence_cache. Used by alarm
+  /// planning so alarms never depend on which calendar range the user viewed.
+  Future<List<OccurrenceCacheCompanion>> computeWindowRows({
     required DateTime windowStartUtc,
     required DateTime windowEndUtc,
   }) async {
@@ -181,6 +182,21 @@ mixin _CacheQueryOps
           '${r.eventId.value}|${r.startUtc.value}|${r.endUtc.value}|${r.dayKey.value}|${r.sourceType.value}';
       if (seen.add(key)) deduped.add(r);
     }
+    return deduped;
+  }
+
+  /// Rebuilds cache rows overlapping [windowStartUtc, windowEndUtc].
+  /// Returns the number of rows inserted.
+  Future<int> rebuildWindow({
+    required DateTime windowStartUtc,
+    required DateTime windowEndUtc,
+  }) async {
+    final deduped = await computeWindowRows(
+      windowStartUtc: windowStartUtc,
+      windowEndUtc: windowEndUtc,
+    );
+    final fromMs = windowStartUtc.toUtc().millisecondsSinceEpoch;
+    final toMs = windowEndUtc.toUtc().millisecondsSinceEpoch;
     final startKeyPad = dateKey(
       windowStartUtc.toUtc().subtract(const Duration(days: 1)),
     );

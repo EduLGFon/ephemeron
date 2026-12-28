@@ -49,6 +49,47 @@ mixin _AlarmManagementOps on _AlarmRepositoryBase {
         .get();
   }
 
+  /// Schedules the Settings "Test" button as a real mirrored alarm row.
+  /// Native startRing verifies a stored 'fired' row in alarms_index, so a
+  /// native-only schedule without a Drift row could never produce audio.
+  Future<void> scheduleTestAlarm(
+    AlarmPreset preset, {
+    int delaySeconds = 10,
+  }) async {
+    final seconds = delaySeconds < 1 ? 1 : delaySeconds;
+    final now = _now();
+    final fireAt = now + seconds * 1000;
+    await (_db.delete(_db.alarmsIndex)..where(
+          (a) => a.requestCode.equals(1) | a.sourceId.equals('alarm-test'),
+        ))
+        .go();
+    await _db
+        .into(_db.alarmsIndex)
+        .insert(
+          AlarmsIndexCompanion.insert(
+            id: newId(),
+            sourceType: 'test',
+            sourceId: 'alarm-test',
+            fireAtUtc: fireAt,
+            requestCode: const Value(1),
+            state: const Value('scheduled'),
+            kind: const Value('alarm'),
+            title: const Value('Test alarm'),
+            preset: Value(preset.id),
+          ),
+        );
+    await AlarmScheduler.schedulePreset(
+      requestCode: 1,
+      fireAtUtcMs: fireAt,
+      preset: preset,
+      title: 'Test alarm',
+      body: 'If you see this, alarms work.',
+      sourceType: 'test',
+      sourceId: 'alarm-test',
+      kind: 'alarm',
+    );
+  }
+
   Future<void> markFired(String id) async {
     await (_db.update(_db.alarmsIndex)..where((a) => a.id.equals(id))).write(
       const AlarmsIndexCompanion(state: Value('fired')),

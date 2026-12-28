@@ -44,6 +44,7 @@ import 'cases/countdowns_screen_case.dart' as countdowns_screen;
 import 'cases/date_time_regressions_case.dart' as date_time_regressions;
 import 'cases/day_plan_case.dart' as day_plan;
 import 'cases/db_case.dart' as db;
+import 'cases/derived_data_coordinator_case.dart' as derived_data_coordinator;
 import 'cases/design_components_case.dart' as design_components;
 import 'cases/design_data_components_case.dart' as design_data_components;
 import 'cases/design_foundation_case.dart' as design_foundation;
@@ -96,6 +97,7 @@ const _allCases = <String>{
   'date_time_regressions_case.dart',
   'day_plan_case.dart',
   'db_case.dart',
+  'derived_data_coordinator_case.dart',
   'design_components_case.dart',
   'design_data_components_case.dart',
   'design_foundation_case.dart',
@@ -323,6 +325,7 @@ void main() {
   group('date_time_regressions', date_time_regressions.main);
   group('day_plan', day_plan.main);
   group('db', db.main);
+  group('derived_data_coordinator', derived_data_coordinator.main);
   group('design_components', design_components.main);
   group('design_data_components', design_data_components.main);
   group('design_foundation', design_foundation.main);
