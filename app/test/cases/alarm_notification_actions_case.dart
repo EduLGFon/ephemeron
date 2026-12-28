@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:ephemeron/core/platform/system_launcher.dart';
@@ -5,6 +7,7 @@ import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/habit_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/domain/habits/date_key.dart';
+import 'package:ephemeron/features/alarms/application/alarm_action_handler.dart';
 import 'package:ephemeron/features/alarms/application/alarm_providers.dart';
 import 'package:ephemeron/features/alarms/data/alarm_repository.dart';
 import 'package:flutter/services.dart';
@@ -287,5 +290,71 @@ void main() {
     final schedule = calls.where((c) => c.method == 'schedule').last;
     expect(schedule.arguments['phase'], 'focus');
     expect(schedule.arguments['body'], 'next body');
+  });
+
+  test(
+    'snoozeRequest uses alarm clock for full preset and due rows ordered',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await db
+          .into(db.alarmsIndex)
+          .insert(
+            AlarmsIndexCompanion.insert(
+              id: 'snooze-full',
+              sourceType: 'task',
+              sourceId: 't-full',
+              fireAtUtc: now - 120000,
+              requestCode: const Value(3333),
+              preset: const Value('full_long'),
+              state: const Value('scheduled'),
+            ),
+          );
+      await db
+          .into(db.alarmsIndex)
+          .insert(
+            AlarmsIndexCompanion.insert(
+              id: 'due-later',
+              sourceType: 'task',
+              sourceId: 't-later',
+              fireAtUtc: now - 60000,
+              requestCode: const Value(3334),
+              state: const Value('scheduled'),
+            ),
+          );
+
+      final repo = AlarmRepository(db);
+      expect((await repo.dueAlarms()).map((r) => r.id), [
+        'snooze-full',
+        'due-later',
+      ]);
+
+      await repo.snoozeRequest(3333, minutes: 5);
+      final schedule = calls.where((c) => c.method == 'schedule').last;
+      expect(schedule.arguments['useAlarmClock'], isTrue);
+    },
+  );
+
+  test('SerialPayloadQueue runs concurrent arrivals in FIFO order', () async {
+    final gate = Completer<void>();
+    final order = <String>[];
+    final queue = SerialPayloadQueue((payload) async {
+      order.add(payload);
+      if (payload == 'first') await gate.future;
+      if (payload == 'boom') throw StateError('boom');
+    });
+
+    final first = queue.add('first');
+    final second = queue.add('second');
+    final third = queue.add('third');
+    await Future<void>.delayed(Duration.zero);
+    expect(order, ['first']);
+
+    gate.complete();
+    await Future.wait([first, second, third]);
+    expect(order, ['first', 'second', 'third']);
+    await expectLater(queue.add('boom'), throwsStateError);
+    expect(order, ['first', 'second', 'third', 'boom']);
   });
 }

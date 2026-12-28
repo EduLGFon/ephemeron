@@ -51,6 +51,7 @@ class _AlarmListenerState extends ConsumerState<AlarmListener>
     with WidgetsBindingObserver {
   Timer? _poll;
   bool _showing = false;
+  bool _checking = false;
   int _pollSeconds = 20;
 
   @override
@@ -87,76 +88,84 @@ class _AlarmListenerState extends ConsumerState<AlarmListener>
   }
 
   Future<void> _check() async {
-    if (_showing || !mounted) return;
-    final repo = ref.read(alarmRepositoryProvider);
-    late final List<dynamic> due;
+    if (_checking || _showing || !mounted) return;
+    _checking = true;
     try {
-      due = await repo.dueAlarms();
-    } catch (_) {
-      return;
-    }
-    if (!mounted) return; // disposed: touch nothing, schedule nothing
-    if (due.isEmpty) {
-      // No due alarms — back off the poll interval
-      _updatePollInterval(alarmsFound: false);
-      return;
-    }
-    final row = due.first;
-    final kind = (row.kind ?? 'alarm') as String;
-    final preset = AlarmPreset.tryParse(row.preset as String?);
-    final isFullScreen =
-        kind == 'alarm' && preset != null && preset.usesFullScreen;
-    await repo.markFired(row.id as String);
-    // Full-screen sound starts inside the dialog after its first frame.
-    // Reminders and notification presets keep the existing short beep.
-    if (!isFullScreen) {
+      final repo = ref.read(alarmRepositoryProvider);
+      late final List<dynamic> due;
       try {
-        await playAlarmBeep(preset ?? AlarmPreset.notification);
-      } catch (_) {}
-    }
-    if (!mounted) return;
-    final title = (row.title as String?) ?? 'Alarm';
-    final requestCode = (row.requestCode as int?) ?? 0;
-    final sourceType = row.sourceType as String?;
-    final sourceId = row.sourceId as String?;
-    if (kind == 'reminder' ||
-        preset == null ||
-        preset == AlarmPreset.notification) {
-      final messenger = ScaffoldMessenger.of(context);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(kind == 'reminder' ? 'Reminder: $title' : title),
-          duration: const Duration(seconds: 10),
-          persist: false,
-          action: SnackBarAction(
-            label: 'Done',
-            onPressed: () async {
-              try {
-                await ref.read(alarmRepositoryProvider).markDone(requestCode);
-              } catch (_) {}
-            },
+        due = await repo.dueAlarms();
+      } catch (_) {
+        return;
+      }
+      if (!mounted) return; // disposed: touch nothing, schedule nothing
+      if (due.isEmpty) {
+        // No due alarms — back off the poll interval
+        _updatePollInterval(alarmsFound: false);
+        return;
+      }
+      final row = due.first;
+      final kind = (row.kind ?? 'alarm') as String;
+      final preset = AlarmPreset.tryParse(row.preset as String?);
+      final isFullScreen =
+          kind == 'alarm' && preset != null && preset.usesFullScreen;
+      await repo.markFired(row.id as String);
+      // Full-screen sound starts inside the dialog after its first frame.
+      // Reminders and notification presets keep the existing short beep.
+      if (!isFullScreen) {
+        try {
+          await playAlarmBeep(preset ?? AlarmPreset.notification);
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      final title = (row.title as String?) ?? 'Alarm';
+      final requestCode = (row.requestCode as int?) ?? 0;
+      final sourceType = row.sourceType as String?;
+      final sourceId = row.sourceId as String?;
+      if (kind == 'reminder' ||
+          preset == null ||
+          preset == AlarmPreset.notification) {
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(kind == 'reminder' ? 'Reminder: $title' : title),
+            duration: const Duration(seconds: 10),
+            persist: false,
+            action: SnackBarAction(
+              label: 'Done',
+              onPressed: () async {
+                try {
+                  await ref.read(alarmRepositoryProvider).markDone(requestCode);
+                } catch (_) {}
+              },
+            ),
           ),
-        ),
-      );
-      // Alarms were shown, reset poll interval for next cycle
-      _updatePollInterval(alarmsFound: true);
-      return;
+        );
+        // Alarms were shown, reset poll interval for next cycle
+        _updatePollInterval(alarmsFound: true);
+        return;
+      }
+      _showing = true;
+      try {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => _FallbackRingDialog(
+            title: title,
+            preset: preset,
+            requestCode: requestCode,
+            sourceType: sourceType,
+            sourceId: sourceId,
+          ),
+        );
+      } finally {
+        _showing = false;
+      }
+      // Alarms shown via dialog, reset poll interval for next cycle
+      if (mounted) _updatePollInterval(alarmsFound: true);
+    } finally {
+      _checking = false;
     }
-    _showing = true;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => _FallbackRingDialog(
-        title: title,
-        preset: preset,
-        requestCode: requestCode,
-        sourceType: sourceType,
-        sourceId: sourceId,
-      ),
-    );
-    _showing = false;
-    // Alarms shown via dialog, reset poll interval for next cycle
-    _updatePollInterval(alarmsFound: true);
   }
 
   /// Back off poll interval when no alarms are due, reset when alarms found.

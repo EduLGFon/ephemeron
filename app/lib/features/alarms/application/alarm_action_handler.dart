@@ -23,8 +23,25 @@ String _baseSourceId(String sourceId) {
 
 String _habitDayKey(String sourceId) {
   final at = sourceId.indexOf('@');
-  if (at >= 0 && at + 1 < sourceId.length) return sourceId.substring(at + 1);
+  if (at >= 0 && at + 1 < sourceId.length) {
+    return normalizeHabitDayKey(sourceId.substring(at + 1));
+  }
   return habitDateKey(DateTime.now());
+}
+
+/// Runs async handlers sequentially without dropping payloads that arrive
+/// while an earlier handler is still running.
+class SerialPayloadQueue {
+  SerialPayloadQueue(this._run);
+
+  final Future<void> Function(String payload) _run;
+  Future<void> _tail = Future<void>.value();
+
+  Future<void> add(String payload) {
+    final next = _tail.then((_) => _run(payload));
+    _tail = next.catchError((Object _) {});
+    return next;
+  }
 }
 
 Future<void> processAlarmActionPayload(WidgetRef ref, String payload) async {
@@ -100,11 +117,17 @@ class AlarmActionHandler extends ConsumerStatefulWidget {
 class _AlarmActionHandlerState extends ConsumerState<AlarmActionHandler>
     with WidgetsBindingObserver {
   StreamSubscription<String>? _sub;
-  bool _processing = false;
+  late final SerialPayloadQueue _actionQueue;
 
   @override
   void initState() {
     super.initState();
+    _actionQueue = SerialPayloadQueue((payload) async {
+      if (!mounted) return;
+      try {
+        await processAlarmActionPayload(ref, payload);
+      } catch (_) {}
+    });
     WidgetsBinding.instance.addObserver(this);
     SystemLauncher.ensureAlarmActionHandler();
     _sub = SystemLauncher.alarmActions.listen(_handle);
@@ -130,14 +153,9 @@ class _AlarmActionHandlerState extends ConsumerState<AlarmActionHandler>
     } catch (_) {}
   }
 
-  Future<void> _handle(String payload) async {
-    if (_processing || !mounted) return;
-    _processing = true;
-    try {
-      await processAlarmActionPayload(ref, payload);
-    } finally {
-      _processing = false;
-    }
+  Future<void> _handle(String payload) {
+    if (!mounted) return Future<void>.value();
+    return _actionQueue.add(payload);
   }
 
   @override

@@ -1,9 +1,12 @@
 import 'package:drift/drift.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/core/time/time.dart';
+import 'package:ephemeron/data/repositories/countdown_repository.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:ephemeron/data/repositories/habit_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
+import 'package:ephemeron/domain/habits/date_key.dart';
 import 'package:ephemeron/features/alarms/data/alarm_repository.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -621,5 +624,87 @@ void main() {
     )..where((a) => a.id.equals('phase-body-row'))).getSingle();
     expect(row.phase, 'focus');
     expect(row.body, 'next body');
+  });
+
+  test('habit alarm candidates use padded canonical day keys', () async {
+    final id = await HabitRepository(db).createHabit(
+      name: 'Hydrate',
+      reminderTime: _localTimeAhead(const Duration(hours: 2)),
+    );
+    await AlarmRepository(db).rebuildWindow(dueTomorrowEnabled: false);
+    final rows = await (db.select(
+      db.alarmsIndex,
+    )..where((a) => a.sourceId.like('$id@%'))).get();
+    expect(rows, hasLength(1));
+    final row = rows.single;
+    final fireLocal = DateTime.fromMillisecondsSinceEpoch(row.fireAtUtc);
+    expect(row.sourceId, '$id@${habitDateKey(fireLocal)}');
+  });
+
+  test(
+    'legacy unpadded habit sourceId logs padded day and cancels siblings',
+    () async {
+      final habitId = await HabitRepository(db).createHabit(name: 'Legacy');
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      await db
+          .into(db.alarmsIndex)
+          .insert(
+            AlarmsIndexCompanion.insert(
+              id: 'legacy-main',
+              sourceType: 'habit',
+              sourceId: '$habitId@2099-1-5',
+              fireAtUtc: now + 3600000,
+              requestCode: const Value(7701),
+              state: const Value('scheduled'),
+            ),
+          );
+      await db
+          .into(db.alarmsIndex)
+          .insert(
+            AlarmsIndexCompanion.insert(
+              id: 'legacy-sibling',
+              sourceType: 'habit_reminder',
+              sourceId: '$habitId@2099-1-5',
+              fireAtUtc: now + 3500000,
+              requestCode: const Value(7702),
+              state: const Value('scheduled'),
+            ),
+          );
+
+      await AlarmRepository(db).markDone(7701);
+
+      final logs = await (db.select(
+        db.habitLogs,
+      )..where((l) => l.habitId.equals(habitId))).get();
+      expect(logs, hasLength(1));
+      expect(logs.single.dayKey, '2099-01-05');
+      final sibling = await (db.select(
+        db.alarmsIndex,
+      )..where((a) => a.id.equals('legacy-sibling'))).getSingle();
+      expect(sibling.state, 'cancelled');
+    },
+  );
+
+  test('countdown alertTimeMin fires at local wall-clock time', () async {
+    final target = DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day + 1,
+    );
+    final id = await CountdownRepository(db).createCountdown(
+      title: 'Morning launch',
+      targetDate: dateKey(target),
+      alertOffsetDays: 0,
+      alertTimeMin: 9 * 60 + 30,
+      alarmPreset: 'full_short',
+    );
+    await AlarmRepository(db).rebuildWindow(dueTomorrowEnabled: false);
+    final reminder = await (db.select(
+      db.alarmsIndex,
+    )..where((a) => a.sourceId.equals('$id@0d'))).getSingle();
+    expect(
+      DateTime.fromMillisecondsSinceEpoch(reminder.fireAtUtc),
+      DateTime(target.year, target.month, target.day, 9, 30),
+    );
   });
 }

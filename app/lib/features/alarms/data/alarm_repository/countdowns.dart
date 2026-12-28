@@ -25,17 +25,14 @@ mixin _AlarmCountdownCandidatesOps on _AlarmRepositoryBase {
         }
       }
       final timeMin = c.alertTimeMin ?? 540;
-      DateTime atDay(DateTime day) => DateTime.utc(
-        day.year,
-        day.month,
-        day.day,
-        timeMin ~/ 60,
-        timeMin % 60,
-      );
+      if (timeMin < 0 || timeMin >= 1440) continue;
+      // alertTimeMin is a local wall-clock time-of-day from the picker.
+      DateTime atDay(DateTime day) =>
+          DateTime(day.year, day.month, day.day, timeMin ~/ 60, timeMin % 60);
       final title = c.title.isEmpty ? 'Countdown' : c.title;
       final offsets = <int>{0, c.alertOffsetDays ?? 3};
       for (final off in offsets) {
-        final day = next.subtract(Duration(days: off));
+        final day = DateTime(next.year, next.month, next.day - off);
         out.add(
           AlarmCandidate(
             sourceType: 'countdown_reminder',

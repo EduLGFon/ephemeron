@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../features/alarms/data/alarm_scheduler.dart';
+import '../../domain/habits/date_key.dart';
 import '../drift/app_database.dart';
 
 /// Cancels scheduled alarms for an entity id, matching exact id plus
@@ -39,7 +40,12 @@ Future<void> cancelHabitDayAlarms(
   String habitId,
   String dayKey,
 ) async {
-  final sourceId = '$habitId@$dayKey';
+  final canonical = normalizeHabitDayKey(dayKey);
+  final sourceIds = <String>{'$habitId@$canonical'};
+  final parsed = DateTime.tryParse(canonical);
+  if (parsed != null) {
+    sourceIds.add('$habitId@${parsed.year}-${parsed.month}-${parsed.day}');
+  }
   for (final type in const ['habit', 'habit_reminder']) {
     try {
       final rows =
@@ -47,7 +53,7 @@ Future<void> cancelHabitDayAlarms(
                 (a) =>
                     a.state.isIn(const ['scheduled', 'snoozed']) &
                     a.sourceType.equals(type) &
-                    a.sourceId.equals(sourceId),
+                    a.sourceId.isIn(sourceIds),
               ))
               .get();
       for (final row in rows) {

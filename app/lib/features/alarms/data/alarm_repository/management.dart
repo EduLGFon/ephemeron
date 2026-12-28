@@ -39,11 +39,13 @@ mixin _AlarmManagementOps on _AlarmRepositoryBase {
 
   Future<List<AlarmsIndexData>> dueAlarms() async {
     final now = _now();
-    return (_db.select(_db.alarmsIndex)..where(
-          (a) =>
-              a.state.isIn(_pendingAlarmStates) &
-              a.fireAtUtc.isSmallerOrEqualValue(now),
-        ))
+    return (_db.select(_db.alarmsIndex)
+          ..where(
+            (a) =>
+                a.state.isIn(_pendingAlarmStates) &
+                a.fireAtUtc.isSmallerOrEqualValue(now),
+          )
+          ..orderBy([(a) => OrderingTerm.asc(a.fireAtUtc)]))
         .get();
   }
 
@@ -80,7 +82,7 @@ mixin _AlarmManagementOps on _AlarmRepositoryBase {
     await AlarmScheduler.schedule(
       requestCode: requestCode,
       fireAtUtcMs: fireAt,
-      useAlarmClock: false,
+      useAlarmClock: preset?.needsAlarmClock ?? false,
       title: decorateAlarmTitle(
         stripAlarmTitleSuffix(row?.title ?? 'Snoozed alarm'),
         fireAt,
@@ -177,7 +179,9 @@ mixin _AlarmManagementOps on _AlarmRepositoryBase {
 
   String _habitDayKey(String sourceId) {
     final at = sourceId.indexOf('@');
-    if (at >= 0 && at + 1 < sourceId.length) return sourceId.substring(at + 1);
+    if (at >= 0 && at + 1 < sourceId.length) {
+      return normalizeHabitDayKey(sourceId.substring(at + 1));
+    }
     return habitDateKey(DateTime.now());
   }
 
@@ -191,8 +195,15 @@ mixin _AlarmManagementOps on _AlarmRepositoryBase {
   /// Cancels pending alarms for a habit on [dayKey] (YYYY-MM-DD local key)
   /// without removing future days' reminders.
   Future<void> cancelForHabitDay(String habitId, String dayKey) async {
-    final sourceId = '$habitId@$dayKey';
-    await cancelForSource('habit', sourceId);
-    await cancelForSource('habit_reminder', sourceId);
+    final canonical = normalizeHabitDayKey(dayKey);
+    final parsed = DateTime.tryParse(canonical);
+    final sourceIds = <String>{'$habitId@$canonical'};
+    if (parsed != null) {
+      sourceIds.add('$habitId@${parsed.year}-${parsed.month}-${parsed.day}');
+    }
+    for (final sourceId in sourceIds) {
+      await cancelForSource('habit', sourceId);
+      await cancelForSource('habit_reminder', sourceId);
+    }
   }
 }

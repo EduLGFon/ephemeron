@@ -6,8 +6,7 @@ mixin _AlarmHabitCandidatesOps on _AlarmRepositoryBase {
   Future<bool> _habitFiringToday(String habitId) async {
     final now = DateTime.now();
     final dayKey = habitDateKey(now);
-    // Candidates store a legacy unpadded day key; accept both spellings so
-    // the guard also works on single-digit days.
+    // Accept legacy unpadded candidate keys as well as canonical padded ones.
     final padded = '$habitId@$dayKey';
     final unpadded = '$habitId@${now.year}-${now.month}-${now.day}';
     final row =
@@ -34,17 +33,21 @@ mixin _AlarmHabitCandidatesOps on _AlarmRepositoryBase {
       if (parts.length != 2) continue;
       final hh = int.tryParse(parts[0]);
       final mm = int.tryParse(parts[1]);
-      if (hh == null || mm == null) continue;
+      if (hh == null || mm == null || hh > 23 || mm > 59) continue;
       final preset = parseAlarmPreset(h.alarmPreset);
       final title = h.name.isEmpty ? 'Habit' : h.name;
       if (await _habitFiringToday(h.id)) continue;
       for (var dayOff = 0; dayOff < 14; dayOff++) {
-        final day = localNow.add(Duration(days: dayOff));
+        final day = DateTime(
+          localNow.year,
+          localNow.month,
+          localNow.day + dayOff,
+        );
         final local = DateTime(day.year, day.month, day.day, hh, mm);
         final fireMs = local.toUtc().millisecondsSinceEpoch;
         if (fireMs <= now) continue;
         if (dayOff == 0 && await _habitDoneToday(h.id)) continue;
-        final sourceId = '${h.id}@${local.year}-${local.month}-${local.day}';
+        final sourceId = '${h.id}@${habitDateKey(local)}';
         if (preset == null || preset == AlarmPreset.notification) {
           out.add(
             AlarmCandidate(
