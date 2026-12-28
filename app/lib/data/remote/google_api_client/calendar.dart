@@ -21,11 +21,7 @@ mixin _GoogleApiCalendarOps on _GoogleApiBase {
       pages++;
     } while (pageToken != null && pages < 50);
     if (pageToken != null) {
-      // ignore: avoid_print
-      print(
-        '[google] calendarList stopped after $pages pages '
-        'with nextPageToken still present; returned ${all.length} items',
-      );
+      throw GoogleApiException(0, 'calendarList pagination limit reached');
     }
     return all;
   }
@@ -68,6 +64,10 @@ mixin _GoogleApiCalendarOps on _GoogleApiBase {
       }
       pages++;
     } while (pageToken != null && pages < 50);
+    if (pageToken != null) {
+      // Never hand a truncated page to full-resync, which replaces local rows.
+      throw GoogleApiException(0, 'eventsList pagination limit reached');
+    }
     return CalendarPage(items: all, nextSyncToken: nextSyncToken);
   }
 

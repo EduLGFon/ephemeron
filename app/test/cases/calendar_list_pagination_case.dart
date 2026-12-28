@@ -36,4 +36,107 @@ void main() {
     final items = await api.calendarList();
     expect(items.map((e) => e['id']), ['c1', 'c2']);
   });
+
+  test('taskLists follows nextPageToken', () async {
+    final seenTokens = <String?>[];
+    final client = MockClient((req) async {
+      final page = req.url.queryParameters['pageToken'];
+      seenTokens.add(page);
+      expect(req.url.queryParameters['maxResults'], '100');
+      return http.Response(
+        jsonEncode(
+          page == null
+              ? {
+                  'items': [
+                    {'id': 'l1'},
+                  ],
+                  'nextPageToken': 'p2',
+                }
+              : {
+                  'items': [
+                    {'id': 'l2'},
+                  ],
+                },
+        ),
+        200,
+      );
+    });
+    final api = HttpGoogleApiClient(
+      accessToken: () async => 'tok',
+      httpClient: client,
+    );
+    final items = await api.taskLists();
+    expect(items.map((e) => e['id']), ['l1', 'l2']);
+    expect(seenTokens, [null, 'p2']);
+  });
+
+  test(
+    'eventsList throws instead of returning a truncated page at cap',
+    () async {
+      var calls = 0;
+      final api = HttpGoogleApiClient(
+        accessToken: () async => 'tok',
+        httpClient: MockClient((req) async {
+          calls++;
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {'id': 'ev'},
+              ],
+              'nextPageToken': 'next-$calls',
+            }),
+            200,
+          );
+        }),
+      );
+      await expectLater(
+        api.eventsList('cal'),
+        throwsA(isA<GoogleApiException>()),
+      );
+      expect(calls, 50);
+    },
+  );
+
+  test(
+    'tasksList throws instead of advancing cursor on truncated page',
+    () async {
+      var calls = 0;
+      final api = HttpGoogleApiClient(
+        accessToken: () async => 'tok',
+        httpClient: MockClient((req) async {
+          calls++;
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {'id': 'task'},
+              ],
+              'nextPageToken': 'next-$calls',
+            }),
+            200,
+          );
+        }),
+      );
+      await expectLater(
+        api.tasksList('list'),
+        throwsA(isA<GoogleApiException>()),
+      );
+      expect(calls, 50);
+    },
+  );
+
+  test('taskLists throws rather than truncating discovery at cap', () async {
+    var calls = 0;
+    final api = HttpGoogleApiClient(
+      accessToken: () async => 'tok',
+      httpClient: MockClient((req) async {
+        calls++;
+        return http.Response(
+          jsonEncode({'items': const [], 'nextPageToken': 'next-$calls'}),
+          200,
+        );
+      }),
+    );
+    await expectLater(api.taskLists(), throwsA(isA<GoogleApiException>()));
+    expect(calls, 50);
+  });
 }

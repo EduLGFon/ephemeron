@@ -521,4 +521,44 @@ void main() {
       expect(calls, 50);
     },
   );
+
+  test('POST is not retried automatically on transient 5xx', () async {
+    var calls = 0;
+    final api = HttpMicrosoftGraphClient(
+      accessToken: () async => 'tok',
+      httpClient: MockClient((req) async {
+        calls++;
+        if (calls == 1) return http.Response('{"error":"busy"}', 503);
+        return http.Response('{"id":"created"}', 200);
+      }),
+      retryDelay: (d) async {},
+    );
+    await expectLater(
+      api.requestJson('POST', '/me/events', body: {'subject': 'x'}),
+      throwsA(
+        isA<MicrosoftGraphException>().having((e) => e.status, 'status', 503),
+      ),
+    );
+    expect(calls, 1);
+  });
+
+  test('PUT still retries once on transient 5xx', () async {
+    var calls = 0;
+    final api = HttpMicrosoftGraphClient(
+      accessToken: () async => 'tok',
+      httpClient: MockClient((req) async {
+        calls++;
+        if (calls == 1) return http.Response('{"error":"busy"}', 503);
+        return http.Response('{"id":"ok"}', 200);
+      }),
+      retryDelay: (d) async {},
+    );
+    final out = await api.requestJson(
+      'PUT',
+      '/me/events/1',
+      body: {'subject': 'y'},
+    );
+    expect(out['id'], 'ok');
+    expect(calls, 2);
+  });
 }

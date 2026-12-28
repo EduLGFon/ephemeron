@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/drift/app_database.dart';
 import '../../../domain/microsoft/microsoft_graph_models.dart';
+import '../../../domain/recurrence/recurrence_rule.dart';
 import 'microsoft_graph_client.dart';
 
 part 'microsoft_sync_engine/calendars_events.dart';

@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import '../../core/ids/ids.dart';
 import '../../core/time/time.dart';
 import '../../data/drift/app_database.dart';
+import '../../domain/recurrence/recurrence_rule.dart';
 
 class MappedEvent {
   MappedEvent({required this.companion, required this.remoteEtag});
@@ -362,7 +363,7 @@ Map<String, dynamic> eventToGoogle(Event e) {
 
   final recurrence = <String>[];
   if (e.rrule != null && e.rrule!.isNotEmpty) {
-    recurrence.add('RRULE:${e.rrule}');
+    recurrence.add('RRULE:${toRfcRrule(e.rrule!)}');
   }
   final recLines = ext?['recurrence'];
   if (recLines is List) {

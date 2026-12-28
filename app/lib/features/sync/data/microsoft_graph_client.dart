@@ -381,7 +381,12 @@ class HttpMicrosoftGraphClient
           throw MicrosoftGraphException(0, 'unsupported method');
       }
       if (r.statusCode >= 200 && r.statusCode < 300) return r;
-      if (attempt >= _maxRetries || !_isTransientStatus(r.statusCode)) {
+      // Never auto-replay POST creates after an ambiguous failure, and avoid
+      // replaying DELETE where a second response could turn success into 404.
+      final canRetry = m == 'GET' || m == 'PUT' || m == 'PATCH';
+      if (!canRetry ||
+          attempt >= _maxRetries ||
+          !_isTransientStatus(r.statusCode)) {
         _throw(r);
       }
       await _retryDelay(_retryDelayFor(r));

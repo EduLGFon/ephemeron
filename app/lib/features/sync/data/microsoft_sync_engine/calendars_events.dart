@@ -611,7 +611,7 @@ int _absoluteDay(int raw) {
 /// [startDate] supplies the implied day/month for rules that omit
 /// BYMONTHDAY/BYMONTH, because Graph requires explicit absolute values.
 Map<String, dynamic> rruleToGraph(String rrule, {required DateTime startDate}) {
-  final parts = _parts(rrule);
+  final parts = _parts(toRfcRrule(rrule));
   final freq = parts['FREQ']?.toUpperCase();
   final interval = _intOf(parts['INTERVAL']) ?? 1;
   if (interval < 1) {

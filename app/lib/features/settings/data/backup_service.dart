@@ -86,10 +86,10 @@ class BackupService {
       return [for (final r in rows) (r as dynamic).toJson()];
     }
 
-    return {
-      'version': version,
-      'exportedAt': _now().toUtc().millisecondsSinceEpoch,
-      'tables': {
+    // Read every table from one consistent snapshot so concurrent sync writes
+    // cannot produce a torn export with dangling foreign keys.
+    final tables = await _db.transaction(() async {
+      return <String, List<Map<String, dynamic>>>{
         'calendars': await jsonOf(_db.calendars),
         'events': await jsonOf(_db.events),
         'event_attendees': await jsonOf(_db.eventAttendees),
@@ -112,7 +112,12 @@ class BackupService {
         'outbox': await jsonOf(_db.outbox),
         'sync_state': await jsonOf(_db.syncState),
         'drafts': await jsonOf(_db.drafts),
-      },
+      };
+    });
+    return {
+      'version': version,
+      'exportedAt': _now().toUtc().millisecondsSinceEpoch,
+      'tables': tables,
     };
   }
 

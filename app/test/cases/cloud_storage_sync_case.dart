@@ -1135,6 +1135,87 @@ void main() {
     );
     expect(chunksRead, lessThan(3));
   });
+
+  test('POST cloud request does not retry 503 responses', () async {
+    var calls = 0;
+    final transport = HttpCloudRequestClient(
+      accessToken: () async => 'token',
+      maxRetries: 2,
+      retryDelay: (_) => Duration.zero,
+      httpClient: _FakeHttpClient((request) async {
+        calls++;
+        return _fakeStreamedResponse(503, '{"error":"busy"}');
+      }),
+    );
+    final res = await transport.call(
+      'POST',
+      Uri.parse('https://example.test/upload'),
+    );
+    expect(res.statusCode, 503);
+    expect(calls, 1);
+  });
+
+  test(
+    'OneDrive listBackups follows nextLink pages for newest backups',
+    () async {
+      var calls = 0;
+      final client = OneDriveAppFolderClient(
+        graphBase: 'https://graph.microsoft.com/v1.0',
+        request: (method, uri, {headers, body, maxResponseBytes}) async {
+          calls++;
+          if (uri.queryParameters['skip'] == '200') {
+            return _page([
+              _entry(
+                'backup-page-2',
+                'ephemeron-backup-2026-12-28.json',
+                '2026-12-28T10:00:00Z',
+                'etag-2',
+              ),
+            ]);
+          }
+          return _page(
+            [
+              _entry(
+                'attachment-only',
+                'ephemeron-attachment-x.bin',
+                '2026-12-28T11:00:00Z',
+                'etag-a',
+              ),
+            ],
+            nextLink: 'https://graph.microsoft.com/v1.0/me/drive/special/approot/children?skip=200',
+          );
+        },
+      );
+      final entries = await client.listBackups();
+      expect(entries.map((e) => e.remoteId), ['backup-page-2']);
+      expect(calls, 2);
+    },
+  );
+
+  test(
+    'OneDrive listBackups rejects cross-host nextLink without sending token',
+    () async {
+      var calls = 0;
+      final client = OneDriveAppFolderClient(
+        graphBase: 'https://graph.microsoft.com/v1.0',
+        request: (method, uri, {headers, body, maxResponseBytes}) async {
+          calls++;
+          return _page(const [], nextLink: 'https://evil.example/collect');
+        },
+      );
+      await expectLater(
+        client.listBackups(),
+        throwsA(
+          isA<CloudStorageException>().having(
+            (e) => e.kind,
+            'kind',
+            CloudStorageErrorKind.invalidResponse,
+          ),
+        ),
+      );
+      expect(calls, 1);
+    },
+  );
 }
 
 class _FakeHttpClient extends http.BaseClient {
@@ -1158,3 +1239,25 @@ http.StreamedResponse _fakeStreamedResponse(
     headers: headers ?? const <String, String>{},
   );
 }
+
+Map<String, dynamic> _entry(
+  String id,
+  String name,
+  String modified,
+  String etag,
+) => {
+  'id': id,
+  'name': name,
+  'lastModifiedDateTime': modified,
+  'size': 20,
+  'eTag': etag,
+  'file': {},
+};
+
+CloudResponse _page(List<Map<String, dynamic>> items, {String? nextLink}) =>
+    CloudResponse(
+      statusCode: 200,
+      bodyBytes: Uint8List.fromList(
+        utf8.encode(jsonEncode({'@odata.nextLink': ?nextLink, 'value': items})),
+      ),
+    );

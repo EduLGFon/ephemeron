@@ -3,13 +3,27 @@ part of '../google_api_client.dart';
 mixin _GoogleApiTasksOps on _GoogleApiBase {
   @override
   Future<List<Map<String, dynamic>>> taskLists() async {
-    final r = await _http.get(
-      Uri.parse('${AppConfig.tasksApiBase}/users/@me/lists'),
-      headers: await _headers(),
-    );
-    if (r.statusCode != 200) _throw(r);
-    return (((jsonDecode(r.body) as Map)['items'] as List?) ?? [])
-        .cast<Map<String, dynamic>>();
+    final all = <Map<String, dynamic>>[];
+    String? pageToken;
+    var pages = 0;
+    do {
+      final q = <String, String>{'maxResults': '100'};
+      if (pageToken != null) q['pageToken'] = pageToken;
+      final r = await _http.get(
+        Uri.parse('${AppConfig.tasksApiBase}/users/@me/lists')
+            .replace(queryParameters: q),
+        headers: await _headers(),
+      );
+      if (r.statusCode != 200) _throw(r);
+      final body = jsonDecode(r.body) as Map<String, dynamic>;
+      all.addAll(((body['items'] as List?) ?? []).cast<Map<String, dynamic>>());
+      pageToken = body['nextPageToken'] as String?;
+      pages++;
+    } while (pageToken != null && pages < 50);
+    if (pageToken != null) {
+      throw GoogleApiException(0, 'taskLists pagination limit reached');
+    }
+    return all;
   }
 
   @override
@@ -76,6 +90,10 @@ mixin _GoogleApiTasksOps on _GoogleApiBase {
       pageToken = body['nextPageToken'] as String?;
       pages++;
     } while (pageToken != null && pages < 50);
+    if (pageToken != null) {
+      // Advancing updatedMin over a partial pull would skip unseen tasks forever.
+      throw GoogleApiException(0, 'tasksList pagination limit reached');
+    }
     return TasksPage(
       items: all,
       nextUpdatedMin: DateTime.now().toUtc().toIso8601String(),

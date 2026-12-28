@@ -193,6 +193,13 @@ class HttpCloudRequestClient {
     Object? body,
     int? maxResponseBytes,
   }) async {
+    // Replaying POST (or DELETE after an already-completed delete) can create
+    // duplicates or turn a committed mutation into a false failure.
+    final canRetry = const {
+      'GET',
+      'PUT',
+      'PATCH',
+    }.contains(method.toUpperCase());
     for (var attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         final token = await _accessToken();
@@ -234,7 +241,9 @@ class HttpCloudRequestClient {
           bodyBytes: bytes,
           headers: streamed.headers,
         );
-        if (_isRetryableStatus(response.statusCode) && attempt < maxRetries) {
+        if (canRetry &&
+            _isRetryableStatus(response.statusCode) &&
+            attempt < maxRetries) {
           await Future<void>.delayed(retryDelay(attempt));
           continue;
         }
@@ -242,7 +251,7 @@ class HttpCloudRequestClient {
       } on CloudStorageException {
         rethrow;
       } on TimeoutException {
-        if (attempt >= maxRetries) {
+        if (!canRetry || attempt >= maxRetries) {
           throw const CloudStorageException(
             CloudStorageErrorKind.network,
             'Request timed out',
@@ -250,7 +259,7 @@ class HttpCloudRequestClient {
         }
         await Future<void>.delayed(retryDelay(attempt));
       } on http.ClientException {
-        if (attempt >= maxRetries) {
+        if (!canRetry || attempt >= maxRetries) {
           throw const CloudStorageException(
             CloudStorageErrorKind.network,
             'Network request failed',
@@ -258,7 +267,7 @@ class HttpCloudRequestClient {
         }
         await Future<void>.delayed(retryDelay(attempt));
       } on Exception {
-        if (attempt >= maxRetries) {
+        if (!canRetry || attempt >= maxRetries) {
           throw const CloudStorageException(
             CloudStorageErrorKind.network,
             'Network request failed',
@@ -514,20 +523,46 @@ class OneDriveAppFolderClient implements CloudStorageClient {
 
   @override
   Future<List<CloudBackupEntry>> listBackups() async {
-    final uri = Uri.parse(
+    var uri = Uri.parse(
       '$_graphBase/me/drive/special/approot/children?\$select=id,name,size,lastModifiedDateTime,eTag,file&\$top=200',
     );
-    final res = await _request('GET', uri);
-    _ensureOk(res, 'OneDrive backup list failed');
-    final json = _decodeJsonMap(res);
-    final items = json['value'];
-    if (items is! List) return const <CloudBackupEntry>[];
     final out = <CloudBackupEntry>[];
-    for (final item in items) {
-      if (item is! Map) continue;
-      final name = _readString(Map<String, dynamic>.from(item), 'name') ?? '';
-      if (!_isBackupFileName(name)) continue;
-      out.add(_backupEntryFromGraphJson(Map<String, dynamic>.from(item)));
+    final expectedHost = Uri.parse(_graphBase).host;
+    var pages = 0;
+    String? nextLink;
+    do {
+      final res = await _request('GET', uri);
+      _ensureOk(res, 'OneDrive backup list failed');
+      final json = _decodeJsonMap(res);
+      final items = json['value'];
+      if (items is List) {
+        for (final item in items) {
+          if (item is! Map) continue;
+          final map = Map<String, dynamic>.from(item);
+          final name = _readString(map, 'name') ?? '';
+          if (!_isBackupFileName(name)) continue;
+          out.add(_backupEntryFromGraphJson(map));
+        }
+      }
+      pages++;
+      final rawNext = json['@odata.nextLink'] as String?;
+      nextLink = rawNext == null || rawNext.isEmpty ? null : rawNext;
+      if (nextLink != null) {
+        final nextUri = Uri.parse(nextLink);
+        if (nextUri.scheme != 'https' || nextUri.host != expectedHost) {
+          throw const CloudStorageException(
+            CloudStorageErrorKind.invalidResponse,
+            'Unsafe OneDrive pagination link',
+          );
+        }
+        uri = nextUri;
+      }
+    } while (nextLink != null && pages < 50);
+    if (nextLink != null) {
+      throw const CloudStorageException(
+        CloudStorageErrorKind.invalidResponse,
+        'OneDrive backup pagination limit reached',
+      );
     }
     return out;
   }

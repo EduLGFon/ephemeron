@@ -263,6 +263,23 @@ void main() {
     }
   });
 
+  test('WEEKDAYS preset maps to Graph weekly Mon-Fri pattern', () {
+    final graph = rruleToGraph(
+      'FREQ=WEEKDAYS;COUNT=3',
+      startDate: DateTime.utc(2026, 1, 2, 10),
+    );
+    final pattern = graph['pattern'] as Map<String, dynamic>;
+    expect(pattern['type'], 'weekly');
+    expect(pattern['daysOfWeek'], [
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday',
+    ]);
+    expect((graph['range'] as Map<String, dynamic>)['numberOfOccurrences'], 3);
+  });
+
   test('unsupported recurrence stays dirty and is reported', () async {
     final db = _db();
     addTearDown(db.close);

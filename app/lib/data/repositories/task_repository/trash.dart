@@ -33,6 +33,13 @@ mixin _TaskTrashOps on _TaskRepositoryBase {
   /// Permanent delete of one trashed task.
   Future<void> purgeTask(String id) async {
     await _db.transaction(() async {
+      // FK children must be removed before their parent task.
+      await (_db.delete(
+        _db.taskChecklistItems,
+      )..where((c) => c.taskId.equals(id))).go();
+      await (_db.delete(
+        _db.taskAttachments,
+      )..where((a) => a.taskId.equals(id))).go();
       await (_db.delete(
         _db.taskTags,
       )..where((tt) => tt.taskId.equals(id))).go();

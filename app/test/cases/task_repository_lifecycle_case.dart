@@ -34,6 +34,30 @@ void main() {
     expect(tasks.single.completedAt, isNull);
   });
 
+  test('purge removes task checklist and attachment children', () async {
+    final repo = TaskRepository(db);
+    final id = await repo.createTask(title: 'With children');
+    await db
+        .into(db.taskChecklistItems)
+        .insert(
+          TaskChecklistItemsCompanion.insert(
+            id: 'check-1',
+            taskId: id,
+            updatedAt: 0,
+          ),
+        );
+    await db
+        .into(db.taskAttachments)
+        .insert(TaskAttachmentsCompanion.insert(id: 'att-1', taskId: id));
+    await repo.softDeleteTasks([id]);
+
+    await repo.purgeTask(id);
+
+    expect(await repo.getTask(id), isNull);
+    expect(await db.select(db.taskChecklistItems).get(), isEmpty);
+    expect(await db.select(db.taskAttachments).get(), isEmpty);
+  });
+
   test('trash, restore and purge', () async {
     final repo = TaskRepository(db);
     final id = await repo.createTask(title: 'Temp');
