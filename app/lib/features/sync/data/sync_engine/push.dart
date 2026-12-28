@@ -6,8 +6,9 @@ extension on SyncEngine {
         await (_db.select(_db.outbox)
               ..where(
                 (o) =>
-                    o.nextTryAt.isNull() |
-                    o.nextTryAt.isSmallerOrEqualValue(_now()),
+                    o.attempts.isSmallerThanValue(SyncEngine.maxAttempts) &
+                    (o.nextTryAt.isNull() |
+                        o.nextTryAt.isSmallerOrEqualValue(_now())),
               )
               ..orderBy([(o) => OrderingTerm.asc(o.createdAt)]))
             .get();

@@ -41,7 +41,9 @@ TaskDraft taskToDraft(Task task, {List<String> tags = const <String>[]}) {
     pinned: task.pinned,
     tags: tags,
     parentId: task.parentId,
-    reminderMinutes: parseReminderOffsets(task.reminders),
+    reminderMinutes: task.reminders == null || task.reminders!.trim().isEmpty
+        ? const [0]
+        : parseReminderOffsets(task.reminders),
     alarmPreset:
         AlarmPreset.tryParse(task.alarmPreset) ?? AlarmPreset.notification,
   );

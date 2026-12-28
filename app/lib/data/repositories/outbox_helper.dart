@@ -12,16 +12,29 @@ Future<void> enqueueOutbox(
   required String op,
   String? payload,
 }) {
-  return db
-      .into(db.outbox)
-      .insert(
-        OutboxCompanion.insert(
-          id: newId(),
-          entity: entity,
-          entityId: entityId,
-          op: op,
-          payload: Value(payload),
-          createdAt: nowMs(),
-        ),
-      );
+  // Strictly monotonic createdAt preserves FIFO when several writes land in
+  // the same millisecond (push sorts by createdAt ascending).
+  return db.transaction(() async {
+    final latest =
+        await (db.select(db.outbox)
+              ..orderBy([(o) => OrderingTerm.desc(o.createdAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    final now = nowMs();
+    final createdAt = latest != null && latest.createdAt >= now
+        ? latest.createdAt + 1
+        : now;
+    await db
+        .into(db.outbox)
+        .insert(
+          OutboxCompanion.insert(
+            id: newId(),
+            entity: entity,
+            entityId: entityId,
+            op: op,
+            payload: Value(payload),
+            createdAt: createdAt,
+          ),
+        );
+  });
 }

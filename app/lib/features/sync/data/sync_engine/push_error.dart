@@ -54,6 +54,7 @@ extension on SyncEngine {
       await (_db.update(_db.outbox)..where((o) => o.id.equals(op.id))).write(
         OutboxCompanion(
           lastError: Value('failed: ${e.status}'),
+          nextTryAt: const Value(null),
           attempts: Value(op.attempts + 1),
         ),
       );

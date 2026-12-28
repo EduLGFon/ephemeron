@@ -128,6 +128,14 @@ class TasksPage {
   final String? nextUpdatedMin;
 }
 
+/// Optional single-item lookup capability on the production Google client.
+/// Kept separate so lightweight test doubles implementing [GoogleApiClient]
+/// do not need to stub single-item endpoints unless testing conflict recovery.
+abstract interface class GoogleItemReader {
+  Future<Map<String, dynamic>> eventGet(String calendarId, String eventId);
+  Future<Map<String, dynamic>> taskGet(String taskListId, String taskId);
+}
+
 abstract class GoogleApiClient {
   Future<List<Map<String, dynamic>>> calendarList();
   Future<CalendarPage> eventsList(

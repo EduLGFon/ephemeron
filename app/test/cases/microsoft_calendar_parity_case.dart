@@ -239,7 +239,7 @@ void main() {
     final e2 = rows.firstWhere((e) => e.remoteId == 'e2');
     expect(e2.notes, 'Plain body');
     expect(e2.showAs, 'oof');
-    expect(e2.reminders, isNull);
+    expect(e2.reminders, '[]');
   });
 
   test('push sends body contentType, categories, reminder, showAs, Teams meeting provider, attendee name', () async {
@@ -471,7 +471,7 @@ void main() {
 
       await MicrosoftSyncEngine(db, fake, 'a@x').syncNow();
       final row = (await db.select(db.events).get()).single;
-      expect(row.reminders, isNull);
+      expect(row.reminders, '[]');
 
       // Local add: user set a reminder.
       await (db.update(db.events)..where((t) => t.id.equals(row.id))).write(
@@ -748,7 +748,7 @@ void main() {
     await engine.syncNow();
 
     final after = (await db.select(db.events).get()).single;
-    expect(after.reminders, isNull);
+    expect(after.reminders, '[]');
     final ext = after.extendedPropertiesJson ?? '';
     expect(ext.contains('Project'), isFalse);
     expect(ext.contains('bodyContentType'), isFalse);

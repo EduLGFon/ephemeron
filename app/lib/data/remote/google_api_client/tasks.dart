@@ -67,6 +67,9 @@ mixin _GoogleApiTasksOps on _GoogleApiBase {
   @override
   Future<TasksPage> tasksList(String taskListId, {String? updatedMin}) async {
     final all = <Map<String, dynamic>>[];
+    // Capture cursor BEFORE fetching pages: setting it to now-after-pagination
+    // skips items modified on already-read pages during the fetch.
+    final requestedAt = DateTime.now().toUtc();
     String? pageToken;
     var pages = 0;
     do {
@@ -94,10 +97,19 @@ mixin _GoogleApiTasksOps on _GoogleApiBase {
       // Advancing updatedMin over a partial pull would skip unseen tasks forever.
       throw GoogleApiException(0, 'tasksList pagination limit reached');
     }
-    return TasksPage(
-      items: all,
-      nextUpdatedMin: DateTime.now().toUtc().toIso8601String(),
+    return TasksPage(items: all, nextUpdatedMin: requestedAt.toIso8601String());
+  }
+
+  @override
+  Future<Map<String, dynamic>> taskGet(String taskListId, String taskId) async {
+    final r = await _http.get(
+      Uri.parse(
+        '${AppConfig.tasksApiBase}/lists/${Uri.encodeComponent(taskListId)}/tasks/${Uri.encodeComponent(taskId)}',
+      ),
+      headers: await _headers(),
     );
+    if (r.statusCode != 200) _throw(r);
+    return jsonDecode(r.body) as Map<String, dynamic>;
   }
 
   @override

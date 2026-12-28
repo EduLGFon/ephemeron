@@ -7,7 +7,7 @@ extension on SyncEngine {
     )..where((x) => x.id.equals(op.entityId))).getSingleOrNull();
     if (t == null) return;
     final listId = await _remoteTaskListId(t.listId) ?? '@default';
-    if (op.op == 'delete' || t.deletedAt != null) {
+    if (t.deletedAt != null) {
       if (t.remoteId != null) {
         await client.taskDelete(listId, t.remoteId!);
       }
@@ -38,12 +38,15 @@ extension on SyncEngine {
             dirty: true,
           ),
         );
+        final current = await (_db.select(
+          _db.tasks,
+        )..where((x) => x.id.equals(t.id))).getSingleOrNull();
         await _saveTaskSyncState(
           t.id,
           remoteId: Value(moved['id'] as String? ?? t.remoteId),
           remoteEtag: Value(moved['etag'] as String?),
           orderPosition: Value(moved['position'] as String?),
-          dirty: false,
+          dirty: current?.updatedAt != t.updatedAt,
         );
         return;
       }
@@ -73,12 +76,31 @@ extension on SyncEngine {
       await _applyTaskOrder(client, t, listId, remoteId: remoteId);
       return;
     }
-    final updated = await client.taskPatch(
-      listId,
-      t.remoteId!,
-      taskToGoogle(t),
-      etag: t.remoteEtag,
-    );
+    Map<String, dynamic> updated;
+    try {
+      updated = await client.taskPatch(
+        listId,
+        t.remoteId!,
+        taskToGoogle(t),
+        etag: t.remoteEtag,
+      );
+    } on GoogleApiException catch (err) {
+      // Stale If-Match etag can never succeed by blind backoff retries. Fetch
+      // the current etag once and re-apply local intent with it.
+      if (err.status != 412 || client is! GoogleItemReader) rethrow;
+      final remote = await (client as GoogleItemReader).taskGet(
+        listId,
+        t.remoteId!,
+      );
+      final freshEtag = remote['etag'] as String?;
+      if (freshEtag == null || freshEtag.isEmpty) rethrow;
+      updated = await client.taskPatch(
+        listId,
+        t.remoteId!,
+        taskToGoogle(t),
+        etag: freshEtag,
+      );
+    }
     // Same split as insert: keep the patched etag/position even if the
     // following move fails, so the retry is move-only with a fresh etag.
     await _saveTaskSyncState(
@@ -113,12 +135,15 @@ extension on SyncEngine {
         dirty: true,
       ),
     );
+    final current = await (_db.select(
+      _db.tasks,
+    )..where((x) => x.id.equals(t.id))).getSingleOrNull();
     await _saveTaskSyncState(
       t.id,
       remoteId: Value(moved['id'] as String? ?? remoteId),
       remoteEtag: Value(moved['etag'] as String?),
       orderPosition: Value(moved['position'] as String?),
-      dirty: false,
+      dirty: current?.updatedAt != t.updatedAt,
     );
   }
 

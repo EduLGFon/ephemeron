@@ -101,6 +101,7 @@ void main() {
     expect(parseReminderOffsets(null), [10]);
     expect(parseReminderOffsets(null, allDay: true), [1440]);
     expect(parseReminderOffsets('[5,10]'), [5, 10]);
+    expect(parseReminderOffsets('[]'), isEmpty);
     expect(encodeReminderOffsets([10, 5]), '[5,10]');
     expect(ReminderOptions.label(0), 'At time');
     expect(ReminderOptions.label(1440), '1 day before');

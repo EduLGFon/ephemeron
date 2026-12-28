@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 // Fake-server suite: 410 resets, etag conflicts, 429 backoff, offline
 // queues, partial failure, idempotent resume.
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:ephemeron/data/drift/app_database.dart';
+import 'package:ephemeron/data/mappers/google_event_mapper.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
+import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/data/repositories/occurrence_repository.dart';
 import 'package:ephemeron/data/remote/google_api_client.dart';
 import 'package:ephemeron/features/sync/data/sync_engine.dart';
@@ -1370,6 +1374,173 @@ void main() {
       expect(engine.status, SyncStatus.error);
     },
   );
+  test(
+    'queued delete then restore does not delete restored remote task',
+    () async {
+      await _seedTaskList(db);
+      await _seedTaskRow(db, id: 't1', listId: 'tl1', remoteId: 'remote-t1');
+      final repo = TaskRepository(db);
+      await repo.softDeleteTasks(['t1']);
+      await repo.restoreTasks(['t1']);
+      final fake = _ItemReaderGoogle();
+      await SyncEngine(db, clientFactory: () => fake).syncNow();
+      expect(fake.deletedTasks, isEmpty);
+      expect(fake.taskPatchEtags, isNotEmpty);
+      expect(await db.select(db.outbox).get(), isEmpty);
+    },
+  );
+
+  test(
+    'task PATCH 412 fetches fresh single-task etag and retries once',
+    () async {
+      await _seedTaskList(db);
+      await _seedTaskRow(db, id: 't1', listId: 'tl1', remoteId: 'remote-t1');
+      await (db.update(db.tasks)..where((t) => t.id.equals('t1'))).write(
+        const TasksCompanion(remoteEtag: Value('stale-etag')),
+      );
+      await db
+          .into(db.outbox)
+          .insert(
+            OutboxCompanion.insert(
+              id: 'op-412',
+              entity: 'task',
+              entityId: 't1',
+              op: 'update',
+              createdAt: 1,
+            ),
+          );
+      final fake = _ItemReaderGoogle()..failTaskPatchOnce = true;
+      await SyncEngine(db, clientFactory: () => fake).syncNow();
+      expect(fake.taskGetCalls, 1);
+      expect(fake.taskPatchEtags, ['stale-etag', 'fresh-task-etag']);
+      expect(await db.select(db.outbox).get(), isEmpty);
+    },
+  );
+
+  test('event PATCH 412 fetches single event etag instead of inserting outside window', () async {
+    await _cal(db);
+    await _seedToken(db);
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final farStart = DateTime.utc(2031, 5, 10, 9).millisecondsSinceEpoch;
+    await db
+        .into(db.events)
+        .insert(
+          EventsCompanion.insert(
+            id: 'ev-far-local',
+            calendarId: 'c1',
+            title: const Value('Far'),
+            startUtc: Value(farStart),
+            endUtc: Value(farStart + 3600000),
+            remoteId: const Value('ev-far-remote'),
+            remoteEtag: const Value('old-ev-etag'),
+            dirty: const Value(true),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+    await db
+        .into(db.outbox)
+        .insert(
+          OutboxCompanion.insert(
+            id: 'op-ev-412',
+            entity: 'event',
+            entityId: 'ev-far-local',
+            op: 'update',
+            createdAt: 1,
+          ),
+        );
+    final fake = _ItemReaderGoogle()..fail412Once = true;
+    await SyncEngine(db, clientFactory: () => fake).syncNow();
+    expect(fake.eventGetCalls, 1);
+    expect(fake.inserts, 0);
+    expect(fake.etagHistory, contains('fresh-ev-etag'));
+  });
+
+  test(
+    'exhausted outbox rows stop auto retry and manual retry resets attempts',
+    () async {
+      await _seedTaskList(db);
+      await _seedTaskRow(db, id: 't1', listId: 'tl1', remoteId: 'remote-t1');
+      await db
+          .into(db.outbox)
+          .insert(
+            OutboxCompanion.insert(
+              id: 'op-exhausted',
+              entity: 'task',
+              entityId: 't1',
+              op: 'update',
+              attempts: const Value(5),
+              nextTryAt: const Value(0),
+              lastError: const Value('failed: 412'),
+              createdAt: 1,
+            ),
+          );
+      final fake = _ItemReaderGoogle();
+      final engine = SyncEngine(db, clientFactory: () => fake);
+      await engine.syncNow();
+      expect(fake.taskPatchEtags, isEmpty);
+      expect(await db.select(db.outbox).get(), hasLength(1));
+
+      await engine.retryFailed('op-exhausted');
+      await engine.syncNow();
+      expect(fake.taskPatchEtags, isNotEmpty);
+      expect(await db.select(db.outbox).get(), isEmpty);
+    },
+  );
+
+  test(
+    'Google reminder mapper preserves explicit empty and live local edits',
+    () async {
+      final mapped = eventFromGoogle(
+        {
+          'id': 'g1',
+          'summary': 'No reminders',
+          'start': {'date': '2026-01-01'},
+          'end': {'date': '2026-01-02'},
+          'reminders': {'useDefault': false, 'overrides': <Object>[]},
+        },
+        'c1',
+        'local-1',
+      );
+      expect(mapped.companion.reminders.value, '[]');
+
+      await _cal(db);
+      await db
+          .into(db.events)
+          .insert(
+            EventsCompanion.insert(
+              id: 'rem-ev',
+              calendarId: 'c1',
+              reminders: const Value('[]'),
+              extendedPropertiesJson: Value(
+                jsonEncode({
+                  'reminders': {'useDefault': true},
+                }),
+              ),
+              createdAt: 1,
+              updatedAt: 1,
+            ),
+          );
+      final row = await (db.select(
+        db.events,
+      )..where((e) => e.id.equals('rem-ev'))).getSingle();
+      expect(eventToGoogle(row)['reminders'], {
+        'useDefault': false,
+        'overrides': <Object>[],
+      });
+
+      await (db.update(db.events)..where((e) => e.id.equals('rem-ev'))).write(
+        const EventsCompanion(reminders: Value('[5]')),
+      );
+      final updatedRow = await (db.select(
+        db.events,
+      )..where((e) => e.id.equals('rem-ev'))).getSingle();
+      final bodyRem =
+          eventToGoogle(updatedRow)['reminders'] as Map<String, dynamic>;
+      expect(bodyRem['useDefault'], isFalse);
+      expect((bodyRem['overrides'] as List).length, 1);
+    },
+  );
 }
 
 class _RateLimitedOnce extends FakeGoogle {
@@ -1517,5 +1688,42 @@ class _FailingFullFetchGoogle extends FakeGoogle {
     pulledCalendars.add(calendarId);
     lastSyncTokenSeen = syncToken;
     return CalendarPage(items: List.of(events), nextSyncToken: 'tok123');
+  }
+}
+
+class _ItemReaderGoogle extends FakeGoogle implements GoogleItemReader {
+  int eventGetCalls = 0;
+  int taskGetCalls = 0;
+  bool failTaskPatchOnce = false;
+  final taskPatchEtags = <String?>[];
+
+  @override
+  Future<Map<String, dynamic>> eventGet(
+    String calendarId,
+    String eventId,
+  ) async {
+    eventGetCalls++;
+    return {'id': eventId, 'etag': 'fresh-ev-etag'};
+  }
+
+  @override
+  Future<Map<String, dynamic>> taskGet(String taskListId, String taskId) async {
+    taskGetCalls++;
+    return {'id': taskId, 'etag': 'fresh-task-etag'};
+  }
+
+  @override
+  Future<Map<String, dynamic>> taskPatch(
+    String l,
+    String t,
+    Map<String, dynamic> b, {
+    String? etag,
+  }) async {
+    taskPatchEtags.add(etag);
+    if (failTaskPatchOnce) {
+      failTaskPatchOnce = false;
+      throw GoogleApiException(412, 'etag mismatch');
+    }
+    return {'etag': 'patched-etag'};
   }
 }

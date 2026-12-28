@@ -139,4 +139,19 @@ void main() {
     await expectLater(api.taskLists(), throwsA(isA<GoogleApiException>()));
     expect(calls, 50);
   });
+
+  test('tasksList nextUpdatedMin is captured before fetching pages', () async {
+    late DateTime requestStartedAt;
+    final api = HttpGoogleApiClient(
+      accessToken: () async => 'tok',
+      httpClient: MockClient((req) async {
+        requestStartedAt = DateTime.now();
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        return http.Response('{"items":[]}', 200);
+      }),
+    );
+    final page = await api.tasksList('list');
+    final cursor = DateTime.parse(page.nextUpdatedMin!).toLocal();
+    expect(!cursor.isAfter(requestStartedAt), isTrue);
+  });
 }

@@ -280,6 +280,41 @@ void main() {
     expect((graph['range'] as Map<String, dynamic>)['numberOfOccurrences'], 3);
   });
 
+  test(
+    'no-remote calendar defers event outbox op until calendar linked',
+    () async {
+      final db = _db();
+      addTearDown(db.close);
+      final calId = await _calendar(db, remoteId: '');
+      await _event(db, calId);
+      final fake = FakeGraph();
+
+      final first = await MicrosoftEventPushEngine(
+        db,
+        fake,
+        'a@x',
+      ).pushPending();
+      expect(first.pushed, 0);
+      final op = await db.select(db.outbox).getSingle();
+      expect(op.lastError, 'no remote calendar');
+      expect(fake.calls, isEmpty);
+
+      await (db.update(db.calendars)..where((c) => c.id.equals(calId))).write(
+        const CalendarsCompanion(remoteId: Value('remote-cal')),
+      );
+      await (db.update(db.outbox)..where((o) => o.id.equals(op.id))).write(
+        const OutboxCompanion(nextTryAt: Value(null)),
+      );
+      final second = await MicrosoftEventPushEngine(
+        db,
+        fake,
+        'a@x',
+      ).pushPending();
+      expect(second.pushed, 1);
+      expect(fake.calls.any((c) => c.method == 'POST'), isTrue);
+    },
+  );
+
   test('unsupported recurrence stays dirty and is reported', () async {
     final db = _db();
     addTearDown(db.close);

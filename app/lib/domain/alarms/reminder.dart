@@ -57,6 +57,8 @@ List<int> parseReminderOffsets(String? raw, {bool allDay = false}) {
       if (v != null && v >= 0 && v <= 40320) out.add(v);
     }
     if (out.isEmpty) {
+      // '[]' is the explicit encoding of "no reminders"; null/unset uses defaults.
+      if (t == '[]') return const <int>[];
       return allDay
           ? ReminderOptions.defaultsAllDay
           : ReminderOptions.defaultsTimed;

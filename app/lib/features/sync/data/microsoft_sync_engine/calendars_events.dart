@@ -57,6 +57,7 @@ class MicrosoftEventPushEngine {
               ..where(
                 (o) =>
                     o.entity.equals('event') &
+                    o.attempts.isSmallerThanValue(maxAttempts) &
                     (o.nextTryAt.isNull() |
                         o.nextTryAt.isSmallerOrEqualValue(_nowMs)),
               )
@@ -81,10 +82,11 @@ class MicrosoftEventPushEngine {
       if (calendar == null ||
           remoteCalendarId == null ||
           remoteCalendarId.isEmpty) {
-        // No Graph calendar to write to. Keep local data and stop retrying a
-        // request that can never be addressed.
+        // Calendar may gain a remoteId on a later discovery/import. Keep the
+        // op with bounded backoff instead of stranding the edit permanently.
+        await _markDirty(event.id);
         await _followUp(event.id, 'no remote calendar');
-        await _removeOp(op.id);
+        await _retry(op, 'no remote calendar');
         continue;
       }
       try {
@@ -295,8 +297,8 @@ class MicrosoftEventPushEngine {
   bool _isReminderOn(Event event) {
     // Derive from current local reminders state (source of truth), not stale
     // pulled metadata, so local add/clear is pushed correctly.
-    final raw = event.reminders;
-    return raw != null && raw.isNotEmpty;
+    final raw = event.reminders?.trim();
+    return raw != null && raw.isNotEmpty && raw != '[]';
   }
 
   List<String> _categoriesOf(Event event) {
@@ -1227,10 +1229,11 @@ extension on MicrosoftSyncEngine {
     if (e.reminderMinutesBeforeStart != null) {
       reminders = '[${e.reminderMinutesBeforeStart}]';
     } else if (e.isReminderOn == false) {
-      reminders = null;
+      // '[]' is explicit "off"; null means legacy default reminders locally.
+      reminders = '[]';
     } else if (hasReminderSignal) {
       // Present-but-null/unknown: clear.
-      reminders = null;
+      reminders = '[]';
     } else {
       reminders = existing?.reminders;
     }

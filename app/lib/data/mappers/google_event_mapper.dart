@@ -113,9 +113,9 @@ MappedEvent eventFromGoogle(
           }
         }
       }
-      if (minutes.isNotEmpty) {
-        remindersLocal = jsonEncode(minutes);
-      }
+      final useDefault = rem['useDefault'] == true;
+      // Explicit empty overrides mean "no reminders" -> '[]', not local defaults.
+      remindersLocal = useDefault ? null : jsonEncode(minutes);
       remindersValue = Value(remindersLocal);
     } else {
       remindersValue = const Value(null);
@@ -348,9 +348,9 @@ Map<String, dynamic> eventToGoogle(Event e) {
   }
 
   Map<String, dynamic>? rem;
-  if (ext?['reminders'] is Map) {
-    rem = Map<String, dynamic>.from(ext!['reminders'] as Map);
-  } else if (e.reminders != null && e.reminders!.trim().isNotEmpty) {
+  // Live local reminders win over cached remote JSON from the last pull.
+  // Previously ext['reminders'] shadowed local edits and prevented clearing.
+  if (e.reminders != null && e.reminders!.trim().isNotEmpty) {
     final minutes = _parseReminderMinutes(e.reminders);
     rem = {
       'useDefault': false,
@@ -358,6 +358,8 @@ Map<String, dynamic> eventToGoogle(Event e) {
           .map((m) => {'method': 'popup', 'minutes': m})
           .toList(),
     };
+  } else if (ext?['reminders'] is Map) {
+    rem = Map<String, dynamic>.from(ext!['reminders'] as Map);
   }
   if (rem != null) body['reminders'] = rem;
 

@@ -72,6 +72,21 @@ mixin _GoogleApiCalendarOps on _GoogleApiBase {
   }
 
   @override
+  Future<Map<String, dynamic>> eventGet(
+    String calendarId,
+    String eventId,
+  ) async {
+    final r = await _http.get(
+      Uri.parse(
+        '${AppConfig.calendarApiBase}/calendars/${Uri.encodeComponent(calendarId)}/events/${Uri.encodeComponent(eventId)}',
+      ),
+      headers: await _headers(),
+    );
+    if (r.statusCode != 200) _throw(r);
+    return jsonDecode(r.body) as Map<String, dynamic>;
+  }
+
+  @override
   Future<Map<String, dynamic>> eventInsert(
     String calendarId,
     Map<String, dynamic> body,

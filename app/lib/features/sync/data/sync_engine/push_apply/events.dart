@@ -14,7 +14,9 @@ extension on SyncEngine {
       await _applyExceptionOp(client, e, calId);
       return;
     }
-    if (op.op == 'delete' || e.deletedAt != null) {
+    // Live row state beats a stale queued op: a queued delete followed by
+    // restore must NOT delete the restored remote event.
+    if (e.deletedAt != null) {
       if (e.remoteId != null) {
         await client.eventDelete(calId, e.remoteId!);
       }
@@ -36,12 +38,10 @@ extension on SyncEngine {
           e.remoteId!,
           destinationRemote,
         );
-        await (_db.update(_db.events)..where((t) => t.id.equals(e.id))).write(
-          EventsCompanion(
-            remoteId: Value(moved['id'] as String? ?? e.remoteId),
-            remoteEtag: Value(moved['etag'] as String?),
-            dirty: const Value(false),
-          ),
+        await _saveEventPushState(
+          e,
+          remoteId: Value(moved['id'] as String? ?? e.remoteId),
+          remoteEtag: Value(moved['etag'] as String?),
         );
         return;
       }
@@ -57,52 +57,58 @@ extension on SyncEngine {
           body,
           etag: e.remoteEtag,
         );
-        await (_db.update(_db.events)..where((t) => t.id.equals(e.id))).write(
-          EventsCompanion(
-            remoteEtag: Value(updated['etag'] as String?),
-            dirty: const Value(false),
-          ),
+        await _saveEventPushState(
+          e,
+          remoteEtag: Value(updated['etag'] as String?),
         );
       } on GoogleApiException catch (err) {
-        if (err.isConflict) {
-          // Re-fetch series etag and re-apply intent, not blind overwrite.
-          final page = await client.eventsList(
-            calId,
-            timeMin: _iso(_now() - 30 * msPerDay),
-            timeMax: _iso(_now() + 90 * msPerDay),
-          );
-          final remote = page.items
-              .where((m) => m['id'] == e.remoteId)
-              .firstOrNull;
-          if (remote == null) {
-            final created = await client.eventInsert(calId, body);
-            await (_db.update(
-              _db.events,
-            )..where((t) => t.id.equals(e.id))).write(
-              EventsCompanion(
-                remoteId: Value(created['id'] as String?),
-                remoteEtag: Value(created['etag'] as String?),
-                dirty: const Value(false),
-              ),
+        if (!err.isConflict) rethrow;
+        if (client is GoogleItemReader) {
+          // Fetch ONLY this remote event's etag. Fetching a time-window page
+          // missed events outside ±30/+90d and inserted duplicate copies.
+          try {
+            final remote = await (client as GoogleItemReader).eventGet(
+              calId,
+              e.remoteId!,
             );
-          } else {
             final updated = await client.eventPatch(
               calId,
               e.remoteId!,
               body,
               etag: remote['etag'] as String?,
             );
-            await (_db.update(
-              _db.events,
-            )..where((t) => t.id.equals(e.id))).write(
-              EventsCompanion(
-                remoteEtag: Value(updated['etag'] as String?),
-                dirty: const Value(false),
-              ),
+            await _saveEventPushState(
+              e,
+              remoteEtag: Value(updated['etag'] as String?),
             );
+          } on GoogleApiException catch (getErr) {
+            // Only insert a fresh copy when the remote event is genuinely gone.
+            if (getErr.status != 404 && getErr.status != 410) rethrow;
+            await _insertRemoteEvent(client, e, calId);
           }
+          return;
+        }
+        final page = await client.eventsList(
+          calId,
+          timeMin: _iso(_now() - 30 * msPerDay),
+          timeMax: _iso(_now() + 90 * msPerDay),
+        );
+        final remote = page.items
+            .where((m) => m['id'] == e.remoteId)
+            .firstOrNull;
+        if (remote == null) {
+          await _insertRemoteEvent(client, e, calId);
         } else {
-          rethrow;
+          final updated = await client.eventPatch(
+            calId,
+            e.remoteId!,
+            body,
+            etag: remote['etag'] as String?,
+          );
+          await _saveEventPushState(
+            e,
+            remoteEtag: Value(updated['etag'] as String?),
+          );
         }
       }
     }
@@ -123,6 +129,27 @@ extension on SyncEngine {
     return body;
   }
 
+  /// Persists push state without clearing [dirty] when a newer local edit
+  /// landed while the network request was in flight.
+  Future<void> _saveEventPushState(
+    Event baseEvent, {
+    Value<String?> remoteId = const Value.absent(),
+    required Value<String?> remoteEtag,
+  }) async {
+    final current = await (_db.select(
+      _db.events,
+    )..where((t) => t.id.equals(baseEvent.id))).getSingleOrNull();
+    await (_db.update(
+      _db.events,
+    )..where((t) => t.id.equals(baseEvent.id))).write(
+      EventsCompanion(
+        remoteId: remoteId,
+        remoteEtag: remoteEtag,
+        dirty: Value(current?.updatedAt != baseEvent.updatedAt),
+      ),
+    );
+  }
+
   /// Inserts [e] and persists the returned remote id/etag. Shared by normal
   /// creates and by exception pushes that must materialize a local master.
   Future<String?> _insertRemoteEvent(
@@ -133,12 +160,10 @@ extension on SyncEngine {
     final body = await _eventBody(e);
     final created = await client.eventInsert(calId, body);
     final remoteId = created['id'] as String?;
-    await (_db.update(_db.events)..where((t) => t.id.equals(e.id))).write(
-      EventsCompanion(
-        remoteId: Value(remoteId),
-        remoteEtag: Value(created['etag'] as String?),
-        dirty: const Value(false),
-      ),
+    await _saveEventPushState(
+      e,
+      remoteId: Value(remoteId),
+      remoteEtag: Value(created['etag'] as String?),
     );
     return remoteId;
   }

@@ -1,6 +1,6 @@
 part of '../google_api_client.dart';
 
-abstract class _GoogleApiBase implements GoogleApiClient {
+abstract class _GoogleApiBase implements GoogleApiClient, GoogleItemReader {
   _GoogleApiBase({
     required this._accessToken,
     http.Client? httpClient,
