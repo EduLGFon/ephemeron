@@ -2,6 +2,26 @@
 
 ## Open
 
+### Bug audit remediation
+Details and acceptance tests in [docs/BUGFIX_PLAN.md](docs/BUGFIX_PLAN.md). Schema and backup format changes need owner approval.
+
+- [ ] B01 (P0): Make backup export/restore complete, FK-safe and versioned (v1 compatibility + non-restored queue/cursor policy).
+- [ ] B02 (P0): Add QuickAdd open-generation guards and immutable, close-flushed note autosave snapshots.
+- [ ] B03 (P0): Wrap local repository writes and outbox enqueues in single transactions.
+- [ ] B04 (P0): Add unique habit-log (habitId, dayKey) index, duplicate merge migration and transactional upserts.
+- [ ] B05 (P1): Reuse D64 token-aware cloud account selection headless and rebuild alarms after headless sync.
+- [ ] B06 (P1): Register/provide native alarm cancellation in headless engines and mark DB cancelled only after native success.
+- [ ] B07 (P1): Serialize alarm rebuild/snooze mutations and harden native snooze and boot reschedule exact-alarm/phase/body handling.
+- [ ] B08 (P1): Scope biometric lock exemption to verified /ring route and clear active ring provider on failed navigation.
+- [ ] B09 (P1): Retain/defer Microsoft event outbox ops when calendar has no remoteId instead of dropping them.
+- [ ] B10 (P1): Preserve recurring task COUNT origin and implement (or stop accepting) BYSETPOS.
+- [ ] B11 (P1): Claim pending undo ops atomically and defer unstamped Google 404s instead of dropping them.
+- [ ] B12 (P1): Make EventDetailPane watch live Drift streams and add visible Close on not-found detail panes.
+- [ ] B13 (P1): Shift planned dates on bulk reschedule, route Weekly Review via cache coordinator, add midnight day rollover and fix review back navigation.
+- [ ] B14 (P2): Support/resume >50-page Google pulls and show a specific pagination-limit sync diagnostic.
+- [ ] B15 (P2): Document Google Tasks recurrence as local-only and test remote-completed recurring tasks.
+- [ ] B16 (P2): Sweep remaining 24h local-day arithmetic and clean fallback auto-pop, dead contacts provider and multi-DB test warning.
+
 ### Device / owner / legal / store / platform
 - [ ] Android device: week-widget launcher pin/tap navigation and 4x2 setup on Motorola One Fusion.
 - [ ] Android device: alarm ring flow (audio, cold/warm taps, Snooze/Dismiss/Open, locked-device keyguard, hibernation/no multi-ring, overdue missed, long audio, resume auto-snooze, stale deliveries). NOT executed live 2026-12-09: no trigger could be created (event creation blocked, see FAB finding; task creation works but alarm-style could not be set before the session ended). Grants verified (notifications allowed, USE_EXACT_ALARM + full-screen intent granted). No flashlight/torch code exists in app/lib. RingScreen actions + 30 s auto-snooze/toast + canOpenRingScreen guards covered by widget tests (alarm_notification_actions_case, ux_alarms_case, green).
