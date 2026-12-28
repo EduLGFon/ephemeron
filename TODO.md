@@ -11,9 +11,8 @@ Details and acceptance tests in [docs/BUGFIX_PLAN.md](docs/BUGFIX_PLAN.md). Sche
 - [ ] B04 (P0): Add unique habit-log (habitId, dayKey) index, duplicate merge migration and transactional upserts.
 - [ ] B05 (P1): Reuse D64 token-aware cloud account selection headless and rebuild alarms after headless sync.
 - [ ] B06 (P1): Register/provide native alarm cancellation in headless engines and mark DB cancelled only after native success.
-- [ ] B07 (P1): Serialize alarm rebuild/snooze mutations and harden native snooze and boot reschedule exact-alarm/phase/body handling.
+- [ ] B07 (P1): Serialize alarm rebuild/snooze mutations with one mutex and add native FGS/audio failure fallback plus logging.
 - [ ] B08 (P1): Scope biometric lock exemption to verified /ring route and clear active ring provider on failed navigation.
-- [ ] B09 (P1): Retain/defer Microsoft event outbox ops when calendar has no remoteId instead of dropping them.
 - [ ] B10 (P1): Preserve recurring task COUNT origin and implement (or stop accepting) BYSETPOS.
 - [ ] B11 (P1): Claim pending undo ops atomically and defer unstamped Google 404s instead of dropping them.
 - [ ] B12 (P1): Make EventDetailPane watch live Drift streams and add visible Close on not-found detail panes.
@@ -21,6 +20,8 @@ Details and acceptance tests in [docs/BUGFIX_PLAN.md](docs/BUGFIX_PLAN.md). Sche
 - [ ] B14 (P2): Support/resume >50-page Google pulls and show a specific pagination-limit sync diagnostic.
 - [ ] B15 (P2): Document Google Tasks recurrence as local-only and test remote-completed recurring tasks.
 - [ ] B16 (P2): Sweep remaining 24h local-day arithmetic and clean fallback auto-pop, dead contacts provider and multi-DB test warning.
+- [ ] B17 (P1, owner decision): Reconcile plaintext JSON cloud backup payloads with "encrypted cloud backup" claims (implement E2EE envelope or correct docs).
+- [ ] B18 (P1): Prevent multi-device cloud backup uploads from silently overwriting newer remote snapshots with older local state.
 
 ### Device / owner / legal / store / platform
 - [ ] Android device: week-widget launcher pin/tap navigation and 4x2 setup on Motorola One Fusion.
