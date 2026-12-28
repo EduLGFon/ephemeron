@@ -3,6 +3,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'package:ephemeron/domain/recurrence/recurrence_rule.dart';
+import 'package:ephemeron/domain/tasks/recurring_task.dart';
 
 DateTime utc(int y, int m, int d, [int h = 9, int min = 0]) =>
     DateTime.utc(y, m, d, h, min);
@@ -136,5 +137,136 @@ void main() {
     );
     expect(out.length, 3);
     expect(out[1].difference(out[0]).inDays, 14);
+  });
+
+  test('weekdays preset skips weekends and advances recurring tasks', () {
+    final out = expandOccurrences(
+      startUtc: utc(2026, 1, 2, 14), // Friday
+      rrule: 'FREQ=WEEKDAYS;COUNT=3',
+      tzId: 'America/New_York',
+    );
+    expect(out.map((d) => DateTime.utc(d.year, d.month, d.day)).toList(), [
+      DateTime.utc(2026, 1, 2),
+      DateTime.utc(2026, 1, 5),
+      DateTime.utc(2026, 1, 6),
+    ]);
+    expect(
+      nextTaskDueDate(
+        currentDueUtc: DateTime.utc(2026, 1, 2, 14),
+        completedAtUtc: DateTime.utc(2026, 1, 2, 15),
+        rrule: 'FREQ=WEEKDAYS',
+        mode: 'from_due_date',
+        tzId: 'America/New_York',
+      ),
+      DateTime.utc(2026, 1, 5, 14),
+    );
+  });
+
+  test('weekdays interval counts weekdays rather than calendar days', () {
+    final out = expandOccurrences(
+      startUtc: utc(2026, 1, 5), // Monday
+      rrule: 'FREQ=WEEKDAYS;INTERVAL=3;COUNT=4',
+    );
+    expect(out, [
+      utc(2026, 1, 5),
+      utc(2026, 1, 8),
+      utc(2026, 1, 13),
+      utc(2026, 1, 16),
+    ]);
+  });
+
+  test('weekdays interval works before reference Monday epoch', () {
+    final out = expandOccurrences(
+      startUtc: utc(2023, 12, 29), // Friday
+      rrule: 'FREQ=WEEKDAYS;INTERVAL=2;COUNT=4',
+    );
+    expect(out, [
+      utc(2023, 12, 29),
+      utc(2024, 1, 2),
+      utc(2024, 1, 4),
+      utc(2024, 1, 8),
+    ]);
+  });
+
+  test('daily expansion does not duplicate the fall-back day', () {
+    final out = expandOccurrences(
+      startUtc: utc(2026, 10, 31, 13), // 09:00 EDT
+      rrule: 'FREQ=DAILY;COUNT=4',
+      tzId: 'America/New_York',
+    );
+    expect(out, [
+      DateTime.utc(2026, 10, 31, 13),
+      DateTime.utc(2026, 11, 1, 14),
+      DateTime.utc(2026, 11, 2, 14),
+      DateTime.utc(2026, 11, 3, 14),
+    ]);
+  });
+
+  test('weekly interval uses calendar weeks across DST', () {
+    final out = expandOccurrences(
+      startUtc: utc(2026, 3, 2, 14), // Monday 09:00 EST
+      rrule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;COUNT=3',
+      tzId: 'America/New_York',
+    );
+    expect(out, [
+      DateTime.utc(2026, 3, 2, 14),
+      DateTime.utc(2026, 3, 16, 13),
+      DateTime.utc(2026, 3, 30, 13),
+    ]);
+  });
+
+  test('daily and weekly month/weekday limits are respected', () {
+    final inFeb = expandOccurrences(
+      startUtc: utc(2026, 1, 30),
+      rrule: 'FREQ=DAILY;BYMONTH=2;COUNT=3',
+    );
+    expect(inFeb.map((d) => d.month), [2, 2, 2]);
+
+    final mondays = expandOccurrences(
+      startUtc: utc(2026, 1, 5),
+      rrule: 'FREQ=DAILY;BYDAY=MO;COUNT=3',
+    );
+    expect(mondays, [utc(2026, 1, 5), utc(2026, 1, 12), utc(2026, 1, 19)]);
+  });
+
+  test('monthly BYMONTHDAY and BYDAY union rather than shadowing', () {
+    final out = expandOccurrences(
+      startUtc: utc(2026, 1, 1),
+      rrule: 'FREQ=MONTHLY;BYMONTHDAY=15;BYDAY=MO;COUNT=4',
+    );
+    expect(out, [
+      utc(2026, 1, 5),
+      utc(2026, 1, 12),
+      utc(2026, 1, 15),
+      utc(2026, 1, 19),
+    ]);
+  });
+
+  test('toRfcRrule converts WEEKDAYS for provider sync', () {
+    expect(
+      toRfcRrule('RRULE:FREQ=WEEKDAYS;COUNT=3'),
+      'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=3',
+    );
+    expect(
+      toRfcRrule('FREQ=WEEKDAYS;BYDAY=MO;INTERVAL=2'),
+      'FREQ=WEEKLY;BYDAY=MO;INTERVAL=2',
+    );
+    expect(toRfcRrule('FREQ=DAILY'), 'FREQ=DAILY');
+  });
+
+  test('lowercase BYDAY and malformed numeric lists degrade safely', () {
+    final tuesdays = expandOccurrences(
+      startUtc: utc(2026, 1, 5),
+      rrule: 'FREQ=WEEKLY;BYDAY=tu;COUNT=2',
+    );
+    expect(tuesdays, [utc(2026, 1, 6), utc(2026, 1, 13)]);
+    expect(
+      expandOccurrences(
+        startUtc: utc(2026, 1, 1),
+        rrule:
+            'FREQ=MONTHLY;BYMONTHDAY=abc,15;BYMONTH=bad,1;BYSETPOS=bad;COUNT=1',
+      ),
+      [utc(2026, 1, 15)],
+    );
   });
 }

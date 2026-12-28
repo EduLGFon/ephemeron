@@ -44,6 +44,9 @@ import 'cases/habit_stats_screen_case.dart' as habit_stats_screen;
 import 'cases/habit_streak_case.dart' as habit_streak;
 import 'cases/habits_screen_case.dart' as habits_screen;
 import 'cases/habits_timer_case.dart' as habits_timer;
+import 'cases/headless_widget_push_case.dart' as headless_widget_push;
+import 'cases/home_widget_binder_case.dart' as home_widget_binder;
+import 'cases/home_widget_callback_case.dart' as home_widget_callback;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -78,6 +81,7 @@ const _allCases = <String>{
   'content_converters_case.dart',
   'countdown_link_case.dart',
   'countdowns_screen_case.dart',
+  'date_time_regressions_case.dart',
   'day_plan_case.dart',
   'db_case.dart',
   'design_components_case.dart',
@@ -311,6 +315,9 @@ void main() {
   group('habit_streak', habit_streak.main);
   group('habits_screen', habits_screen.main);
   group('habits_timer', habits_timer.main);
+  group('headless_widget_push', headless_widget_push.main);
+  group('home_widget_binder', home_widget_binder.main);
+  group('home_widget_callback', home_widget_callback.main);
 }
 
 Set<String> _caseFilesOnDisk() {

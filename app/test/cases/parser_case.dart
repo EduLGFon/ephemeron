@@ -27,4 +27,18 @@ void main() {
     expect(p.rrule, 'FREQ=DAILY');
     expect(p.due!.hour, 8);
   });
+
+  test('12am is midnight and 12pm is noon', () {
+    expect(parseNatural('call today 12am', now: now).due!.hour, 0);
+    expect(parseNatural('call today 12pm', now: now).due!.hour, 12);
+  });
+
+  test('out-of-range or embedded times are left in the title', () {
+    for (final token in ['25h', '15h75', '25:99', '9amazing', '13am']) {
+      final p = parseNatural('buy $token today', now: now);
+      expect(p.due!.hour, 0, reason: token);
+      expect(p.due!.minute, 0, reason: token);
+      expect(p.title, 'buy $token', reason: token);
+    }
+  });
 }

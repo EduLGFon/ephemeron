@@ -69,15 +69,14 @@ int totalCreditedHabitMinutes({
 /// exactly midnight).
 DateTime nextLocalMidnight(DateTime now) {
   final today = DateTime(now.year, now.month, now.day);
-  return today.add(const Duration(days: 1));
+  return addCalendarDays(today, 1);
 }
 
 /// Rolling 7-day local-day keys ending on [now], oldest first.
 List<String> goalWeekDayKeysFor(DateTime now) {
   final today = DateTime(now.year, now.month, now.day);
   return [
-    for (var i = 6; i >= 0; i--)
-      habitDateKey(today.subtract(Duration(days: i))),
+    for (var i = 6; i >= 0; i--) habitDateKey(addCalendarDays(today, -i)),
   ];
 }
 

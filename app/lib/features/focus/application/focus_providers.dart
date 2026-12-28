@@ -360,7 +360,7 @@ int _linkedSessionMinutes(
 (int, int) _localDayWindowUtc(String dayKey) {
   final d = parseKey(dayKey);
   final start = DateTime(d.year, d.month, d.day);
-  final end = start.add(const Duration(days: 1));
+  final end = addCalendarDays(start, 1);
   return (
     start.toUtc().millisecondsSinceEpoch,
     end.toUtc().millisecondsSinceEpoch,

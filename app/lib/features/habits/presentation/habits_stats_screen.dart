@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/theme_tokens.dart';
 import '../../../core/time/device_date_format.dart';
+import '../../../core/time/time.dart';
 import '../../../core/ui/empty_state.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../domain/habits/date_key.dart';
@@ -301,7 +302,7 @@ class _HabitStatsCard extends ConsumerWidget {
   String _dayLabel(BuildContext context, String dayKey) {
     final today = habitDateKey(DateTime.now());
     if (dayKey == today) return 'Today';
-    final y = habitDateKey(DateTime.now().subtract(const Duration(days: 1)));
+    final y = habitDateKey(addCalendarDays(DateTime.now(), -1));
     if (dayKey == y) return 'Yesterday';
     return DeviceDateFormat.shortDate(context, parseKey(dayKey));
   }

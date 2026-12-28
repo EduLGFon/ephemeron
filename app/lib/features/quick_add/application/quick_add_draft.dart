@@ -6,6 +6,8 @@
 import '../../../domain/alarms/alarm_preset.dart';
 import '../../../domain/alarms/reminder.dart';
 
+export '../../../core/time/time.dart' show addCalendarDays;
+
 enum QuickAddKind { event, task, habit, note, countdown }
 
 /// Fields the parser may fill. A field in QuickAddState.userSet is never
@@ -34,11 +36,6 @@ const Object _unset = Object();
 
 DateTime dateOnly(DateTime value) =>
     DateTime(value.year, value.month, value.day);
-
-/// Calendar-day arithmetic that keeps the same local wall-clock date across
-/// DST transitions (Duration.add on a local midnight can shift the hour/day).
-DateTime addCalendarDays(DateTime date, int days) =>
-    DateTime(date.year, date.month, date.day + days);
 
 DateTime _dateMinute(DateTime date, int minuteOfDay) => DateTime(
   date.year,

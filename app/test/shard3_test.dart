@@ -113,6 +113,7 @@ const _allCases = <String>{
   'content_converters_case.dart',
   'countdown_link_case.dart',
   'countdowns_screen_case.dart',
+  'date_time_regressions_case.dart',
   'day_plan_case.dart',
   'db_case.dart',
   'design_components_case.dart',

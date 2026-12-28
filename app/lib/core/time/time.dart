@@ -10,6 +10,17 @@ int epochMs(DateTime utc) => utc.toUtc().millisecondsSinceEpoch;
 
 int nowMs() => DateTime.now().toUtc().millisecondsSinceEpoch;
 
+/// Adds calendar days to a local DateTime without assuming a day is 24 hours.
+DateTime addCalendarDays(DateTime day, int days) =>
+    DateTime(day.year, day.month, day.day + days);
+
+/// Whole calendar days from [from]'s date to [to]'s date (DST independent).
+int calendarDaysBetween(DateTime from, DateTime to) => DateTime.utc(
+  to.year,
+  to.month,
+  to.day,
+).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
 const int msPerMinute = 60000;
 const int msPerHour = 3600000;
 const int msPerDay = 86400000;

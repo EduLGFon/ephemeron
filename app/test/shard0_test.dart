@@ -41,6 +41,7 @@ import 'cases/contacts_sync_case.dart' as contacts_sync;
 import 'cases/content_converters_case.dart' as content_converters;
 import 'cases/countdown_link_case.dart' as countdown_link;
 import 'cases/countdowns_screen_case.dart' as countdowns_screen;
+import 'cases/date_time_regressions_case.dart' as date_time_regressions;
 import 'cases/day_plan_case.dart' as day_plan;
 import 'cases/db_case.dart' as db;
 import 'cases/design_components_case.dart' as design_components;
@@ -92,6 +93,7 @@ const _allCases = <String>{
   'content_converters_case.dart',
   'countdown_link_case.dart',
   'countdowns_screen_case.dart',
+  'date_time_regressions_case.dart',
   'day_plan_case.dart',
   'db_case.dart',
   'design_components_case.dart',
@@ -318,6 +320,7 @@ void main() {
   group('content_converters', content_converters.main);
   group('countdown_link', countdown_link.main);
   group('countdowns_screen', countdowns_screen.main);
+  group('date_time_regressions', date_time_regressions.main);
   group('day_plan', day_plan.main);
   group('db', db.main);
   group('design_components', design_components.main);

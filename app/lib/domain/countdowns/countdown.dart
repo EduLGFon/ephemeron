@@ -27,7 +27,7 @@ bool _isLeap(int y) => (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0);
 
 /// Whole days from today (0 = today). Negative when passed and not repeating.
 int daysUntil(DateTime target, DateTime today) {
-  final a = DateTime(today.year, today.month, today.day);
-  final b = DateTime(target.year, target.month, target.day);
+  final a = DateTime.utc(today.year, today.month, today.day);
+  final b = DateTime.utc(target.year, target.month, target.day);
   return b.difference(a).inDays;
 }

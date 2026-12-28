@@ -109,7 +109,7 @@ List<DateTime> expandOccurrences({
       }
     }
 
-    cursor = cursor.add(const Duration(days: 1));
+    cursor = tz.TZDateTime(loc, cursor.year, cursor.month, cursor.day + 1);
   }
 
   for (final rd in rdatesUtc) {

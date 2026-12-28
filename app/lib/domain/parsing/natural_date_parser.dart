@@ -77,27 +77,45 @@ ParsedNatural parseNatural(String input, {DateTime? now}) {
   }
 
   final timeH = RegExp(
-    r'(\d{1,2})h(\d{2})?',
+    r'(?<!\d)(\d{1,2})h(\d{2})?(?!\d)',
     caseSensitive: false,
   ).firstMatch(working);
   if (timeH != null) {
-    hour = int.parse(timeH.group(1)!);
-    if (timeH.group(2) != null) minute = int.parse(timeH.group(2)!);
-    working = _cut(working, timeH.group(0)!);
-  } else {
-    final timeColon = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(working);
+    final h = int.parse(timeH.group(1)!);
+    final m = timeH.group(2) == null ? 0 : int.parse(timeH.group(2)!);
+    if (h <= 23 && m <= 59) {
+      hour = h;
+      minute = m;
+      working = _cut(working, timeH.group(0)!);
+    }
+  }
+  if (hour == null) {
+    final timeColon = RegExp(r'(?<!\d)(\d{1,2}):(\d{2})(?!\d)')
+        .firstMatch(working);
     if (timeColon != null) {
-      hour = int.parse(timeColon.group(1)!);
-      minute = int.parse(timeColon.group(2)!);
-      working = _cut(working, timeColon.group(0)!);
-    } else {
-      final timeAmPm = RegExp(
-        r'(\d{1,2})\s?(am|pm)',
-        caseSensitive: false,
-      ).firstMatch(working);
-      if (timeAmPm != null) {
-        hour = int.parse(timeAmPm.group(1)!);
-        if (timeAmPm.group(2)!.toLowerCase() == 'pm' && hour < 12) hour += 12;
+      final h = int.parse(timeColon.group(1)!);
+      final m = int.parse(timeColon.group(2)!);
+      if (h <= 23 && m <= 59) {
+        hour = h;
+        minute = m;
+        working = _cut(working, timeColon.group(0)!);
+      }
+    }
+  }
+  if (hour == null) {
+    final timeAmPm = RegExp(
+      r'(?<!\d)(\d{1,2})\s?(am|pm)\b',
+      caseSensitive: false,
+    ).firstMatch(working);
+    if (timeAmPm != null) {
+      var h = int.parse(timeAmPm.group(1)!);
+      if (h >= 1 && h <= 12) {
+        if (timeAmPm.group(2)!.toLowerCase() == 'am' && h == 12) {
+          h = 0;
+        } else if (timeAmPm.group(2)!.toLowerCase() == 'pm' && h < 12) {
+          h += 12;
+        }
+        hour = h;
         working = _cut(working, timeAmPm.group(0)!);
       }
     }
@@ -112,7 +130,7 @@ ParsedNatural parseNatural(String input, {DateTime? now}) {
     date = DateTime(now.year, now.month, now.day);
     working = _cut(working, todayRe);
   } else if (tomorrowRe.hasMatch(working)) {
-    date = DateTime(now.year, now.month, now.day).add(const Duration(days: 1));
+    date = DateTime(now.year, now.month, now.day + 1);
     working = _cut(working, tomorrowRe);
   }
 
@@ -131,7 +149,7 @@ ParsedNatural parseNatural(String input, {DateTime? now}) {
   ).firstMatch(working);
   if (inDays != null) {
     final n = int.parse((inDays.group(1) ?? inDays.group(2))!);
-    date = DateTime(now.year, now.month, now.day).add(Duration(days: n));
+    date = DateTime(now.year, now.month, now.day + n);
     working = _cut(working, inDays.group(0)!);
   }
 
@@ -167,10 +185,10 @@ ParsedNatural parseNatural(String input, {DateTime? now}) {
 DateTime _nextWeekday(DateTime now, int weekday) {
   var d = DateTime(now.year, now.month, now.day);
   while (d.weekday != weekday) {
-    d = d.add(const Duration(days: 1));
+    d = DateTime(d.year, d.month, d.day + 1);
   }
-  if (d.difference(DateTime(now.year, now.month, now.day)).inDays == 0) {
-    d = d.add(const Duration(days: 7));
+  if (d.year == now.year && d.month == now.month && d.day == now.day) {
+    d = DateTime(d.year, d.month, d.day + 7);
   }
   return d;
 }

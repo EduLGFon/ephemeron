@@ -146,7 +146,7 @@ List<BusyInterval> busyIntervalsFromOccurrences(
   DateTime day,
 ) {
   final dayStart = DateTime(day.year, day.month, day.day);
-  final dayEnd = dayStart.add(const Duration(days: 1));
+  final dayEnd = addCalendarDays(dayStart, 1);
   final intervals = <BusyInterval>[];
   for (final occ in occurrences) {
     final start = DateTime.fromMillisecondsSinceEpoch(occ.startUtc).toLocal();

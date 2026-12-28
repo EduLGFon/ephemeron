@@ -15,6 +15,32 @@ const _weekdays = {
   'SU': DateTime.sunday,
 };
 
+/// Converts the app's non-standard FREQ=WEEKDAYS to RFC FREQ=WEEKLY;BYDAY=MO..FR
+/// for provider APIs (Google Calendar/Tasks and Microsoft Graph).
+String toRfcRrule(String rrule) {
+  var s = rrule.trim();
+  if (s.toUpperCase().startsWith('RRULE:')) s = s.substring(6).trim();
+  final parts = s.split(';');
+  var freqIndex = -1;
+  var hasByDay = false;
+  for (var i = 0; i < parts.length; i++) {
+    final eq = parts[i].indexOf('=');
+    if (eq < 0) continue;
+    final key = parts[i].substring(0, eq).trim().toUpperCase();
+    final value = parts[i].substring(eq + 1).trim().toUpperCase();
+    if (key == 'BYDAY') hasByDay = true;
+    if (key == 'FREQ' && value == 'WEEKDAYS') {
+      parts[i] = 'FREQ=WEEKLY';
+      freqIndex = i;
+    }
+  }
+  if (freqIndex < 0) return s;
+  if (!hasByDay) {
+    parts.insert(freqIndex + 1, 'BYDAY=MO,TU,WE,TH,FR');
+  }
+  return parts.join(';');
+}
+
 class RecurrenceRule {
   RecurrenceRule({
     required this.freq,
@@ -87,16 +113,32 @@ class RecurrenceRule {
           }
           break;
         case 'BYDAY':
-          byDay = v.split(',').map((e) => e.trim()).toList();
+          byDay = v
+              .split(',')
+              .map((e) => e.trim().toUpperCase())
+              .where((e) => e.isNotEmpty)
+              .toList();
           break;
         case 'BYMONTHDAY':
-          byMonthDay = v.split(',').map(int.parse).toList();
+          byMonthDay = v
+              .split(',')
+              .map((e) => int.tryParse(e.trim()))
+              .whereType<int>()
+              .toList();
           break;
         case 'BYMONTH':
-          byMonth = v.split(',').map(int.parse).toList();
+          byMonth = v
+              .split(',')
+              .map((e) => int.tryParse(e.trim()))
+              .whereType<int>()
+              .toList();
           break;
         case 'BYSETPOS':
-          bySetPos = v.split(',').map(int.parse).toList();
+          bySetPos = v
+              .split(',')
+              .map((e) => int.tryParse(e.trim()))
+              .whereType<int>()
+              .toList();
           break;
         case 'WKST':
           wkst = v.toUpperCase();

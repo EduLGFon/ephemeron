@@ -77,7 +77,11 @@ EisenhowerQuadrant classifyTask({
   final important = priority >= 2;
   bool urgent = false;
   if (dueDate != null) {
-    final diff = dueDate.difference(now).inDays;
+    final diff = DateTime.utc(
+      dueDate.year,
+      dueDate.month,
+      dueDate.day,
+    ).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
     urgent = diff <= urgentDays; // overdue counts as urgent
   }
   if (priority == 0 && dueDate == null) return EisenhowerQuadrant.unclassified;

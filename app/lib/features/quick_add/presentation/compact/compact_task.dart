@@ -1,10 +1,12 @@
 import 'package:ephemeron/core/design/components/app_wheel.dart';
 import 'package:ephemeron/core/design/tokens.dart';
 import 'package:ephemeron/core/time/device_date_format.dart';
+import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/domain/tasks/eisenhower.dart';
 import 'package:ephemeron/domain/recurrence/recurrence_rule.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
-import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
+import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart'
+    hide addCalendarDays;
 import 'package:ephemeron/features/tasks/application/tasks_providers.dart';
 import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -291,13 +293,10 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
     final out = <WheelEntry>[
       WheelEntry(label: l10n.fabNoDate, value: null),
       WheelEntry(label: l10n.fabToday, value: today),
-      WheelEntry(
-        label: l10n.fabTomorrow,
-        value: today.add(const Duration(days: 1)),
-      ),
+      WheelEntry(label: l10n.fabTomorrow, value: addCalendarDays(today, 1)),
     ];
     for (var i = 2; i < 365; i++) {
-      final d = today.add(Duration(days: i));
+      final d = addCalendarDays(today, i);
       out.add(WheelEntry(label: _shortDateLabel(context, d), value: d));
     }
     _dueEntriesCache = out;
@@ -668,10 +667,10 @@ class _TaskPreset {
     return switch (kind) {
       _TaskPresetKind.today => d != null && _sameDay(d, today),
       _TaskPresetKind.tomorrow =>
-        d != null && _sameDay(d, today.add(const Duration(days: 1))),
+        d != null && _sameDay(d, addCalendarDays(today, 1)),
       _TaskPresetKind.nextMon => d != null && _sameDay(d, _nextMonday(today)),
       _TaskPresetKind.plusWeek =>
-        d != null && _sameDay(d, today.add(const Duration(days: 7))),
+        d != null && _sameDay(d, addCalendarDays(today, 7)),
       _TaskPresetKind.noDate => draft.dueDate == null,
     };
   }
@@ -679,11 +678,11 @@ class _TaskPreset {
   TaskDraft apply(TaskDraft draft, DateTime today) => switch (kind) {
     _TaskPresetKind.today => draft.copyWith(dueDate: today),
     _TaskPresetKind.tomorrow => draft.copyWith(
-      dueDate: today.add(const Duration(days: 1)),
+      dueDate: addCalendarDays(today, 1),
     ),
     _TaskPresetKind.nextMon => draft.copyWith(dueDate: _nextMonday(today)),
     _TaskPresetKind.plusWeek => draft.copyWith(
-      dueDate: today.add(const Duration(days: 7)),
+      dueDate: addCalendarDays(today, 7),
     ),
     _TaskPresetKind.noDate => draft.copyWith(dueDate: null),
   };
@@ -693,7 +692,7 @@ class _TaskPreset {
   static DateTime _nextMonday(DateTime today) {
     var delta = DateTime.monday - today.weekday;
     if (delta <= 0) delta += 7;
-    return today.add(Duration(days: delta));
+    return addCalendarDays(today, delta);
   }
 
   static bool _sameDay(DateTime a, DateTime b) =>
