@@ -431,6 +431,29 @@ void main() {
       expect(find.text('Some details'), findsOneWidget);
     });
 
+    testWidgets('rapid reopen during close keeps sheet visible', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_host(tester));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('quick-create-pill')));
+      await tester.pumpAndSettle();
+
+      await tester.tapAt(const Offset(200, 2));
+      await tester.pump(const Duration(milliseconds: 40));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(QuickAddPill)),
+      );
+      container.read(quickCreatePillRequestProvider.notifier).state++;
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('quick-create-card')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('back collapses then closes', (tester) async {
       await tester.pumpWidget(_host(tester));
       await tester.pumpAndSettle();

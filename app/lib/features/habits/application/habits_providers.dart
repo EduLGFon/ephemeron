@@ -34,8 +34,8 @@ final habitLogsProvider = StreamProvider.family<List<HabitLog>, String>((
   return ref.watch(habitRepositoryProvider).watchLogs(habitId);
 });
 
-final habitByIdProvider = FutureProvider.family<Habit?, String>((ref, id) {
-  return ref.watch(habitRepositoryProvider).habitById(id);
+final habitByIdProvider = StreamProvider.family<Habit?, String>((ref, id) {
+  return ref.watch(habitRepositoryProvider).watchHabitById(id);
 });
 
 final habitStreakProvider =

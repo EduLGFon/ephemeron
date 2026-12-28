@@ -55,6 +55,7 @@ class _PillShellState extends ConsumerState<PillShell>
     with SingleTickerProviderStateMixin {
   bool _open = false;
   bool _closing = false;
+  int _closeGeneration = 0;
   final GlobalKey _layoutKey = GlobalKey();
   late final AnimationController _sheetController;
 
@@ -123,6 +124,7 @@ class _PillShellState extends ConsumerState<PillShell>
     // Cancel an in-flight close so a rapid reopen does not leave the sheet
     // half-dismissed.
     if (_closing) {
+      _closeGeneration++;
       _closing = false;
       _sheetController.stop();
     }
@@ -142,6 +144,7 @@ class _PillShellState extends ConsumerState<PillShell>
   void _close() {
     if (!_open || _closing) return;
     _closing = true;
+    final closeGeneration = ++_closeGeneration;
     _pillOpen.state = false;
     if (ref.read(quickCreateRequestProvider) != null) {
       ref.read(quickCreateRequestProvider.notifier).state = null;
@@ -155,7 +158,8 @@ class _PillShellState extends ConsumerState<PillShell>
       return;
     }
     _sheetController.reverse().whenComplete(() {
-      if (!mounted) {
+      // A rapid reopen cancels this reverse animation via stop()/_closing=false.
+      if (!mounted || !_closing || closeGeneration != _closeGeneration) {
         _closing = false;
         return;
       }

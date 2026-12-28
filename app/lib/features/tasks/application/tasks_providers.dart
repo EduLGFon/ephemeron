@@ -33,13 +33,11 @@ final smartListsProvider = StreamProvider<List<SmartList>>((ref) {
 
 /// Reactive results for one saved view. Chips and the manage screen may watch
 /// several of these; keep each one a single indexed Drift query.
-final smartListTasksProvider = StreamProvider.family<List<Task>, SmartList>((
-  ref,
-  smartList,
-) {
-  final filter = SmartFilter.fromJson(smartList.filterJson);
-  return ref.watch(taskRepositoryProvider).watchSmartList(filter.toMap());
-});
+final smartListTasksProvider = StreamProvider.autoDispose
+    .family<List<Task>, SmartList>((ref, smartList) {
+      final filter = SmartFilter.fromJson(smartList.filterJson);
+      return ref.watch(taskRepositoryProvider).watchSmartList(filter.toMap());
+    });
 
 final openTasksProvider = StreamProvider.family<List<Task>, String?>((
   ref,

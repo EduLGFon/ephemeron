@@ -53,6 +53,12 @@ mixin _HabitCrudOps on _HabitRepositoryBase {
     )..where((h) => h.id.equals(id) & h.deletedAt.isNull())).getSingleOrNull();
   }
 
+  Stream<Habit?> watchHabitById(String id) {
+    return (_db.select(_db.habits)
+          ..where((h) => h.id.equals(id) & h.deletedAt.isNull()))
+        .watchSingleOrNull();
+  }
+
   Stream<List<Habit>> watchHabits({bool archived = false}) {
     final q = _db.select(_db.habits)
       ..where(

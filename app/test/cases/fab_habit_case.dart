@@ -840,7 +840,7 @@ void main() {
       ProviderScope(
         overrides: <Override>[
           appDatabaseProvider.overrideWithValue(db),
-          habitByIdProvider(id).overrideWith((ref) => Future.value(habit)),
+          habitByIdProvider(id).overrideWith((ref) => Stream.value(habit)),
           habitLogsProvider(id)
               .overrideWith((ref) => Stream.value(const <HabitLog>[])),
         ],

@@ -147,4 +147,35 @@ void main() {
     await tester.pumpWidget(Container());
     await tester.pump(const Duration(seconds: 7));
   });
+
+  testWidgets('unmounting grid mid-delete fade still schedules delete', (
+    tester,
+  ) async {
+    final repo = CountdownRepository(db);
+    final nextYear = DateTime.now().year + 1;
+    await repo.createCountdown(
+      title: 'Fade trip',
+      targetDate: '$nextYear-06-01',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: CountdownsScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    await tester.tap(find.byTooltip('More options'));
+    await settle(tester);
+    await tester.tap(find.text('Delete'));
+    await tester.pump(const Duration(milliseconds: 20));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final ops = await db.select(db.pendingOperations).get();
+    expect(ops.any((o) => o.entity == 'countdown'), isTrue);
+  });
 }

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/time/device_date_format.dart';
+import '../../../../core/time/time.dart';
 import '../../../../core/ui/app_feedback.dart';
 import '../../../../core/db/db_provider.dart';
 import '../../../../data/drift/app_database.dart';
@@ -609,7 +610,7 @@ mixin _TaskDetailView
                       );
                       final dayKey = planDayKey(day);
                       final previousDayKey = planDayKey(
-                        day.subtract(const Duration(days: 1)),
+                        addCalendarDays(day, -1),
                       );
                       final repoOcc = container.read(
                         occurrenceRepositoryProvider,
@@ -723,13 +724,13 @@ mixin _TaskDetailView
                       .read(taskRepositoryProvider)
                       .getTask(taskId);
                   if (task == null || !context.mounted) return;
-                  await pickAndMoveTask(
+                  final moved = await pickAndMoveTask(
                     context,
                     ref,
                     taskId: taskId,
                     currentListId: task.listId,
                   );
-                  onClose();
+                  if (moved && context.mounted) onClose();
                 },
               ),
               ListTile(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
@@ -7,6 +9,7 @@ import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/countdowns/presentation/countdowns_screen.dart';
 import 'package:ephemeron/features/habits/presentation/habits_screen.dart';
+import 'package:ephemeron/features/habits/application/habits_providers.dart';
 import 'package:ephemeron/features/notes/presentation/notes_screen.dart';
 import 'package:ephemeron/features/today/application/today_providers.dart';
 import 'package:ephemeron/features/today/presentation/widgets/today_countdowns.dart';
@@ -266,6 +269,59 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect((await repo.getTask(id))!.dueDate, expected);
 
+    await _tearDown(tester);
+  });
+
+  test('habitByIdProvider emits live updates after habit edit', () async {
+    final repo = HabitRepository(db);
+    final id = await repo.createHabit(name: 'Before');
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        habitRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(container.dispose);
+    final updated = Completer<void>();
+    final sub = container.listen(habitByIdProvider(id), (prev, next) {
+      if (next.value?.name == 'After' && !updated.isCompleted) {
+        updated.complete();
+      }
+    }, fireImmediately: true);
+    addTearDown(sub.close);
+
+    await repo.updateHabit(id, name: 'After');
+    await updated.future.timeout(const Duration(seconds: 2));
+    expect(container.read(habitByIdProvider(id)).value?.name, 'After');
+  });
+
+  testWidgets('task detail Move to list cancel keeps pane open', (
+    tester,
+  ) async {
+    final repo = TaskRepository(db);
+    await repo.createList('Other');
+    final id = await repo.createTask(title: 'Stay put');
+    var closeCalls = 0;
+    await _pumpPane(
+      tester,
+      db,
+      TaskDetailPane(
+        taskId: id,
+        occurrenceDate: '2026-01-01',
+        onEdit: () {},
+        onClose: () => closeCalls++,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.ensureVisible(find.text('Move to list'));
+    await tester.tap(find.text('Move to list'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('List source'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(closeCalls, 0);
+    expect(find.text('Stay put'), findsOneWidget);
     await _tearDown(tester);
   });
 

@@ -62,6 +62,13 @@ class _SmartListEditorState extends ConsumerState<_SmartListEditor> {
   }
 
   @override
+  void dispose() {
+    _name.dispose();
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final lists = ref.watch(taskListsProvider).value ?? const <TaskList>[];
     final tags = ref.watch(tagsProvider).value ?? const <Tag>[];

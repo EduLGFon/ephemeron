@@ -31,6 +31,7 @@ class CountdownsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = CountdownsStrings.of(context);
     final countdownsAsync = ref.watch(countdownsProvider);
+    final pending = ref.watch(pendingOperationsProvider);
     return AppPage(
       header: AppPageHeader(
         title: Text(strings.title),
@@ -60,7 +61,8 @@ class CountdownsScreen extends ConsumerWidget {
           return _CountdownGrid(
             countdowns: countdowns,
             strings: strings,
-            onDelete: (countdown) => _delete(context, ref, strings, countdown),
+            onDelete: (countdown) =>
+                _delete(context, pending, strings, countdown),
           );
         },
       ),
@@ -69,11 +71,10 @@ class CountdownsScreen extends ConsumerWidget {
 
   Future<void> _delete(
     BuildContext context,
-    WidgetRef ref,
+    PendingOperations pending,
     CountdownsStrings strings,
     Countdown countdown,
   ) async {
-    final pending = ref.read(pendingOperationsProvider);
     final opId = await pending.scheduleCountdownDelete(countdown.id);
     if (!context.mounted) return;
     showUndoSnackBar(
@@ -114,14 +115,33 @@ class _CountdownGrid extends StatefulWidget {
 class _CountdownGridState extends State<_CountdownGrid> {
   final Set<String> _fadingIds = <String>{};
   final Set<String> _deletedIds = <String>{};
+  final Map<String, Timer> _deleteTimers = <String, Timer>{};
 
   @override
   void didUpdateWidget(covariant _CountdownGrid oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Once the provider no longer includes a deleted id, forget it.
     final live = widget.countdowns.map((c) => c.id).toSet();
+    for (final id in _fadingIds.where((id) => !live.contains(id)).toList()) {
+      _deleteTimers.remove(id)?.cancel();
+    }
     _deletedIds.removeWhere((id) => !live.contains(id));
     _fadingIds.removeWhere((id) => !live.contains(id));
+  }
+
+  @override
+  void dispose() {
+    for (final timer in _deleteTimers.values) {
+      timer.cancel();
+    }
+    _deleteTimers.clear();
+    // Never drop a confirmed delete just because the grid unmounted mid-fade.
+    for (final countdown in widget.countdowns) {
+      if (_fadingIds.contains(countdown.id)) {
+        widget.onDelete(countdown);
+      }
+    }
+    super.dispose();
   }
 
   void _handleDelete(Countdown countdown) {
@@ -132,9 +152,9 @@ class _CountdownGridState extends State<_CountdownGrid> {
       _commitDelete(countdown);
       return;
     }
-    Timer(duration, () {
-      if (!mounted) return;
-      _commitDelete(countdown);
+    _deleteTimers[countdown.id] = Timer(duration, () {
+      _deleteTimers.remove(countdown.id);
+      if (mounted) _commitDelete(countdown);
     });
   }
 
