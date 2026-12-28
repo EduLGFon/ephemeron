@@ -95,7 +95,7 @@ extension HomeWidgetDataBinderCalendar on HomeWidgetDataBinder {
       final today = DateTime(now.year, now.month, now.day);
       start = today;
     }
-    final end = start.add(Duration(days: dayCount));
+    final end = addCalendarDays(start, dayCount);
     final occs = await ref
         .read(occurrenceRepositoryProvider)
         .watchWindow(start, end)

@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/core/time/time.dart';
+import 'package:ephemeron/core/ui/app_messenger.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/countdown_repository.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
@@ -116,7 +117,13 @@ class PendingOperations {
     }),
   );
 
-  Future<void> cancel(String id) => _repo.cancel(id);
+  /// Returns false when the operation was already claimed/applied, so the UI
+  /// can tell the user Undo no longer applies instead of claiming success.
+  Future<bool> cancel(String id) async {
+    final cancelled = await _repo.cancel(id);
+    if (!cancelled) AppMessenger.show('Already applied');
+    return cancelled;
+  }
 
   Future<void> cancelAll(Iterable<String> ids) => _repo.cancelAll(ids);
 
@@ -165,15 +172,24 @@ class PendingOperations {
 
   Future<void> _applyOne(PendingOperation row) async {
     if (_disposed) return;
+    final claimed = await _repo.claim(row.id);
+    // An Undo cancelled this operation after the due query ran. Never apply
+    // a row whose claim failed.
+    if (claimed == null) return;
     try {
-      await _apply(row);
-      await _repo.remove(row.id);
+      await _apply(claimed);
     } on SourceMoveException {
       // The source became read-only after the undo window opened. Retrying can
       // never succeed, so drop the operation instead of keeping it forever.
-      await _repo.remove(row.id);
+    } on _PartialApplyException catch (e) {
+      // Persist only the ids that remain so a bad row cannot block later
+      // purges in the same batch.
+      await _repo.restore(claimed, payloadOverride: e.remainingPayload);
     } catch (_) {
-      // Keep the row durable so a later launch can retry it.
+      // Put the claimed row back so a later launch can retry it.
+      try {
+        await _repo.restore(claimed);
+      } catch (_) {}
     }
   }
 
@@ -205,8 +221,16 @@ class PendingOperations {
           case 'purge_batch':
             final ids = (jsonDecode(row.payload ?? '[]') as List)
                 .cast<String>();
+            final remaining = <String>[];
             for (final id in ids) {
-              await _tasks.purgeTask(id);
+              try {
+                await _tasks.purgeTask(id);
+              } catch (_) {
+                remaining.add(id);
+              }
+            }
+            if (remaining.isNotEmpty) {
+              throw _PartialApplyException(jsonEncode(remaining));
             }
             break;
         }
@@ -262,4 +286,10 @@ class PendingOperations {
     _timer?.cancel();
     _timer = null;
   }
+}
+
+class _PartialApplyException implements Exception {
+  const _PartialApplyException(this.remainingPayload);
+
+  final String remainingPayload;
 }

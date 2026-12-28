@@ -48,15 +48,14 @@ extension HomeWidgetDataBinderImages on HomeWidgetDataBinder {
       try {
         final repo = ref.read(focusRepositoryProvider);
         final now = DateTime.now();
-        final start = DateTime(
-          now.year,
-          now.month,
-          now.day,
-        ).subtract(const Duration(days: 6));
+        final start = addCalendarDays(
+          DateTime(now.year, now.month, now.day),
+          -6,
+        );
         final minutes = <int>[];
         for (var i = 0; i < 7; i++) {
-          final day = start.add(Duration(days: i));
-          final next = day.add(const Duration(days: 1));
+          final day = addCalendarDays(start, i);
+          final next = addCalendarDays(day, 1);
           minutes.add(
             await repo.totalMinutes(
               day.millisecondsSinceEpoch,

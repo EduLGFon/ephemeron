@@ -55,7 +55,17 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
         fun notificationsEnabled(context: Context): Boolean =
             NotificationManagerCompat.from(context).areNotificationsEnabled()
 
+        private val registeredEngines =
+            java.util.Collections.newSetFromMap(
+                java.util.WeakHashMap<FlutterEngine, Boolean>()
+            )
+
+        @Synchronized
         fun registerWith(engine: FlutterEngine, context: Context) {
+            // Both the app-local hook plugin (all engines, including headless
+            // background isolates) and MainActivity may call this; register the
+            // channel only once per engine.
+            if (!registeredEngines.add(engine)) return
             val channel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
             channel.setMethodCallHandler(AlarmPlugin(context))
         }
@@ -129,6 +139,35 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
             intent.putExtra(EXTRA_SOURCE_ID, sourceId)
             if (phase != null) intent.putExtra(EXTRA_PHASE, phase)
             if (fireAtUtcMs != null) intent.putExtra(EXTRA_FIRE_AT_UTC, fireAtUtcMs)
+        }
+
+        /**
+         * Cancels OS registration, notification, active ring and mirrored DB
+         * state for [requestCode]. Callable without a Flutter engine so native
+         * receivers and background engines never depend on Dart registration.
+         */
+        fun cancelByRequestCode(context: Context, requestCode: Int): Boolean {
+            return try {
+                val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                val intent = PendingIntent.getBroadcast(
+                    context, requestCode, Intent(context, AlarmReceiver::class.java),
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+                )
+                if (intent != null) am.cancel(intent)
+                val showIntent = PendingIntent.getActivity(
+                    context, requestCode, Intent(context, MainActivity::class.java),
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+                )
+                if (showIntent != null) am.cancel(showIntent)
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.cancel(requestCode)
+                AlarmRingService.stop(context, requestCode)
+                AlarmStore.markState(context, requestCode, "cancelled")
+                true
+            } catch (e: Exception) {
+                Log.w("EphemeronAlarm", "cancelByRequestCode failed: " + e.javaClass.simpleName)
+                false
+            }
         }
 
         /** Registers one PendingIntent with exact-permission-safe fallbacks. */
@@ -336,6 +375,20 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
             phase: String? = null,
             fireAtUtcMs: Long? = null,
         ) {
+            // Authoritative DB check: an alarm cancelled/done/dismissed from a
+            // headless or stale pending intent must never ring or notify.
+            val existing = AlarmStore.rowForRequestCode(context, requestCode)
+            if (existing != null &&
+                existing.state in setOf("cancelled", "done", "dismissed", "missed")
+            ) {
+                try {
+                    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.cancel(requestCode)
+                } catch (_: Exception) {
+                }
+                AlarmRingService.stop(context, requestCode)
+                return
+            }
             val now = System.currentTimeMillis()
             // Older intents may lack the extra. Fall back to the stored row
             // so the stale guard cannot be bypassed by a pre-upgrade alarm.
@@ -495,13 +548,15 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
             }
             "cancel" -> {
                 val rc = call.argument<Int>("requestCode") ?: return result.error("ARG", "no code", null)
-                cancel(rc)
-                result.success(null)
+                val ok = cancel(rc)
+                if (ok) result.success(true) else result.error("CANCEL", "cancel failed", null)
             }
             "cancelAll" -> {
-                val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-                for (rc in AlarmStore.requestCodes(context)) cancel(rc)
-                result.success(null)
+                var ok = true
+                for (rc in AlarmStore.requestCodes(context)) {
+                    if (!cancel(rc)) ok = false
+                }
+                if (ok) result.success(true) else result.error("CANCEL", "cancel failed", null)
             }
             "activeRingRequestCode" -> {
                 result.success(AlarmRingService.activeRequestCodeOrNull())
@@ -567,16 +622,6 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
         }
     }
 
-    private fun cancel(rc: Int) {
-        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = PendingIntent.getBroadcast(
-            context, rc, Intent(context, AlarmReceiver::class.java),
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-        )
-        if (intent != null) am.cancel(intent)
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.cancel(rc)
-        AlarmRingService.stop(context, rc)
-        AlarmStore.markState(context, rc, "cancelled")
-    }
+    private fun cancel(rc: Int): Boolean =
+        cancelByRequestCode(context, rc)
 }

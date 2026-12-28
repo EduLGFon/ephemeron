@@ -19,7 +19,7 @@ mixin _GoogleApiCalendarOps on _GoogleApiBase {
       all.addAll(((body['items'] as List?) ?? []).cast<Map<String, dynamic>>());
       pageToken = body['nextPageToken'] as String?;
       pages++;
-    } while (pageToken != null && pages < 50);
+    } while (pageToken != null && pages < googleMaxPaginationPages);
     if (pageToken != null) {
       throw GoogleApiException(0, 'calendarList pagination limit reached');
     }
@@ -63,7 +63,7 @@ mixin _GoogleApiCalendarOps on _GoogleApiBase {
         nextSyncToken = body['nextSyncToken'] as String;
       }
       pages++;
-    } while (pageToken != null && pages < 50);
+    } while (pageToken != null && pages < googleMaxPaginationPages);
     if (pageToken != null) {
       // Never hand a truncated page to full-resync, which replaces local rows.
       throw GoogleApiException(0, 'eventsList pagination limit reached');

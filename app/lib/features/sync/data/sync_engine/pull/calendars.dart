@@ -125,7 +125,7 @@ extension on SyncEngine {
         } else {
           _recordFailure(e);
           await _clearReaderClaim(remoteId);
-          await _setSyncMeta('cal:${cal.id}', error: 'Google ${e.status}');
+          await _setSyncMeta('cal:${cal.id}', error: googleApiErrorLabel(e));
         }
       } on Exception catch (e) {
         debugPrint('[sync] calendar pull failed${_syncErrorLogSuffix(e)}');

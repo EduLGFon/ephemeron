@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:ephemeron/core/time/device_date_format.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/time/local_day.dart';
 import '../../../core/time/time.dart';
 import '../../../core/ui/empty_state.dart';
 import '../../../data/drift/app_database.dart';
@@ -69,8 +70,8 @@ class _MonthViewState extends ConsumerState<MonthView> {
     final selectedDay = DateTime(anchor.year, anchor.month, anchor.day);
     final first = DateTime(anchor.year, anchor.month, 1);
     final lead = (first.weekday - window.weekStart + 7) % 7;
-    final start = first.subtract(Duration(days: lead));
-    final days = List.generate(42, (i) => start.add(Duration(days: i)));
+    final start = addCalendarDays(first, -lead);
+    final days = List.generate(42, (i) => addCalendarDays(start, i));
 
     final byDay = <String, List<OccurrenceCacheData>>{};
     for (final o in occurrences) {
@@ -85,7 +86,7 @@ class _MonthViewState extends ConsumerState<MonthView> {
       });
     }
 
-    final todayKey = dateKey(DateTime.now());
+    final todayKey = ref.watch(localDayProvider);
     final selectedKey = dateKey(selectedDay);
     final selectedOccs = byDay[selectedKey] ?? const <OccurrenceCacheData>[];
     final selectedHabits =
@@ -176,9 +177,7 @@ class _MonthViewState extends ConsumerState<MonthView> {
                                       CalendarViewKind.multiDay,
                                       dayCount: 7,
                                     );
-                                    notifier.goTo(
-                                      target.subtract(const Duration(days: 3)),
-                                    );
+                                    notifier.goTo(addCalendarDays(target, -3));
                                   },
                                 ),
                               ),

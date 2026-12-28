@@ -819,17 +819,74 @@ class CloudStorageSync {
 
   CloudProvider get provider => client.provider;
 
-  Future<CloudBackupEntry> uploadLatestBackup() async {
+  static const cloudNewerStatus =
+      'Cloud backup newer than local; upload skipped';
+
+  /// Uploads a new immutable timestamped snapshot. Never overwrites an
+  /// existing remote file, and skips (without uploading) when another device
+  /// has uploaded a snapshot newer than this device's latest local change.
+  Future<CloudStorageSyncResult> uploadLatestBackupChecked() async {
+    final remoteLatest = await _findLatestBackup();
+    if (remoteLatest != null) {
+      final known =
+          await (db.select(db.cloudBackups)..where(
+                (t) =>
+                    t.provider.equals(provider.wireName) &
+                    t.remoteId.equals(remoteLatest.remoteId),
+              ))
+              .getSingleOrNull();
+      final localNewest = await _latestLocalChangeUtc();
+      if (known == null && (remoteLatest.modifiedUtc ?? 0) > localNewest) {
+        return const CloudStorageSyncResult.skipped(status: cloudNewerStatus);
+      }
+    }
     final snapshot = await backupService.exportCloudSnapshot();
     _ensureSize(snapshot.bytes.length, maxCloudBackupBytes);
-    final existing = await _findLatestBackup();
     final uploaded = await client.uploadBackup(
       name: snapshot.name,
       bytes: snapshot.bytes,
-      existingRemoteId: existing?.remoteId,
     );
     await _upsertBackup(uploaded);
-    return uploaded;
+    return CloudStorageSyncResult.ok(
+      status: 'Cloud backup uploaded',
+      entry: uploaded,
+    );
+  }
+
+  Future<CloudBackupEntry> uploadLatestBackup() async {
+    final result = await uploadLatestBackupChecked();
+    final entry = result.entry;
+    if (entry != null) return entry;
+    final latest = await _findLatestBackup();
+    if (latest != null) return latest;
+    throw const CloudStorageException(
+      CloudStorageErrorKind.notFound,
+      'No cloud backup found',
+    );
+  }
+
+  /// Newest local user-data modification timestamp across authoritative tables.
+  Future<int> _latestLocalChangeUtc() async {
+    final row = await db.customSelect('''
+SELECT MAX(t) AS v FROM (
+  SELECT MAX(updated_at) AS t FROM calendars
+  UNION ALL SELECT MAX(updated_at) FROM events
+  UNION ALL SELECT MAX(updated_at) FROM task_lists
+  UNION ALL SELECT MAX(updated_at) FROM tasks
+  UNION ALL SELECT MAX(updated_at) FROM task_occurrence_states
+  UNION ALL SELECT MAX(updated_at) FROM smart_lists
+  UNION ALL SELECT MAX(updated_at) FROM tags
+  UNION ALL SELECT MAX(updated_at) FROM habit_sections
+  UNION ALL SELECT MAX(updated_at) FROM habits
+  UNION ALL SELECT MAX(updated_at) FROM habit_logs
+  UNION ALL SELECT MAX(updated_at) FROM countdowns
+  UNION ALL SELECT MAX(updated_at) FROM focus_sessions
+  UNION ALL SELECT MAX(updated_at) FROM folders
+  UNION ALL SELECT MAX(updated_at) FROM notes
+  UNION ALL SELECT MAX(created_at) FROM attachments
+)
+''').getSingle();
+    return row.readNullable<int>('v') ?? 0;
   }
 
   Future<CloudBackupEntry?> findLatestBackup() => _findLatestBackup();

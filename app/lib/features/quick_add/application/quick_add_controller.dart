@@ -1,5 +1,7 @@
 // Riverpod state controller for the FAB quick-add pill.
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/picker_memory.dart';
@@ -32,7 +34,32 @@ final quickAddLocaleProvider = Provider<String>((ref) => 'en');
 final quickAddControllerProvider =
     NotifierProvider<QuickAddController, QuickAddState>(QuickAddController.new);
 
+class NoteSaveSnapshot {
+  const NoteSaveSnapshot({
+    required this.noteId,
+    required this.title,
+    required this.body,
+    required this.folderId,
+    required this.pinned,
+    required this.revision,
+  });
+
+  final String noteId;
+  final String title;
+  final String body;
+  final String? folderId;
+  final bool pinned;
+  final int revision;
+}
+
 class QuickAddController extends Notifier<QuickAddState> {
+  int _openGeneration = 0;
+  int _noteSaveRevision = 0;
+  final Map<String, NoteSaveSnapshot> _stagedNoteSaves = {};
+  final Map<String, NoteSaveSnapshot> _failedNoteSaves = {};
+  final Map<String, Object> _noteSaveErrors = {};
+  final Map<String, Future<void>> _noteSaveChains = {};
+
   @override
   QuickAddState build() {
     final now = _now();
@@ -54,6 +81,7 @@ class QuickAddController extends Notifier<QuickAddState> {
   QuickAddKind get kind => state.kind;
 
   bool get canSubmit {
+    if (!state.entityReady) return false;
     final draft = state.draft;
     final title = draft.title.trim();
     if (title.isNotEmpty) return true;
@@ -71,12 +99,25 @@ class QuickAddController extends Notifier<QuickAddState> {
   /// Opens the sheet. When [request] carries an entity id, loads that entity
   /// into the matching draft (edit mode). Otherwise applies any initial fields.
   Future<void> open([QuickCreateRequest? request]) async {
+    final generation = ++_openGeneration;
+    // Switching/closing never strands staged note edits: flush them under
+    // their captured note id before any state change.
+    if (_stagedNoteSaves.isNotEmpty) {
+      unawaited(flushNoteSaves().catchError((_) {}));
+    }
     final kind = request?.kind ?? state.kind;
-    // Never carry a draft across a kind change: the draft type must always
-    // match the kind, or kind-gated readers (canSubmit, editors) crash on
-    // the stale type while the entity loads.
+    final loadingEntity = request?.entityId != null;
+    final sameLoaded =
+        loadingEntity &&
+        request!.entityId == state.entityId &&
+        state.loadedEntityId == request.entityId &&
+        kind == state.kind;
+    // Never carry a draft across a kind change or into a different entity:
+    // the draft type must always match the kind, and entity B must never
+    // briefly show/submit entity A's draft while loading.
     final keepDraft =
-        (request == null || request.entityId != null) && kind == state.kind;
+        (request == null || (loadingEntity && sameLoaded)) &&
+        kind == state.kind;
     final resetDraft = keepDraft
         ? state.draft
         : QuickAddDraft.defaults(kind, _now());
@@ -92,6 +133,10 @@ class QuickAddController extends Notifier<QuickAddState> {
       maximized: false,
       error: null,
       entityId: request?.entityId,
+      loadedEntityId: loadingEntity
+          ? (sameLoaded ? state.loadedEntityId : null)
+          : null,
+      loadError: null,
       occurrenceStartMs: request?.occurrenceStartMs,
       mode: mode,
       isEdit: mode == QuickCreateMode.edit,
@@ -102,11 +147,14 @@ class QuickAddController extends Notifier<QuickAddState> {
       userSet: keepDraft ? state.userSet : const <FabField>{},
     );
     if (request?.entityId != null) {
-      await _loadEntity(
+      final ok = await _loadEntity(
         kind,
         request!.entityId!,
         occurrenceStartMs: request.occurrenceStartMs,
+        generation: generation,
+        expectedEntityId: request.entityId!,
       );
+      if (!ok || generation != _openGeneration) return;
       final restored = request.restoredDraft;
       if (restored is Map &&
           kind == QuickAddKind.task &&
@@ -161,59 +209,174 @@ class QuickAddController extends Notifier<QuickAddState> {
     }
   }
 
-  Future<void> _loadEntity(
+  Future<bool> _loadEntity(
     QuickAddKind kind,
     String id, {
     int? occurrenceStartMs,
+    required int generation,
+    required String expectedEntityId,
   }) async {
+    bool stale() =>
+        generation != _openGeneration ||
+        state.entityId != expectedEntityId ||
+        state.kind != kind;
     try {
+      QuickAddDraft? draft;
+      String? title;
       switch (kind) {
         case QuickAddKind.task:
           final task = await ref.read(taskRepositoryProvider).getTask(id);
-          if (task == null) return;
+          if (stale()) return false;
+          if (task == null) {
+            state = state.copyWith(loadError: 'not_found');
+            return false;
+          }
           final tags = await ref.read(taskRepositoryProvider).taskTagNames(id);
-          state = state.copyWith(
-            draft: taskToDraft(task, tags: tags),
-            plainTitle: task.title,
-          );
+          if (stale()) return false;
+          draft = taskToDraft(task, tags: tags);
+          title = task.title;
           break;
         case QuickAddKind.event:
           final event = await ref.read(eventRepositoryProvider).getEvent(id);
-          if (event == null) return;
-          state = state.copyWith(
-            draft: _eventDraftForOccurrence(event, occurrenceStartMs),
-            plainTitle: event.title,
-          );
+          if (stale()) return false;
+          if (event == null) {
+            state = state.copyWith(loadError: 'not_found');
+            return false;
+          }
+          draft = _eventDraftForOccurrence(event, occurrenceStartMs);
+          title = event.title;
           break;
         case QuickAddKind.habit:
           final habit = await ref.read(habitRepositoryProvider).habitById(id);
-          if (habit == null) return;
-          state = state.copyWith(
-            draft: habitToDraft(habit),
-            plainTitle: habit.name,
-          );
+          if (stale()) return false;
+          if (habit == null) {
+            state = state.copyWith(loadError: 'not_found');
+            return false;
+          }
+          draft = habitToDraft(habit);
+          title = habit.name;
           break;
         case QuickAddKind.countdown:
           final c = await ref
               .read(countdownRepositoryProvider)
               .getCountdown(id);
-          if (c == null) return;
-          state = state.copyWith(
-            draft: countdownToDraft(c),
-            plainTitle: c.title,
-          );
+          if (stale()) return false;
+          if (c == null) {
+            state = state.copyWith(loadError: 'not_found');
+            return false;
+          }
+          draft = countdownToDraft(c);
+          title = c.title;
           break;
         case QuickAddKind.note:
           final note = await ref.read(noteRepositoryProvider).getNote(id);
-          if (note == null) return;
-          state = state.copyWith(
-            draft: noteToDraft(note),
-            plainTitle: note.title,
-          );
+          if (stale()) return false;
+          if (note == null) {
+            state = state.copyWith(loadError: 'not_found');
+            return false;
+          }
+          draft = noteToDraft(note);
+          title = note.title;
           break;
       }
-    } catch (_) {}
+      if (stale()) return false;
+      state = state.copyWith(
+        draft: draft,
+        plainTitle: title,
+        loadedEntityId: id,
+        loadError: null,
+      );
+      return true;
+    } catch (_) {
+      if (!stale()) {
+        state = state.copyWith(loadError: 'load_failed');
+      }
+      return false;
+    }
   }
+
+  /// Captures an immutable draft snapshot for debounced note autosave.
+  void stageNoteSave(String noteId, NoteDraft draft) {
+    _stagedNoteSaves[noteId] = NoteSaveSnapshot(
+      noteId: noteId,
+      title: draft.title,
+      body: draft.body,
+      folderId: draft.folderId,
+      pinned: draft.pinned,
+      revision: ++_noteSaveRevision,
+    );
+  }
+
+  Future<void> _writeNoteSnapshot(NoteSaveSnapshot snapshot) async {
+    final repo = ref.read(noteRepositoryProvider);
+    await repo.updateNote(
+      snapshot.noteId,
+      title: snapshot.title,
+      body: () => snapshot.body,
+      folderId: () => snapshot.folderId,
+    );
+    await repo.setPinned(snapshot.noteId, snapshot.pinned);
+    final failed = _failedNoteSaves[snapshot.noteId];
+    if (failed != null && failed.revision <= snapshot.revision) {
+      _failedNoteSaves.remove(snapshot.noteId);
+    }
+    _noteSaveErrors.remove(snapshot.noteId);
+  }
+
+  Future<void> _enqueueNoteSnapshot(NoteSaveSnapshot snapshot) {
+    final previous = _noteSaveChains[snapshot.noteId] ?? Future<void>.value();
+    final task = previous.then((_) => _writeNoteSnapshot(snapshot));
+    final guarded = task.catchError((Object error, StackTrace stack) {
+      final failed = _failedNoteSaves[snapshot.noteId];
+      if (failed == null || failed.revision <= snapshot.revision) {
+        _failedNoteSaves[snapshot.noteId] = snapshot;
+      }
+      _noteSaveErrors[snapshot.noteId] = error;
+      throw error;
+    });
+    _noteSaveChains[snapshot.noteId] = guarded.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return guarded;
+  }
+
+  /// Serializes queued snapshots by note id and waits for all prior writes.
+  /// Errors remain recorded per note so the UI can show retry/failed.
+  Future<void> flushNoteSaves({String? noteId}) async {
+    final staged = noteId == null
+        ? _stagedNoteSaves.values.toList()
+        : [if (_stagedNoteSaves[noteId] != null) _stagedNoteSaves[noteId]!];
+    for (final snapshot in staged) {
+      _stagedNoteSaves.remove(snapshot.noteId);
+      await _enqueueNoteSnapshot(snapshot).catchError((_) {});
+    }
+    // Retry previously failed snapshots unless a newer staged snapshot will
+    // supersede them.
+    final failed = noteId == null
+        ? _failedNoteSaves.values.toList()
+        : [if (_failedNoteSaves[noteId] != null) _failedNoteSaves[noteId]!];
+    for (final snapshot in failed) {
+      final stagedForNote = _stagedNoteSaves[snapshot.noteId];
+      if (stagedForNote != null && stagedForNote.revision > snapshot.revision) {
+        continue;
+      }
+      _failedNoteSaves.remove(snapshot.noteId);
+      await _enqueueNoteSnapshot(snapshot).catchError((_) {});
+    }
+    final chains = noteId == null
+        ? _noteSaveChains.values.toList()
+        : [if (_noteSaveChains[noteId] != null) _noteSaveChains[noteId]!];
+    await Future.wait(chains);
+    if (noteId != null && _noteSaveErrors[noteId] != null) {
+      throw _noteSaveErrors[noteId]!;
+    }
+    if (noteId == null && _noteSaveErrors.isNotEmpty) {
+      throw _noteSaveErrors.values.first;
+    }
+  }
+
+  Future<void> flushPendingNoteSaves() => flushNoteSaves();
 
   TaskDraft _taskDraftFromLegacy(TaskDraft base, Object restored) {
     final d = restored is Map ? restored : const <String, dynamic>{};
@@ -799,11 +962,16 @@ class QuickAddController extends Notifier<QuickAddState> {
   }
 
   void close() {
+    _openGeneration++;
     state = state.copyWith(maximized: false, error: null);
   }
 
   void setKind(QuickAddKind nextKind) {
     if (nextKind == state.kind) return;
+    _openGeneration++;
+    if (_stagedNoteSaves.isNotEmpty) {
+      unawaited(flushNoteSaves().catchError((_) {}));
+    }
     final old = state.draft;
     final now = _now();
     final defaults = QuickAddDraft.defaults(nextKind, now);
@@ -872,6 +1040,8 @@ class QuickAddController extends Notifier<QuickAddState> {
       tokens: tokens,
       userSet: userSet,
       entityId: null,
+      loadedEntityId: null,
+      loadError: null,
       occurrenceStartMs: null,
       mode: QuickCreateMode.create,
       isEdit: false,
@@ -970,6 +1140,8 @@ class QuickAddController extends Notifier<QuickAddState> {
   Future<void> deleteLoaded() async {
     final id = state.entityId;
     if (id == null) return;
+    _stagedNoteSaves.remove(id);
+    _failedNoteSaves.remove(id);
     switch (state.kind) {
       case QuickAddKind.task:
         await ref.read(pendingOperationsProvider).scheduleTaskDelete(id);
@@ -997,8 +1169,11 @@ class QuickAddController extends Notifier<QuickAddState> {
   }
 
   void clear() {
+    _openGeneration++;
     final now = _now();
     state = state.copyWith(
+      loadedEntityId: null,
+      loadError: null,
       draft: QuickAddDraft.defaults(state.kind, now),
       plainTitle: '',
       tokens: const <ParsedToken>[],
@@ -1010,12 +1185,16 @@ class QuickAddController extends Notifier<QuickAddState> {
 
   Future<bool> submit() async {
     if (state.mode == QuickCreateMode.detail) return false;
+    if (!state.entityReady) return false;
     if (state.busy || !canSubmit) return false;
     final draft = state.draft;
     final entityId = state.entityId;
     final isEdit = state.isEdit && entityId != null;
     state = state.copyWith(busy: true, error: null);
     try {
+      if (isEdit && draft is NoteDraft) {
+        await flushNoteSaves(noteId: entityId).catchError((_) {});
+      }
       if (isEdit) {
         final editingId = entityId;
         switch (draft) {

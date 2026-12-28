@@ -42,6 +42,8 @@ dependencies:
   archive: ^4.7.1
   workmanager: 0.10.10
   home_widget: ^0.10.0
+  ephemeron_alarm_hook:
+    path: packages/ephemeron_alarm_hook
   file_picker: ^13.4.1
   local_auth: 3.0.2
   battery_plus: ^7.1.2

@@ -18,11 +18,10 @@ DateTime timelineStripAnchor(DateTime anchor) =>
     timelineDayStart(anchor, -timelineBufferDays);
 
 DateTime timelineDayStart(DateTime anchor, int index) {
-  return DateTime(
-    anchor.year,
-    anchor.month,
-    anchor.day,
-  ).add(Duration(days: index));
+  return addCalendarDays(
+    DateTime(anchor.year, anchor.month, anchor.day),
+    index,
+  );
 }
 
 DateTime timelineDayStartForKey(

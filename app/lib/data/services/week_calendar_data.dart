@@ -5,6 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/time/time.dart';
 import '../../features/calendar/presentation/google_calendar_colors.dart';
 import '../drift/app_database.dart';
 
@@ -46,7 +47,7 @@ class WeekCalendarDay {
 DateTime weekStartFor(DateTime now, {int weekStartDay = DateTime.sunday}) {
   final day = DateTime(now.year, now.month, now.day);
   final delta = (day.weekday - weekStartDay) % 7;
-  return day.subtract(Duration(days: delta));
+  return addCalendarDays(day, -delta);
 }
 
 /// Builds day buckets for [weekStart]. All-day rows are repeated on
@@ -86,18 +87,17 @@ List<WeekCalendarDay> buildWeekCalendar({
           .clamp(1, 370)
           .toInt();
       for (var offset = 0; offset < spanDays; offset++) {
-        final day = DateTime(
-          first.year,
-          first.month,
-          first.day,
-        ).add(Duration(days: offset));
-        final index = day.difference(start).inDays;
+        final day = addCalendarDays(
+          DateTime(first.year, first.month, first.day),
+          offset,
+        );
+        final index = calendarDaysBetween(start, day);
         if (index >= 0 && index < count) {
           buckets[index].add(
             WeekCalendarItem(
               title: title.isEmpty ? 'Untitled' : title,
               start: day,
-              end: day.add(const Duration(days: 1)),
+              end: addCalendarDays(day, 1),
               allDay: true,
               color: color,
             ),
@@ -108,8 +108,8 @@ List<WeekCalendarDay> buildWeekCalendar({
     }
 
     for (var i = 0; i < count; i++) {
-      final dayStart = start.add(Duration(days: i));
-      final dayEnd = dayStart.add(const Duration(days: 1));
+      final dayStart = addCalendarDays(start, i);
+      final dayEnd = addCalendarDays(dayStart, 1);
       if (!itemStart.isBefore(dayEnd) || !itemEnd.isAfter(dayStart)) continue;
       final clippedStart = itemStart.isBefore(dayStart) ? dayStart : itemStart;
       final clippedEnd = itemEnd.isAfter(dayEnd) ? dayEnd : itemEnd;
@@ -134,10 +134,7 @@ List<WeekCalendarDay> buildWeekCalendar({
 
   return [
     for (var i = 0; i < count; i++)
-      WeekCalendarDay(
-        date: start.add(Duration(days: i)),
-        items: buckets[i],
-      ),
+      WeekCalendarDay(date: addCalendarDays(start, i), items: buckets[i]),
   ];
 }
 
@@ -146,7 +143,7 @@ List<WeekCalendarDay> buildWeekCalendar({
 String weekCalendarTitle(DateTime rangeStart, {int dayCount = 7}) {
   final start = DateTime(rangeStart.year, rangeStart.month, rangeStart.day);
   final span = dayCount <= 0 ? 7 : dayCount;
-  final end = start.add(Duration(days: span - 1));
+  final end = addCalendarDays(start, span - 1);
   if (span == 1) return DateFormat.yMMMd().format(start);
   if (start.year != end.year) {
     return '${DateFormat.yMMMd().format(start)} - '

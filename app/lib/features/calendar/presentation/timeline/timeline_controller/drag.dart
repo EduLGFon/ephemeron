@@ -272,13 +272,24 @@ mixin TimelineDrag on TimelineInteraction {
       master.startUtc!,
       isUtc: true,
     );
-    final newStart = orig
-        .add(Duration(minutes: snapped))
-        .add(Duration(days: dayDelta));
-    final newEnd = DateTime.fromMillisecondsSinceEpoch(
+    final origLocal = DateTime.fromMillisecondsSinceEpoch(master.startUtc!);
+    final newStart = DateTime(
+      origLocal.year,
+      origLocal.month,
+      origLocal.day + dayDelta,
+      origLocal.hour,
+      origLocal.minute + snapped,
+    ).toUtc();
+    final endLocal = DateTime.fromMillisecondsSinceEpoch(
       master.endUtc ?? master.startUtc!,
-      isUtc: true,
-    ).add(Duration(minutes: snapped)).add(Duration(days: dayDelta));
+    );
+    final newEnd = DateTime(
+      endLocal.year,
+      endLocal.month,
+      endLocal.day + dayDelta,
+      endLocal.hour,
+      endLocal.minute + snapped,
+    ).toUtc();
     if (!context.mounted) {
       _clearPending();
       return;

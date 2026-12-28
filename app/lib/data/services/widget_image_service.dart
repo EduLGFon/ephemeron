@@ -6,6 +6,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:home_widget/home_widget.dart';
 
+import '../../core/time/time.dart';
 import 'home_widget_support.dart';
 import 'week_calendar_data.dart';
 import 'week_calendar_image.dart';
@@ -80,11 +81,7 @@ class HeatmapImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final start = DateTime(
-      end.year,
-      end.month,
-      end.day,
-    ).subtract(const Duration(days: 83));
+    final start = addCalendarDays(DateTime(end.year, end.month, end.day), -83);
     String key(DateTime d) =>
         '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
     return Container(
@@ -112,7 +109,7 @@ class HeatmapImage extends StatelessWidget {
                             margin: const EdgeInsets.all(1),
                             color:
                                 done.contains(
-                                  key(start.add(Duration(days: w * 7 + d))),
+                                  key(addCalendarDays(start, w * 7 + d)),
                                 )
                                 ? const Color(0xFF000000)
                                 : const Color(0xFFDDDDDD),

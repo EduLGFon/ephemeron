@@ -4,6 +4,7 @@
 // can be refreshed on demand. Degrades gracefully on platforms without native
 // calendar access.
 import 'package:device_calendar_plus/device_calendar_plus.dart';
+import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/data/repositories/event_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -324,8 +325,8 @@ class DeviceCalendarImportService {
     DateTime? to,
   }) async {
     final now = DateTime.now();
-    final start = from ?? now.subtract(const Duration(days: 30));
-    final end = to ?? now.add(const Duration(days: 365));
+    final start = from ?? addCalendarDays(now, -30);
+    final end = to ?? addCalendarDays(now, 365);
     final events = await DeviceCalendar.instance.listEvents(
       start,
       end,
@@ -391,7 +392,7 @@ class DeviceCalendarImportService {
   // [start, end)); keep it. Fall back to a single day when end <= start.
   String _exclusiveImportEnd(DateTime start, DateTime end) {
     if (!end.isAfter(start)) {
-      return _dateStr(start.add(const Duration(days: 1)));
+      return _dateStr(DateTime(start.year, start.month, start.day + 1));
     }
     return _dateStr(end);
   }

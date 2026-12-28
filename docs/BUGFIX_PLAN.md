@@ -315,3 +315,27 @@ OneNote, cloud backup and sync leases:
 - Notifications permission disabled suppresses alarm audio and marks rows `missed` by design (`AlarmPlugin.kt:320-340`); Settings already surfaces permission fix-it rows. Device check required for user's current grant state.
 - `full_short` audio still follows D76 (plays from RingScreen; unlocked screen + Android 14 FSI restrictions can degrade FSI to heads-up). With native fired-state persistence fixed, FSI/notification taps open RingScreen reliably when FSI is granted; when FSI is denied and device is unlocked, a short alert still behaves as a notification. Changing `full_short` to always start native audio like `full_long` would supersede D76 and needs owner approval.
 - Headless background engine `AlarmPlugin` registration and native cancel truth (B06) and full rebuild/snooze mutex + native FGS fallback logging (B07, `AlarmRingService.start` still swallows startForegroundService exceptions without logging) remain open for device/instrumentation work.
+
+## 5. Resolution pass (2026-12-28, second remediation)
+
+All remaining plan items B01-B18 were implemented, with schema v21 and backup format v2 documented in `DECISIONS.md` D78-D79:
+
+- B01: backup v2 exports/restores all authoritative and provider metadata tables, clears/rebuilds derived caches (`note_tags`, `occurrence_cache`, `alarms_index`, `sync_locks`), dedupes habit logs, keeps v1 reader compatibility, and cloud snapshots share the exporter. Tests: `backup_v2_case.dart`, existing backup/cloud suites.
+- B02: QuickAdd open generation guards, loading/error state blocking submit, immutable staged note snapshots serialized by note id, close/dispose/switch flush. Tests: `quick_add_generation_case.dart`.
+- B03: task/event/habit/list/tag mutations and outbox enqueues wrapped in single transactions; alarm side effects remain post-commit. Tests: `remediation_core_case.dart` fault-injection triggers.
+- B04: schema v21 unique `(habit_id, day_key)` index with deterministic duplicate merge (max amount, any done, all-skipped unless done); transactional log upserts. Tests: remediation suite and migration replay updated to v21.
+- B05: shared D64 account selection reused by headless cloud backup; non-transient outcomes return success; headless alarm rebuild after sync with lease throttle. Tests: existing pick tests plus build/analyze.
+- B06: app-local `ephemeron_alarm_hook` plugin registers the alarm channel on every FlutterEngine (including headless engines); native static cancellation and DB-state guard before `fire`; Dart cancellation only marks rows cancelled after native success. Native plugin built successfully in debug APK.
+- B07: in-process alarm mutation mutex around rebuild/snooze/dismiss/done/+1; native FGS/audio failure fallbacks with non-personal logging. Tests: alarm suites plus existing device follow-ups in TODO.
+- B08: lock gate checks current route and verified ring request; `/ring` is the only exemption; widget actions clear stale requests on failure/route mismatch and shell dispose. Tests: `app_lock_case.dart`.
+- B10: `BYSETPOS` period selection implemented; task `series_origin` persisted/backfilled; COUNT rules expand from origin and completion mode caps by materialized rows. Tests: recurrence/task recurrence suites.
+- B11: pending operations atomically claimed before apply, cancel returns false after claim, batches persist only remaining ids; legacy unstamped Google 404s defer instead of dropping; pull/push stamp verified ownership. Tests: remediation suite.
+- B12: `EventDetailPane` watches live event/exception streams and shared `DetailNotFound` close UI across detail panes. Analyze + existing detail tests green.
+- B13: bulk reschedule shifts planned dates by calendar delta; Weekly Review uses shared cache coordinator; app-wide `localDayProvider` midnight/resume rollover feeds Today/habits; Weekly Review branch navigation uses shell callback. Tests: remediation suite, weekly/today/fab suites.
+- B14: pagination budget raised to 200 pages (51-page regression tests) and pagination-limit diagnostics mapped to `Pagination limit`. Tests: `calendar_list_pagination_case.dart`.
+- B15: docs state Google Tasks recurrence is local-only; remote completion materializes one successor task. Tests: task recurrence suite.
+- B16: remaining local-day arithmetic converted to calendar-day stepping; unused contacts search provider removed; fallback ring auto-snoozes after 30 s; day rollover tests added.
+- B17: docs/README/ARCHITECTURE/PRIVACY amended to state provider-protected plaintext JSON snapshots (TLS + Drive/OneDrive storage protection), not app-level E2EE; privacy lawyer sign-off remains owner/legal TODO.
+- B18: cloud uploads append immutable snapshots and skip when another device uploaded a snapshot newer than local data; startup reports skip status. Tests: `cloud_conflict_case.dart`.
+
+Verification: `dart format .`, `flutter analyze` clean, full `flutter test` (2450 passed, 1 skipped), debug APK build passed. Device-only alarm checks remain in TODO.md.

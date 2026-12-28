@@ -17,6 +17,8 @@ class QuickAddState {
     this.busy = false,
     this.error,
     this.entityId,
+    this.loadedEntityId,
+    this.loadError,
     this.occurrenceStartMs,
     this.isEdit = false,
     this.mode = QuickCreateMode.create,
@@ -41,6 +43,14 @@ class QuickAddState {
 
   /// Loaded entity id when editing an existing item.
   final String? entityId;
+
+  /// Entity id whose data is currently loaded into [draft]. Null while an
+  /// entity load is in flight, so stale drafts cannot be submitted.
+  final String? loadedEntityId;
+
+  /// Explicit load failure key; submit/autosave stay disabled until reload.
+  final String? loadError;
+
   final int? occurrenceStartMs;
   final bool isEdit;
   final QuickCreateMode mode;
@@ -48,6 +58,9 @@ class QuickAddState {
 
   /// Set when entering edit from a detail pane so editors start in edit view.
   final bool preferEdit;
+
+  bool get entityReady =>
+      entityId == null || (loadedEntityId == entityId && loadError == null);
 
   QuickAddState copyWith({
     QuickAddKind? kind,
@@ -59,6 +72,8 @@ class QuickAddState {
     bool? busy,
     Object? error = _unset,
     Object? entityId = _unset,
+    Object? loadedEntityId = _unset,
+    Object? loadError = _unset,
     Object? occurrenceStartMs = _unset,
     bool? isEdit,
     QuickCreateMode? mode,
@@ -77,6 +92,12 @@ class QuickAddState {
       entityId: identical(entityId, _unset)
           ? this.entityId
           : entityId as String?,
+      loadedEntityId: identical(loadedEntityId, _unset)
+          ? this.loadedEntityId
+          : loadedEntityId as String?,
+      loadError: identical(loadError, _unset)
+          ? this.loadError
+          : loadError as String?,
       occurrenceStartMs: identical(occurrenceStartMs, _unset)
           ? this.occurrenceStartMs
           : occurrenceStartMs as int?,

@@ -56,7 +56,7 @@ void main() {
 
         final db = AppDatabase.forTesting(NativeDatabase(File(path)));
         try {
-          expect(db.schemaVersion, 20);
+          expect(db.schemaVersion, 21);
           await _verifyV15(db, from);
           final alarmColumns = await db
               .customSelect('PRAGMA table_info(alarms_index)')

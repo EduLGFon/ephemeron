@@ -12,12 +12,3 @@ final contactsRepositoryProvider = Provider<ContactsRepository>((ref) {
 final contactsProvider = StreamProvider<List<Contact>>((ref) {
   return ref.watch(contactsRepositoryProvider).watchAll();
 });
-
-/// Searches live imported contacts by name/email/company. Empty query yields
-/// no results.
-final contactsSearchProvider = FutureProvider.family<List<Contact>, String>((
-  ref,
-  query,
-) async {
-  return ref.watch(contactsRepositoryProvider).search(query);
-});

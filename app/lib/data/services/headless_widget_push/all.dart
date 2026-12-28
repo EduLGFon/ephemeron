@@ -21,7 +21,7 @@ Future<void> pushAllHeadlessWidgets(AppDatabase db) async {
     final firstDay = prefs.getInt('calendar.weekStart') ?? DateTime.sunday;
     final now = DateTime.now();
     final start = weekStartFor(now, weekStartDay: firstDay);
-    final end = start.add(const Duration(days: 7));
+    final end = addCalendarDays(start, 7);
     final occs =
         await (db.select(db.occurrenceCache)..where(
               (o) =>

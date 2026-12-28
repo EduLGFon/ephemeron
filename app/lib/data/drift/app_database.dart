@@ -55,7 +55,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -223,6 +223,79 @@ class AppDatabase extends _$AppDatabase {
 
         await _createCloudParityIndexes(this);
       }
+      if (from < 21) {
+        // Recurring task COUNT origin and habit-log uniqueness. Historical
+        // test fixtures may omit unrelated columns/tables, so check before
+        // running the data backfill on real v19/v20 databases.
+        await m.addColumn(tasks, tasks.seriesOrigin);
+        final taskCols = {
+          for (final row in await customSelect(
+            'PRAGMA table_info(tasks)',
+          ).get())
+            row.read<String>('name'),
+        };
+        if (taskCols.containsAll([
+          'series_id',
+          'recurrence_key',
+          'planned_date',
+          'due_date',
+        ])) {
+          await customStatement(
+            'UPDATE tasks SET series_origin = COALESCE('
+            '(SELECT MIN(t2.recurrence_key) FROM tasks t2 '
+            ' WHERE t2.series_id = tasks.series_id '
+            '   AND t2.recurrence_key IS NOT NULL), '
+            'recurrence_key, planned_date, due_date) '
+            "WHERE rrule IS NOT NULL AND rrule <> '' "
+            'AND series_origin IS NULL;',
+          );
+        } else if (taskCols.contains('due_date')) {
+          await customStatement(
+            'UPDATE tasks SET series_origin = due_date '
+            "WHERE rrule IS NOT NULL AND rrule <> '' "
+            'AND series_origin IS NULL;',
+          );
+        }
+        final tables = {
+          for (final row in await customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table'",
+          ).get())
+            row.read<String>('name'),
+        };
+        if (tables.contains('habit_logs')) {
+          await customStatement(
+            'UPDATE habit_logs SET '
+            'amount = (SELECT MAX(l2.amount) FROM habit_logs l2 '
+            '  WHERE l2.habit_id = habit_logs.habit_id '
+            '    AND l2.day_key = habit_logs.day_key), '
+            'done = (SELECT MAX(l2.done) FROM habit_logs l2 '
+            '  WHERE l2.habit_id = habit_logs.habit_id '
+            '    AND l2.day_key = habit_logs.day_key), '
+            'skipped = CASE WHEN (SELECT MAX(l2.done) FROM habit_logs l2 '
+            '  WHERE l2.habit_id = habit_logs.habit_id '
+            '    AND l2.day_key = habit_logs.day_key) = 1 THEN 0 '
+            '  ELSE (SELECT MIN(l2.skipped) FROM habit_logs l2 '
+            '  WHERE l2.habit_id = habit_logs.habit_id '
+            '    AND l2.day_key = habit_logs.day_key) END, '
+            'updated_at = (SELECT MAX(l2.updated_at) FROM habit_logs l2 '
+            '  WHERE l2.habit_id = habit_logs.habit_id '
+            '    AND l2.day_key = habit_logs.day_key) '
+            'WHERE id IN (SELECT MIN(id) FROM habit_logs '
+            '  GROUP BY habit_id, day_key);',
+          );
+          await customStatement(
+            'DELETE FROM habit_logs WHERE id NOT IN '
+            '(SELECT MIN(id) FROM habit_logs GROUP BY habit_id, day_key);',
+          );
+          await customStatement(
+            'DROP INDEX IF EXISTS idx_habit_logs_habit_day;',
+          );
+          await customStatement(
+            'CREATE UNIQUE INDEX IF NOT EXISTS idx_habit_logs_habit_day '
+            'ON habit_logs(habit_id, day_key);',
+          );
+        }
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON;');
@@ -260,7 +333,7 @@ Future<void> _createIndexesAndFts(AppDatabase db) async {
     'CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id);',
   );
   await db.customStatement(
-    'CREATE INDEX IF NOT EXISTS idx_habit_logs_habit_day ON habit_logs(habit_id, day_key);',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_habit_logs_habit_day ON habit_logs(habit_id, day_key);',
   );
   await db.customStatement(
     'CREATE INDEX IF NOT EXISTS idx_focus_sessions_start ON focus_sessions(start_utc);',

@@ -19,31 +19,33 @@ mixin _HabitCrudOps on _HabitRepositoryBase {
   }) async {
     final id = newId();
     final now = nowMs();
-    await _db
-        .into(_db.habits)
-        .insert(
-          HabitsCompanion.insert(
-            id: id,
-            sectionId: Value(sectionId),
-            name: name,
-            frequency: Value(frequency),
-            weekdaysMask: Value(weekdaysMask),
-            weeklyTarget: Value(weeklyTarget),
-            intervalDays: Value(intervalDays),
-            goalType: Value(goalType),
-            goalAmount: Value(goalAmount),
-            unit: Value(unit),
-            increment: Value(increment),
-            goalDurationDays: Value(goalDurationDays),
-            startDate: Value(startDate ?? habitDateKey(DateTime.now())),
-            reminderTime: Value(reminderTime),
-            alarmPreset: Value(alarmPreset),
-            createdAt: now,
-            updatedAt: now,
-            dirty: const Value(true),
-          ),
-        );
-    await _enqueue('habit', id, 'create');
+    await _db.transaction(() async {
+      await _db
+          .into(_db.habits)
+          .insert(
+            HabitsCompanion.insert(
+              id: id,
+              sectionId: Value(sectionId),
+              name: name,
+              frequency: Value(frequency),
+              weekdaysMask: Value(weekdaysMask),
+              weeklyTarget: Value(weeklyTarget),
+              intervalDays: Value(intervalDays),
+              goalType: Value(goalType),
+              goalAmount: Value(goalAmount),
+              unit: Value(unit),
+              increment: Value(increment),
+              goalDurationDays: Value(goalDurationDays),
+              startDate: Value(startDate ?? habitDateKey(DateTime.now())),
+              reminderTime: Value(reminderTime),
+              alarmPreset: Value(alarmPreset),
+              createdAt: now,
+              updatedAt: now,
+              dirty: const Value(true),
+            ),
+          );
+      await _enqueue('habit', id, 'create');
+    });
     return id;
   }
 
@@ -105,37 +107,43 @@ mixin _HabitCrudOps on _HabitRepositoryBase {
   }
 
   Future<void> archiveHabit(String id, bool archived) async {
-    await (_db.update(_db.habits)..where((h) => h.id.equals(id))).write(
-      HabitsCompanion(
-        archived: Value(archived),
-        updatedAt: Value(nowMs()),
-        dirty: const Value(true),
-      ),
-    );
-    await _enqueue('habit', id, 'update');
+    await _db.transaction(() async {
+      await (_db.update(_db.habits)..where((h) => h.id.equals(id))).write(
+        HabitsCompanion(
+          archived: Value(archived),
+          updatedAt: Value(nowMs()),
+          dirty: const Value(true),
+        ),
+      );
+      await _enqueue('habit', id, 'update');
+    });
   }
 
   Future<void> deleteHabit(String id) async {
     final now = nowMs();
-    await (_db.update(_db.habits)..where((h) => h.id.equals(id))).write(
-      HabitsCompanion(
-        deletedAt: Value(now),
-        updatedAt: Value(now),
-        dirty: const Value(true),
-      ),
-    );
-    await _enqueue('habit', id, 'delete');
+    await _db.transaction(() async {
+      await (_db.update(_db.habits)..where((h) => h.id.equals(id))).write(
+        HabitsCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+          dirty: const Value(true),
+        ),
+      );
+      await _enqueue('habit', id, 'delete');
+    });
   }
 
   Future<void> restoreHabit(String id) async {
-    await (_db.update(_db.habits)..where((h) => h.id.equals(id))).write(
-      HabitsCompanion(
-        deletedAt: const Value(null),
-        updatedAt: Value(nowMs()),
-        dirty: const Value(true),
-      ),
-    );
-    await _enqueue('habit', id, 'update');
+    await _db.transaction(() async {
+      await (_db.update(_db.habits)..where((h) => h.id.equals(id))).write(
+        HabitsCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(nowMs()),
+          dirty: const Value(true),
+        ),
+      );
+      await _enqueue('habit', id, 'update');
+    });
   }
 
   HabitSpec specOf(Habit h) => HabitSpec(
@@ -163,44 +171,50 @@ mixin _HabitCrudOps on _HabitRepositoryBase {
     String? Function()? reminderTime,
     String? Function()? alarmPreset,
   }) async {
-    await (_db.update(_db.habits)..where((h) => h.id.equals(id))).write(
-      HabitsCompanion(
-        name: name == null ? const Value.absent() : Value(name),
-        sectionId: sectionId == null
-            ? const Value.absent()
-            : Value(sectionId()),
-        frequency: frequency == null ? const Value.absent() : Value(frequency),
-        weekdaysMask: weekdaysMask == null
-            ? const Value.absent()
-            : Value(weekdaysMask),
-        weeklyTarget: weeklyTarget == null
-            ? const Value.absent()
-            : Value(weeklyTarget()),
-        intervalDays: intervalDays == null
-            ? const Value.absent()
-            : Value(intervalDays()),
-        goalType: goalType == null ? const Value.absent() : Value(goalType()),
-        goalAmount: goalAmount == null
-            ? const Value.absent()
-            : Value(goalAmount()),
-        unit: unit == null ? const Value.absent() : Value(unit()),
-        increment: increment == null
-            ? const Value.absent()
-            : Value(increment()),
-        goalDurationDays: goalDurationDays == null
-            ? const Value.absent()
-            : Value(goalDurationDays()),
-        startDate: startDate == null ? const Value.absent() : Value(startDate),
-        reminderTime: reminderTime == null
-            ? const Value.absent()
-            : Value(reminderTime()),
-        alarmPreset: alarmPreset == null
-            ? const Value.absent()
-            : Value(alarmPreset()),
-        updatedAt: Value(nowMs()),
-        dirty: const Value(true),
-      ),
-    );
-    await _enqueue('habit', id, 'update');
+    await _db.transaction(() async {
+      await (_db.update(_db.habits)..where((h) => h.id.equals(id))).write(
+        HabitsCompanion(
+          name: name == null ? const Value.absent() : Value(name),
+          sectionId: sectionId == null
+              ? const Value.absent()
+              : Value(sectionId()),
+          frequency: frequency == null
+              ? const Value.absent()
+              : Value(frequency),
+          weekdaysMask: weekdaysMask == null
+              ? const Value.absent()
+              : Value(weekdaysMask),
+          weeklyTarget: weeklyTarget == null
+              ? const Value.absent()
+              : Value(weeklyTarget()),
+          intervalDays: intervalDays == null
+              ? const Value.absent()
+              : Value(intervalDays()),
+          goalType: goalType == null ? const Value.absent() : Value(goalType()),
+          goalAmount: goalAmount == null
+              ? const Value.absent()
+              : Value(goalAmount()),
+          unit: unit == null ? const Value.absent() : Value(unit()),
+          increment: increment == null
+              ? const Value.absent()
+              : Value(increment()),
+          goalDurationDays: goalDurationDays == null
+              ? const Value.absent()
+              : Value(goalDurationDays()),
+          startDate: startDate == null
+              ? const Value.absent()
+              : Value(startDate),
+          reminderTime: reminderTime == null
+              ? const Value.absent()
+              : Value(reminderTime()),
+          alarmPreset: alarmPreset == null
+              ? const Value.absent()
+              : Value(alarmPreset()),
+          updatedAt: Value(nowMs()),
+          dirty: const Value(true),
+        ),
+      );
+      await _enqueue('habit', id, 'update');
+    });
   }
 }

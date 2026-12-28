@@ -4,30 +4,35 @@ mixin _TaskTrashOps on _TaskRepositoryBase {
   /// Soft-deletes; returns ids for undo snackbars.
   Future<List<String>> softDeleteTasks(List<String> ids) async {
     final now = nowMs();
-    await (_db.update(_db.tasks)..where((t) => t.id.isIn(ids))).write(
-      TasksCompanion(
-        deletedAt: Value(now),
-        updatedAt: Value(now),
-        dirty: const Value(true),
-      ),
-    );
-    for (final id in ids) {
-      await _enqueue('task', id, 'delete');
-    }
+    await _db.transaction(() async {
+      await (_db.update(_db.tasks)..where((t) => t.id.isIn(ids))).write(
+        TasksCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+          dirty: const Value(true),
+        ),
+      );
+      for (final id in ids) {
+        await _enqueue('task', id, 'delete');
+      }
+    });
     return ids;
   }
 
   Future<void> restoreTasks(List<String> ids) async {
-    await (_db.update(_db.tasks)..where((t) => t.id.isIn(ids))).write(
-      TasksCompanion(
-        deletedAt: const Value(null),
-        updatedAt: Value(nowMs()),
-        dirty: const Value(true),
-      ),
-    );
-    for (final id in ids) {
-      await _enqueue('task', id, 'update');
-    }
+    final now = nowMs();
+    await _db.transaction(() async {
+      await (_db.update(_db.tasks)..where((t) => t.id.isIn(ids))).write(
+        TasksCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(now),
+          dirty: const Value(true),
+        ),
+      );
+      for (final id in ids) {
+        await _enqueue('task', id, 'update');
+      }
+    });
   }
 
   /// Permanent delete of one trashed task.

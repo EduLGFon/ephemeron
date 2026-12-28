@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/time.dart';
 import '../../../data/drift/app_database.dart';
+import '../../../data/repositories/task_repository.dart';
 import '../../../domain/habits/habit_stats.dart';
+import '../../calendar/application/calendar_cache_coordinator.dart';
 import '../../calendar/application/calendar_providers.dart';
+import '../../calendar/application/calendar_state.dart';
 import '../../focus/application/focus_providers.dart';
 import '../../habits/application/habits_providers.dart';
 import '../../tasks/application/tasks_providers.dart';
@@ -90,14 +93,19 @@ final weeklyReviewProvider = FutureProvider.autoDispose<WeeklyReviewSummary>((
 
 Future<List<OccurrenceCacheData>> _readUpcoming(Ref ref, DateTime now) async {
   final repo = ref.read(occurrenceRepositoryProvider);
+  final coordinator = ref.read(calendarCacheCoordinatorProvider);
   final from = now.toUtc();
   final to = weeklyReviewUpcomingEnd(now).toUtc();
   try {
-    // The calendar owns cache freshness. If a rebuild is slow, read the rows
-    // already cached for this window instead of blocking the whole review.
-    await repo
-        .rebuildWindow(windowStartUtc: from, windowEndUtc: to)
-        .timeout(weeklyReviewOccurrenceTimeout, onTimeout: () => 0);
+    // Route through the same single-flight coordinator as Calendar/Today so
+    // review never runs a parallel rebuild against a half-written window. If
+    // it is slow, fall back to the last complete cached rows below.
+    await coordinator
+        .ensureRange(CalendarRange(fromUtc: from, toUtc: to))
+        .timeout(weeklyReviewOccurrenceTimeout);
+  } on TimeoutException {
+    // Read cached complete rows below; the shared coordinator keeps the
+    // in-flight rebuild serialized for later callers.
   } catch (_) {
     // Best effort: cached rows remain safe to read.
   }
@@ -167,9 +175,20 @@ class WeeklyReviewReschedule {
     var failed = 0;
     for (final task in tasks.take(weeklyReviewCap)) {
       if (task.completedAt != null) continue;
-      if (task.dueDate == null) continue;
+      if (task.dueDate == null &&
+          task.plannedDate == null &&
+          task.plannedStart == null) {
+        continue;
+      }
+      final plan = taskReschedulePlan(task, target);
       try {
-        await repo.updateTask(task.id, dueDate: () => target);
+        await repo.updateTask(
+          task.id,
+          dueDate: () => target,
+          plannedDate: () => plan.plannedDate,
+          plannedStart: () => plan.plannedStart,
+          plannedEnd: () => plan.plannedEnd,
+        );
         rescheduled++;
       } catch (_) {
         failed++;

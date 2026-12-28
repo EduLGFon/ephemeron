@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/db_provider.dart';
+import '../../../core/ui/app_messenger.dart';
 import '../../../domain/alarms/alarm_preset.dart';
 import '../application/alarm_providers.dart';
 
@@ -228,7 +229,7 @@ class _FallbackRingDialogState extends ConsumerState<_FallbackRingDialog> {
   void initState() {
     super.initState();
     _auto = Timer(const Duration(seconds: 30), () {
-      if (mounted) Navigator.of(context).pop();
+      unawaited(_autoSnooze());
     });
     // Sound is started only after the dialog is laid out, never before it is
     // shown. The beep loop and one-shot beep are cancelled by dispose.
@@ -236,6 +237,23 @@ class _FallbackRingDialogState extends ConsumerState<_FallbackRingDialog> {
       (_) => unawaited(_startSound()),
     );
     _loadNumericHabit();
+  }
+
+  /// Matches RingScreen's 30 s auto-snooze instead of popping and leaving
+  /// the row stuck in `fired` forever.
+  Future<void> _autoSnooze() async {
+    if (!mounted) return;
+    try {
+      await ref
+          .read(alarmRepositoryProvider)
+          .snoozeRequest(widget.requestCode, minutes: 10);
+    } catch (_) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    AppMessenger.show('Alarm snoozed for 10 min');
   }
 
   Future<void> _startSound() async {

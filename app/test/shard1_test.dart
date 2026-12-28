@@ -47,6 +47,7 @@ import 'cases/habits_timer_case.dart' as habits_timer;
 import 'cases/headless_widget_push_case.dart' as headless_widget_push;
 import 'cases/home_widget_binder_case.dart' as home_widget_binder;
 import 'cases/home_widget_callback_case.dart' as home_widget_callback;
+import 'cases/home_widget_case.dart' as home_widget;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -61,6 +62,7 @@ const _allCases = <String>{
   'app_motion_case.dart',
   'auth_screen_case.dart',
   'backup_case.dart',
+  'backup_v2_case.dart',
   'boot_screen_case.dart',
   'calendar_atomic_load_case.dart',
   'calendar_cache_coordinator_case.dart',
@@ -74,6 +76,7 @@ const _allCases = <String>{
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
   'cloud_backup_validate_case.dart',
+  'cloud_conflict_case.dart',
   'cloud_restore_case.dart',
   'cloud_schema_case.dart',
   'cloud_storage_sync_case.dart',
@@ -193,7 +196,9 @@ const _allCases = <String>{
   'power_saving_case.dart',
   'pwa_manifest_case.dart',
   'quick_add_case.dart',
+  'quick_add_generation_case.dart',
   'recurrence_case.dart',
+  'remediation_core_case.dart',
   'safe_storage_case.dart',
   'search_actions_case.dart',
   'search_case.dart',
@@ -319,6 +324,7 @@ void main() {
   group('headless_widget_push', headless_widget_push.main);
   group('home_widget_binder', home_widget_binder.main);
   group('home_widget_callback', home_widget_callback.main);
+  group('home_widget', home_widget.main);
 }
 
 Set<String> _caseFilesOnDisk() {

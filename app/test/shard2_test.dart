@@ -7,7 +7,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/home_widget_case.dart' as home_widget;
 import 'cases/l10n_case.dart' as l10n;
 import 'cases/linux_boot_case.dart' as linux_boot;
 import 'cases/loading_case.dart' as loading;
@@ -64,7 +63,9 @@ import 'cases/picker_memory_case.dart' as picker_memory;
 import 'cases/power_saving_case.dart' as power_saving;
 import 'cases/pwa_manifest_case.dart' as pwa_manifest;
 import 'cases/quick_add_case.dart' as quick_add;
+import 'cases/quick_add_generation_case.dart' as quick_add_generation;
 import 'cases/recurrence_case.dart' as recurrence;
+import 'cases/remediation_core_case.dart' as remediation_core;
 import 'cases/safe_storage_case.dart' as safe_storage;
 
 const _allCases = <String>{
@@ -80,6 +81,7 @@ const _allCases = <String>{
   'app_motion_case.dart',
   'auth_screen_case.dart',
   'backup_case.dart',
+  'backup_v2_case.dart',
   'boot_screen_case.dart',
   'calendar_atomic_load_case.dart',
   'calendar_cache_coordinator_case.dart',
@@ -93,6 +95,7 @@ const _allCases = <String>{
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
   'cloud_backup_validate_case.dart',
+  'cloud_conflict_case.dart',
   'cloud_restore_case.dart',
   'cloud_schema_case.dart',
   'cloud_storage_sync_case.dart',
@@ -212,7 +215,9 @@ const _allCases = <String>{
   'power_saving_case.dart',
   'pwa_manifest_case.dart',
   'quick_add_case.dart',
+  'quick_add_generation_case.dart',
   'recurrence_case.dart',
+  'remediation_core_case.dart',
   'safe_storage_case.dart',
   'search_actions_case.dart',
   'search_case.dart',
@@ -296,7 +301,6 @@ void main() {
     );
   });
 
-  group('home_widget', home_widget.main);
   group('l10n', l10n.main);
   group('linux_boot', linux_boot.main);
   group('loading', loading.main);
@@ -350,7 +354,9 @@ void main() {
   group('power_saving', power_saving.main);
   group('pwa_manifest', pwa_manifest.main);
   group('quick_add', quick_add.main);
+  group('quick_add_generation', quick_add_generation.main);
   group('recurrence', recurrence.main);
+  group('remediation_core', remediation_core.main);
   group('safe_storage', safe_storage.main);
 }
 

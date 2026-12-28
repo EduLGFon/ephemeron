@@ -4,6 +4,7 @@ import 'package:ephemeron/l10n/src/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -151,9 +152,10 @@ class _EphemeronAppState extends ConsumerState<EphemeronApp>
     final router = ref.watch(appRouterProvider);
     final localeCode = repo?.localeCode ?? 'system';
     final locked = repo?.biometricLock ?? false;
-    // A verified firing alarm may show its ring screen over the lock screen.
-    // The provider is only set after the fired-row check, so an arbitrary
-    // intent can never bypass the gate.
+    // A verified firing alarm may show only its ring route over the lock
+    // screen. The provider is set after the fired-row check, and the gate also
+    // checks the current route so a stale or failed push cannot unlock the
+    // rest of the app.
     final ringActive = ref.watch(activeRingRequestProvider) != null;
     final powerSavingAnimationsDisabled =
         ref.watch(animationsDisabledProvider).value ?? false;
@@ -218,23 +220,40 @@ class _EphemeronAppState extends ConsumerState<EphemeronApp>
         );
       },
     );
-    if (!locked || ringActive) return app;
-    return _LockGate(ref: ref, theme: theme, child: app);
+    if (!locked) return app;
+    return _LockGate(
+      ref: ref,
+      theme: theme,
+      router: router,
+      ringActive: ringActive,
+      child: app,
+    );
   }
 }
 
 /// Full-screen gate shown when biometric app lock is on. Stays locked
 /// until authentication succeeds; unsupported devices pass through.
+/// True only for the verified ring route. Any other route, including the
+/// shell tabs, stays locked whenever biometric lock is enabled.
+bool isRingRouteLockExempt({
+  required String location,
+  required int? activeRingRequest,
+}) => location == '/ring' && activeRingRequest != null;
+
 class _LockGate extends StatefulWidget {
   const _LockGate({
     required this.ref,
     required this.child,
     required this.theme,
+    required this.router,
+    required this.ringActive,
   });
 
   final Widget child;
   final WidgetRef ref;
   final ThemeData theme;
+  final GoRouter router;
+  final bool ringActive;
 
   @override
   State<_LockGate> createState() => _LockGateState();
@@ -245,10 +264,44 @@ class _LockGateState extends State<_LockGate> {
   bool _busy = false;
   String? _error;
 
+  bool get _ringExempt => isRingRouteLockExempt(
+    location: widget.router.state.uri.path,
+    activeRingRequest: widget.ringActive ? 1 : null,
+  );
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _tryUnlock());
+    widget.router.routerDelegate.addListener(_onRouteChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_ringExempt) _tryUnlock();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _LockGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.router != widget.router) {
+      oldWidget.router.routerDelegate.removeListener(_onRouteChanged);
+      widget.router.routerDelegate.addListener(_onRouteChanged);
+    }
+    if (!_ringExempt && !_unlocked && !_busy && oldWidget.ringActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tryUnlock());
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.router.routerDelegate.removeListener(_onRouteChanged);
+    super.dispose();
+  }
+
+  void _onRouteChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (!_ringExempt && !_unlocked && !_busy) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tryUnlock());
+    }
   }
 
   Future<void> _tryUnlock() async {
@@ -295,7 +348,7 @@ class _LockGateState extends State<_LockGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (_unlocked) return widget.child;
+    if (_unlocked || _ringExempt) return widget.child;
     return BiometricLockScreen(
       theme: widget.theme,
       busy: _busy,

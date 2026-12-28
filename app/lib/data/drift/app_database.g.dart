@@ -5876,6 +5876,17 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _seriesOriginMeta = const VerificationMeta(
+    'seriesOrigin',
+  );
+  @override
+  late final GeneratedColumn<String> seriesOrigin = GeneratedColumn<String>(
+    'series_origin',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _dueTimeMeta = const VerificationMeta(
     'dueTime',
   );
@@ -6147,6 +6158,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     plannedEnd,
     seriesId,
     recurrenceKey,
+    seriesOrigin,
     dueTime,
     durationMin,
     rrule,
@@ -6254,6 +6266,15 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         recurrenceKey.isAcceptableOrUnknown(
           data['recurrence_key']!,
           _recurrenceKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('series_origin')) {
+      context.handle(
+        _seriesOriginMeta,
+        seriesOrigin.isAcceptableOrUnknown(
+          data['series_origin']!,
+          _seriesOriginMeta,
         ),
       );
     }
@@ -6476,6 +6497,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         DriftSqlType.string,
         data['${effectivePrefix}recurrence_key'],
       ),
+      seriesOrigin: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}series_origin'],
+      ),
       dueTime: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}due_time'],
@@ -6589,6 +6614,7 @@ class Task extends DataClass implements Insertable<Task> {
   final String? plannedEnd;
   final String? seriesId;
   final String? recurrenceKey;
+  final String? seriesOrigin;
   final int? dueTime;
   final int? durationMin;
   final String? rrule;
@@ -6624,6 +6650,7 @@ class Task extends DataClass implements Insertable<Task> {
     this.plannedEnd,
     this.seriesId,
     this.recurrenceKey,
+    this.seriesOrigin,
     this.dueTime,
     this.durationMin,
     this.rrule,
@@ -6677,6 +6704,9 @@ class Task extends DataClass implements Insertable<Task> {
     }
     if (!nullToAbsent || recurrenceKey != null) {
       map['recurrence_key'] = Variable<String>(recurrenceKey);
+    }
+    if (!nullToAbsent || seriesOrigin != null) {
+      map['series_origin'] = Variable<String>(seriesOrigin);
     }
     if (!nullToAbsent || dueTime != null) {
       map['due_time'] = Variable<int>(dueTime);
@@ -6767,6 +6797,9 @@ class Task extends DataClass implements Insertable<Task> {
       recurrenceKey: recurrenceKey == null && nullToAbsent
           ? const Value.absent()
           : Value(recurrenceKey),
+      seriesOrigin: seriesOrigin == null && nullToAbsent
+          ? const Value.absent()
+          : Value(seriesOrigin),
       dueTime: dueTime == null && nullToAbsent
           ? const Value.absent()
           : Value(dueTime),
@@ -6844,6 +6877,7 @@ class Task extends DataClass implements Insertable<Task> {
       plannedEnd: serializer.fromJson<String?>(json['plannedEnd']),
       seriesId: serializer.fromJson<String?>(json['seriesId']),
       recurrenceKey: serializer.fromJson<String?>(json['recurrenceKey']),
+      seriesOrigin: serializer.fromJson<String?>(json['seriesOrigin']),
       dueTime: serializer.fromJson<int?>(json['dueTime']),
       durationMin: serializer.fromJson<int?>(json['durationMin']),
       rrule: serializer.fromJson<String?>(json['rrule']),
@@ -6886,6 +6920,7 @@ class Task extends DataClass implements Insertable<Task> {
       'plannedEnd': serializer.toJson<String?>(plannedEnd),
       'seriesId': serializer.toJson<String?>(seriesId),
       'recurrenceKey': serializer.toJson<String?>(recurrenceKey),
+      'seriesOrigin': serializer.toJson<String?>(seriesOrigin),
       'dueTime': serializer.toJson<int?>(dueTime),
       'durationMin': serializer.toJson<int?>(durationMin),
       'rrule': serializer.toJson<String?>(rrule),
@@ -6924,6 +6959,7 @@ class Task extends DataClass implements Insertable<Task> {
     Value<String?> plannedEnd = const Value.absent(),
     Value<String?> seriesId = const Value.absent(),
     Value<String?> recurrenceKey = const Value.absent(),
+    Value<String?> seriesOrigin = const Value.absent(),
     Value<int?> dueTime = const Value.absent(),
     Value<int?> durationMin = const Value.absent(),
     Value<String?> rrule = const Value.absent(),
@@ -6961,6 +6997,7 @@ class Task extends DataClass implements Insertable<Task> {
     recurrenceKey: recurrenceKey.present
         ? recurrenceKey.value
         : this.recurrenceKey,
+    seriesOrigin: seriesOrigin.present ? seriesOrigin.value : this.seriesOrigin,
     dueTime: dueTime.present ? dueTime.value : this.dueTime,
     durationMin: durationMin.present ? durationMin.value : this.durationMin,
     rrule: rrule.present ? rrule.value : this.rrule,
@@ -7016,6 +7053,9 @@ class Task extends DataClass implements Insertable<Task> {
       recurrenceKey: data.recurrenceKey.present
           ? data.recurrenceKey.value
           : this.recurrenceKey,
+      seriesOrigin: data.seriesOrigin.present
+          ? data.seriesOrigin.value
+          : this.seriesOrigin,
       dueTime: data.dueTime.present ? data.dueTime.value : this.dueTime,
       durationMin: data.durationMin.present
           ? data.durationMin.value
@@ -7076,6 +7116,7 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('plannedEnd: $plannedEnd, ')
           ..write('seriesId: $seriesId, ')
           ..write('recurrenceKey: $recurrenceKey, ')
+          ..write('seriesOrigin: $seriesOrigin, ')
           ..write('dueTime: $dueTime, ')
           ..write('durationMin: $durationMin, ')
           ..write('rrule: $rrule, ')
@@ -7116,6 +7157,7 @@ class Task extends DataClass implements Insertable<Task> {
     plannedEnd,
     seriesId,
     recurrenceKey,
+    seriesOrigin,
     dueTime,
     durationMin,
     rrule,
@@ -7155,6 +7197,7 @@ class Task extends DataClass implements Insertable<Task> {
           other.plannedEnd == this.plannedEnd &&
           other.seriesId == this.seriesId &&
           other.recurrenceKey == this.recurrenceKey &&
+          other.seriesOrigin == this.seriesOrigin &&
           other.dueTime == this.dueTime &&
           other.durationMin == this.durationMin &&
           other.rrule == this.rrule &&
@@ -7192,6 +7235,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<String?> plannedEnd;
   final Value<String?> seriesId;
   final Value<String?> recurrenceKey;
+  final Value<String?> seriesOrigin;
   final Value<int?> dueTime;
   final Value<int?> durationMin;
   final Value<String?> rrule;
@@ -7228,6 +7272,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.plannedEnd = const Value.absent(),
     this.seriesId = const Value.absent(),
     this.recurrenceKey = const Value.absent(),
+    this.seriesOrigin = const Value.absent(),
     this.dueTime = const Value.absent(),
     this.durationMin = const Value.absent(),
     this.rrule = const Value.absent(),
@@ -7265,6 +7310,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.plannedEnd = const Value.absent(),
     this.seriesId = const Value.absent(),
     this.recurrenceKey = const Value.absent(),
+    this.seriesOrigin = const Value.absent(),
     this.dueTime = const Value.absent(),
     this.durationMin = const Value.absent(),
     this.rrule = const Value.absent(),
@@ -7304,6 +7350,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<String>? plannedEnd,
     Expression<String>? seriesId,
     Expression<String>? recurrenceKey,
+    Expression<String>? seriesOrigin,
     Expression<int>? dueTime,
     Expression<int>? durationMin,
     Expression<String>? rrule,
@@ -7341,6 +7388,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (plannedEnd != null) 'planned_end': plannedEnd,
       if (seriesId != null) 'series_id': seriesId,
       if (recurrenceKey != null) 'recurrence_key': recurrenceKey,
+      if (seriesOrigin != null) 'series_origin': seriesOrigin,
       if (dueTime != null) 'due_time': dueTime,
       if (durationMin != null) 'duration_min': durationMin,
       if (rrule != null) 'rrule': rrule,
@@ -7381,6 +7429,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Value<String?>? plannedEnd,
     Value<String?>? seriesId,
     Value<String?>? recurrenceKey,
+    Value<String?>? seriesOrigin,
     Value<int?>? dueTime,
     Value<int?>? durationMin,
     Value<String?>? rrule,
@@ -7418,6 +7467,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       plannedEnd: plannedEnd ?? this.plannedEnd,
       seriesId: seriesId ?? this.seriesId,
       recurrenceKey: recurrenceKey ?? this.recurrenceKey,
+      seriesOrigin: seriesOrigin ?? this.seriesOrigin,
       dueTime: dueTime ?? this.dueTime,
       durationMin: durationMin ?? this.durationMin,
       rrule: rrule ?? this.rrule,
@@ -7480,6 +7530,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
     }
     if (recurrenceKey.present) {
       map['recurrence_key'] = Variable<String>(recurrenceKey.value);
+    }
+    if (seriesOrigin.present) {
+      map['series_origin'] = Variable<String>(seriesOrigin.value);
     }
     if (dueTime.present) {
       map['due_time'] = Variable<int>(dueTime.value);
@@ -7572,6 +7625,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('plannedEnd: $plannedEnd, ')
           ..write('seriesId: $seriesId, ')
           ..write('recurrenceKey: $recurrenceKey, ')
+          ..write('seriesOrigin: $seriesOrigin, ')
           ..write('dueTime: $dueTime, ')
           ..write('durationMin: $durationMin, ')
           ..write('rrule: $rrule, ')
@@ -27571,6 +27625,7 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<String?> plannedEnd,
   Value<String?> seriesId,
   Value<String?> recurrenceKey,
+  Value<String?> seriesOrigin,
   Value<int?> dueTime,
   Value<int?> durationMin,
   Value<String?> rrule,
@@ -27608,6 +27663,7 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<String?> plannedEnd,
   Value<String?> seriesId,
   Value<String?> recurrenceKey,
+  Value<String?> seriesOrigin,
   Value<int?> dueTime,
   Value<int?> durationMin,
   Value<String?> rrule,
@@ -27771,6 +27827,11 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<String> get recurrenceKey => $composableBuilder(
     column: $table.recurrenceKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get seriesOrigin => $composableBuilder(
+    column: $table.seriesOrigin,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -28047,6 +28108,11 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get seriesOrigin => $composableBuilder(
+    column: $table.seriesOrigin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get dueTime => $composableBuilder(
     column: $table.dueTime,
     builder: (column) => ColumnOrderings(column),
@@ -28230,6 +28296,11 @@ class $$TasksTableAnnotationComposer
 
   GeneratedColumn<String> get recurrenceKey => $composableBuilder(
     column: $table.recurrenceKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get seriesOrigin => $composableBuilder(
+    column: $table.seriesOrigin,
     builder: (column) => column,
   );
 
@@ -28466,6 +28537,7 @@ class $$TasksTableTableManager
                 Value<String?> plannedEnd = const Value.absent(),
                 Value<String?> seriesId = const Value.absent(),
                 Value<String?> recurrenceKey = const Value.absent(),
+                Value<String?> seriesOrigin = const Value.absent(),
                 Value<int?> dueTime = const Value.absent(),
                 Value<int?> durationMin = const Value.absent(),
                 Value<String?> rrule = const Value.absent(),
@@ -28502,6 +28574,7 @@ class $$TasksTableTableManager
                 plannedEnd: plannedEnd,
                 seriesId: seriesId,
                 recurrenceKey: recurrenceKey,
+                seriesOrigin: seriesOrigin,
                 dueTime: dueTime,
                 durationMin: durationMin,
                 rrule: rrule,
@@ -28540,6 +28613,7 @@ class $$TasksTableTableManager
                 Value<String?> plannedEnd = const Value.absent(),
                 Value<String?> seriesId = const Value.absent(),
                 Value<String?> recurrenceKey = const Value.absent(),
+                Value<String?> seriesOrigin = const Value.absent(),
                 Value<int?> dueTime = const Value.absent(),
                 Value<int?> durationMin = const Value.absent(),
                 Value<String?> rrule = const Value.absent(),
@@ -28576,6 +28650,7 @@ class $$TasksTableTableManager
                 plannedEnd: plannedEnd,
                 seriesId: seriesId,
                 recurrenceKey: recurrenceKey,
+                seriesOrigin: seriesOrigin,
                 dueTime: dueTime,
                 durationMin: durationMin,
                 rrule: rrule,

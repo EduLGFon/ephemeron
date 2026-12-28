@@ -9,6 +9,7 @@ import '../../../../domain/habits/date_key.dart';
 import '../../../../domain/habits/habit_calendar_entry.dart';
 import '../../../calendar/presentation/habit_progress.dart';
 import '../../../habits/application/habits_providers.dart';
+import 'detail_not_found.dart';
 
 class HabitDetailPane extends ConsumerWidget {
   const HabitDetailPane({
@@ -51,10 +52,7 @@ class HabitDetailPane extends ConsumerWidget {
           child: Center(child: CircularProgressIndicator()),
         );
       }
-      return const Padding(
-        padding: EdgeInsets.all(24),
-        child: Center(child: Text('Habit not found')),
-      );
+      return DetailNotFound(label: 'Habit not found', onClose: onClose);
     }
     final log = _logFor(logs, dk);
     final done = log?.done ?? false;

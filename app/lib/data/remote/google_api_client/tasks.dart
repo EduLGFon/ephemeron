@@ -19,7 +19,7 @@ mixin _GoogleApiTasksOps on _GoogleApiBase {
       all.addAll(((body['items'] as List?) ?? []).cast<Map<String, dynamic>>());
       pageToken = body['nextPageToken'] as String?;
       pages++;
-    } while (pageToken != null && pages < 50);
+    } while (pageToken != null && pages < googleMaxPaginationPages);
     if (pageToken != null) {
       throw GoogleApiException(0, 'taskLists pagination limit reached');
     }
@@ -92,7 +92,7 @@ mixin _GoogleApiTasksOps on _GoogleApiBase {
       all.addAll(((body['items'] as List?) ?? []).cast<Map<String, dynamic>>());
       pageToken = body['nextPageToken'] as String?;
       pages++;
-    } while (pageToken != null && pages < 50);
+    } while (pageToken != null && pages < googleMaxPaginationPages);
     if (pageToken != null) {
       // Advancing updatedMin over a partial pull would skip unseen tasks forever.
       throw GoogleApiException(0, 'tasksList pagination limit reached');

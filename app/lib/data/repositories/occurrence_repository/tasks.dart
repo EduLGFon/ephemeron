@@ -63,7 +63,11 @@ mixin _TaskCacheOps on _OccurrenceRepositoryBase {
         );
         startMs = cursor.toUtc().millisecondsSinceEpoch;
         endMs =
-            cursor.add(const Duration(days: 1)).toUtc().millisecondsSinceEpoch -
+            DateTime(
+              cursor.year,
+              cursor.month,
+              cursor.day + 1,
+            ).toUtc().millisecondsSinceEpoch -
             1;
       } else {
         final mins = t.dueTime!;
@@ -207,7 +211,11 @@ mixin _TaskCacheOps on _OccurrenceRepositoryBase {
         final cursor = DateTime(localOcc.year, localOcc.month, localOcc.day);
         startMs = cursor.toUtc().millisecondsSinceEpoch;
         endMs =
-            cursor.add(const Duration(days: 1)).toUtc().millisecondsSinceEpoch -
+            DateTime(
+              cursor.year,
+              cursor.month,
+              cursor.day + 1,
+            ).toUtc().millisecondsSinceEpoch -
             1;
       } else {
         final mins = t.dueTime!;

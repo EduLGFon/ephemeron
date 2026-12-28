@@ -3,25 +3,7 @@
 ## Open
 
 ### Bug audit remediation
-Details and acceptance tests in [docs/BUGFIX_PLAN.md](docs/BUGFIX_PLAN.md). Schema and backup format changes need owner approval.
-
-- [ ] B01 (P0): Make backup export/restore complete, FK-safe and versioned (v1 compatibility + non-restored queue/cursor policy).
-- [ ] B02 (P0): Add QuickAdd open-generation guards and immutable, close-flushed note autosave snapshots.
-- [ ] B03 (P0): Wrap local repository writes and outbox enqueues in single transactions.
-- [ ] B04 (P0): Add unique habit-log (habitId, dayKey) index, duplicate merge migration and transactional upserts.
-- [ ] B05 (P1): Reuse D64 token-aware cloud account selection headless and rebuild alarms after headless sync.
-- [ ] B06 (P1): Register/provide native alarm cancellation in headless engines and mark DB cancelled only after native success.
-- [ ] B07 (P1): Serialize alarm rebuild/snooze mutations with one mutex and add native FGS/audio failure fallback plus logging.
-- [ ] B08 (P1): Scope biometric lock exemption to verified /ring route and clear active ring provider on failed navigation.
-- [ ] B10 (P1): Preserve recurring task COUNT origin and implement (or stop accepting) BYSETPOS.
-- [ ] B11 (P1): Claim pending undo ops atomically and defer unstamped Google 404s instead of dropping them.
-- [ ] B12 (P1): Make EventDetailPane watch live Drift streams and add visible Close on not-found detail panes.
-- [ ] B13 (P1): Shift planned dates on bulk reschedule, route Weekly Review via cache coordinator, add midnight day rollover and fix review back navigation.
-- [ ] B14 (P2): Support/resume >50-page Google pulls and show a specific pagination-limit sync diagnostic.
-- [ ] B15 (P2): Document Google Tasks recurrence as local-only and test remote-completed recurring tasks.
-- [ ] B16 (P2): Sweep remaining 24h local-day arithmetic and clean fallback auto-pop, dead contacts provider and multi-DB test warning.
-- [ ] B17 (P1, owner decision): Reconcile plaintext JSON cloud backup payloads with "encrypted cloud backup" claims (implement E2EE envelope or correct docs).
-- [ ] B18 (P1): Prevent multi-device cloud backup uploads from silently overwriting newer remote snapshots with older local state.
+B01-B18 completed (see [docs/BUGFIX_PLAN.md](docs/BUGFIX_PLAN.md) section 5). No open code items remain in that plan.
 
 ### Device / owner / legal / store / platform
 - [ ] Android device: week-widget launcher pin/tap navigation and 4x2 setup on Motorola One Fusion.

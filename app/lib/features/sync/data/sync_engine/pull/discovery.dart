@@ -219,7 +219,7 @@ extension on SyncEngine {
       // not demand reconnect or mark the whole run as failed. Auth, rate,
       // server and other statuses stay global failures.
       if (e.status != 404 && !e.isForbidden) _recordFailure(e);
-      await _setSyncMeta('tasks', error: 'Google ${e.status}');
+      await _setSyncMeta('tasks', error: googleApiErrorLabel(e));
       return (0, 0);
     } catch (e) {
       debugPrint('[sync] taskLists discovery failed${_syncErrorLogSuffix(e)}');

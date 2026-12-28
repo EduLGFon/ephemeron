@@ -88,8 +88,7 @@ class WeekWidgetOptions {
   /// Shifts an anchor by one visible span ([dayCount] days) in [direction].
   static DateTime shiftAnchor(DateTime anchor, int dayCount, int direction) {
     final span = sanitizeDayCount(dayCount);
-    final base = DateTime(anchor.year, anchor.month, anchor.day);
-    return base.add(Duration(days: span * direction));
+    return DateTime(anchor.year, anchor.month, anchor.day + span * direction);
   }
 
   static Future<WeekWidgetOptions> load([SharedPreferences? prefs]) async {

@@ -1,6 +1,6 @@
 // Sign-in screen: Google and Microsoft accounts (consent-first,
-// works-without-account). Habits and focus sync through encrypted cloud
-// backups; no custom server is involved.
+// works-without-account). Habits and focus sync through cloud backups
+// (provider-protected plaintext JSON); no custom server is involved.
 //
 // Split across `part` files under `auth_screen/` (U10b); this file is the
 // stable public entry point.

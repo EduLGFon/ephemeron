@@ -35,6 +35,14 @@ double? _optDouble(Map<String, dynamic> m, String key) {
   throw BackupFormatException('Field $key must be a number.');
 }
 
+bool? _optBool(Map<String, dynamic> m, String key) {
+  final v = m[key];
+  if (v == null) return null;
+  if (v is bool) return v;
+  if (v is int) return v != 0;
+  throw BackupFormatException('Field $key must be true/false.');
+}
+
 bool _reqBool(Map<String, dynamic> m, String key, {bool fallback = false}) {
   final v = m[key];
   if (v == null) return fallback;

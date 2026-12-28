@@ -32,7 +32,10 @@ List<bool> _habitWeekDots(Habit habit, List<HabitLog> logs, DateTime today) {
     for (var i = 6; i >= 0; i--)
       _logDone(
         habit,
-        _logFor(logs, habitDateKey(base.subtract(Duration(days: i)))),
+        _logFor(
+          logs,
+          habitDateKey(DateTime(base.year, base.month, base.day - i)),
+        ),
       ),
   ];
 }

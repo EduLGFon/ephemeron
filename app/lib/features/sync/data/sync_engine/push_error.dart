@@ -11,6 +11,35 @@ extension on SyncEngine {
   }
 
   Future<void> _handleOpError(OutboxData op, GoogleApiException e) async {
+    if (e.status == 404 && await _hasUnstampedGoogleOwner(op)) {
+      // Legacy unstamped rows may belong to another signed-in account, so a
+      // 404 must not delete the only pending edit. Retry under other accounts
+      // and eventually surface it as terminal rather than looping forever.
+      final nextAttempts = op.attempts + 1;
+      final hasOtherAccount = (signedInAccounts ?? const <String>[]).any(
+        (a) => a != account,
+      );
+      if (nextAttempts >= SyncEngine.maxAttempts) {
+        await (_db.update(_db.outbox)..where((o) => o.id.equals(op.id))).write(
+          OutboxCompanion(
+            attempts: Value(nextAttempts),
+            nextTryAt: const Value(null),
+            lastError: const Value('failed: 404'),
+          ),
+        );
+      } else {
+        await (_db.update(_db.outbox)..where((o) => o.id.equals(op.id))).write(
+          OutboxCompanion(
+            attempts: Value(nextAttempts),
+            nextTryAt: Value(
+              hasOtherAccount ? _now() : _now() + _backoffMs(op.attempts),
+            ),
+            lastError: const Value('not found'),
+          ),
+        );
+      }
+      return;
+    }
     // 404 here means the remote row is genuinely gone: the op reached the
     // right account (wrong-account rows are skipped before any API call).
     if (e.status == 404) {

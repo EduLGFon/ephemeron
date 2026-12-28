@@ -324,6 +324,8 @@ class _CloudBackupStatusTile extends ConsumerWidget {
         return l10n.syncParityBackupOff;
       case CloudBackupStartupOutcome.skippedNoAccount:
         return l10n.syncParityBackupSkipped;
+      case CloudBackupStartupOutcome.skippedCloudNewer:
+        return l10n.syncParityBackupNewer;
       case CloudBackupStartupOutcome.uploaded:
         final provider = status.provider == 'google'
             ? l10n.syncParityProviderGoogle

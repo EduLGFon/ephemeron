@@ -25,10 +25,19 @@ mixin _HabitLogOps on _HabitRepositoryBase {
   double _fillGoal(double amount, double goal) =>
       goal > 0 && amount < goal ? goal : amount;
 
-  Future<void> logDone(String habitId, String dayKey, {double? amount}) async {
-    final goal = await _habitGoal(habitId);
-    final existing = await logFor(habitId, dayKey);
-    final nextAmount = _fillGoal((existing?.amount ?? 0) + (amount ?? 0), goal);
+  Future<void> _upsertLogRow({
+    required String habitId,
+    required String dayKey,
+    required double amount,
+    required bool done,
+    required bool skipped,
+    required int now,
+  }) async {
+    final existing =
+        await (_db.select(_db.habitLogs)..where(
+              (l) => l.habitId.equals(habitId) & l.dayKey.equals(dayKey),
+            ))
+            .getSingleOrNull();
     if (existing == null) {
       await _db
           .into(_db.habitLogs)
@@ -37,10 +46,11 @@ mixin _HabitLogOps on _HabitRepositoryBase {
               id: newId(),
               habitId: habitId,
               dayKey: dayKey,
-              amount: Value(nextAmount),
-              done: const Value(true),
-              createdAt: nowMs(),
-              updatedAt: nowMs(),
+              amount: Value(amount),
+              done: Value(done),
+              skipped: Value(skipped),
+              createdAt: now,
+              updatedAt: now,
             ),
           );
     } else {
@@ -48,15 +58,35 @@ mixin _HabitLogOps on _HabitRepositoryBase {
         _db.habitLogs,
       )..where((l) => l.id.equals(existing.id))).write(
         HabitLogsCompanion(
-          done: const Value(true),
-          skipped: const Value(false),
-          amount: Value(nextAmount),
-          updatedAt: Value(nowMs()),
+          amount: Value(amount),
+          done: Value(done),
+          skipped: Value(skipped),
+          updatedAt: Value(now),
         ),
       );
     }
-    await _enqueue('habit_log:$habitId', '$habitId@$dayKey', 'update');
-    await _touchHabit(habitId);
+  }
+
+  Future<void> logDone(String habitId, String dayKey, {double? amount}) async {
+    await _db.transaction(() async {
+      final goal = await _habitGoal(habitId);
+      final existing = await logFor(habitId, dayKey);
+      final nextAmount = _fillGoal(
+        (existing?.amount ?? 0) + (amount ?? 0),
+        goal,
+      );
+      final now = nowMs();
+      await _upsertLogRow(
+        habitId: habitId,
+        dayKey: dayKey,
+        amount: nextAmount,
+        done: true,
+        skipped: false,
+        now: now,
+      );
+      await _enqueue('habit_log:$habitId', '$habitId@$dayKey', 'update');
+      await _touchHabit(habitId);
+    });
     await cancelHabitDayAlarms(_db, habitId, dayKey);
   }
 
@@ -64,107 +94,66 @@ mixin _HabitLogOps on _HabitRepositoryBase {
   /// Done and skipped are preserved; the log is marked done when a positive
   /// goal amount is reached.
   Future<void> addAmount(String habitId, String dayKey, double amount) async {
-    final habit = await (_db.select(
-      _db.habits,
-    )..where((h) => h.id.equals(habitId))).getSingleOrNull();
-    final goal = habit?.goalAmount ?? 0;
-    final existing = await logFor(habitId, dayKey);
-    final next = (existing?.amount ?? 0) + amount;
-    final reachedDone = existing?.done == true || (goal > 0 && next >= goal);
-    if (existing == null) {
-      await _db
-          .into(_db.habitLogs)
-          .insert(
-            HabitLogsCompanion.insert(
-              id: newId(),
-              habitId: habitId,
-              dayKey: dayKey,
-              amount: Value(next),
-              done: Value(reachedDone),
-              createdAt: nowMs(),
-              updatedAt: nowMs(),
-            ),
-          );
-    } else {
-      await (_db.update(
-        _db.habitLogs,
-      )..where((l) => l.id.equals(existing.id))).write(
-        HabitLogsCompanion(
-          amount: Value(next),
-          done: Value(reachedDone),
-          updatedAt: Value(nowMs()),
-        ),
+    final reachedDone = await _db.transaction(() async {
+      final goal = await _habitGoal(habitId);
+      final existing = await logFor(habitId, dayKey);
+      final next = (existing?.amount ?? 0) + amount;
+      final reached = existing?.done == true || (goal > 0 && next >= goal);
+      final now = nowMs();
+      await _upsertLogRow(
+        habitId: habitId,
+        dayKey: dayKey,
+        amount: next,
+        done: reached,
+        skipped: existing?.skipped ?? false,
+        now: now,
       );
-    }
-    await _enqueue('habit_log:$habitId', '$habitId@$dayKey', 'update');
-    await _touchHabit(habitId);
+      await _enqueue('habit_log:$habitId', '$habitId@$dayKey', 'update');
+      await _touchHabit(habitId);
+      return reached;
+    });
     if (reachedDone) {
       await cancelHabitDayAlarms(_db, habitId, dayKey);
     }
   }
 
   Future<void> setSkipped(String habitId, String dayKey, bool skipped) async {
-    final existing = await logFor(habitId, dayKey);
-    if (existing == null) {
-      await _db
-          .into(_db.habitLogs)
-          .insert(
-            HabitLogsCompanion.insert(
-              id: newId(),
-              habitId: habitId,
-              dayKey: dayKey,
-              skipped: Value(skipped),
-              createdAt: nowMs(),
-              updatedAt: nowMs(),
-            ),
-          );
-    } else {
-      await (_db.update(
-        _db.habitLogs,
-      )..where((l) => l.id.equals(existing.id))).write(
-        HabitLogsCompanion(skipped: Value(skipped), updatedAt: Value(nowMs())),
+    await _db.transaction(() async {
+      final existing = await logFor(habitId, dayKey);
+      final now = nowMs();
+      await _upsertLogRow(
+        habitId: habitId,
+        dayKey: dayKey,
+        amount: existing?.amount ?? 0,
+        done: existing?.done ?? false,
+        skipped: skipped,
+        now: now,
       );
-    }
-    await _enqueue('habit_log:$habitId', '$habitId@$dayKey', 'update');
-    await _touchHabit(habitId);
+      await _enqueue('habit_log:$habitId', '$habitId@$dayKey', 'update');
+      await _touchHabit(habitId);
+    });
   }
 
   /// Marks the day done or not done. Unmarking resets the amount to 0 but
   /// preserves the skipped flag and does not cancel scheduled alarms.
   Future<void> setDone(String habitId, String dayKey, bool done) async {
-    final existing = await logFor(habitId, dayKey);
-    final nextAmount = done
-        ? _fillGoal(existing?.amount ?? 0, await _habitGoal(habitId))
-        : 0.0;
-    if (existing == null) {
-      await _db
-          .into(_db.habitLogs)
-          .insert(
-            HabitLogsCompanion.insert(
-              id: newId(),
-              habitId: habitId,
-              dayKey: dayKey,
-              amount: Value(nextAmount),
-              done: Value(done),
-              skipped: Value(false),
-              createdAt: nowMs(),
-              updatedAt: nowMs(),
-            ),
-          );
-    } else {
-      await (_db.update(
-        _db.habitLogs,
-      )..where((l) => l.id.equals(existing.id))).write(
-        HabitLogsCompanion(
-          done: Value(done),
-          skipped: done ? const Value(false) : const Value.absent(),
-          amount: Value(nextAmount),
-          updatedAt: Value(nowMs()),
-        ),
+    await _db.transaction(() async {
+      final existing = await logFor(habitId, dayKey);
+      final nextAmount = done
+          ? _fillGoal(existing?.amount ?? 0, await _habitGoal(habitId))
+          : 0.0;
+      final now = nowMs();
+      await _upsertLogRow(
+        habitId: habitId,
+        dayKey: dayKey,
+        amount: nextAmount,
+        done: done,
+        skipped: done ? false : (existing?.skipped ?? false),
+        now: now,
       );
-    }
-    await _enqueue('habit_log:$habitId', '$habitId@$dayKey', 'update');
-    await _touchHabit(habitId);
+      await _enqueue('habit_log:$habitId', '$habitId@$dayKey', 'update');
+      await _touchHabit(habitId);
+    });
     if (done) {
       await cancelHabitDayAlarms(_db, habitId, dayKey);
     }
@@ -180,23 +169,26 @@ mixin _HabitLogOps on _HabitRepositoryBase {
     double amount,
   ) async {
     if (amount <= 0) return;
-    final existing = await logFor(habitId, dayKey);
-    if (existing == null) return;
-    final goal = await _habitGoal(habitId);
-    final raw = existing.amount - amount;
-    final next = raw < 0 ? 0.0 : raw;
-    final reachedDone = goal > 0 ? next >= goal : existing.done;
-    await (_db.update(
-      _db.habitLogs,
-    )..where((l) => l.id.equals(existing.id))).write(
-      HabitLogsCompanion(
-        amount: Value(next),
-        done: Value(reachedDone),
-        updatedAt: Value(nowMs()),
-      ),
-    );
-    await _enqueue('habit_log:$habitId', '$habitId@$dayKey', 'update');
-    await _touchHabit(habitId);
+    final reachedDone = await _db.transaction(() async {
+      final existing = await logFor(habitId, dayKey);
+      if (existing == null) return false;
+      final goal = await _habitGoal(habitId);
+      final raw = existing.amount - amount;
+      final next = raw < 0 ? 0.0 : raw;
+      final reached = goal > 0 ? next >= goal : existing.done;
+      final now = nowMs();
+      await _upsertLogRow(
+        habitId: habitId,
+        dayKey: dayKey,
+        amount: next,
+        done: reached,
+        skipped: existing.skipped,
+        now: now,
+      );
+      await _enqueue('habit_log:$habitId', '$habitId@$dayKey', 'update');
+      await _touchHabit(habitId);
+      return reached;
+    });
     if (reachedDone) {
       await cancelHabitDayAlarms(_db, habitId, dayKey);
     }
@@ -239,33 +231,19 @@ mixin _HabitLogOps on _HabitRepositoryBase {
     double amount,
     bool done,
   ) async {
-    final existing = await logFor(habitId, dayKey);
-    if (existing == null) {
-      await _db
-          .into(_db.habitLogs)
-          .insert(
-            HabitLogsCompanion.insert(
-              id: newId(),
-              habitId: habitId,
-              dayKey: dayKey,
-              amount: Value(amount),
-              done: Value(done),
-              createdAt: nowMs(),
-              updatedAt: nowMs(),
-            ),
-          );
-    } else {
-      await (_db.update(
-        _db.habitLogs,
-      )..where((l) => l.id.equals(existing.id))).write(
-        HabitLogsCompanion(
-          amount: Value(amount),
-          done: Value(done),
-          updatedAt: Value(nowMs()),
-        ),
+    await _db.transaction(() async {
+      final existing = await logFor(habitId, dayKey);
+      final now = nowMs();
+      await _upsertLogRow(
+        habitId: habitId,
+        dayKey: dayKey,
+        amount: amount,
+        done: done,
+        skipped: existing?.skipped ?? false,
+        now: now,
       );
-    }
-    await _enqueue('habit_log:$habitId', '$habitId@$dayKey', 'update');
-    await _touchHabit(habitId);
+      await _enqueue('habit_log:$habitId', '$habitId@$dayKey', 'update');
+      await _touchHabit(habitId);
+    });
   }
 }

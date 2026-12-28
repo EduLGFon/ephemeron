@@ -35,10 +35,44 @@ class PendingOperationsRepository {
     return id;
   }
 
-  Future<void> cancel(String id) async {
-    await (_db.delete(
+  /// Claims one still-pending row atomically for application. Returns null
+  /// when an Undo already cancelled it (or another worker claimed it), so the
+  /// caller must not run the mutation. A failed apply must restore the row.
+  Future<PendingOperation?> claim(String id) {
+    return _db.transaction(() async {
+      final row = await (_db.select(
+        _db.pendingOperations,
+      )..where((p) => p.id.equals(id))).getSingleOrNull();
+      if (row == null) return null;
+      final deleted = await (_db.delete(
+        _db.pendingOperations,
+      )..where((p) => p.id.equals(id))).go();
+      return deleted == 1 ? row : null;
+    });
+  }
+
+  /// Puts a claimed row back after a failed apply so a later run can retry.
+  Future<void> restore(PendingOperation row, {String? payloadOverride}) async {
+    await _db
+        .into(_db.pendingOperations)
+        .insertOnConflictUpdate(
+          PendingOperationsCompanion.insert(
+            id: row.id,
+            entity: row.entity,
+            entityId: row.entityId,
+            op: row.op,
+            payload: Value(payloadOverride ?? row.payload),
+            scheduledAt: row.scheduledAt,
+            createdAt: row.createdAt,
+          ),
+        );
+  }
+
+  Future<bool> cancel(String id) async {
+    final deleted = await (_db.delete(
       _db.pendingOperations,
     )..where((p) => p.id.equals(id))).go();
+    return deleted > 0;
   }
 
   Future<void> cancelAll(Iterable<String> ids) async {
@@ -73,6 +107,11 @@ class PendingOperationsRepository {
     await (_db.delete(
       _db.pendingOperations,
     )..where((p) => p.id.equals(id))).go();
+  }
+
+  Future<void> updatePayload(String id, String payload) async {
+    await (_db.update(_db.pendingOperations)..where((p) => p.id.equals(id)))
+        .write(PendingOperationsCompanion(payload: Value(payload)));
   }
 }
 

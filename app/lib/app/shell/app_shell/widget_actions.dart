@@ -51,7 +51,12 @@ extension _AppShellWidgetActions on _AppShellState {
         if (router.state.uri.path == '/ring') return;
         try {
           router.push('/ring');
-        } catch (_) {}
+          if (router.state.uri.path != '/ring') {
+            ref.read(activeRingRequestProvider.notifier).clear();
+          }
+        } catch (_) {
+          ref.read(activeRingRequestProvider.notifier).clear();
+        }
       });
       pushScheduled = true;
       // addPostFrameCallback alone does not schedule a frame; make sure the
@@ -60,6 +65,7 @@ extension _AppShellWidgetActions on _AppShellState {
     } catch (_) {
       // Reject unknown or unverifiable requests silently. The lock gate and
       // routing stay untouched.
+      ref.read(activeRingRequestProvider.notifier).clear();
     } finally {
       if (!pushScheduled) _ringPushPending = false;
     }

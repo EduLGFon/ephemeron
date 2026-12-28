@@ -6,7 +6,8 @@ part of '../habits_screen.dart';
 List<DateTime> habitDayStripDays(DateTime today, {int count = 14}) {
   final base = DateTime(today.year, today.month, today.day);
   return [
-    for (var i = count - 1; i >= 0; i--) base.subtract(Duration(days: i)),
+    for (var i = count - 1; i >= 0; i--)
+      DateTime(base.year, base.month, base.day - i),
   ];
 }
 

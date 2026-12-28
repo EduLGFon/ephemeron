@@ -1,6 +1,8 @@
 // Timeline background painters: day grid and current-time line.
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/time/time.dart';
+
 class TimelineGridPainter extends CustomPainter {
   TimelineGridPainter({
     required this.anchor,
@@ -58,11 +60,10 @@ class TimelineNowLinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final colW = size.width / dayCount;
     for (var i = 0; i < dayCount; i++) {
-      final day = DateTime(
-        anchor.year,
-        anchor.month,
-        anchor.day,
-      ).add(Duration(days: i));
+      final day = addCalendarDays(
+        DateTime(anchor.year, anchor.month, anchor.day),
+        i,
+      );
       if (day.year == now.year &&
           day.month == now.month &&
           day.day == now.day) {

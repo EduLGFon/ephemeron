@@ -154,7 +154,11 @@ DateTime calendarAnchorShowingToday(CalendarWindow window, DateTime now) {
     case CalendarViewKind.day:
     case CalendarViewKind.multiDay:
       final from = DateTime(anchor.year, anchor.month, anchor.day);
-      final to = from.add(Duration(days: window.dayCount));
+      final to = DateTime(
+        anchor.year,
+        anchor.month,
+        anchor.day + window.dayCount,
+      );
       if (today.isBefore(from) || !today.isBefore(to)) return today;
       return anchor;
     case CalendarViewKind.agenda:
@@ -225,7 +229,11 @@ class CalendarState extends Notifier<CalendarWindow> {
 
   void shift(int days) {
     state = CalendarWindow(
-      anchor: state.anchor.add(Duration(days: days)),
+      anchor: DateTime(
+        state.anchor.year,
+        state.anchor.month,
+        state.anchor.day + days,
+      ),
       view: state.view,
       dayCount: state.dayCount,
       weekStart: state.weekStart,

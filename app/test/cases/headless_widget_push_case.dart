@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/data/services/headless_widget_push.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -34,6 +35,18 @@ void main() {
             state: const Value('scheduled'),
           ),
         );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('ephemeron/alarms'),
+          (call) async => call.method == 'cancel' ? true : null,
+        );
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('ephemeron/alarms'),
+            null,
+          ),
+    );
     await cancelAlarmsForEntity(db, 'task-1');
     final rows = await db.select(db.alarmsIndex).get();
     expect(rows.single.state, 'cancelled');

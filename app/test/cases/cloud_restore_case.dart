@@ -233,7 +233,7 @@ void main() {
       await settle(tester);
       expect(fake.downloadCalls, 1);
       expect(find.text('Restore backup?'), findsOneWidget);
-      expect(find.text('Backup version: 1'), findsOneWidget);
+      expect(find.text('Backup version: 2'), findsOneWidget);
       expect(find.text('habits: 1'), findsOneWidget);
       expect(find.text('habit_logs: 1'), findsOneWidget);
       expect(find.text('focus_sessions: 1'), findsOneWidget);

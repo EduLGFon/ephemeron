@@ -102,10 +102,21 @@ extension on TasksScreen {
     final today = dateKey(DateTime.now());
     var count = 0;
     for (final task in overdue) {
-      // Microsoft tasks sync two-way, so bulk reschedule pushes a due-date
-      // update like any other edit.
-      await repo.updateTask(task.id, dueDate: () => today);
-      count++;
+      final plan = taskReschedulePlan(task, today);
+      try {
+        // Microsoft tasks sync two-way, so bulk reschedule pushes a due-date
+        // update like any other edit. Planned fields shift by the same delta.
+        await repo.updateTask(
+          task.id,
+          dueDate: () => today,
+          plannedDate: () => plan.plannedDate,
+          plannedStart: () => plan.plannedStart,
+          plannedEnd: () => plan.plannedEnd,
+        );
+        count++;
+      } catch (_) {
+        // Count only successful updates in the snackbar.
+      }
     }
     if (count == 0 || !context.mounted) return;
     showAppSnackBar(context, TasksStrings.of(context).rescheduledCount(count));

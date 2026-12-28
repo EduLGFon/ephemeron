@@ -62,14 +62,14 @@ class Plus30DaysCountdownPreset implements FabPreset<CountdownDraft> {
   @override
   CountdownDraft apply(CountdownDraft draft, DateTime now) {
     return draft.copyWith(
-      targetDate: dateOnly(now).add(const Duration(days: 30)),
+      targetDate: addCalendarDays(dateOnly(now), 30),
       yearlyRepeat: false,
     );
   }
 
   @override
   bool isActive(CountdownDraft draft, DateTime now) {
-    final expected = dateOnly(now).add(const Duration(days: 30));
+    final expected = addCalendarDays(dateOnly(now), 30);
     return !draft.yearlyRepeat && dateOnly(draft.targetDate) == expected;
   }
 }
@@ -84,14 +84,14 @@ class Plus100DaysCountdownPreset implements FabPreset<CountdownDraft> {
   @override
   CountdownDraft apply(CountdownDraft draft, DateTime now) {
     return draft.copyWith(
-      targetDate: dateOnly(now).add(const Duration(days: 100)),
+      targetDate: addCalendarDays(dateOnly(now), 100),
       yearlyRepeat: false,
     );
   }
 
   @override
   bool isActive(CountdownDraft draft, DateTime now) {
-    final expected = dateOnly(now).add(const Duration(days: 100));
+    final expected = addCalendarDays(dateOnly(now), 100);
     return !draft.yearlyRepeat && dateOnly(draft.targetDate) == expected;
   }
 }

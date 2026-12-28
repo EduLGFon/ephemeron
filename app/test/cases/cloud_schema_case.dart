@@ -481,9 +481,9 @@ void main() {
   test(
     'fresh database is v20 with every cloud-parity table and column',
     () async {
-      expect(db.schemaVersion, 20);
+      expect(db.schemaVersion, 21);
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 20);
+      expect(version.read<int>('user_version'), 21);
 
       expect(
         await _columns(db, 'calendars'),
@@ -792,11 +792,11 @@ CREATE TABLE attachments (
 
     final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
     try {
-      expect(migrated.schemaVersion, 20);
+      expect(migrated.schemaVersion, 21);
       final version = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.read<int>('user_version'), 20);
+      expect(version.read<int>('user_version'), 21);
 
       final cal = await migrated
           .customSelect(

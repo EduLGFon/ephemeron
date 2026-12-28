@@ -58,8 +58,9 @@ class _RecordingPendingOperations extends PendingOperations {
   }
 
   @override
-  Future<void> cancel(String id) async {
+  Future<bool> cancel(String id) async {
     cancelledIds.add(id);
+    return true;
   }
 
   @override

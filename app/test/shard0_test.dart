@@ -20,6 +20,7 @@ import 'cases/app_lock_case.dart' as app_lock;
 import 'cases/app_motion_case.dart' as app_motion;
 import 'cases/auth_screen_case.dart' as auth_screen;
 import 'cases/backup_case.dart' as backup;
+import 'cases/backup_v2_case.dart' as backup_v2;
 import 'cases/boot_screen_case.dart' as boot_screen;
 import 'cases/calendar_atomic_load_case.dart' as calendar_atomic_load;
 import 'cases/calendar_cache_coordinator_case.dart'
@@ -34,6 +35,7 @@ import 'cases/calendar_swipe_case.dart' as calendar_swipe;
 import 'cases/calendar_ux_source_case.dart' as calendar_ux_source;
 import 'cases/calendar_week_nav_case.dart' as calendar_week_nav;
 import 'cases/cloud_backup_validate_case.dart' as cloud_backup_validate;
+import 'cases/cloud_conflict_case.dart' as cloud_conflict;
 import 'cases/cloud_restore_case.dart' as cloud_restore;
 import 'cases/cloud_schema_case.dart' as cloud_schema;
 import 'cases/cloud_storage_sync_case.dart' as cloud_storage_sync;
@@ -74,6 +76,7 @@ const _allCases = <String>{
   'app_motion_case.dart',
   'auth_screen_case.dart',
   'backup_case.dart',
+  'backup_v2_case.dart',
   'boot_screen_case.dart',
   'calendar_atomic_load_case.dart',
   'calendar_cache_coordinator_case.dart',
@@ -87,6 +90,7 @@ const _allCases = <String>{
   'calendar_ux_source_case.dart',
   'calendar_week_nav_case.dart',
   'cloud_backup_validate_case.dart',
+  'cloud_conflict_case.dart',
   'cloud_restore_case.dart',
   'cloud_schema_case.dart',
   'cloud_storage_sync_case.dart',
@@ -206,7 +210,9 @@ const _allCases = <String>{
   'power_saving_case.dart',
   'pwa_manifest_case.dart',
   'quick_add_case.dart',
+  'quick_add_generation_case.dart',
   'recurrence_case.dart',
+  'remediation_core_case.dart',
   'safe_storage_case.dart',
   'search_actions_case.dart',
   'search_case.dart',
@@ -302,6 +308,7 @@ void main() {
   group('app_motion', app_motion.main);
   group('auth_screen', auth_screen.main);
   group('backup', backup.main);
+  group('backup_v2', backup_v2.main);
   group('boot_screen', boot_screen.main);
   group('calendar_atomic_load', calendar_atomic_load.main);
   group('calendar_cache_coordinator', calendar_cache_coordinator.main);
@@ -315,6 +322,7 @@ void main() {
   group('calendar_ux_source', calendar_ux_source.main);
   group('calendar_week_nav', calendar_week_nav.main);
   group('cloud_backup_validate', cloud_backup_validate.main);
+  group('cloud_conflict', cloud_conflict.main);
   group('cloud_restore', cloud_restore.main);
   group('cloud_schema', cloud_schema.main);
   group('cloud_storage_sync', cloud_storage_sync.main);

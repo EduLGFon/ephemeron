@@ -37,8 +37,8 @@ class NoteQuickAddLayout extends ConsumerStatefulWidget {
 class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
   late final MarkdownEditingController _bodyController;
   late final FocusNode _bodyFocusNode;
+  late final QuickAddController _controller;
   Timer? _saveTimer;
-  Future<void>? _activeSave;
   NoteSaveStatus _saveStatus = NoteSaveStatus.idle;
   DateTime? _lastSavedAt;
   bool _editMode = true;
@@ -49,6 +49,7 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
   @override
   void initState() {
     super.initState();
+    _controller = ref.read(quickAddControllerProvider.notifier);
     final draft = ref.read(quickAddControllerProvider).draft;
     final body = draft is NoteDraft ? draft.body : '';
     _bodyController = MarkdownEditingController(text: body);
@@ -59,6 +60,12 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
   @override
   void dispose() {
     _saveTimer?.cancel();
+    // Flush a captured/staged snapshot without touching ref in dispose. The
+    // controller serializes writes by note id, so this survives unmount.
+    final noteId = _lastLoadedId;
+    if (noteId != null) {
+      unawaited(_controller.flushNoteSaves(noteId: noteId).catchError((_) {}));
+    }
     _bodyController.dispose();
     _bodyFocusNode.dispose();
     super.dispose();
@@ -111,39 +118,30 @@ class _NoteQuickAddLayoutState extends ConsumerState<NoteQuickAddLayout> {
   void _scheduleAutosave() {
     final state = ref.read(quickAddControllerProvider);
     if (!state.isEdit || state.entityId == null) return;
+    final draft = state.draft;
+    if (draft is! NoteDraft) return;
+    // Capture an immutable snapshot now; a later note switch cannot redirect
+    // this save to the newly selected note.
+    _controller.stageNoteSave(state.entityId!, draft);
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 800), _flush);
+    _saveTimer = Timer(
+      const Duration(milliseconds: 800),
+      () => unawaited(_flush()),
+    );
     setState(() => _saveStatus = NoteSaveStatus.saving);
   }
 
-  Future<void> _flush() {
+  Future<void> _flush() async {
+    _saveTimer?.cancel();
+    _saveTimer = null;
     final state = ref.read(quickAddControllerProvider);
     final id = state.entityId;
-    if (!state.isEdit || id == null) return Future<void>.value();
-    final save = _saveAfter(_activeSave, id);
-    _activeSave = save;
-    return save;
-  }
-
-  Future<void> _saveAfter(Future<void>? previous, String id) async {
-    if (previous != null) {
-      try {
-        await previous;
-      } catch (_) {}
-    }
-    if (!mounted) return;
-    setState(() => _saveStatus = NoteSaveStatus.saving);
+    if (!state.isEdit || id == null) return;
+    final draft = state.draft;
+    if (draft is NoteDraft) _controller.stageNoteSave(id, draft);
+    if (mounted) setState(() => _saveStatus = NoteSaveStatus.saving);
     try {
-      final draft = ref.read(quickAddControllerProvider).draft;
-      if (draft is! NoteDraft) return;
-      final repo = ref.read(noteRepositoryProvider);
-      await repo.updateNote(
-        id,
-        title: draft.title,
-        body: () => draft.body,
-        folderId: () => draft.folderId,
-      );
-      await repo.setPinned(id, draft.pinned);
+      await _controller.flushNoteSaves(noteId: id);
       if (!mounted) return;
       setState(() {
         _lastSavedAt = DateTime.now();

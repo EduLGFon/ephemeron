@@ -22,6 +22,7 @@ mixin _TaskCrudOps on _TaskRepositoryBase {
     String? plannedEnd,
     String? seriesId,
     String? recurrenceKey,
+    String? seriesOrigin,
     int? dueTime,
     int? durationMin,
     String? rrule,
@@ -48,38 +49,45 @@ mixin _TaskCrudOps on _TaskRepositoryBase {
         dueDate: dueDate,
       );
     }
-    await _db
-        .into(_db.tasks)
-        .insert(
-          TasksCompanion.insert(
-            id: id,
-            title: Value(title),
-            listId: Value(list),
-            notes: Value(notes),
-            priority: Value(priority),
-            dueDate: Value(dueDate),
-            plannedDate: Value(plannedDate),
-            plannedStart: Value(plannedStart),
-            plannedEnd: Value(plannedEnd),
-            seriesId: Value(sid),
-            recurrenceKey: Value(rkey),
-            dueTime: Value(dueTime),
-            durationMin: Value(durationMin),
-            rrule: Value(rrule),
-            repeatMode: Value(repeatMode ?? 'from_due_date'),
-            parentId: Value(parentId),
-            pinned: Value(pinned),
-            alarmPreset: Value(alarmPreset),
-            reminders: Value(reminders),
-            dirty: const Value(true),
-            googleAccount: Value(account),
-            microsoftAccount: Value(msAccount),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-    if (tags.isNotEmpty) await setTaskTags(id, tags);
-    await _enqueue('task', id, 'create');
+    await _db.transaction(() async {
+      await _db
+          .into(_db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: id,
+              title: Value(title),
+              listId: Value(list),
+              notes: Value(notes),
+              priority: Value(priority),
+              dueDate: Value(dueDate),
+              plannedDate: Value(plannedDate),
+              plannedStart: Value(plannedStart),
+              plannedEnd: Value(plannedEnd),
+              seriesId: Value(sid),
+              recurrenceKey: Value(rkey),
+              seriesOrigin: Value(
+                rrule != null && rrule.isNotEmpty
+                    ? (seriesOrigin ?? rkey)
+                    : null,
+              ),
+              dueTime: Value(dueTime),
+              durationMin: Value(durationMin),
+              rrule: Value(rrule),
+              repeatMode: Value(repeatMode ?? 'from_due_date'),
+              parentId: Value(parentId),
+              pinned: Value(pinned),
+              alarmPreset: Value(alarmPreset),
+              reminders: Value(reminders),
+              dirty: const Value(true),
+              googleAccount: Value(account),
+              microsoftAccount: Value(msAccount),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      if (tags.isNotEmpty) await setTaskTags(id, tags);
+      await _enqueue('task', id, 'create');
+    });
     return id;
   }
 
@@ -158,47 +166,51 @@ mixin _TaskCrudOps on _TaskRepositoryBase {
     }
     final newDueDate = dueDate == null ? null : dueDate();
     final msStamp = await _msStampForListChange(id, listId);
-    await (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(
-      TasksCompanion(
-        title: title == null ? const Value.absent() : Value(title),
-        notes: notes == null ? const Value.absent() : Value(notes),
-        priority: priority == null ? const Value.absent() : Value(priority),
-        dueDate: dueDate == null ? const Value.absent() : Value(newDueDate),
-        plannedDate: plannedDate == null
-            ? const Value.absent()
-            : Value(plannedDate()),
-        plannedStart: plannedStart == null
-            ? const Value.absent()
-            : Value(plannedStart()),
-        plannedEnd: plannedEnd == null
-            ? const Value.absent()
-            : Value(plannedEnd()),
-        dueTime: dueTime == null ? const Value.absent() : Value(dueTime()),
-        durationMin: durationMin == null
-            ? const Value.absent()
-            : Value(durationMin()),
-        rrule: rrule == null ? const Value.absent() : Value(rrule()),
-        listId: listId == null ? const Value.absent() : Value(listId),
-        microsoftAccount: msStamp,
-        pinned: pinned == null ? const Value.absent() : Value(pinned),
-        wontDo: wontDo == null ? const Value.absent() : Value(wontDo),
-        sortOrder: sortOrder == null ? const Value.absent() : Value(sortOrder),
-        alarmPreset: alarmPreset == null
-            ? const Value.absent()
-            : Value(alarmPreset()),
-        reminders: reminders == null
-            ? const Value.absent()
-            : Value(reminders()),
-        updatedAt: Value(nowMs()),
-        dirty: const Value(true),
-      ),
-    );
-    if (newDueDate != null &&
-        newDueDate.isNotEmpty &&
-        newDueDate != previousDueDate) {
-      await CountdownRepository(_db)
-          .syncLinkedTargetDate('task', id, newDueDate);
-    }
-    await _enqueue('task', id, 'update');
+    await _db.transaction(() async {
+      await (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(
+        TasksCompanion(
+          title: title == null ? const Value.absent() : Value(title),
+          notes: notes == null ? const Value.absent() : Value(notes),
+          priority: priority == null ? const Value.absent() : Value(priority),
+          dueDate: dueDate == null ? const Value.absent() : Value(newDueDate),
+          plannedDate: plannedDate == null
+              ? const Value.absent()
+              : Value(plannedDate()),
+          plannedStart: plannedStart == null
+              ? const Value.absent()
+              : Value(plannedStart()),
+          plannedEnd: plannedEnd == null
+              ? const Value.absent()
+              : Value(plannedEnd()),
+          dueTime: dueTime == null ? const Value.absent() : Value(dueTime()),
+          durationMin: durationMin == null
+              ? const Value.absent()
+              : Value(durationMin()),
+          rrule: rrule == null ? const Value.absent() : Value(rrule()),
+          listId: listId == null ? const Value.absent() : Value(listId),
+          microsoftAccount: msStamp,
+          pinned: pinned == null ? const Value.absent() : Value(pinned),
+          wontDo: wontDo == null ? const Value.absent() : Value(wontDo),
+          sortOrder: sortOrder == null
+              ? const Value.absent()
+              : Value(sortOrder),
+          alarmPreset: alarmPreset == null
+              ? const Value.absent()
+              : Value(alarmPreset()),
+          reminders: reminders == null
+              ? const Value.absent()
+              : Value(reminders()),
+          updatedAt: Value(nowMs()),
+          dirty: const Value(true),
+        ),
+      );
+      if (newDueDate != null &&
+          newDueDate.isNotEmpty &&
+          newDueDate != previousDueDate) {
+        await CountdownRepository(_db)
+            .syncLinkedTargetDate('task', id, newDueDate);
+      }
+      await _enqueue('task', id, 'update');
+    });
   }
 }

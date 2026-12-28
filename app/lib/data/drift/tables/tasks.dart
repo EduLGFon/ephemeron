@@ -39,6 +39,9 @@ class Tasks extends Table {
   TextColumn get seriesId => text().nullable()();
   TextColumn get recurrenceKey =>
       text().nullable()(); // YYYY-MM-DD occurrence date
+  // Immutable first occurrence date (YYYY-MM-DD) for a recurring series, so
+  // COUNT rules always expand from the original anchor.
+  TextColumn get seriesOrigin => text().nullable()();
   IntColumn get dueTime => integer().nullable()(); // ms of day? store minutes
   IntColumn get durationMin => integer().nullable()();
   TextColumn get rrule => text().nullable()();

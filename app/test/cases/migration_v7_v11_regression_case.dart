@@ -204,7 +204,7 @@ CREATE TABLE alarms_index (
 
     final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
     try {
-      expect(migrated.schemaVersion, 20);
+      expect(migrated.schemaVersion, 21);
 
       final tos = await migrated
           .customSelect(
@@ -411,7 +411,7 @@ CREATE TABLE alarms_index (
 
       final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
       try {
-        expect(migrated.schemaVersion, 20);
+        expect(migrated.schemaVersion, 21);
         final cols = await migrated
             .customSelect('PRAGMA table_info(occurrence_cache)')
             .get();
@@ -549,7 +549,7 @@ CREATE TABLE alarms_index (
 
     final migrated = AppDatabase.forTesting(NativeDatabase(File(path)));
     try {
-      expect(migrated.schemaVersion, 20);
+      expect(migrated.schemaVersion, 21);
       final cols = await migrated
           .customSelect('PRAGMA table_info(countdowns)')
           .get();

@@ -13,6 +13,7 @@ import 'package:ephemeron/core/time/time.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/mappers/google_mappers.dart';
 import 'package:ephemeron/data/remote/google_api_client.dart';
+import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/sync/domain/sync_issue.dart';
 
 part 'sync_engine/push.dart';
@@ -340,7 +341,9 @@ class SyncEngine {
     _hadFailure = true;
     if (_errorPriority(kind) >= _errorPriority(_errorKind)) {
       _errorKind = kind;
-      _lastError = _errorLabel(kind);
+      _lastError = error is GoogleApiException && error.isPaginationLimit
+          ? 'pagination limit'
+          : _errorLabel(kind);
     }
   }
 

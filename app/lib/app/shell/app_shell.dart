@@ -42,6 +42,7 @@ import 'adaptive_shell.dart';
 import 'ephemeron_brand_mark.dart';
 import '../../core/design/layout.dart';
 import 'destinations.dart';
+import 'shell_branch_navigation.dart';
 import '../../features/tasks/application/tasks_providers.dart';
 import '../../features/habits/application/habits_providers.dart';
 import '../../features/countdowns/application/countdowns_providers.dart';
@@ -102,6 +103,7 @@ class _AppShellState extends ConsumerState<AppShell>
   @override
   void initState() {
     super.initState();
+    ref.read(shellBranchNavigatorProvider).callback = _navigateShellBranch;
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_handleGlobalKey);
     // Consume before restore applies state so a cold-start widget tap can
@@ -200,11 +202,23 @@ class _AppShellState extends ConsumerState<AppShell>
     }
   }
 
+  void _navigateShellBranch(int branch) {
+    if (!mounted) return;
+    unawaited(_onTabSelected(branch));
+  }
+
   @override
   void dispose() {
+    try {
+      ref.read(shellBranchNavigatorProvider).callback = null;
+    } catch (_) {}
     _widgetRefreshTimer?.cancel();
     _widgetActionSub?.cancel();
     _ringRequestSub?.cancel();
+    // Leaving the shell must not leave a stale ring exemption behind.
+    try {
+      ref.read(activeRingRequestProvider.notifier).clear();
+    } catch (_) {}
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     super.dispose();

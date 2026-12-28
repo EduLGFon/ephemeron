@@ -47,7 +47,7 @@ void main() {
   });
 
   test('schema version is 20', () async {
-    expect(db.schemaVersion, 20);
+    expect(db.schemaVersion, 21);
   });
 
   test(

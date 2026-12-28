@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/legacy.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/db/db_provider.dart';
 import '../../../auth/application/auth_providers.dart';
+import '../../../auth/data/google_auth.dart';
+import '../../../auth/data/microsoft_auth.dart';
 import '../../../settings/application/settings_providers.dart';
 import '../../../settings/data/backup_service.dart';
 import '../../../settings/data/backup_service/cloud_backup.dart';
@@ -55,28 +57,16 @@ Future<StartupCloudAccount?> pickStartupCloudAccount(
   return candidates.isEmpty ? null : candidates.first;
 }
 
-/// The account used by startup/background cloud backup and by the Settings
-/// validation check. Recomputes when accounts are added, removed or made
-/// active so a sign-in during the session is picked up without a restart.
-final startupCloudAccountProvider = FutureProvider<StartupCloudAccount?>((
-  ref,
-) async {
-  // Re-run when the signed-in set or the active account changes.
-  ref.watch(googleAccountsProvider);
-  ref.watch(microsoftAccountsProvider);
-  ref.watch(googleAccountProvider);
-  ref.watch(microsoftAccountProvider);
-
+/// Builds candidate cloud backup accounts in priority order: Google first,
+/// then Microsoft, each with the active account before the rest. Includes
+/// every connected account so [pickStartupCloudAccount] can fall through a
+/// stale/unusable Google token to a healthy Microsoft account (D64).
+List<StartupCloudAccount> buildCloudAccountCandidates({
+  required GoogleAuth google,
+  required MicrosoftAuth microsoft,
+}) {
   final candidates = <StartupCloudAccount>[];
   if (AppConfig.driveApiBase.isNotEmpty) {
-    final google = ref.read(googleAuthProvider);
-    if (google.accounts.isEmpty) {
-      try {
-        await google.restore();
-      } catch (_) {
-        // Storage failure is treated as signed out; never log details.
-      }
-    }
     for (final account in _activeFirst(google.accounts, google.email)) {
       candidates.add(
         StartupCloudAccount(
@@ -88,12 +78,6 @@ final startupCloudAccountProvider = FutureProvider<StartupCloudAccount?>((
     }
   }
   if (AppConfig.microsoftGraphBase.isNotEmpty) {
-    final microsoft = ref.read(microsoftAuthProvider);
-    if (microsoft.accounts.isEmpty) {
-      try {
-        await microsoft.restore();
-      } catch (_) {}
-    }
     for (final account in _activeFirst(
       microsoft.accounts,
       microsoft.activeEmail,
@@ -107,7 +91,58 @@ final startupCloudAccountProvider = FutureProvider<StartupCloudAccount?>((
       );
     }
   }
-  return pickStartupCloudAccount(candidates);
+  return candidates;
+}
+
+/// Shared headless variant of the startup account selection (D64): restores
+/// both providers, builds the same cross-provider candidate order and picks
+/// the first account whose token is actually usable.
+Future<StartupCloudAccount?> selectHeadlessCloudAccount({
+  GoogleAuth? googleAuth,
+  MicrosoftAuth? microsoftAuth,
+}) async {
+  final google = googleAuth ?? GoogleAuth();
+  final microsoft = microsoftAuth ?? MicrosoftAuth();
+  try {
+    await google.restore();
+  } catch (_) {}
+  try {
+    await microsoft.restore();
+  } catch (_) {}
+  return pickStartupCloudAccount(
+    buildCloudAccountCandidates(google: google, microsoft: microsoft),
+  );
+}
+
+/// The account used by startup/background cloud backup and by the Settings
+/// validation check. Recomputes when accounts are added, removed or made
+/// active so a sign-in during the session is picked up without a restart.
+final startupCloudAccountProvider = FutureProvider<StartupCloudAccount?>((
+  ref,
+) async {
+  // Re-run when the signed-in set or the active account changes.
+  ref.watch(googleAccountsProvider);
+  ref.watch(microsoftAccountsProvider);
+  ref.watch(googleAccountProvider);
+  ref.watch(microsoftAccountProvider);
+
+  final google = ref.read(googleAuthProvider);
+  if (google.accounts.isEmpty) {
+    try {
+      await google.restore();
+    } catch (_) {
+      // Storage failure is treated as signed out; never log details.
+    }
+  }
+  final microsoft = ref.read(microsoftAuthProvider);
+  if (microsoft.accounts.isEmpty) {
+    try {
+      await microsoft.restore();
+    } catch (_) {}
+  }
+  return pickStartupCloudAccount(
+    buildCloudAccountCandidates(google: google, microsoft: microsoft),
+  );
 });
 
 /// Whether any Google/Microsoft account is connected. Cheap: reads the stored
@@ -429,7 +464,7 @@ class _StartupBackupClient implements CloudStorageClient {
 }
 
 /// Builds a real provider client from the selected account token callback.
-CloudStorageClient _cloudClientFor(StartupCloudAccount selected) {
+CloudStorageClient cloudClientForStartupAccount(StartupCloudAccount selected) {
   Future<CloudResponse> request(
     String method,
     Uri uri, {
@@ -464,7 +499,7 @@ class StartupCloudUploader {
     if (selected == null) {
       throw StateError('No signed-in cloud provider');
     }
-    final real = _cloudClientFor(selected);
+    final real = cloudClientForStartupAccount(selected);
     final sync = CloudStorageSync(
       backupService: _ref.read(backupServiceProvider),
       client: _StartupBackupClient(real, snapshot),
@@ -472,7 +507,10 @@ class StartupCloudUploader {
     );
     _ref.read(startupCloudFailureDetailProvider.notifier).state = null;
     try {
-      await sync.uploadLatestBackup();
+      final result = await sync.uploadLatestBackupChecked();
+      if (result.entry == null) {
+        throw CloudBackupNewerThanLocalException(result.status);
+      }
     } catch (error) {
       // Classify before the caller's generic catch swallows the error. Only
       // the sanitized class is kept and logged, never the raw message.
@@ -527,7 +565,7 @@ Future<CloudBackupEntry?> checkCloudBackupUpdateAvailable(Ref ref) async {
     final db = ref.read(appDatabaseProvider);
     final sync = CloudStorageSync(
       backupService: ref.read(backupServiceProvider),
-      client: _cloudClientFor(selected),
+      client: cloudClientForStartupAccount(selected),
       db: db,
     );
     final latest = await sync.findLatestBackup();

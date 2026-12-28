@@ -19,6 +19,7 @@ import '../../../today/presentation/today_strings.dart';
 import '../../../calendar/application/calendar_providers.dart';
 import '../../application/quick_add_draft.dart' show QuickAddKind;
 import '../open_quick_add.dart';
+import 'detail_not_found.dart';
 
 class TaskDetailPane extends ConsumerWidget {
   const TaskDetailPane({
@@ -49,10 +50,16 @@ class TaskDetailPane extends ConsumerWidget {
       builder: (context, snap) {
         final task = snap.data;
         if (task == null) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          );
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return DetailNotFound(label: 'Task not found', onClose: onClose);
+        }
+        if (task.deletedAt != null) {
+          return DetailNotFound(label: 'Task not found', onClose: onClose);
         }
         var occ = occurrenceDate ?? repo.currentTaskOccurrenceKey(task);
         if (occurrenceDate == null && occurrenceStartMs != null) {
@@ -400,7 +407,7 @@ mixin _TaskDetailView
     required int days,
   }) async {
     final repo = ref.read(taskRepositoryProvider);
-    final target = DateTime.now().add(Duration(days: days));
+    final target = addCalendarDays(DateTime.now(), days);
     final key = planDayKey(target);
     final dateLabel = DeviceDateFormat.shortDate(context, target);
     try {
@@ -413,11 +420,11 @@ mixin _TaskDetailView
             : DateTime.tryParse(previousEnd.substring(0, 10));
         final span = startDate == null || endDate == null
             ? 0
-            : endDate.difference(startDate).inDays;
+            : calendarDaysBetween(startDate, endDate);
         final newStart = '$key${startIso.substring(10)}';
         final newEnd = previousEnd == null
             ? null
-            : '${planDayKey(target.add(Duration(days: span)))}${previousEnd.substring(10)}';
+            : '${planDayKey(addCalendarDays(target, span))}${previousEnd.substring(10)}';
         await repo.updateTask(
           taskId,
           plannedStart: () => newStart,
@@ -479,10 +486,16 @@ mixin _TaskDetailView
       builder: (context, snap) {
         final task = snap.data;
         if (task == null) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          );
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return DetailNotFound(label: 'Task not found', onClose: onClose);
+        }
+        if (task.deletedAt != null) {
+          return DetailNotFound(label: 'Task not found', onClose: onClose);
         }
         final isFuture = _isFutureOccurrence(task);
         final isRecurring = task.rrule != null && task.rrule!.isNotEmpty;

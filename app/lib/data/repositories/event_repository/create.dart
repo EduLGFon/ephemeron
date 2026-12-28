@@ -26,39 +26,41 @@ mixin _EventCreateOps on _EventRepositoryBase {
     }
     final account = calendar?.googleAccount;
     final microsoftAccount = calendar?.microsoftAccount;
-    await _db
-        .into(_db.events)
-        .insert(
-          EventsCompanion.insert(
-            id: id,
-            calendarId: calendarId,
-            title: Value(title),
-            startUtc: Value(startUtc?.toUtc().millisecondsSinceEpoch),
-            endUtc: Value(endUtc?.toUtc().millisecondsSinceEpoch),
-            startDate: Value(startDate),
-            endDate: Value(
-              endDate ??
-                  (allDay && startDate != null
-                      ? _nextDate(startDate)
-                      : startDate),
+    await _db.transaction(() async {
+      await _db
+          .into(_db.events)
+          .insert(
+            EventsCompanion.insert(
+              id: id,
+              calendarId: calendarId,
+              title: Value(title),
+              startUtc: Value(startUtc?.toUtc().millisecondsSinceEpoch),
+              endUtc: Value(endUtc?.toUtc().millisecondsSinceEpoch),
+              startDate: Value(startDate),
+              endDate: Value(
+                endDate ??
+                    (allDay && startDate != null
+                        ? _nextDate(startDate)
+                        : startDate),
+              ),
+              isAllDay: Value(allDay),
+              tzId: Value(tzId),
+              rrule: Value(rrule),
+              location: Value(location),
+              notes: Value(notes),
+              colorId: Value(colorId),
+              createMeet: Value(createMeet),
+              reminders: Value(reminders),
+              alarmPreset: Value(alarmPreset),
+              dirty: const Value(true),
+              googleAccount: Value(account),
+              microsoftAccount: Value(microsoftAccount),
+              createdAt: now,
+              updatedAt: now,
             ),
-            isAllDay: Value(allDay),
-            tzId: Value(tzId),
-            rrule: Value(rrule),
-            location: Value(location),
-            notes: Value(notes),
-            colorId: Value(colorId),
-            createMeet: Value(createMeet),
-            reminders: Value(reminders),
-            alarmPreset: Value(alarmPreset),
-            dirty: const Value(true),
-            googleAccount: Value(account),
-            microsoftAccount: Value(microsoftAccount),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-    await _enqueue(id, 'create');
+          );
+      await _enqueue(id, 'create');
+    });
     return id;
   }
 }

@@ -11,6 +11,7 @@ import '../../../core/design/components/app_surface.dart';
 import '../../../core/design/components/visuals.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
+import '../../../core/time/time.dart';
 import '../../../core/ui/app_motion.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../domain/habits/date_key.dart';
@@ -25,11 +26,11 @@ List<num> habitHeatmapValues({
 }) {
   final safeWeeks = weeks < 1 ? 1 : weeks;
   final day = DateTime(today.year, today.month, today.day);
-  final monday = day.subtract(Duration(days: day.weekday - 1));
-  final first = monday.subtract(Duration(days: (safeWeeks - 1) * 7));
+  final monday = addCalendarDays(day, -(day.weekday - 1));
+  final first = addCalendarDays(monday, -(safeWeeks - 1) * 7);
   return [
     for (var i = 0; i < safeWeeks * 7; i++)
-      byDay[habitDateKey(first.add(Duration(days: i)))] ?? 0,
+      byDay[habitDateKey(addCalendarDays(first, i))] ?? 0,
   ];
 }
 

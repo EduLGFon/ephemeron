@@ -82,6 +82,33 @@ extension on SyncEngine {
     return true;
   }
 
+  /// True when the row behind [op] has no verified Google account stamp yet.
+  /// Legacy rows must not be dropped on a wrong-account 404.
+  Future<bool> _hasUnstampedGoogleOwner(OutboxData op) async {
+    if (op.entity == 'event') {
+      final row = await (_db.select(
+        _db.events,
+      )..where((e) => e.id.equals(op.entityId))).getSingleOrNull();
+      return row?.googleAccount == null;
+    }
+    if (op.entity == 'task') {
+      final row = await (_db.select(
+        _db.tasks,
+      )..where((t) => t.id.equals(op.entityId))).getSingleOrNull();
+      return row?.googleAccount == null;
+    }
+    if (op.entity == 'task_list') {
+      final row = await (_db.select(
+        _db.taskLists,
+      )..where((l) => l.id.equals(op.entityId))).getSingleOrNull();
+      return row?.googleAccount == null;
+    }
+    if (op.entity == 'event_remote' || op.entity == 'task_remote') {
+      return _opPayload(op)['account'] == null;
+    }
+    return false;
+  }
+
   /// Records which account last pushed a row, so the next run pushes it
   /// under the same account instead of 404ing under another token.
   Future<void> _stampAccount(OutboxData op) async {

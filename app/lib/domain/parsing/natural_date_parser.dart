@@ -170,7 +170,9 @@ ParsedNatural parseNatural(String input, {DateTime? now}) {
     date = DateTime(date.year, date.month, date.day, hour, minute);
   } else if (date == null && hour != null) {
     var d = DateTime(now.year, now.month, now.day, hour, minute);
-    if (d.isBefore(now)) d = d.add(const Duration(days: 1));
+    if (d.isBefore(now)) {
+      d = DateTime(d.year, d.month, d.day + 1, d.hour, d.minute);
+    }
     date = d;
   }
 

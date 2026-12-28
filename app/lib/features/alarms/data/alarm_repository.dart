@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 
 // Mirrors native registrations in alarms_index and rebuilds the rolling
@@ -32,6 +33,22 @@ class _AlarmRepositoryBase {
   _AlarmRepositoryBase(this._db);
 
   final AppDatabase _db;
+  Future<void> _mutationQueue = Future<void>.value();
+
+  /// Serializes alarm mutations and window rebuilds in this repository
+  /// instance so a snooze/dismiss cannot be diff-cancelled by a concurrent
+  /// rebuild.
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _mutationQueue = _mutationQueue.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    });
+    return completer.future;
+  }
 
   int _now() => DateTime.now().toUtc().millisecondsSinceEpoch;
 

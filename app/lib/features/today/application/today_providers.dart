@@ -2,6 +2,7 @@
 // one stream emission so rows never fan out into per-row database queries.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/time/local_day.dart';
 import '../../../core/time/time.dart';
 import '../../../data/drift/app_database.dart';
 import '../../calendar/application/calendar_cache_coordinator.dart';
@@ -12,20 +13,22 @@ import '../../countdowns/presentation/countdown_formatters.dart';
 import '../../tasks/application/tasks_providers.dart';
 import '../../../domain/habits/habit_calendar_entry.dart';
 
-/// Injectable wall clock. Tests override this to freeze "today".
-final deviceNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+export '../../../core/time/local_day.dart' show deviceNowProvider;
 
-/// Local `YYYY-MM-DD` key for the current day.
+/// Local `YYYY-MM-DD` key for the current day; rolls at midnight.
 final todayKeyProvider = Provider<String>((ref) {
-  return dateKey(ref.watch(deviceNowProvider)().toLocal());
+  return ref.watch(localDayProvider);
 });
 
 /// Local midnight to the next local midnight, in the UTC half-open form the
 /// occurrence cache uses.
 final todayRangeProvider = Provider<CalendarRange>((ref) {
-  final now = ref.watch(deviceNowProvider)().toLocal();
-  final start = DateTime(now.year, now.month, now.day);
-  final end = DateTime(now.year, now.month, now.day + 1);
+  final today = ref.watch(localDayProvider).split('-');
+  final y = int.parse(today[0]);
+  final m = int.parse(today[1]);
+  final d = int.parse(today[2]);
+  final start = DateTime(y, m, d);
+  final end = DateTime(y, m, d + 1);
   return CalendarRange(fromUtc: start.toUtc(), toUtc: end.toUtc());
 });
 
@@ -167,6 +170,7 @@ class TodayCountdown {
 final todayCountdownsProvider = Provider<AsyncValue<List<TodayCountdown>>>((
   ref,
 ) {
+  ref.watch(localDayProvider);
   final now = ref.watch(deviceNowProvider)();
   return ref.watch(countdownsProvider).whenData((countdowns) {
     final items = <TodayCountdown>[];

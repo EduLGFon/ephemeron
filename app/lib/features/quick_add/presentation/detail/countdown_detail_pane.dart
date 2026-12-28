@@ -13,6 +13,7 @@ import '../../../sync/application/pending_operations.dart';
 import '../../application/quick_add_controller.dart';
 import '../../application/quick_add_draft.dart' show QuickAddKind;
 import '../open_quick_add.dart';
+import 'detail_not_found.dart';
 
 class CountdownDetailPane extends ConsumerWidget {
   const CountdownDetailPane({
@@ -45,10 +46,7 @@ class CountdownDetailPane extends ConsumerWidget {
               child: Center(child: CircularProgressIndicator()),
             );
           }
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('Countdown not found')),
-          );
+          return DetailNotFound(label: 'Countdown not found', onClose: onClose);
         }
         return _CountdownDetailBody(
           countdown: countdown,

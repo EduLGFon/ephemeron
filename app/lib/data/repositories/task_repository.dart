@@ -305,6 +305,9 @@ class TaskRepository extends _TaskRepositoryBase
               recurrenceKey: Value(
                 rrule != null && rrule.isNotEmpty ? dueDate : null,
               ),
+              seriesOrigin: Value(
+                rrule != null && rrule.isNotEmpty ? dueDate : null,
+              ),
               rrule: Value(rrule),
               dirty: const Value(true),
               createdAt: now,
@@ -316,4 +319,48 @@ class TaskRepository extends _TaskRepositoryBase
     });
     return id;
   }
+}
+
+/// Computes planned-field shifts for a bulk/row reschedule to [targetDate].
+/// The delta is measured from the task's effective old date (planned date or
+/// planned start, else due date) so plannedDate, plannedStart and plannedEnd
+/// move by the same calendar-day delta as the task's displayed day.
+({String? plannedDate, String? plannedStart, String? plannedEnd})
+taskReschedulePlan(Task task, String targetDate) {
+  String? shiftDate(String? value, int delta) {
+    if (value == null || value.length < 10) return value;
+    final p = value.substring(0, 10).split('-');
+    if (p.length != 3) return value;
+    final y = int.tryParse(p[0]);
+    final m = int.tryParse(p[1]);
+    final d = int.tryParse(p[2]);
+    if (y == null || m == null || d == null) return value;
+    final shifted = DateTime.utc(y, m, d + delta);
+    final key =
+        '${shifted.year.toString().padLeft(4, '0')}-'
+        '${shifted.month.toString().padLeft(2, '0')}-'
+        '${shifted.day.toString().padLeft(2, '0')}';
+    return value.length > 10 ? '$key${value.substring(10)}' : key;
+  }
+
+  int deltaDays = 0;
+  final oldKey = (task.plannedStart != null && task.plannedStart!.length >= 10)
+      ? task.plannedStart!.substring(0, 10)
+      : (task.plannedDate ?? task.dueDate);
+  if (oldKey != null && oldKey.length >= 10) {
+    final old = DateTime.tryParse(oldKey);
+    final target = DateTime.tryParse(targetDate);
+    if (old != null && target != null) {
+      deltaDays = DateTime.utc(
+        target.year,
+        target.month,
+        target.day,
+      ).difference(DateTime.utc(old.year, old.month, old.day)).inDays;
+    }
+  }
+  return (
+    plannedDate: shiftDate(task.plannedDate, deltaDays),
+    plannedStart: shiftDate(task.plannedStart, deltaDays),
+    plannedEnd: shiftDate(task.plannedEnd, deltaDays),
+  );
 }

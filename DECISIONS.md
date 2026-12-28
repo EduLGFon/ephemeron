@@ -298,3 +298,15 @@ Date: 2026-12-28
 Decision: completely remove the Stream feature: feature code, routes, navigation destination, settings toggle, l10n strings, tests, and docs. Retired /stream links and legacy /tab7 resolve to Today; stored settings.streamEnabled and nav id 8 are ignored; navigation order is normalized to ids 0..7.
 Reason: owner requested complete removal of the opt-in Stream surface.
 Consequences: navigation has eight destinations (0..7) and no Stream opt-in; behavior and data for all other features are unchanged.
+
+## D78 - Unique habit log per habit and day
+Date: 2026-12-28
+Decision: schema v21 adds a unique index on `habit_logs(habit_id, day_key)` and merges pre-existing duplicate rows before creating it. Merge keeps the earliest id, `amount = max`, `done = any`, `skipped = all && !done`, and the newest `updated_at`. Habit log mutations run in one transaction with their outbox enqueue and habit touch.
+Reason: concurrent Done/+1/timer/UI writes could create duplicate day rows, which then broke lookups and lost increments.
+Consequences: one log row per habit-day is enforced by SQLite; concurrent increments serialize transactionally; backup restore must deduplicate the same way before insert.
+
+## D79 - Immutable recurring task series origin
+Date: 2026-12-28
+Decision: schema v21 adds `tasks.series_origin` and backfills it from the earliest non-null `recurrence_key` in the series (or the row's own date). Created recurring tasks store the first effective occurrence date; generated successors inherit it unchanged. `nextTaskDueDate` expands `COUNT` rules from this origin, and `from_completion_date` additionally caps total occurrences by materialized series row count.
+Reason: re-expanding a COUNT rule from the current occurrence reset the counter, so recurring task COUNT series never ended.
+Consequences: new series stop at COUNT; legacy rows without an origin fall back to their earliest surviving series date or current date, so a series whose older rows were purged may still behave like an unbounded legacy series until edited.

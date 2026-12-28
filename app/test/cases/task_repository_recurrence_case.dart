@@ -108,6 +108,57 @@ void main() {
     expect(tasks.single.completedAt, isNull);
   });
 
+  for (final mode in ['from_due_date', 'from_completion_date']) {
+    test('COUNT=3 ends after third completion ($mode)', () async {
+      final repo = TaskRepository(db);
+      var id = await repo.createTask(
+        title: 'Counted',
+        dueDate: '2026-03-02',
+        rrule: 'FREQ=DAILY;COUNT=3',
+        repeatMode: mode,
+      );
+      for (var i = 0; i < 3; i++) {
+        final task = await repo.getTask(id);
+        expect(task, isNotNull);
+        await repo.completeTask(id, at: DateTime.utc(2026, 3, 2 + i, 10));
+        final open = await repo.evalSmartList({'showCompleted': false});
+        if (i < 2) {
+          expect(open, hasLength(1), reason: 'completion ${i + 1}');
+          id = open.single.id;
+        } else {
+          expect(open, isEmpty);
+        }
+      }
+    });
+  }
+
+  test('remote completion materializes successor exactly once', () async {
+    final repo = TaskRepository(db);
+    final id = await repo.createTask(
+      title: 'Google recurring',
+      dueDate: '2026-03-02',
+      rrule: 'FREQ=DAILY;COUNT=2',
+    );
+    final completedMs = DateTime.utc(2026, 3, 2, 10).millisecondsSinceEpoch;
+    await (db.update(db.tasks)..where((t) => t.id.equals(id))).write(
+      TasksCompanion(completedAt: Value(completedMs)),
+    );
+    final created = await repo.materializeRemoteCompletionSuccessor(
+      id,
+      completedAtMs: completedMs,
+    );
+    expect(created, isTrue);
+    final again = await repo.materializeRemoteCompletionSuccessor(
+      id,
+      completedAtMs: DateTime.utc(2026, 3, 2, 10).millisecondsSinceEpoch,
+    );
+    expect(again, isFalse);
+    final open = await repo.evalSmartList({'showCompleted': false});
+    expect(open, hasLength(1));
+    expect(open.single.dueDate, '2026-03-03');
+    expect(open.single.seriesOrigin, '2026-03-02');
+  });
+
   test(
     'projected occurrence state is local-only and does not advance series',
     () async {

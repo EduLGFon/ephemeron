@@ -156,7 +156,7 @@ extension on SyncEngine {
         label = 'Google 404';
       } else {
         _recordFailure(error);
-        label = 'Google ${error.status}';
+        label = googleApiErrorLabel(error);
       }
       await _setSyncMeta('tasks:${list.id}', error: label);
     } else {
@@ -217,8 +217,21 @@ extension on SyncEngine {
           plannedEnd: Value(existing.plannedEnd),
           seriesId: Value(existing.seriesId),
           recurrenceKey: Value(existing.recurrenceKey),
+          googleAccount: existing.googleAccount == null && account != null
+              ? Value(account)
+              : const Value.absent(),
         ),
       );
+      final completedAt = mapped.companion.completedAt.value;
+      if (existing.completedAt == null &&
+          completedAt != null &&
+          existing.rrule != null &&
+          existing.rrule!.isNotEmpty) {
+        await TaskRepository(_db).materializeRemoteCompletionSuccessor(
+          existing.id,
+          completedAtMs: completedAt,
+        );
+      }
       return true;
     }
     return false;

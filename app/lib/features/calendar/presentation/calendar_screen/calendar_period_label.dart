@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/time/device_date_format.dart';
+import '../../../../core/time/time.dart';
 import '../../application/calendar_state.dart';
 
 String calendarPeriodLabel(BuildContext context, CalendarWindow window) {
@@ -22,7 +23,7 @@ String calendarPeriodLabel(BuildContext context, CalendarWindow window) {
 
 String _rangeLabel(String locale, DateTime anchor, int dayCount) {
   final start = DateTime(anchor.year, anchor.month, anchor.day);
-  final end = start.add(Duration(days: dayCount > 0 ? dayCount - 1 : 0));
+  final end = addCalendarDays(start, dayCount > 0 ? dayCount - 1 : 0);
   if (start.year != end.year) {
     return '${DateFormat.yMMMd(locale).format(start)} – '
         '${DateFormat.yMMMd(locale).format(end)}';

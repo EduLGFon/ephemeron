@@ -9,6 +9,7 @@ import 'package:ephemeron/data/services/home_widget_callback.dart';
 import 'package:ephemeron/data/services/home_widget_data_binder.dart';
 import 'package:ephemeron/data/services/home_widget_service.dart';
 import 'package:ephemeron/data/services/headless_widget_push.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -122,6 +123,18 @@ void main() {
               state: const Value('scheduled'),
             ),
           );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('ephemeron/alarms'),
+            (call) async => call.method == 'cancel' ? true : null,
+          );
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('ephemeron/alarms'),
+              null,
+            ),
+      );
       final req = parseToggleUri(
         Uri.parse('ephemeron://toggle/habit/$habitId'),
       )!;

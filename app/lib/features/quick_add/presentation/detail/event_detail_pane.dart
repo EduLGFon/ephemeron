@@ -8,6 +8,7 @@ import '../../../../domain/sources/source_label.dart';
 import '../../../calendar/application/calendar_providers.dart';
 import '../../../calendar/presentation/event_details_sheet.dart';
 import '../../../notes/application/notes_providers.dart';
+import 'detail_not_found.dart';
 
 class EventDetailPane extends ConsumerStatefulWidget {
   const EventDetailPane({
@@ -28,31 +29,13 @@ class EventDetailPane extends ConsumerStatefulWidget {
 }
 
 class _EventDetailPaneState extends ConsumerState<EventDetailPane> {
-  late Future<_LoadedEventDetails?> _future;
+  int _reloadEpoch = 0;
+  String? _metaKey;
+  Future<_LoadedEventDetails?>? _metaFuture;
 
-  @override
-  void initState() {
-    super.initState();
-    _future = _load();
-  }
-
-  @override
-  void didUpdateWidget(covariant EventDetailPane oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.eventId != widget.eventId ||
-        oldWidget.occurrenceStartMs != widget.occurrenceStartMs) {
-      _future = _load();
-    }
-  }
-
-  Future<_LoadedEventDetails?> _load() async {
+  Future<_LoadedEventDetails?> _loadMeta(Event event) async {
     final db = ref.read(appDatabaseProvider);
     final repo = ref.read(eventRepositoryProvider);
-    final event = await repo.resolveEventForOccurrence(
-      widget.eventId,
-      occurrenceStartMs: widget.occurrenceStartMs,
-    );
-    if (event == null) return null;
     final calendar = await (db.select(
       db.calendars,
     )..where((c) => c.id.equals(event.calendarId))).getSingleOrNull();
@@ -83,54 +66,99 @@ class _EventDetailPaneState extends ConsumerState<EventDetailPane> {
     );
   }
 
+  Future<_LoadedEventDetails?> _metaFor(Event event) {
+    final key =
+        '${event.id}:${event.updatedAt}:${event.deletedAt}:${widget.occurrenceStartMs}:$_reloadEpoch';
+    if (_metaKey != key || _metaFuture == null) {
+      _metaKey = key;
+      _metaFuture = _loadMeta(event);
+    }
+    return _metaFuture!;
+  }
+
+  void _reload() {
+    if (!mounted) return;
+    setState(() {
+      _reloadEpoch++;
+      _metaKey = null;
+      _metaFuture = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<_LoadedEventDetails?>(
-      future: _future,
+    final stream = ref
+        .watch(eventRepositoryProvider)
+        .watchEventForOccurrence(
+          widget.eventId,
+          occurrenceStartMs: widget.occurrenceStartMs,
+        );
+
+    return StreamBuilder<Event?>(
+      stream: stream,
       builder: (context, snap) {
-        final data = snap.data;
-        final e = data?.event;
-        if (e == null) {
-          if (snap.connectionState != ConnectionState.done) {
+        final event = snap.data;
+        if (event == null) {
+          if (snap.connectionState == ConnectionState.waiting) {
             return const Padding(
               padding: EdgeInsets.all(24),
               child: Center(child: CircularProgressIndicator()),
             );
           }
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('Event not found')),
+          return DetailNotFound(
+            label: 'Event not found',
+            onClose: widget.onClose,
           );
         }
-        return SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: widget.onClose,
+        if (event.deletedAt != null) {
+          return DetailNotFound(
+            label: 'Event not found',
+            onClose: widget.onClose,
+          );
+        }
+        return FutureBuilder<_LoadedEventDetails?>(
+          future: _metaFor(event),
+          builder: (context, metaSnap) {
+            final data = metaSnap.data;
+            if (data == null &&
+                metaSnap.connectionState != ConnectionState.done) {
+              return const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            final e = data?.event ?? event;
+            return SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: widget.onClose,
+                        ),
+                        const Spacer(),
+                      ],
                     ),
-                    const Spacer(),
-                  ],
-                ),
+                  ),
+                  EventDetailsBody(
+                    event: e,
+                    source: data?.source,
+                    readOnly: data?.readOnly == true,
+                    occurrenceStartMs: widget.occurrenceStartMs,
+                    descriptionNote: data?.descriptionNote,
+                    onReload: _reload,
+                    onEdit: widget.onEdit,
+                    onClose: widget.onClose,
+                  ),
+                ],
               ),
-              EventDetailsBody(
-                event: e,
-                source: data?.source,
-                readOnly: data?.readOnly == true,
-                occurrenceStartMs: widget.occurrenceStartMs,
-                descriptionNote: data?.descriptionNote,
-                onReload: () {},
-                onEdit: widget.onEdit,
-                onClose: widget.onClose,
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );

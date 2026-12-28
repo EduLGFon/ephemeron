@@ -23,6 +23,7 @@ class _FakeEngineRepo extends AlarmRepository {
   int reconcileCalls = 0;
   final List<AlarmsIndexData> dueQueue = <AlarmsIndexData>[];
   Future<List<AlarmsIndexData>>? dueGate;
+  final List<({int code, int minutes})> snoozes = [];
 
   @override
   Future<int> reconcileOverdue({
@@ -51,6 +52,11 @@ class _FakeEngineRepo extends AlarmRepository {
   @override
   Future<void> markFired(String id) async {
     firedIds.add(id);
+  }
+
+  @override
+  Future<void> snoozeRequest(int requestCode, {int minutes = 10}) async {
+    snoozes.add((code: requestCode, minutes: minutes));
   }
 }
 
@@ -140,6 +146,31 @@ void main() {
       for (var i = 1; i < steps.length; i++) {
         expect(steps[i] - steps[i - 1], lessThanOrEqualTo(60));
       }
+    });
+
+    testWidgets('fallback ring auto-snoozes after 30 seconds', (tester) async {
+      final repo = _FakeEngineRepo()
+        ..dueQueue.add(
+          AlarmsIndexData(
+            id: 'alarm-1',
+            sourceType: 'task',
+            sourceId: 'task-1',
+            fireAtUtc: 0,
+            state: 'scheduled',
+            kind: 'alarm',
+            preset: 'full_long',
+            title: 'Wake up',
+            requestCode: 88,
+          ),
+        );
+      await tester.pumpWidget(_engineApp(repo));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.text('Wake up'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pumpAndSettle();
+      expect(repo.snoozes, [(code: 88, minutes: 10)]);
+      expect(find.text('Wake up'), findsNothing);
     });
 
     testWidgets('no new periodic Timer is scheduled after dispose', (

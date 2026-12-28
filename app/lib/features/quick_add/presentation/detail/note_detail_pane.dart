@@ -14,6 +14,7 @@ import '../../../notes/presentation/markdown_preview.dart';
 import '../../../sync/application/pending_operations.dart';
 import '../../application/quick_add_draft.dart' show QuickAddKind;
 import '../open_quick_add.dart';
+import 'detail_not_found.dart';
 
 class NoteDetailPane extends ConsumerStatefulWidget {
   const NoteDetailPane({
@@ -71,9 +72,9 @@ class _NoteDetailPaneState extends ConsumerState<NoteDetailPane> {
               child: Center(child: CircularProgressIndicator()),
             );
           }
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('Note not found')),
+          return DetailNotFound(
+            label: 'Note not found',
+            onClose: widget.onClose,
           );
         }
         return _NoteDetailBody(

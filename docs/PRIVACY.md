@@ -16,7 +16,7 @@ OneNote notes sync (enabled by default; requires a signed-in Microsoft account w
 
 Contacts import (optional, read-only): after you sign in and grant the needed scope, Ephemeron can import contacts from Google People (`contacts.readonly`) or Microsoft Contacts (`Contacts.Read`) for attendee picking. Imported fields stored locally: name, email address, phone numbers, photo URL, company, account, provider, remote id, and update time. Contacts stay on device and are never sent anywhere else. Contact data is not written to app logs. A contact removed from the provider is soft-deleted locally when it is no longer present in the provider import. No contact import runs without your provider sign-in and consent for that scope.
 
-Habits and focus sync (no custom server): habits, habit logs and focus sessions sync through the encrypted cloud backup snapshots described below, directly app-to-provider. They are never sent anywhere else.
+Habits and focus sync (no custom server): habits, habit logs and focus sessions sync through the cloud backup snapshots described below, directly app-to-provider. Snapshots are plaintext JSON protected by TLS in transit and the provider's Drive/OneDrive storage protection at rest; Ephemeron does not add client-side end-to-end encryption to the payload. They are never sent anywhere else.
 
 Tokens: OAuth sign-in tokens are stored only in device secure storage via SafeSecureStorage (flutter_secure_storage; keystore/keyring/portal-backed secure storage where available); never in app logs, and never in OS backups without exclusion rules (see SECURITY_REVIEW.md).
 
@@ -48,7 +48,7 @@ Sincronizacao de notas OneNote (ativada por padrao; exige uma conta Microsoft co
 
 Importacao de contatos (opcional, somente leitura): apos voce entrar e conceder o escopo necessario, o Ephemeron pode importar contatos do Google People (`contacts.readonly`) ou de Contatos Microsoft (`Contacts.Read`) para escolher participantes. Campos importados armazenados localmente: nome, e-mail, telefones, URL da foto, empresa, conta, provedor, id remoto e data de atualizacao. Os contatos ficam no dispositivo e nunca sao enviados a outro lugar. Dados de contato nao sao gravados em logs do app. Um contato removido no provedor e marcado como excluido localmente quando deixa de aparecer na importacao do provedor. Nenhuma importacao de contatos ocorre sem seu login/consentimento no provedor para esse escopo.
 
-Sincronizacao de habitos e foco (sem servidor proprio): habitos, registros de habitos e sessoes de foco sincronizam pelos snapshots criptografados de backup em nuvem descritos abaixo, direto do app para o provedor. Nunca sao enviados a outro lugar.
+Sincronizacao de habitos e foco (sem servidor proprio): habitos, registros de habitos e sessoes de foco sincronizam pelos snapshots de backup em nuvem descritos abaixo, direto do app para o provedor. Os snapshots sao JSON em texto claro protegido por TLS em transito e pela protecao de armazenamento do Google Drive/OneDrive em repouso; o Ephemeron nao adiciona criptografia ponta a ponta no payload. Nunca sao enviados a outro lugar.
 
 Tokens: tokens OAuth ficam apenas no armazenamento seguro do dispositivo via SafeSecureStorage (flutter_secure_storage; keystore/keyring/portal quando disponivel); nunca em logs do app e nunca em backups do SO sem regras de exclusao (veja SECURITY_REVIEW.md).
 

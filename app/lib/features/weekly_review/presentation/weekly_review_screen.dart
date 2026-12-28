@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/shell/destinations.dart';
+import '../../../app/shell/shell_branch_navigation.dart';
 import '../../../core/design/components/app_buttons.dart';
 import '../../../core/design/components/app_headers.dart';
 import '../../../core/design/components/app_page.dart';
@@ -163,14 +164,22 @@ class _WeeklyReviewBody extends ConsumerWidget {
                         AppButton(
                           label: 'Open Tasks',
                           variant: AppButtonVariant.ghost,
-                          onPressed: () =>
-                              context.go(AppDestination.tasks.path),
+                          onPressed: () => _openShellBranch(
+                            context,
+                            ref,
+                            AppDestination.tasks.branch,
+                            AppDestination.tasks.path,
+                          ),
                         ),
                         AppButton(
                           label: 'Open Calendar',
                           variant: AppButtonVariant.ghost,
-                          onPressed: () =>
-                              context.go(AppDestination.calendar.path),
+                          onPressed: () => _openShellBranch(
+                            context,
+                            ref,
+                            AppDestination.calendar.branch,
+                            AppDestination.calendar.path,
+                          ),
                         ),
                       ],
                     ),
@@ -241,6 +250,23 @@ class _WeeklyReviewBody extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// Leaves the root-pushed review route and switches the existing shell
+  /// branch instead of replacing the whole router stack with context.go.
+  void _openShellBranch(
+    BuildContext context,
+    WidgetRef ref,
+    int branch,
+    String fallbackPath,
+  ) {
+    final navigate = ref.read(shellBranchNavigatorProvider).callback;
+    if (context.canPop()) context.pop();
+    if (navigate != null) {
+      navigate(branch);
+    } else {
+      context.go(fallbackPath);
+    }
   }
 
   Future<void> _reschedule(

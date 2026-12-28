@@ -134,7 +134,7 @@ mixin _TaskRowActions on ConsumerWidget {
   }) async {
     final strings = TasksStrings.of(context);
     final repo = ref.read(taskRepositoryProvider);
-    final target = DateTime.now().add(Duration(days: days));
+    final target = addCalendarDays(DateTime.now(), days);
     final key = dateKey(target);
     final dateLabel = DeviceDateFormat.shortDate(context, target);
     try {
@@ -145,11 +145,11 @@ mixin _TaskRowActions on ConsumerWidget {
         final endDate = _dateOnly(previousEnd);
         final span = startDate == null || endDate == null
             ? 0
-            : endDate.difference(startDate).inDays;
+            : calendarDaysBetween(startDate, endDate);
         final newStart = _shiftIsoDate(startIso, target);
         final newEnd = previousEnd == null
             ? null
-            : _shiftIsoDate(previousEnd, target.add(Duration(days: span)));
+            : _shiftIsoDate(previousEnd, addCalendarDays(target, span));
         await repo.updateTask(
           task.id,
           plannedStart: () => newStart,

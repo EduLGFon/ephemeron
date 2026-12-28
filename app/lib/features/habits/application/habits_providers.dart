@@ -3,6 +3,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/db_provider.dart';
+import '../../../core/time/local_day.dart';
 import '../../../data/drift/app_database.dart';
 import '../../../data/repositories/habit_repository.dart';
 import '../../../domain/habits/date_key.dart';
@@ -40,18 +41,16 @@ final habitByIdProvider = StreamProvider.family<Habit?, String>((ref, id) {
 
 final habitStreakProvider =
     FutureProvider.family<({int current, int best}), String>((ref, habitId) {
-      return ref
-          .watch(habitRepositoryProvider)
-          .streaks(habitId, habitTodayKey());
+      final today = ref.watch(localDayProvider);
+      return ref.watch(habitRepositoryProvider).streaks(habitId, today);
     });
 
 final habitStatsProvider = StreamProvider.family<HabitStatsSummary?, String>((
   ref,
   habitId,
 ) {
-  return ref
-      .watch(habitRepositoryProvider)
-      .watchHabitStats(habitId, habitTodayKey());
+  final today = ref.watch(localDayProvider);
+  return ref.watch(habitRepositoryProvider).watchHabitStats(habitId, today);
 });
 
 /// Day the habit list acts on (backfill past days). Defaults to today.
@@ -60,10 +59,21 @@ final selectedHabitDayProvider = NotifierProvider<SelectedHabitDay, String>(
 );
 
 class SelectedHabitDay extends Notifier<String> {
-  @override
-  String build() => habitTodayKey();
+  bool _followToday = true;
 
-  void select(String day) => state = day;
+  @override
+  String build() {
+    final today = ref.read(localDayProvider);
+    ref.listen<String>(localDayProvider, (_, next) {
+      if (_followToday) state = next;
+    });
+    return today;
+  }
+
+  void select(String day) {
+    _followToday = day == ref.read(localDayProvider);
+    state = day;
+  }
 }
 
 final showArchivedHabitsProvider = NotifierProvider<ShowArchivedHabits, bool>(

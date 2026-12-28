@@ -11,15 +11,30 @@ mixin _AlarmManagementOps on _AlarmRepositoryBase {
                   a.sourceType.equals(sourceType) & a.sourceId.equals(sourceId),
             ))
             .get();
+    final cancelledIds = <String>[];
+    var failures = 0;
     for (final r in rows) {
       if (r.requestCode != null) {
-        await AlarmScheduler.cancel(r.requestCode!);
+        try {
+          await AlarmScheduler.cancel(r.requestCode!);
+        } catch (_) {
+          failures++;
+          continue;
+        }
       }
+      cancelledIds.add(r.id);
     }
-    await (_db.delete(_db.alarmsIndex)..where(
-          (a) => a.sourceType.equals(sourceType) & a.sourceId.equals(sourceId),
-        ))
-        .go();
+    if (cancelledIds.isNotEmpty) {
+      await (_db.delete(
+        _db.alarmsIndex,
+      )..where((a) => a.id.isIn(cancelledIds))).go();
+    }
+    if (failures > 0) {
+      developer.log(
+        'source cancel failures count=$failures',
+        name: 'ephemeron.alarm',
+      );
+    }
   }
 
   Stream<List<AlarmsIndexData>> watchMissed() {
@@ -110,81 +125,87 @@ mixin _AlarmManagementOps on _AlarmRepositoryBase {
     )..where((a) => a.requestCode.equals(requestCode))).getSingleOrNull();
   }
 
-  Future<void> snoozeRequest(int requestCode, {int minutes = 10}) async {
-    // Stop the native ring before rescheduling; snooze reuses this request
-    // code, so a still-running ring service would keep playing.
-    await AlarmScheduler.cancel(requestCode);
-    final row = await (_db.select(
-      _db.alarmsIndex,
-    )..where((a) => a.requestCode.equals(requestCode))).getSingleOrNull();
-    final fireAt =
-        DateTime.now().toUtc().millisecondsSinceEpoch + minutes * msPerMinute;
-    final preset = AlarmPreset.tryParse(row?.preset);
-    await AlarmScheduler.schedule(
-      requestCode: requestCode,
-      fireAtUtcMs: fireAt,
-      useAlarmClock: preset?.needsAlarmClock ?? false,
-      title: decorateAlarmTitle(
-        stripAlarmTitleSuffix(row?.title ?? 'Snoozed alarm'),
-        fireAt,
-        nowUtcMs: DateTime.now().toUtc().millisecondsSinceEpoch,
-        allDay: false,
-      ),
-      body: row?.body ?? '',
-      preset: row?.preset ?? AlarmPreset.notification.id,
-      sourceType: row?.sourceType,
-      sourceId: row?.sourceId,
-      phase: row?.phase,
-      kind: row?.kind ?? 'alarm',
-      fullScreen: preset?.usesFullScreen ?? false,
-    );
-    // Schedule's native upsert writes state 'scheduled', so the snoozed state
-    // must be written after it. Rebuilds preserve 'snoozed' rows and codes.
-    await (_db.update(
-      _db.alarmsIndex,
-    )..where((a) => a.requestCode.equals(requestCode))).write(
-      AlarmsIndexCompanion(
-        fireAtUtc: Value(fireAt),
-        state: const Value('snoozed'),
-        body: Value(row?.body),
-        phase: Value(row?.phase),
-      ),
-    );
+  Future<void> snoozeRequest(int requestCode, {int minutes = 10}) {
+    return _serialized(() async {
+      // Stop the native ring before rescheduling; snooze reuses this request
+      // code, so a still-running ring service would keep playing.
+      await AlarmScheduler.cancel(requestCode);
+      final row = await (_db.select(
+        _db.alarmsIndex,
+      )..where((a) => a.requestCode.equals(requestCode))).getSingleOrNull();
+      final fireAt =
+          DateTime.now().toUtc().millisecondsSinceEpoch + minutes * msPerMinute;
+      final preset = AlarmPreset.tryParse(row?.preset);
+      await AlarmScheduler.schedule(
+        requestCode: requestCode,
+        fireAtUtcMs: fireAt,
+        useAlarmClock: preset?.needsAlarmClock ?? false,
+        title: decorateAlarmTitle(
+          stripAlarmTitleSuffix(row?.title ?? 'Snoozed alarm'),
+          fireAt,
+          nowUtcMs: DateTime.now().toUtc().millisecondsSinceEpoch,
+          allDay: false,
+        ),
+        body: row?.body ?? '',
+        preset: row?.preset ?? AlarmPreset.notification.id,
+        sourceType: row?.sourceType,
+        sourceId: row?.sourceId,
+        phase: row?.phase,
+        kind: row?.kind ?? 'alarm',
+        fullScreen: preset?.usesFullScreen ?? false,
+      );
+      // Schedule's native upsert writes state 'scheduled', so the snoozed state
+      // must be written after it. Rebuilds preserve 'snoozed' rows and codes.
+      await (_db.update(
+        _db.alarmsIndex,
+      )..where((a) => a.requestCode.equals(requestCode))).write(
+        AlarmsIndexCompanion(
+          fireAtUtc: Value(fireAt),
+          state: const Value('snoozed'),
+          body: Value(row?.body),
+          phase: Value(row?.phase),
+        ),
+      );
+    });
   }
 
-  Future<void> markDone(int requestCode) async {
-    final row = await (_db.select(
-      _db.alarmsIndex,
-    )..where((a) => a.requestCode.equals(requestCode))).getSingleOrNull();
-    await AlarmScheduler.cancel(requestCode);
-    await (_db.update(_db.alarmsIndex)
-          ..where((a) => a.requestCode.equals(requestCode)))
-        .write(const AlarmsIndexCompanion(state: Value('done')));
-    if (row != null) {
-      await _completeSource(row.sourceType, row.sourceId);
-    }
+  Future<void> markDone(int requestCode) {
+    return _serialized(() async {
+      final row = await (_db.select(
+        _db.alarmsIndex,
+      )..where((a) => a.requestCode.equals(requestCode))).getSingleOrNull();
+      await AlarmScheduler.cancel(requestCode);
+      await (_db.update(_db.alarmsIndex)
+            ..where((a) => a.requestCode.equals(requestCode)))
+          .write(const AlarmsIndexCompanion(state: Value('done')));
+      if (row != null) {
+        await _completeSource(row.sourceType, row.sourceId);
+      }
+    });
   }
 
-  Future<void> completeHabitPlusOne(int requestCode) async {
-    final row = await (_db.select(
-      _db.alarmsIndex,
-    )..where((a) => a.requestCode.equals(requestCode))).getSingleOrNull();
-    await AlarmScheduler.cancel(requestCode);
-    await (_db.update(_db.alarmsIndex)
-          ..where((a) => a.requestCode.equals(requestCode)))
-        .write(const AlarmsIndexCompanion(state: Value('done')));
-    if (row == null) return;
-    final st = row.sourceType;
-    if (st != 'habit' && st != 'habit_reminder') return;
-    final baseId = _baseSourceId(row.sourceId);
-    final dayKey = _habitDayKey(row.sourceId);
-    final habit = await (_db.select(
-      _db.habits,
-    )..where((h) => h.id.equals(baseId))).getSingleOrNull();
-    final rawStep = habit?.increment;
-    final step = (rawStep == null || rawStep == 0) ? 1.0 : rawStep;
-    await HabitRepository(_db).addAmount(baseId, dayKey, step);
-    await cancelHabitDayAlarms(_db, baseId, dayKey);
+  Future<void> completeHabitPlusOne(int requestCode) {
+    return _serialized(() async {
+      final row = await (_db.select(
+        _db.alarmsIndex,
+      )..where((a) => a.requestCode.equals(requestCode))).getSingleOrNull();
+      await AlarmScheduler.cancel(requestCode);
+      await (_db.update(_db.alarmsIndex)
+            ..where((a) => a.requestCode.equals(requestCode)))
+          .write(const AlarmsIndexCompanion(state: Value('done')));
+      if (row == null) return;
+      final st = row.sourceType;
+      if (st != 'habit' && st != 'habit_reminder') return;
+      final baseId = _baseSourceId(row.sourceId);
+      final dayKey = _habitDayKey(row.sourceId);
+      final habit = await (_db.select(
+        _db.habits,
+      )..where((h) => h.id.equals(baseId))).getSingleOrNull();
+      final rawStep = habit?.increment;
+      final step = (rawStep == null || rawStep == 0) ? 1.0 : rawStep;
+      await HabitRepository(_db).addAmount(baseId, dayKey, step);
+      await cancelHabitDayAlarms(_db, baseId, dayKey);
+    });
   }
 
   Future<void> _completeSource(String sourceType, String sourceId) async {
@@ -226,11 +247,13 @@ mixin _AlarmManagementOps on _AlarmRepositoryBase {
     return habitDateKey(DateTime.now());
   }
 
-  Future<void> dismissRequest(int requestCode) async {
-    await AlarmScheduler.cancel(requestCode);
-    await (_db.update(_db.alarmsIndex)
-          ..where((a) => a.requestCode.equals(requestCode)))
-        .write(const AlarmsIndexCompanion(state: Value('dismissed')));
+  Future<void> dismissRequest(int requestCode) {
+    return _serialized(() async {
+      await AlarmScheduler.cancel(requestCode);
+      await (_db.update(_db.alarmsIndex)
+            ..where((a) => a.requestCode.equals(requestCode)))
+          .write(const AlarmsIndexCompanion(state: Value('dismissed')));
+    });
   }
 
   /// Cancels pending alarms for a habit on [dayKey] (YYYY-MM-DD local key)

@@ -24,18 +24,12 @@ class SearchDueFilter {
         final key = dateKey(today);
         return (from: key, to: key);
       case SearchDueKind.tomorrow:
-        final key = dateKey(today.add(const Duration(days: 1)));
+        final key = dateKey(addCalendarDays(today, 1));
         return (from: key, to: key);
       case SearchDueKind.week:
-        return (
-          from: dateKey(today),
-          to: dateKey(today.add(const Duration(days: 6))),
-        );
+        return (from: dateKey(today), to: dateKey(addCalendarDays(today, 6)));
       case SearchDueKind.overdue:
-        return (
-          from: null,
-          to: dateKey(today.subtract(const Duration(days: 1))),
-        );
+        return (from: null, to: dateKey(addCalendarDays(today, -1)));
       case SearchDueKind.date:
         return (from: date, to: date);
     }

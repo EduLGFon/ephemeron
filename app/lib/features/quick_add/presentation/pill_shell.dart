@@ -149,7 +149,9 @@ class _PillShellState extends ConsumerState<PillShell>
     if (ref.read(quickCreateRequestProvider) != null) {
       ref.read(quickCreateRequestProvider.notifier).state = null;
     }
-    ref.read(quickAddControllerProvider.notifier).close();
+    final controller = ref.read(quickAddControllerProvider.notifier);
+    unawaited(controller.flushPendingNoteSaves().catchError((_) {}));
+    controller.close();
     if (AppMotion.reduced(context)) {
       _sheetPortal.hide();
       setState(() => _open = false);

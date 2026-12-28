@@ -77,6 +77,7 @@ String syncErrorLabel(String? raw) {
       value.contains('401')) {
     return 'Needs permission';
   }
+  if (value.contains('pagination')) return 'Pagination limit';
   if (value.contains('rate') || value.contains('429')) return 'Rate limited';
   if (value.contains('forbidden') || value.contains('403')) {
     return 'Access denied';

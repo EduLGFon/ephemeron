@@ -242,6 +242,33 @@ void main() {
     ]);
   });
 
+  test('BYSETPOS selects last weekday per month and ignores out-of-range', () {
+    final out = expandOccurrences(
+      startUtc: utc(2026, 1, 1),
+      rrule: 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=3',
+    );
+    expect(out, [utc(2026, 1, 30), utc(2026, 2, 27), utc(2026, 3, 31)]);
+    final outOfRange = expandOccurrences(
+      startUtc: utc(2026, 1, 1),
+      rrule: 'FREQ=MONTHLY;BYDAY=MO;BYSETPOS=10,-10;COUNT=1',
+    );
+    expect(outOfRange, isEmpty);
+  });
+
+  test('BYSETPOS first and last weekday of week across DST', () {
+    final out = expandOccurrences(
+      startUtc: DateTime.utc(2026, 3, 2, 14),
+      rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1,-1;COUNT=4',
+      tzId: 'America/New_York',
+    );
+    expect(out, [
+      DateTime.utc(2026, 3, 2, 14),
+      DateTime.utc(2026, 3, 6, 14),
+      DateTime.utc(2026, 3, 9, 13),
+      DateTime.utc(2026, 3, 13, 13),
+    ]);
+  });
+
   test('toRfcRrule converts WEEKDAYS for provider sync', () {
     expect(
       toRfcRrule('RRULE:FREQ=WEEKDAYS;COUNT=3'),

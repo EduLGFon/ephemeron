@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:drift/drift.dart';
 
 import '../../features/alarms/data/alarm_scheduler.dart';
@@ -7,6 +9,7 @@ import '../drift/app_database.dart';
 /// Cancels scheduled alarms for an entity id, matching exact id plus
 /// reminder/instance suffixes (`id#...`, `id@...`).
 Future<void> cancelAlarmsForEntity(AppDatabase db, String id) async {
+  var failures = 0;
   try {
     final rows =
         await (db.select(db.alarmsIndex)..where(
@@ -22,14 +25,29 @@ Future<void> cancelAlarmsForEntity(AppDatabase db, String id) async {
       if (code != null) {
         try {
           await AlarmScheduler.cancel(code);
-        } catch (_) {}
+        } catch (_) {
+          // Native cancel was not confirmed: keep the row scheduled so a
+          // later rebuild can retry instead of claiming it was cancelled.
+          failures++;
+          continue;
+        }
       }
       try {
         await (db.update(db.alarmsIndex)..where((a) => a.id.equals(row.id)))
             .write(const AlarmsIndexCompanion(state: Value('cancelled')));
-      } catch (_) {}
+      } catch (_) {
+        failures++;
+      }
     }
-  } catch (_) {}
+  } catch (_) {
+    failures++;
+  }
+  if (failures > 0) {
+    developer.log(
+      'entity cancel failures count=$failures',
+      name: 'ephemeron.alarm',
+    );
+  }
 }
 
 /// Cancels pending alarms for a habit on [dayKey] (YYYY-MM-DD local key)
@@ -46,6 +64,7 @@ Future<void> cancelHabitDayAlarms(
   if (parsed != null) {
     sourceIds.add('$habitId@${parsed.year}-${parsed.month}-${parsed.day}');
   }
+  var failures = 0;
   for (final type in const ['habit', 'habit_reminder']) {
     try {
       final rows =
@@ -61,13 +80,26 @@ Future<void> cancelHabitDayAlarms(
         if (code != null) {
           try {
             await AlarmScheduler.cancel(code);
-          } catch (_) {}
+          } catch (_) {
+            failures++;
+            continue;
+          }
         }
         try {
           await (db.update(db.alarmsIndex)..where((a) => a.id.equals(row.id)))
               .write(const AlarmsIndexCompanion(state: Value('cancelled')));
-        } catch (_) {}
+        } catch (_) {
+          failures++;
+        }
       }
-    } catch (_) {}
+    } catch (_) {
+      failures++;
+    }
+  }
+  if (failures > 0) {
+    developer.log(
+      'habit day cancel failures count=$failures',
+      name: 'ephemeron.alarm',
+    );
   }
 }

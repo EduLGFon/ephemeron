@@ -42,7 +42,7 @@ mixin _TaskTagOps on _TaskRepositoryBase {
       await (_db.update(_db.tasks)..where((t) => t.id.equals(taskId))).write(
         TasksCompanion(updatedAt: Value(nowMs())),
       );
+      await _enqueue('task', taskId, 'update');
     });
-    await _enqueue('task', taskId, 'update');
   }
 }

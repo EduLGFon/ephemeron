@@ -9,18 +9,20 @@ mixin _TaskListOps on _TaskRepositoryBase {
   Future<String> createList(String name, {String? color}) async {
     final id = newId();
     final now = nowMs();
-    await _db
-        .into(_db.taskLists)
-        .insert(
-          TaskListsCompanion.insert(
-            id: id,
-            name: name,
-            color: Value(color),
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-    await _enqueue('task_list', id, 'create');
+    await _db.transaction(() async {
+      await _db
+          .into(_db.taskLists)
+          .insert(
+            TaskListsCompanion.insert(
+              id: id,
+              name: name,
+              color: Value(color),
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await _enqueue('task_list', id, 'create');
+    });
     return id;
   }
 
@@ -49,15 +51,17 @@ mixin _TaskListOps on _TaskRepositoryBase {
     final existing = await _list(id);
     if (existing == null || existing.deletedAt != null) return;
     if (name == null && color == null) return;
-    await (_db.update(_db.taskLists)..where((l) => l.id.equals(id))).write(
-      TaskListsCompanion(
-        name: name == null ? const Value.absent() : Value(name),
-        color: color == null ? const Value.absent() : Value(color),
-        updatedAt: Value(nowMs()),
-        dirty: const Value(true),
-      ),
-    );
-    await _enqueue('task_list', id, 'update');
+    await _db.transaction(() async {
+      await (_db.update(_db.taskLists)..where((l) => l.id.equals(id))).write(
+        TaskListsCompanion(
+          name: name == null ? const Value.absent() : Value(name),
+          color: color == null ? const Value.absent() : Value(color),
+          updatedAt: Value(nowMs()),
+          dirty: const Value(true),
+        ),
+      );
+      await _enqueue('task_list', id, 'update');
+    });
   }
 
   /// Soft-deletes [id]. Its tasks move to [moveTasksToListId] (null means the

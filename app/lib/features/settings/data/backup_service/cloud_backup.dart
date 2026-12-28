@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../backup_service.dart';
@@ -23,7 +24,18 @@ enum CloudBackupStartupOutcome {
   skippedNotDue,
   skippedOff,
   skippedNoAccount,
+  skippedCloudNewer,
   failed,
+}
+
+/// Thrown by the production uploader when another device has a newer cloud
+/// snapshot; the startup flow reports it as a skip instead of a failure or a
+/// silent overwrite.
+class CloudBackupNewerThanLocalException implements Exception {
+  const CloudBackupNewerThanLocalException(this.status);
+  final String status;
+  @override
+  String toString() => status;
 }
 
 class CloudBackupStartupResult {
@@ -81,8 +93,9 @@ extension BackupServiceCloudBackup on BackupService {
     final json = await exportJson();
     final raw = encode(json);
     final stamp = at.toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
+    final nonce = Random.secure().nextInt(1 << 32).toRadixString(16);
     return CloudBackupSnapshot(
-      name: 'ephemeron-backup-$stamp.json',
+      name: 'ephemeron-backup-$stamp-$nonce.json',
       bytes: Uint8List.fromList(utf8.encode(raw)),
       exportedAtUtc: at,
     );
@@ -138,6 +151,12 @@ extension BackupServiceCloudBackup on BackupService {
       return const CloudBackupStartupResult.uploaded(
         'Cloud backup uploaded',
         localBackupCreated: true,
+      );
+    } on CloudBackupNewerThanLocalException catch (e) {
+      return CloudBackupStartupResult.skipped(
+        e.status,
+        CloudBackupStartupOutcome.skippedCloudNewer,
+        localBackupCreated: localBackupCreated,
       );
     } catch (_) {
       // Never block startup; no secrets/PII in status.

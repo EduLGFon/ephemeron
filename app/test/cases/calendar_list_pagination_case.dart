@@ -93,7 +93,7 @@ void main() {
         api.eventsList('cal'),
         throwsA(isA<GoogleApiException>()),
       );
-      expect(calls, 50);
+      expect(calls, googleMaxPaginationPages);
     },
   );
 
@@ -120,7 +120,7 @@ void main() {
         api.tasksList('list'),
         throwsA(isA<GoogleApiException>()),
       );
-      expect(calls, 50);
+      expect(calls, googleMaxPaginationPages);
     },
   );
 
@@ -137,8 +137,57 @@ void main() {
       }),
     );
     await expectLater(api.taskLists(), throwsA(isA<GoogleApiException>()));
-    expect(calls, 50);
+    expect(calls, googleMaxPaginationPages);
   });
+
+  test(
+    'B14 51-page events and tasks pulls complete without truncation',
+    () async {
+      var eventCalls = 0;
+      final eventsApi = HttpGoogleApiClient(
+        accessToken: () async => 'tok',
+        httpClient: MockClient((req) async {
+          final page = int.parse(req.url.queryParameters['pageToken'] ?? '0');
+          eventCalls++;
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {'id': 'ev-$page'},
+              ],
+              if (page < 50) 'nextPageToken': '${page + 1}',
+              if (page == 50) 'nextSyncToken': 'sync-51',
+            }),
+            200,
+          );
+        }),
+      );
+      final events = await eventsApi.eventsList('cal');
+      expect(events.items, hasLength(51));
+      expect(events.nextSyncToken, 'sync-51');
+      expect(eventCalls, 51);
+
+      var taskCalls = 0;
+      final tasksApi = HttpGoogleApiClient(
+        accessToken: () async => 'tok',
+        httpClient: MockClient((req) async {
+          final page = int.parse(req.url.queryParameters['pageToken'] ?? '0');
+          taskCalls++;
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {'id': 'task-$page'},
+              ],
+              if (page < 50) 'nextPageToken': '${page + 1}',
+            }),
+            200,
+          );
+        }),
+      );
+      final tasks = await tasksApi.tasksList('list');
+      expect(tasks.items, hasLength(51));
+      expect(taskCalls, 51);
+    },
+  );
 
   test('tasksList nextUpdatedMin is captured before fetching pages', () async {
     late DateTime requestStartedAt;

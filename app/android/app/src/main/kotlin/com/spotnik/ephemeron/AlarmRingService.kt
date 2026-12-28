@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.util.Log
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -86,7 +87,18 @@ class AlarmRingService : Service() {
             }
             try {
                 ContextCompat.startForegroundService(context, intent)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w("EphemeronAlarm", "startForegroundService failed: " + e.javaClass.simpleName)
+                // Background restrictions can reject a foreground start; try
+                // a plain service start so the ringing service can still run
+                // where the process is foreground-capable.
+                try {
+                    context.startService(intent)
+                } catch (e2: Exception) {
+                    Log.w("EphemeronAlarm", "fallback startService failed: " + e2.javaClass.simpleName)
+                    // Last resort: the posted alarm notification remains visible
+                    // with Snooze/Done/Dismiss actions.
+                }
             }
         }
 
@@ -96,7 +108,8 @@ class AlarmRingService : Service() {
                 // the service directly so the player never keeps looping.
                 try {
                     context.stopService(Intent(context, AlarmRingService::class.java))
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w("EphemeronAlarm", "stopService failed: " + e.javaClass.simpleName)
                 }
             }
         }
@@ -190,10 +203,12 @@ class AlarmRingService : Service() {
             } else {
                 startForeground(rc, notification)
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("EphemeronAlarm", "startForeground typed failed: " + e.javaClass.simpleName)
             try {
                 startForeground(rc, notification)
-            } catch (_: Exception) {
+            } catch (e2: Exception) {
+                Log.w("EphemeronAlarm", "startForeground fallback failed: " + e2.javaClass.simpleName)
             }
         }
 
@@ -265,9 +280,12 @@ class AlarmRingService : Service() {
             } else {
                 try { mp.release() } catch (_: Exception) {}
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("EphemeronAlarm", "ring audio failed: " + e.javaClass.simpleName)
             try { player?.release() } catch (_: Exception) {}
             player = null
+            // Audio is unavailable; vibration (long presets) and the visible
+            // notification actions still alert the user.
         }
 
         val cameraManager = getSystemService(Context.CAMERA_SERVICE) as? CameraManager

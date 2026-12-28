@@ -114,7 +114,19 @@ class GoogleApiException implements Exception {
   bool get isForbidden => status == 403 && !isAuthFailure && !isRateLimited;
 
   bool get isServerError => status >= 500 && status < 600;
+
+  bool get isPaginationLimit =>
+      status == 0 && message.toLowerCase().contains('pagination limit');
 }
+
+/// Page budget per pull. 50 pages truncated real large accounts; 200 pages
+/// covers 20k task lists/tasks (100/page) or a very large calendar window
+/// (2500/page) while still bounding memory per sync on a phone.
+const int googleMaxPaginationPages = 200;
+
+/// Non-personal display label used by sync diagnostics.
+String googleApiErrorLabel(GoogleApiException e) =>
+    e.isPaginationLimit ? 'pagination limit' : 'Google ${e.status}';
 
 class CalendarPage {
   CalendarPage({required this.items, this.nextSyncToken});

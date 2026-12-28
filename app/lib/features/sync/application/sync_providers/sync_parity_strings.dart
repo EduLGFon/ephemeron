@@ -75,6 +75,8 @@ class SyncParityStrings {
       _intl?.syncParityBackupSkipped ?? 'No signed-in cloud provider';
   String get syncParityBackupOff =>
       _intl?.syncParityBackupOff ?? 'Cloud backup off';
+  String get syncParityBackupNewer =>
+      'Cloud backup newer than local; upload skipped';
   String get syncParityBackupConsentTitle =>
       _intl?.syncParityBackupConsentTitle ?? 'Back up to cloud';
   String get syncParityBackupConsentSubtitle =>

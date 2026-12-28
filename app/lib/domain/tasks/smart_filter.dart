@@ -136,15 +136,9 @@ class SmartFilter {
         final key = dateKey(today);
         return (from: key, to: key);
       case SmartDueWindow.overdue:
-        return (
-          from: null,
-          to: dateKey(today.subtract(const Duration(days: 1))),
-        );
+        return (from: null, to: dateKey(addCalendarDays(today, -1)));
       case SmartDueWindow.next7Days:
-        return (
-          from: dateKey(today),
-          to: dateKey(today.add(const Duration(days: 6))),
-        );
+        return (from: dateKey(today), to: dateKey(addCalendarDays(today, 6)));
       case SmartDueWindow.thisMonth:
         return (
           from: dateKey(DateTime(today.year, today.month, 1)),

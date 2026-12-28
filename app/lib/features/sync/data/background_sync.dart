@@ -16,6 +16,8 @@ import '../../auth/data/google_auth.dart';
 import '../../auth/data/microsoft_auth.dart';
 import '../../settings/data/backup_service.dart';
 import '../../settings/data/settings_repository.dart';
+import '../../alarms/data/alarm_repository.dart';
+import '../application/sync_providers/cloud_startup_lib.dart';
 import 'microsoft_sync_engine.dart';
 import 'cloud_storage_sync.dart';
 import 'contacts_sync.dart';
@@ -138,6 +140,10 @@ List<BackgroundSyncTaskPlan> backgroundSyncPlan(
     ),
 ];
 
+/// Whether a headless run should ask WorkManager for a retry. Missing
+/// consent/account and permanent provider errors are terminal for this run.
+enum HeadlessTaskOutcome { success, retry }
+
 @pragma('vm:entry-point')
 void backgroundSyncDispatcher() {
   Workmanager().executeTask((task, inputData) async {
@@ -146,23 +152,22 @@ void backgroundSyncDispatcher() {
     try {
       await SafeSecureStorage.resolveBackend();
       final db = AppDatabase();
+      HeadlessTaskOutcome outcome;
       try {
-        switch (surface) {
-          case BackgroundSyncSurface.contacts:
-            await _syncContactsHeadless(db);
-          case BackgroundSyncSurface.oneNote:
-            await _syncOneNoteHeadless(db);
-          case BackgroundSyncSurface.cloudBackup:
-            await _uploadCloudBackupHeadless(db);
-          case BackgroundSyncSurface.calendarTasks:
-            await _syncCalendarAndTasksHeadless(db);
-          case BackgroundSyncSurface.unknown:
-            break;
-        }
+        outcome = switch (surface) {
+          BackgroundSyncSurface.contacts => await _syncContactsHeadless(db),
+          BackgroundSyncSurface.oneNote => await _syncOneNoteHeadless(db),
+          BackgroundSyncSurface.cloudBackup => await _uploadCloudBackupHeadless(
+            db,
+          ),
+          BackgroundSyncSurface.calendarTasks =>
+            await _syncCalendarAndTasksHeadless(db),
+          BackgroundSyncSurface.unknown => HeadlessTaskOutcome.success,
+        };
       } finally {
         await db.close();
       }
-      return true;
+      return outcome == HeadlessTaskOutcome.success;
     } catch (e) {
       debugPrint('[bg-sync] failed type=${e.runtimeType}');
       // Retry with backoff rather than dropping the schedule.
@@ -174,7 +179,9 @@ void backgroundSyncDispatcher() {
 /// Headless helpers are best-effort: each provider account is isolated so a
 /// revoked grant never cancels the other registrations. No PII or token is
 /// logged, only exception runtime types.
-Future<void> _syncCalendarAndTasksHeadless(AppDatabase db) async {
+Future<HeadlessTaskOutcome> _syncCalendarAndTasksHeadless(
+  AppDatabase db,
+) async {
   final googleAuth = GoogleAuth();
   await googleAuth.restore();
   var googleAuthFailure = false;
@@ -204,9 +211,27 @@ Future<void> _syncCalendarAndTasksHeadless(AppDatabase db) async {
     }
   }
   await syncMicrosoftCalendarAndTasksHeadless(db);
+  await _rebuildAlarmsHeadless(db);
   try {
     await pushAllHeadlessWidgets(db);
   } catch (_) {}
+  return HeadlessTaskOutcome.success;
+}
+
+/// Rebuilds the native alarm mirror after background sync, throttled by a
+/// cross-isolate lease so overlapping workers do not run competing diffs.
+Future<void> _rebuildAlarmsHeadless(AppDatabase db) async {
+  final lease = SyncLease(db);
+  if (!await lease.tryAcquire('alarms', ttl: const Duration(minutes: 1))) {
+    return;
+  }
+  try {
+    await AlarmRepository(db).rebuildWindow();
+  } catch (e) {
+    debugPrint('[bg-sync] alarm rebuild failed type=${e.runtimeType}');
+  } finally {
+    await lease.release('alarms');
+  }
 }
 
 /// Headless Microsoft calendar/tasks sync. Each account is isolated: the
@@ -306,7 +331,7 @@ Future<void> syncMicrosoftCalendarAndTasksHeadless(
   }
 }
 
-Future<void> _syncContactsHeadless(AppDatabase db) async {
+Future<HeadlessTaskOutcome> _syncContactsHeadless(AppDatabase db) async {
   final engine = ContactsSyncEngine(db);
   final googleAuth = GoogleAuth();
   try {
@@ -344,28 +369,33 @@ Future<void> _syncContactsHeadless(AppDatabase db) async {
   } catch (e) {
     debugPrint('[bg-sync] contacts microsoft restore type=${e.runtimeType}');
   }
+  return HeadlessTaskOutcome.success;
 }
 
-Future<void> _syncOneNoteHeadless(AppDatabase db) async {
+Future<HeadlessTaskOutcome> _syncOneNoteHeadless(AppDatabase db) async {
   try {
     final settings = SettingsRepository(await SharedPreferences.getInstance());
-    if (!settings.onenoteSyncEnabled) return;
+    if (!settings.onenoteSyncEnabled) return HeadlessTaskOutcome.success;
   } catch (_) {
     // Prefs unavailable: stay conservative and skip optional note sync.
-    return;
+    return HeadlessTaskOutcome.success;
   }
   final msLease = SyncLease(db);
-  if (!await msLease.tryAcquire('microsoft')) return;
+  if (!await msLease.tryAcquire('microsoft')) {
+    return HeadlessTaskOutcome.success;
+  }
   try {
     final onenoteLease = SyncLease(db);
-    if (!await onenoteLease.tryAcquire('onenote')) return;
+    if (!await onenoteLease.tryAcquire('onenote')) {
+      return HeadlessTaskOutcome.success;
+    }
     try {
       final microsoft = MicrosoftAuth();
       try {
         await microsoft.restore();
       } catch (e) {
         debugPrint('[bg-sync] onenote restore type=${e.runtimeType}');
-        return;
+        return HeadlessTaskOutcome.success;
       }
       for (final account in microsoft.accounts) {
         try {
@@ -387,72 +417,62 @@ Future<void> _syncOneNoteHeadless(AppDatabase db) async {
   } finally {
     await msLease.release('microsoft');
   }
+  return HeadlessTaskOutcome.success;
 }
 
-Future<void> _uploadCloudBackupHeadless(AppDatabase db) async {
+@visibleForTesting
+Future<HeadlessTaskOutcome> uploadCloudBackupHeadless(
+  AppDatabase db, {
+  BackupService? backupService,
+  Future<void> Function(BackupService service)? prepareService,
+  Future<StartupCloudAccount?> Function()? selectAccount,
+  CloudStorageClient Function(StartupCloudAccount)? clientFactory,
+}) async {
   final prefs = await SharedPreferences.getInstance();
   try {
     // Auto-on-connect: only an explicit off preference skips the task. The
     // upload path still requires a signed-in account and a usable token.
-    if (SettingsRepository(prefs).cloudBackupPreference == false) return;
+    if (SettingsRepository(prefs).cloudBackupPreference == false) {
+      return HeadlessTaskOutcome.success;
+    }
   } catch (_) {
     // Prefs unavailable: stay conservative and skip optional cloud upload.
-    return;
+    return HeadlessTaskOutcome.success;
   }
-  final service = BackupService(db, preferences: prefs);
-  if (!await service.runAutomaticBackupIfNeeded()) return;
-  CloudStorageClient client;
-  final googleAuth = GoogleAuth();
-  await googleAuth.restore();
-  if (googleAuth.accounts.isNotEmpty && AppConfig.driveApiBase.isNotEmpty) {
-    final account = googleAuth.email ?? googleAuth.accounts.first;
-    final transport = HttpCloudRequestClient(
-      accessToken: () => googleAuth.accessTokenFor(account),
-    );
-    Future<CloudResponse> request(
-      String method,
-      Uri uri, {
-      Map<String, String>? headers,
-      Object? body,
-      int? maxResponseBytes,
-    }) => transport.call(
-      method,
-      uri,
-      headers: headers,
-      body: body,
-      maxResponseBytes: maxResponseBytes,
-    );
-    client = GoogleDriveAppDataClient(request: request);
-  } else {
-    final microsoft = MicrosoftAuth();
-    await microsoft.restore();
-    if (microsoft.accounts.isEmpty || AppConfig.microsoftGraphBase.isEmpty) {
-      return;
+  final service = backupService ?? BackupService(db, preferences: prefs);
+  if (!await service.runAutomaticBackupIfNeeded()) {
+    return HeadlessTaskOutcome.success;
+  }
+  final selected = await (selectAccount ?? selectHeadlessCloudAccount)();
+  if (selected == null) {
+    // No signed-in account or no usable token: retrying cannot fix consent.
+    return HeadlessTaskOutcome.success;
+  }
+  final client = (clientFactory ?? cloudClientForStartupAccount)(selected);
+  try {
+    final result = await CloudStorageSync(
+      backupService: service,
+      client: client,
+      db: db,
+    ).uploadLatestBackupChecked();
+    return result.ok || result.status == CloudStorageSync.cloudNewerStatus
+        ? HeadlessTaskOutcome.success
+        : HeadlessTaskOutcome.retry;
+  } on CloudStorageException catch (e) {
+    debugPrint('[bg-sync] cloud upload failed kind=${e.kind.name}');
+    if (e.kind == CloudStorageErrorKind.network ||
+        e.kind == CloudStorageErrorKind.server) {
+      return HeadlessTaskOutcome.retry;
     }
-    final account = microsoft.activeEmail ?? microsoft.accounts.first;
-    final transport = HttpCloudRequestClient(
-      accessToken: () => microsoft.accessTokenFor(account),
-    );
-    Future<CloudResponse> request(
-      String method,
-      Uri uri, {
-      Map<String, String>? headers,
-      Object? body,
-      int? maxResponseBytes,
-    }) => transport.call(
-      method,
-      uri,
-      headers: headers,
-      body: body,
-      maxResponseBytes: maxResponseBytes,
-    );
-    client = OneDriveAppFolderClient(request: request);
+    return HeadlessTaskOutcome.success;
+  } catch (e) {
+    debugPrint('[bg-sync] cloud upload failed type=${e.runtimeType}');
+    return HeadlessTaskOutcome.success;
   }
-  await CloudStorageSync(
-    backupService: service,
-    client: client,
-    db: db,
-  ).uploadLatestBackup();
+}
+
+Future<HeadlessTaskOutcome> _uploadCloudBackupHeadless(AppDatabase db) {
+  return uploadCloudBackupHeadless(db);
 }
 
 class BackgroundSync {

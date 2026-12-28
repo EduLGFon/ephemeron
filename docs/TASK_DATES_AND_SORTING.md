@@ -8,6 +8,8 @@ Either/both/neither. Clearing writes null; update uses nullable callback so clea
 
 Recurring task completion creates next task. When both dates exist, planned date moves by same day delta as due date (e.g. daily due 2026-03-02 planned 2026-03-01 -> due 2026-03-03 planned 2026-03-02).
 
+Bulk reschedule (Tasks overdue action and Weekly Review) sets dueDate to the target and shifts plannedDate/plannedStart/plannedEnd by the calendar-day delta from the task's effective old date, so the displayed day actually moves.
+
 ## Calendar behavior
 Task occurrences use planned date when set, else due date:
 - Planned-date task is all-day on plannedDate, even if dueTime exists. Not shown on due date.

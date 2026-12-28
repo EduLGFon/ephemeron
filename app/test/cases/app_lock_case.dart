@@ -6,6 +6,7 @@ import 'package:ephemeron/core/security/app_lock.dart';
 import 'package:ephemeron/core/security/app_lock_screen.dart';
 import 'package:ephemeron/core/design/theme.dart';
 import 'package:ephemeron/core/theme/theme_tokens.dart';
+import 'package:ephemeron/main.dart' show isRingRouteLockExempt;
 
 ThemeData _theme(AppBrightness brightness) => EphemeronTheme.build(
   mode: brightness.name,
@@ -53,6 +54,25 @@ void main() {
         const LocalAuthException(code: LocalAuthExceptionCode.uiUnavailable),
       ),
       isNot('Unlock failed. Try again.'),
+    );
+  });
+
+  test('B08 ring lock exemption is limited to verified /ring route', () {
+    expect(
+      isRingRouteLockExempt(location: '/ring', activeRingRequest: 7),
+      isTrue,
+    );
+    expect(
+      isRingRouteLockExempt(location: '/ring', activeRingRequest: null),
+      isFalse,
+    );
+    expect(
+      isRingRouteLockExempt(location: '/tab0', activeRingRequest: 7),
+      isFalse,
+    );
+    expect(
+      isRingRouteLockExempt(location: '/tasks', activeRingRequest: 7),
+      isFalse,
     );
   });
 

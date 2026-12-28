@@ -181,6 +181,9 @@ extension on SyncEngine {
               // A confirmed remote event revives a previously cancelled or
               // soft-deleted local tombstone.
               deletedAt: const Value(null),
+              googleAccount: existing.googleAccount == null
+                  ? Value(owner)
+                  : const Value.absent(),
             ),
           );
           localId = existing.id;

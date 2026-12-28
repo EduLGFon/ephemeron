@@ -380,7 +380,7 @@ String _buildHeatmapCellsHeadless({
     todayDate.month,
     todayDate.day - ((todayDate.weekday - 1) % 7),
   );
-  final startMonday = todayMonday.subtract(const Duration(days: 7 * 11));
+  final startMonday = addCalendarDays(todayMonday, -7 * 11);
   final byDay = <String, dynamic>{};
   for (final dynamic l in logs) {
     byDay[l.dayKey as String] = l;

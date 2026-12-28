@@ -130,8 +130,8 @@ class _EventRepositoryBase {
           ),
         );
       }
+      await _enqueue(masterId, 'delete');
     });
-    await _enqueue(masterId, 'delete');
     await _occ.invalidateEvent(masterId);
   }
 
@@ -231,6 +231,41 @@ class EventRepository extends _EventRepositoryBase
             .where((e) => e.originalStart == occurrenceStartMs)
             .firstOrNull ??
         rows.first;
+  }
+
+  /// Live variant of [resolveEventForOccurrence] for detail panes. Emits
+  /// whenever the master or any exception row changes, including deletes.
+  Stream<Event?> watchEventForOccurrence(
+    String eventId, {
+    int? occurrenceStartMs,
+  }) {
+    return (dbSelect()..where(
+          (e) => e.id.equals(eventId) | e.recurringMasterId.equals(eventId),
+        ))
+        .watch()
+        .map((rows) {
+          final master = rows.where((e) => e.id == eventId).firstOrNull;
+          if (master == null || master.deletedAt != null) return master;
+          if (occurrenceStartMs == null) return master;
+          if (master.recurringMasterId != null) return master;
+          final rrule = master.rrule;
+          if (rrule == null || rrule.isEmpty) return master;
+          final matching = rows
+              .where(
+                (e) =>
+                    e.recurringMasterId == master.id &&
+                    e.deletedAt == null &&
+                    e.status != 'cancelled' &&
+                    (e.originalStart == occurrenceStartMs ||
+                        e.startUtc == occurrenceStartMs),
+              )
+              .toList();
+          if (matching.isEmpty) return master;
+          return matching
+                  .where((e) => e.originalStart == occurrenceStartMs)
+                  .firstOrNull ??
+              matching.first;
+        });
   }
 
   /// Pure self-resolution over already-loaded rows (see [selfAttendeeOf]).
