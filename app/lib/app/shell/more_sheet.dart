@@ -24,7 +24,7 @@ class MoreSheet extends StatelessWidget {
   });
 
   /// Destination ids in the More overflow (the tail of the reordered nav
-  /// order), excluding Stream when it is disabled.
+  /// order).
   final List<int> secondary;
   final ValueChanged<int> onSelected;
   final VoidCallback onReorder;
@@ -37,9 +37,9 @@ class MoreSheet extends StatelessWidget {
     final loc = Localizations.of<AppLocalizations>(context, AppLocalizations);
     final moreTitle = loc?.moreTitle ?? 'More';
     final moreSubtitle = loc?.moreSubtitle ?? 'Jump anywhere';
-    final goToTitle = loc?.streamLauncherTitle ?? 'Go to';
+    final goToTitle = loc?.moreGoTo ?? 'Go to';
     final weeklyReviewTitle = loc?.moreWeeklyReview ?? 'Weekly review';
-    final settingsTitle = loc?.streamSettings ?? 'Settings';
+    final settingsTitle = loc?.shellSettings ?? 'Settings';
     final customizeTitle =
         loc?.moreCustomizeNavigation ?? 'Customize navigation';
     return SafeArea(
@@ -107,11 +107,8 @@ class _DestinationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stream = destination.id == AppDestination.stream.id;
     return ListTile(
-      key: ValueKey<String>(
-        stream ? 'more-stream' : 'more-dest-${destination.id}',
-      ),
+      key: ValueKey<String>('more-dest-${destination.id}'),
       dense: true,
       visualDensity: const VisualDensity(horizontal: -2, vertical: -3),
       minTileHeight: 40,

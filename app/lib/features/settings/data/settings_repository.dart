@@ -12,18 +12,17 @@ class SettingsRepository {
   static const List<int> defaultNavOrder = <int>[0, 1, 6, 3, 5, 4, 2];
 
   static const int _minNavId = 0;
-  static const int _maxNavId = 8;
+  static const int _maxNavId = 7;
 
   /// Default destination order. The adaptive shell splits this into visible
   /// bar slots and the More sheet overflow.
-  static const List<int> defaultNavOrderV2 = <int>[0, 1, 2, 3, 4, 5, 6, 7, 8];
+  static const List<int> defaultNavOrderV2 = <int>[0, 1, 2, 3, 4, 5, 6, 7];
 
   static const _kPrimary = 'settings.primaryColor';
   static const _kBackground = 'settings.backgroundColor';
   static const _kBrightness = 'settings.brightness';
   static const _kNavOrder = 'settings.navOrder';
   static const _kNavOrderV2 = 'settings.navOrderV2';
-  static const _kStreamEnabled = 'settings.streamEnabled';
   static const _kOnenoteSyncEnabled = 'settings.onenoteSyncEnabled';
   static const _kCloudBackupEnabled = 'settings.cloudBackupEnabled';
   static const _kDynamicColor = 'settings.dynamicColor';
@@ -51,7 +50,7 @@ class SettingsRepository {
     return raw.map(int.parse).toList();
   }
 
-  /// Destination ids (0..8) in the order the shell shows them.
+  /// Destination ids (0..7) in the order the shell shows them.
   ///
   /// Stored values are normalized on read: unknown ids and duplicates are
   /// dropped, and every destination that is missing is appended in canonical
@@ -78,10 +77,6 @@ class SettingsRepository {
     _kNavOrderV2,
     order.map((e) => e.toString()).toList(),
   );
-
-  /// Stream is opt-in. Hidden from navigation until the user enables it.
-  bool get streamEnabled => _prefs.getBool(_kStreamEnabled) ?? false;
-  Future<void> setStreamEnabled(bool v) => _prefs.setBool(_kStreamEnabled, v);
 
   /// OneNote note sync. Enabled by default per owner decision; sync still
   /// requires a signed-in Microsoft account with Notes.ReadWrite consent.

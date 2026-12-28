@@ -25,12 +25,6 @@ extension _AppShellNavigation on _AppShellState {
     try {
       repo = await ref.read(settingsRepositoryProvider.future);
     } catch (_) {}
-    // Stream is opt-in. A stale shortcut, widget action or restored route
-    // must never open it while disabled.
-    final enabled = repo?.streamEnabled ?? false;
-    if (target == AppDestination.stream.branch && !enabled) {
-      target = AppDestination.today.branch;
-    }
     if (!mounted) return;
     if (widget.navigationShell.currentIndex != target) {
       AppFeedback.selection();

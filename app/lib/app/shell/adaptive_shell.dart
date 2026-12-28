@@ -186,7 +186,7 @@ class AdaptiveShell extends StatelessWidget {
   /// Primary destination ids (0..4) in persisted order.
   final List<int> primary;
 
-  /// Secondary destination ids (5..7, plus 8 when Stream is enabled).
+  /// Secondary destination ids (5..7).
   final List<int> secondary;
   final ValueChanged<int> onDestinationSelected;
   final VoidCallback onMore;
@@ -325,7 +325,7 @@ class AdaptiveShell extends StatelessWidget {
   ) {
     final loc = Localizations.of<AppLocalizations>(context, AppLocalizations);
     final moreLabel = loc?.moreTitle ?? 'More';
-    final settingsLabel = loc?.streamSettings ?? 'Settings';
+    final settingsLabel = loc?.shellSettings ?? 'Settings';
     final screensBarLabel = loc?.shellScreensBar ?? 'Screens bar';
     final ordered = _orderedDestinations;
     final total = ordered.length;
@@ -456,7 +456,7 @@ class _Sidebar extends StatelessWidget {
     final loc = Localizations.of<AppLocalizations>(context, AppLocalizations);
     final searchLabel = loc?.searchTitle ?? 'Search';
     final moreLabel = loc?.moreTitle ?? 'More';
-    final settingsLabel = loc?.streamSettings ?? 'Settings';
+    final settingsLabel = loc?.shellSettings ?? 'Settings';
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return SafeArea(

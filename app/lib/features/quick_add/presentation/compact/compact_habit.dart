@@ -355,7 +355,7 @@ List<_FrequencyChoice> _frequencyChoices(AppLocalizations l10n) =>
       (key: 'weekdays', label: l10n.fabWeekdaysPreset),
       (key: 'three', label: l10n.fabThreePerWeek),
       (key: 'twoDays', label: l10n.fabEvery2Days),
-      (key: 'weekly', label: l10n.streamCaptureRepeatWeekly),
+      (key: 'weekly', label: l10n.fabWeekly),
       (key: 'interval', label: l10n.fabEveryNDays),
     ];
 

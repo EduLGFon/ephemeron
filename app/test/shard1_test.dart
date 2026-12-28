@@ -7,6 +7,18 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cases/fab_event_case.dart' as fab_event;
+import 'cases/fab_event_edit_case.dart' as fab_event_edit;
+import 'cases/fab_habit_case.dart' as fab_habit;
+import 'cases/fab_l10n_case.dart' as fab_l10n;
+import 'cases/fab_note_case.dart' as fab_note;
+import 'cases/fab_parser_case.dart' as fab_parser;
+import 'cases/fab_phase0_foundation_case.dart' as fab_phase0_foundation;
+import 'cases/fab_prim_inputs_case.dart' as fab_prim_inputs;
+import 'cases/fab_prim_pickers_case.dart' as fab_prim_pickers;
+import 'cases/fab_prim_tokens_case.dart' as fab_prim_tokens;
+import 'cases/fab_prim_wheels_case.dart' as fab_prim_wheels;
+import 'cases/fab_shell_case.dart' as fab_shell;
 import 'cases/fab_state_case.dart' as fab_state;
 import 'cases/fab_task_case.dart' as fab_task;
 import 'cases/fab_title_width_case.dart' as fab_title_width;
@@ -32,68 +44,6 @@ import 'cases/habit_stats_screen_case.dart' as habit_stats_screen;
 import 'cases/habit_streak_case.dart' as habit_streak;
 import 'cases/habits_screen_case.dart' as habits_screen;
 import 'cases/habits_timer_case.dart' as habits_timer;
-import 'cases/headless_widget_push_case.dart' as headless_widget_push;
-import 'cases/home_widget_binder_case.dart' as home_widget_binder;
-import 'cases/home_widget_callback_case.dart' as home_widget_callback;
-import 'cases/home_widget_case.dart' as home_widget;
-import 'cases/l10n_case.dart' as l10n;
-import 'cases/linux_boot_case.dart' as linux_boot;
-import 'cases/loading_case.dart' as loading;
-import 'cases/log_hygiene_case.dart' as log_hygiene;
-import 'cases/markdown_editing_controller_case.dart'
-    as markdown_editing_controller;
-import 'cases/matrix_case.dart' as matrix;
-import 'cases/matrix_layout_case.dart' as matrix_layout;
-import 'cases/matrix_planned_case.dart' as matrix_planned;
-import 'cases/microsoft_auth_case.dart' as microsoft_auth;
-import 'cases/microsoft_auto_sync_case.dart' as microsoft_auto_sync;
-import 'cases/microsoft_calendar_parity_case.dart' as microsoft_calendar_parity;
-import 'cases/microsoft_events_two_way_case.dart' as microsoft_events_two_way;
-import 'cases/microsoft_graph_case.dart' as microsoft_graph;
-import 'cases/microsoft_graph_select_case.dart' as microsoft_graph_select;
-import 'cases/microsoft_onenote_sync_case.dart' as microsoft_onenote_sync;
-import 'cases/microsoft_recurring_deletion_case.dart'
-    as microsoft_recurring_deletion;
-import 'cases/microsoft_shared_calendar_case.dart' as microsoft_shared_calendar;
-import 'cases/microsoft_sync_engine_case.dart' as microsoft_sync_engine;
-import 'cases/microsoft_sync_foundation_case.dart' as microsoft_sync_foundation;
-import 'cases/microsoft_tasks_two_way_case.dart' as microsoft_tasks_two_way;
-import 'cases/microsoft_todo_parity_case.dart' as microsoft_todo_parity;
-import 'cases/migration_replay_v11_v14_case.dart' as migration_replay_v11_v14;
-import 'cases/migration_replay_v11_v16_case.dart' as migration_replay_v11_v16;
-import 'cases/migration_v4_v5_case.dart' as migration_v4_v5;
-import 'cases/migration_v7_v11_regression_case.dart'
-    as migration_v7_v11_regression;
-import 'cases/month_view_case.dart' as month_view;
-import 'cases/note_attachments_case.dart' as note_attachments;
-import 'cases/note_editor_case.dart' as note_editor;
-import 'cases/note_repository_case.dart' as note_repository;
-import 'cases/notes_screen_grid_case.dart' as notes_screen_grid;
-import 'cases/oauth_raw_define_case.dart' as oauth_raw_define;
-import 'cases/occurrence_cache_case.dart' as occurrence_cache;
-import 'cases/onboarding_case.dart' as onboarding;
-import 'cases/onboarding_screen_case.dart' as onboarding_screen;
-import 'cases/onenote_delta_case.dart' as onenote_delta;
-import 'cases/onenote_hierarchy_case.dart' as onenote_hierarchy;
-import 'cases/onenote_merge_case.dart' as onenote_merge;
-import 'cases/onenote_pages_case.dart' as onenote_pages;
-import 'cases/onenote_reconcile_case.dart' as onenote_reconcile;
-import 'cases/onenote_resources_case.dart' as onenote_resources;
-import 'cases/onenote_tags_case.dart' as onenote_tags;
-import 'cases/parser_case.dart' as parser;
-import 'cases/phase1_habits_widget_case.dart' as phase1_habits_widget;
-import 'cases/phase1_matrix_widget_case.dart' as phase1_matrix_widget;
-import 'cases/phase1_month_widget_case.dart' as phase1_month_widget;
-import 'cases/phase1_shared_widget_case.dart' as phase1_shared_widget;
-import 'cases/phase1_widget_actions_case.dart' as phase1_widget_actions;
-import 'cases/phase1_widget_ui_case.dart' as phase1_widget_ui;
-import 'cases/phase1_wiring_case.dart' as phase1_wiring;
-import 'cases/picker_memory_case.dart' as picker_memory;
-import 'cases/power_saving_case.dart' as power_saving;
-import 'cases/pwa_manifest_case.dart' as pwa_manifest;
-import 'cases/quick_add_case.dart' as quick_add;
-import 'cases/recurrence_case.dart' as recurrence;
-import 'cases/safe_storage_case.dart' as safe_storage;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -254,84 +204,6 @@ const _allCases = <String>{
   'source_move_case.dart',
   'source_picker_case.dart',
   'startup_sync_gate_case.dart',
-  'stream_agenda_case.dart',
-  'stream_agenda_host_case.dart',
-  'stream_ambient_case.dart',
-  'stream_ambient_mount_case.dart',
-  'stream_capture_actions_case.dart',
-  'stream_capture_bar_case.dart',
-  'stream_capture_parser_case.dart',
-  'stream_capture_plan_case.dart',
-  'stream_chrome_widgets_case.dart',
-  'stream_command_actions_case.dart',
-  'stream_command_overlay_case.dart',
-  'stream_command_palette_case.dart',
-  'stream_command_parser_case.dart',
-  'stream_countdown_edge_case.dart',
-  'stream_countdown_landmark_case.dart',
-  'stream_countdown_layer_case.dart',
-  'stream_countdown_math_case.dart',
-  'stream_culler_case.dart',
-  'stream_day_cache_case.dart',
-  'stream_day_canvas_case.dart',
-  'stream_day_controller_case.dart',
-  'stream_day_gestures_case.dart',
-  'stream_drag_overlay_case.dart',
-  'stream_focus_band_case.dart',
-  'stream_focus_case.dart',
-  'stream_fuzzy_case.dart',
-  'stream_gesture_school_case.dart',
-  'stream_habit_gutter_case.dart',
-  'stream_habit_layer_case.dart',
-  'stream_habit_streak_case.dart',
-  'stream_hints_case.dart',
-  'stream_interactions_case.dart',
-  'stream_interchange_case.dart',
-  'stream_launcher_case.dart',
-  'stream_layout_mode_case.dart',
-  'stream_level_data_case.dart',
-  'stream_level_host_case.dart',
-  'stream_level_streaks_case.dart',
-  'stream_level_transition_case.dart',
-  'stream_mark_hit_test_case.dart',
-  'stream_mark_layout_case.dart',
-  'stream_mark_mapper_case.dart',
-  'stream_month_view_case.dart',
-  'stream_offline_banner_host_case.dart',
-  'stream_peek_data_case.dart',
-  'stream_peek_editor_case.dart',
-  'stream_peek_editor_state_case.dart',
-  'stream_peek_panel_case.dart',
-  'stream_peek_sheet_case.dart',
-  'stream_permission_banner_case.dart',
-  'stream_platform_case.dart',
-  'stream_restore_nav_case.dart',
-  'stream_route_params_case.dart',
-  'stream_school_host_case.dart',
-  'stream_school_preferences_case.dart',
-  'stream_screen_case.dart',
-  'stream_settings_sheet_case.dart',
-  'stream_slipped_data_case.dart',
-  'stream_slipped_keyboard_case.dart',
-  'stream_slipped_school_case.dart',
-  'stream_slipped_sheet_case.dart',
-  'stream_slipped_trail_case.dart',
-  'stream_slipped_trail_host_case.dart',
-  'stream_slipped_triage_case.dart',
-  'stream_states_case.dart',
-  'stream_surface_dock_case.dart',
-  'stream_theme_case.dart',
-  'stream_theme_preferences_case.dart',
-  'stream_time_viewport_case.dart',
-  'stream_tray_chip_case.dart',
-  'stream_tray_data_case.dart',
-  'stream_tray_drop_case.dart',
-  'stream_tray_panel_grouping_case.dart',
-  'stream_tray_panel_interaction_case.dart',
-  'stream_tray_strip_case.dart',
-  'stream_viewport_case.dart',
-  'stream_week_view_case.dart',
-  'stream_year_view_case.dart',
   'support_fixtures_case.dart',
   'sync_all_case.dart',
   'sync_attention_case.dart',
@@ -400,6 +272,18 @@ void main() {
     );
   });
 
+  group('fab_event', fab_event.main);
+  group('fab_event_edit', fab_event_edit.main);
+  group('fab_habit', fab_habit.main);
+  group('fab_l10n', fab_l10n.main);
+  group('fab_note', fab_note.main);
+  group('fab_parser', fab_parser.main);
+  group('fab_phase0_foundation', fab_phase0_foundation.main);
+  group('fab_prim_inputs', fab_prim_inputs.main);
+  group('fab_prim_pickers', fab_prim_pickers.main);
+  group('fab_prim_tokens', fab_prim_tokens.main);
+  group('fab_prim_wheels', fab_prim_wheels.main);
+  group('fab_shell', fab_shell.main);
   group('fab_state', fab_state.main);
   group('fab_task', fab_task.main);
   group('fab_title_width', fab_title_width.main);
@@ -427,65 +311,6 @@ void main() {
   group('habit_streak', habit_streak.main);
   group('habits_screen', habits_screen.main);
   group('habits_timer', habits_timer.main);
-  group('headless_widget_push', headless_widget_push.main);
-  group('home_widget_binder', home_widget_binder.main);
-  group('home_widget_callback', home_widget_callback.main);
-  group('home_widget', home_widget.main);
-  group('l10n', l10n.main);
-  group('linux_boot', linux_boot.main);
-  group('loading', loading.main);
-  group('log_hygiene', log_hygiene.main);
-  group('markdown_editing_controller', markdown_editing_controller.main);
-  group('matrix', matrix.main);
-  group('matrix_layout', matrix_layout.main);
-  group('matrix_planned', matrix_planned.main);
-  group('microsoft_auth', microsoft_auth.main);
-  group('microsoft_auto_sync', microsoft_auto_sync.main);
-  group('microsoft_calendar_parity', microsoft_calendar_parity.main);
-  group('microsoft_events_two_way', microsoft_events_two_way.main);
-  group('microsoft_graph', microsoft_graph.main);
-  group('microsoft_graph_select', microsoft_graph_select.main);
-  group('microsoft_onenote_sync', microsoft_onenote_sync.main);
-  group('microsoft_recurring_deletion', microsoft_recurring_deletion.main);
-  group('microsoft_shared_calendar', microsoft_shared_calendar.main);
-  group('microsoft_sync_engine', microsoft_sync_engine.main);
-  group('microsoft_sync_foundation', microsoft_sync_foundation.main);
-  group('microsoft_tasks_two_way', microsoft_tasks_two_way.main);
-  group('microsoft_todo_parity', microsoft_todo_parity.main);
-  group('migration_replay_v11_v14', migration_replay_v11_v14.main);
-  group('migration_replay_v11_v16', migration_replay_v11_v16.main);
-  group('migration_v4_v5', migration_v4_v5.main);
-  group('migration_v7_v11_regression', migration_v7_v11_regression.main);
-  group('month_view', month_view.main);
-  group('note_attachments', note_attachments.main);
-  group('note_editor', note_editor.main);
-  group('note_repository', note_repository.main);
-  group('notes_screen_grid', notes_screen_grid.main);
-  group('oauth_raw_define', oauth_raw_define.main);
-  group('occurrence_cache', occurrence_cache.main);
-  group('onboarding', onboarding.main);
-  group('onboarding_screen', onboarding_screen.main);
-  group('onenote_delta', onenote_delta.main);
-  group('onenote_hierarchy', onenote_hierarchy.main);
-  group('onenote_merge', onenote_merge.main);
-  group('onenote_pages', onenote_pages.main);
-  group('onenote_reconcile', onenote_reconcile.main);
-  group('onenote_resources', onenote_resources.main);
-  group('onenote_tags', onenote_tags.main);
-  group('parser', parser.main);
-  group('phase1_habits_widget', phase1_habits_widget.main);
-  group('phase1_matrix_widget', phase1_matrix_widget.main);
-  group('phase1_month_widget', phase1_month_widget.main);
-  group('phase1_shared_widget', phase1_shared_widget.main);
-  group('phase1_widget_actions', phase1_widget_actions.main);
-  group('phase1_widget_ui', phase1_widget_ui.main);
-  group('phase1_wiring', phase1_wiring.main);
-  group('picker_memory', picker_memory.main);
-  group('power_saving', power_saving.main);
-  group('pwa_manifest', pwa_manifest.main);
-  group('quick_add', quick_add.main);
-  group('recurrence', recurrence.main);
-  group('safe_storage', safe_storage.main);
 }
 
 Set<String> _caseFilesOnDisk() {

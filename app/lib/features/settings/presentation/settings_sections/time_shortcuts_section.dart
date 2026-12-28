@@ -117,30 +117,3 @@ Widget _shortcutsSection(_SettingsScreenState state, SettingsStrings strings) {
     ],
   );
 }
-
-List<Widget> _streamSection(
-  _SettingsScreenState state,
-  SettingsStrings strings,
-) {
-  final sections = <Widget>[
-    SectionTitle(
-      title: strings.streamTitle,
-      description: strings.streamDescription,
-    ),
-    _SettingsGroup(
-      children: <Widget>[
-        _SettingsSwitchRow(
-          key: const ValueKey('settings-stream'),
-          icon: Icons.stream_outlined,
-          title: strings.streamToggleTitle,
-          subtitle: strings.streamToggleSubtitle,
-          value: state._streamEnabled,
-          onChanged: state._setStreamEnabled,
-          switchKey: const ValueKey('stream-toggle'),
-        ),
-      ],
-    ),
-  ];
-  _sectionGap(sections);
-  return sections;
-}

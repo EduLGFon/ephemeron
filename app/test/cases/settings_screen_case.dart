@@ -275,7 +275,6 @@ void main() {
     expect(repo.localeCode, 'system');
     expect(repo.powerSavingMode, PowerSavingMode.auto);
     expect(repo.haptics, isTrue);
-    expect(repo.streamEnabled, isFalse);
     expect(repo.dynamicColor, isFalse);
     expect(repo.uiDensity, 'comfortable');
     expect(repo.time24h, isTrue);
@@ -288,11 +287,10 @@ void main() {
     await repo.setPowerSavingMode(PowerSavingMode.off);
     await repo.setReduceAnimations(true);
     await repo.setHaptics(false);
-    await repo.setStreamEnabled(true);
     await repo.setDynamicColor(true);
     await repo.setUiDensity('compact');
     await repo.setTime24h(false);
-    await repo.setNavOrderV2(<int>[4, 0, 1, 2, 3, 5, 6, 7, 8]);
+    await repo.setNavOrderV2(<int>[4, 0, 1, 2, 3, 5, 6, 7]);
 
     expect(repo.primaryColorHex, '#112233');
     expect(repo.backgroundColorHex, '#fbf7f0');
@@ -301,11 +299,10 @@ void main() {
     expect(repo.powerSavingMode, PowerSavingMode.off);
     expect(repo.reduceAnimations, isTrue);
     expect(repo.haptics, isFalse);
-    expect(repo.streamEnabled, isTrue);
     expect(repo.dynamicColor, isTrue);
     expect(repo.uiDensity, 'compact');
     expect(repo.time24h, isFalse);
-    expect(repo.navOrderV2, <int>[4, 0, 1, 2, 3, 5, 6, 7, 8]);
+    expect(repo.navOrderV2, <int>[4, 0, 1, 2, 3, 5, 6, 7]);
   });
 
   testWidgets('header applies the status bar inset exactly once', (
@@ -474,11 +471,10 @@ void main() {
     expect(fakeAlarm.lastDueTomorrow, isFalse);
   });
 
-  testWidgets('appearance, time and stream controls persist', (tester) async {
+  testWidgets('appearance and time controls persist', (tester) async {
     _setViewport(tester);
     SharedPreferences.setMockInitialValues(<String, Object>{
       'settings.brightness': 'system',
-      'settings.streamEnabled': true,
       'settings.dynamicColor': true,
       'settings.uiDensity': 'compact',
       'settings.time24h': false,
@@ -506,21 +502,10 @@ void main() {
 
     await _openAdvanced(tester);
     expect(
-      tester.widget<Switch>(find.byKey(const ValueKey('stream-toggle'))).value,
-      isTrue,
-    );
-    expect(
       tester
           .widget<Switch>(find.byKey(const ValueKey('dynamic-color-switch')))
           .value,
       isTrue,
-    );
-
-    await tester.tap(find.byKey(const ValueKey('stream-toggle')));
-    await settle(tester);
-    expect(
-      (await SharedPreferences.getInstance()).getBool('settings.streamEnabled'),
-      isFalse,
     );
 
     await tester.tap(find.byKey(const ValueKey('dynamic-color-switch')));
@@ -532,16 +517,16 @@ void main() {
 
     // Tapping the row label (not only the small switch) toggles, and the
     // merged semantics node exposes a labelled tap/toggle target.
-    await tester.tap(find.text('Show Stream'));
+    await tester.tap(find.text('Dynamic color'));
     await settle(tester);
     expect(
-      (await SharedPreferences.getInstance()).getBool('settings.streamEnabled'),
+      (await SharedPreferences.getInstance()).getBool('settings.dynamicColor'),
       isTrue,
     );
     final rowSemantics = tester
-        .getSemantics(find.byKey(const ValueKey('settings-stream')))
+        .getSemantics(find.byKey(const ValueKey('settings-dynamic-color')))
         .getSemanticsData();
-    expect(rowSemantics.label, contains('Show Stream'));
+    expect(rowSemantics.label, contains('Dynamic color'));
     expect(rowSemantics.hasAction(SemanticsAction.tap), isTrue);
     expect(rowSemantics.flagsCollection.isToggled.name, 'isTrue');
 
@@ -575,24 +560,14 @@ void main() {
   ) async {
     _setViewport(tester);
     SharedPreferences.setMockInitialValues(<String, Object>{
-      'settings.navOrderV2': <String>[
-        '4',
-        '0',
-        '1',
-        '2',
-        '3',
-        '5',
-        '6',
-        '7',
-        '8',
-      ],
+      'settings.navOrderV2': <String>['4', '0', '1', '2', '3', '5', '6', '7'],
     });
     await _pumpSettings(tester);
     await _openAdvanced(tester);
 
     expect(
       find.textContaining(
-        'Current order: Focus > Today > Tasks > Calendar > Habits > Countdowns > Notes > Matrix > Stream',
+        'Current order: Focus > Today > Tasks > Calendar > Habits > Countdowns > Notes > Matrix',
       ),
       findsOneWidget,
     );
@@ -610,7 +585,7 @@ void main() {
       (await SharedPreferences.getInstance()).getStringList(
         'settings.navOrderV2',
       ),
-      <String>['0', '1', '2', '3', '4', '5', '6', '7', '8'],
+      <String>['0', '1', '2', '3', '4', '5', '6', '7'],
     );
   });
 
@@ -721,7 +696,6 @@ void main() {
 
     // Main page should not show advanced-only controls.
     expect(find.byKey(const ValueKey('settings-custom-accent')), findsNothing);
-    expect(find.byKey(const ValueKey('settings-stream')), findsNothing);
     expect(find.byKey(const ValueKey('settings-nav-order')), findsNothing);
     expect(find.byKey(const ValueKey('settings-about-version')), findsNothing);
 
@@ -748,7 +722,6 @@ void main() {
     expect(find.byKey(const ValueKey('settings-power-saving')), findsOneWidget);
     expect(find.byKey(const ValueKey('settings-language')), findsOneWidget);
     expect(find.text('Keyboard shortcuts'), findsWidgets);
-    expect(find.byKey(const ValueKey('settings-stream')), findsOneWidget);
     expect(find.byKey(const ValueKey('settings-nav-order')), findsOneWidget);
     expect(find.byKey(const ValueKey('settings-home-widgets')), findsOneWidget);
     expect(
@@ -767,7 +740,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('settings-back')));
     await settle(tester);
     expect(find.byKey(const ValueKey('settings-advanced')), findsOneWidget);
-    expect(find.byKey(const ValueKey('settings-stream')), findsNothing);
   });
 
   testWidgets('advanced keywords surface advanced content in search', (

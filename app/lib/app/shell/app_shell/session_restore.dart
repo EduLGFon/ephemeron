@@ -30,24 +30,24 @@ extension _AppShellSessionRestore on _AppShellState {
       if (!mounted) return;
       // Last tab. A widget tap that targets the calendar wins over restore.
       if (!widgetOverridesCalendar) {
-        // Stream is branch 8; the legacy tabs keep 0..7. A missing
-        // `session.lastTab` means a fresh install: keep the router's Today
-        // landing page. Existing users migrate their legacy index to the new
-        // branch order, then restore the persisted branch clamped to the real
-        // branches.
+        // A missing `session.lastTab` means a fresh install: keep the
+        // router's Today landing page. Existing users migrate their legacy
+        // index to the new branch order, then restore the persisted branch.
+        // Retired legacy tab 7 and out-of-range stored ids fall back to
+        // Today.
         final hasLastTab = (await SharedPreferences.getInstance()).containsKey(
           _lastTabPrefKey,
         );
         final version = repo.navVersion;
-        final streamEnabled = repo.streamEnabled;
         if (hasLastTab) {
           final raw = repo.lastTabIndex;
-          var branch = version < 2
-              ? AppDestination.legacyTabBranches[raw.clamp(0, 7).toInt()]
-              : raw.clamp(0, AppDestination.all.length - 1).toInt();
-          if (branch == AppDestination.stream.branch && !streamEnabled) {
-            branch = AppDestination.today.branch;
-          }
+          final branch = version < 2
+              ? (raw < 0 || raw >= AppDestination.legacyTabBranches.length
+                    ? AppDestination.today.branch
+                    : AppDestination.legacyTabBranches[raw])
+              : (raw < 0 || raw >= AppDestination.all.length
+                    ? AppDestination.today.branch
+                    : raw);
           if (version < 2) {
             await repo.setNavVersion(2);
             await repo.setLastTabIndex(branch);
@@ -135,11 +135,11 @@ extension _AppShellSessionRestore on _AppShellState {
             ? null
             : RegExp(r'^/tab([0-7])$').firstMatch(route);
         if (legacy != null) {
-          final branch =
-              AppDestination.legacyTabBranches[int.parse(legacy.group(1)!)];
-          route = branch == AppDestination.stream.branch && !repo.streamEnabled
-              ? AppDestination.today.path
-              : AppDestination.pathForBranch(branch);
+          final oldIndex = int.parse(legacy.group(1)!);
+          final branch = oldIndex >= AppDestination.legacyTabBranches.length
+              ? AppDestination.today.branch
+              : AppDestination.legacyTabBranches[oldIndex];
+          route = AppDestination.pathForBranch(branch);
           await repo.setLastRoute(route);
         }
         if (route == '/search' ||

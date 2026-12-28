@@ -795,7 +795,7 @@ void main() {
       final summary = quickAddSummary(draft, l10n, _fixedNow);
       expect(summary, contains(l10n.fabDailyPreset));
       // default goalType is check => Complete label
-      expect(summary, contains(l10n.streamMarkActionComplete));
+      expect(summary, contains(l10n.fabComplete));
     });
 
     test('note summary reflects pinned state', () async {

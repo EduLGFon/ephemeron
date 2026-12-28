@@ -7,31 +7,20 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'cases/stream_screen_case.dart' as stream_screen;
-import 'cases/stream_settings_sheet_case.dart' as stream_settings_sheet;
-import 'cases/stream_slipped_data_case.dart' as stream_slipped_data;
-import 'cases/stream_slipped_keyboard_case.dart' as stream_slipped_keyboard;
-import 'cases/stream_slipped_school_case.dart' as stream_slipped_school;
-import 'cases/stream_slipped_sheet_case.dart' as stream_slipped_sheet;
-import 'cases/stream_slipped_trail_case.dart' as stream_slipped_trail;
-import 'cases/stream_slipped_trail_host_case.dart' as stream_slipped_trail_host;
-import 'cases/stream_slipped_triage_case.dart' as stream_slipped_triage;
-import 'cases/stream_states_case.dart' as stream_states;
-import 'cases/stream_surface_dock_case.dart' as stream_surface_dock;
-import 'cases/stream_theme_case.dart' as stream_theme;
-import 'cases/stream_theme_preferences_case.dart' as stream_theme_preferences;
-import 'cases/stream_time_viewport_case.dart' as stream_time_viewport;
-import 'cases/stream_tray_chip_case.dart' as stream_tray_chip;
-import 'cases/stream_tray_data_case.dart' as stream_tray_data;
-import 'cases/stream_tray_drop_case.dart' as stream_tray_drop;
-import 'cases/stream_tray_panel_grouping_case.dart'
-    as stream_tray_panel_grouping;
-import 'cases/stream_tray_panel_interaction_case.dart'
-    as stream_tray_panel_interaction;
-import 'cases/stream_tray_strip_case.dart' as stream_tray_strip;
-import 'cases/stream_viewport_case.dart' as stream_viewport;
-import 'cases/stream_week_view_case.dart' as stream_week_view;
-import 'cases/stream_year_view_case.dart' as stream_year_view;
+import 'cases/search_actions_case.dart' as search_actions;
+import 'cases/search_case.dart' as search;
+import 'cases/search_operators_case.dart' as search_operators;
+import 'cases/session_restore_case.dart' as session_restore;
+import 'cases/settings_case.dart' as settings;
+import 'cases/settings_screen_case.dart' as settings_screen;
+import 'cases/settings_sync_status_case.dart' as settings_sync_status;
+import 'cases/shared_calendar_dedupe_case.dart' as shared_calendar_dedupe;
+import 'cases/shell_shortcut_order_case.dart' as shell_shortcut_order;
+import 'cases/smart_filter_case.dart' as smart_filter;
+import 'cases/source_label_case.dart' as source_label;
+import 'cases/source_move_case.dart' as source_move;
+import 'cases/source_picker_case.dart' as source_picker;
+import 'cases/startup_sync_gate_case.dart' as startup_sync_gate;
 import 'cases/support_fixtures_case.dart' as support_fixtures;
 import 'cases/sync_all_case.dart' as sync_all;
 import 'cases/sync_attention_case.dart' as sync_attention;
@@ -250,84 +239,6 @@ const _allCases = <String>{
   'source_move_case.dart',
   'source_picker_case.dart',
   'startup_sync_gate_case.dart',
-  'stream_agenda_case.dart',
-  'stream_agenda_host_case.dart',
-  'stream_ambient_case.dart',
-  'stream_ambient_mount_case.dart',
-  'stream_capture_actions_case.dart',
-  'stream_capture_bar_case.dart',
-  'stream_capture_parser_case.dart',
-  'stream_capture_plan_case.dart',
-  'stream_chrome_widgets_case.dart',
-  'stream_command_actions_case.dart',
-  'stream_command_overlay_case.dart',
-  'stream_command_palette_case.dart',
-  'stream_command_parser_case.dart',
-  'stream_countdown_edge_case.dart',
-  'stream_countdown_landmark_case.dart',
-  'stream_countdown_layer_case.dart',
-  'stream_countdown_math_case.dart',
-  'stream_culler_case.dart',
-  'stream_day_cache_case.dart',
-  'stream_day_canvas_case.dart',
-  'stream_day_controller_case.dart',
-  'stream_day_gestures_case.dart',
-  'stream_drag_overlay_case.dart',
-  'stream_focus_band_case.dart',
-  'stream_focus_case.dart',
-  'stream_fuzzy_case.dart',
-  'stream_gesture_school_case.dart',
-  'stream_habit_gutter_case.dart',
-  'stream_habit_layer_case.dart',
-  'stream_habit_streak_case.dart',
-  'stream_hints_case.dart',
-  'stream_interactions_case.dart',
-  'stream_interchange_case.dart',
-  'stream_launcher_case.dart',
-  'stream_layout_mode_case.dart',
-  'stream_level_data_case.dart',
-  'stream_level_host_case.dart',
-  'stream_level_streaks_case.dart',
-  'stream_level_transition_case.dart',
-  'stream_mark_hit_test_case.dart',
-  'stream_mark_layout_case.dart',
-  'stream_mark_mapper_case.dart',
-  'stream_month_view_case.dart',
-  'stream_offline_banner_host_case.dart',
-  'stream_peek_data_case.dart',
-  'stream_peek_editor_case.dart',
-  'stream_peek_editor_state_case.dart',
-  'stream_peek_panel_case.dart',
-  'stream_peek_sheet_case.dart',
-  'stream_permission_banner_case.dart',
-  'stream_platform_case.dart',
-  'stream_restore_nav_case.dart',
-  'stream_route_params_case.dart',
-  'stream_school_host_case.dart',
-  'stream_school_preferences_case.dart',
-  'stream_screen_case.dart',
-  'stream_settings_sheet_case.dart',
-  'stream_slipped_data_case.dart',
-  'stream_slipped_keyboard_case.dart',
-  'stream_slipped_school_case.dart',
-  'stream_slipped_sheet_case.dart',
-  'stream_slipped_trail_case.dart',
-  'stream_slipped_trail_host_case.dart',
-  'stream_slipped_triage_case.dart',
-  'stream_states_case.dart',
-  'stream_surface_dock_case.dart',
-  'stream_theme_case.dart',
-  'stream_theme_preferences_case.dart',
-  'stream_time_viewport_case.dart',
-  'stream_tray_chip_case.dart',
-  'stream_tray_data_case.dart',
-  'stream_tray_drop_case.dart',
-  'stream_tray_panel_grouping_case.dart',
-  'stream_tray_panel_interaction_case.dart',
-  'stream_tray_strip_case.dart',
-  'stream_viewport_case.dart',
-  'stream_week_view_case.dart',
-  'stream_year_view_case.dart',
   'support_fixtures_case.dart',
   'sync_all_case.dart',
   'sync_attention_case.dart',
@@ -396,29 +307,20 @@ void main() {
     );
   });
 
-  group('stream_screen', stream_screen.main);
-  group('stream_settings_sheet', stream_settings_sheet.main);
-  group('stream_slipped_data', stream_slipped_data.main);
-  group('stream_slipped_keyboard', stream_slipped_keyboard.main);
-  group('stream_slipped_school', stream_slipped_school.main);
-  group('stream_slipped_sheet', stream_slipped_sheet.main);
-  group('stream_slipped_trail', stream_slipped_trail.main);
-  group('stream_slipped_trail_host', stream_slipped_trail_host.main);
-  group('stream_slipped_triage', stream_slipped_triage.main);
-  group('stream_states', stream_states.main);
-  group('stream_surface_dock', stream_surface_dock.main);
-  group('stream_theme', stream_theme.main);
-  group('stream_theme_preferences', stream_theme_preferences.main);
-  group('stream_time_viewport', stream_time_viewport.main);
-  group('stream_tray_chip', stream_tray_chip.main);
-  group('stream_tray_data', stream_tray_data.main);
-  group('stream_tray_drop', stream_tray_drop.main);
-  group('stream_tray_panel_grouping', stream_tray_panel_grouping.main);
-  group('stream_tray_panel_interaction', stream_tray_panel_interaction.main);
-  group('stream_tray_strip', stream_tray_strip.main);
-  group('stream_viewport', stream_viewport.main);
-  group('stream_week_view', stream_week_view.main);
-  group('stream_year_view', stream_year_view.main);
+  group('search_actions', search_actions.main);
+  group('search', search.main);
+  group('search_operators', search_operators.main);
+  group('session_restore', session_restore.main);
+  group('settings', settings.main);
+  group('settings_screen', settings_screen.main);
+  group('settings_sync_status', settings_sync_status.main);
+  group('shared_calendar_dedupe', shared_calendar_dedupe.main);
+  group('shell_shortcut_order', shell_shortcut_order.main);
+  group('smart_filter', smart_filter.main);
+  group('source_label', source_label.main);
+  group('source_move', source_move.main);
+  group('source_picker', source_picker.main);
+  group('startup_sync_gate', startup_sync_gate.main);
   group('support_fixtures', support_fixtures.main);
   group('sync_all', sync_all.main);
   group('sync_attention', sync_attention.main);

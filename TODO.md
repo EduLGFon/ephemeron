@@ -17,7 +17,6 @@
 - [ ] Android 12+ device: dynamic colour verified 2026-12-09 on SM A556E (ON: system periwinkle accent replaced custom yellow across switches/checkmarks; OFF: custom #fdd835 restored; AMOLED true-black is the active owner theme). Light/dark switch + null-fallback on non-Android remain.
 - [ ] Android device: denied states: notifications deny/allow + fix-it rows verified (Allow prompt, App settings link); exact-alarm and full-screen intent are granted and not revocable via pm, so their deny UI needs manual system-Settings toggling. Settings fix-it rows at 320dp/200% not yet inspected.
 - [ ] Device visual pass 320dp/200%: verified 2026-12-09 on SM A556E (Habits/Today/Calendar/Focus/Countdowns-empty/Notes/Matrix/Search/Settings): readable, no overflow crashes; truncation everywhere (Matrix quadrants worst); FAB overlaps cards; nav labels vanish at 2.5x/3x (Habits 2.5x + 3.0x pass with ellipsis, no overflow). Code fixes 2026-12-25 cover FAB clearance, calendar gutter clamping and Matrix single-line headers/labels; device recheck pending. Quick Add at 320dp and notes grid perf remain.
-- [ ] Android device: Stream opt-in direct-link/restore repeat check (widget tests cover stream_restore_nav_case). Not verified on device 2026-12-09: Advanced-screen body exposes no semantics to uiautomator and its rows do not respond to taps. Code-fixed 2026-12-25: settings rows expose merged labelled tap/toggle semantics and switch rows toggle from the full row; device recheck pending.
 - [ ] Platform builds not run on Linux host: iOS, macOS, Windows.
 - [ ] Owner: set GitHub Actions repository variable GOOGLE_WEB_CLIENT_ID (and GOOGLE_WEB_CLIENT_SECRET if used) for Pages Google sign-in.
 - [ ] Owner: confirm env/android.json renewed for Android (still contains previous default client id).
@@ -37,7 +36,6 @@
 - [ ] Docker image build unverified: docker daemon/sudo unavailable.
 - [ ] Web cold-boot hash deep links (/#/tasks) overridden by router initialLocation/session restore: follow up only if bookmarks must survive reload (product decision).
 - [ ] Microsoft shared-primary calendars not enumerable without owner address (provider API limitation; manual import exists).
-- [ ] Stream Phase 0 perf gate (frame build/raster, cold start, memory, 2000-mark scroll): requires Android device/emulator; unmeasured.
 
 ### Accepted limits / upstream notes (open)
 - [ ] UI English-only by decision; full localization is separate owner-approved effort.

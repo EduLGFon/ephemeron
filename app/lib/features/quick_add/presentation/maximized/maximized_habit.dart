@@ -44,7 +44,7 @@ String habitGoalLabel(AppLocalizations l10n, String goalType) =>
     switch (goalType) {
       'time' => l10n.fabTime,
       'count' => l10n.fabAmount,
-      _ => l10n.streamMarkActionComplete,
+      _ => l10n.fabComplete,
     };
 
 // Single-entry caches keyed by the localization instance. Locale changes

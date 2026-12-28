@@ -53,35 +53,8 @@ void main() {
       expect(find.text('Countdowns'), findsOneWidget);
       expect(find.text('Notes'), findsOneWidget);
       expect(find.text('Matrix'), findsOneWidget);
-      // Stream is opt-in: not in the default secondary list.
-      expect(find.byKey(const ValueKey<String>('more-stream')), findsNothing);
     },
   );
-
-  testWidgets('more sheet shows Stream only when it is in the secondary list', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(500, 1000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    int? selected;
-    await tester.pumpWidget(
-      _sheet(
-        secondary: const <int>[5, 6, 7, 8],
-        onSelected: (value) => selected = value,
-      ),
-    );
-
-    expect(find.byKey(const ValueKey<String>('more-stream')), findsOneWidget);
-    await tester.ensureVisible(
-      find.byKey(const ValueKey<String>('more-stream')),
-    );
-    await tester.tap(find.byKey(const ValueKey<String>('more-stream')));
-    await tester.pump();
-    expect(selected, 8);
-  });
 
   testWidgets('more sheet fires its callbacks', (tester) async {
     tester.view.physicalSize = const Size(500, 1000);
@@ -128,7 +101,7 @@ void main() {
           ),
           child: Scaffold(
             body: MoreSheet(
-              secondary: const <int>[5, 6, 7, 8],
+              secondary: const <int>[5, 6, 7],
               onSelected: (_) {},
               onReorder: () {},
               onSettings: () {},
@@ -145,7 +118,7 @@ void main() {
   test('default nav order is the full destination order', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final repo = SettingsRepository(await SharedPreferences.getInstance());
-    expect(repo.navOrderV2, <int>[0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(repo.navOrderV2, <int>[0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
   test('legacy more hidden ids keep secondary/primary order', () {

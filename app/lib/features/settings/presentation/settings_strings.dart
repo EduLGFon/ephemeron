@@ -237,14 +237,6 @@ class SettingsStrings {
   String get shortcutToday => 'Go to Today';
   String get shortcutArrows => 'Previous or next calendar period';
 
-  // Stream.
-  String get streamTitle => 'Stream';
-  String get streamDescription => 'Optional timeline view. Off by default.';
-  String get streamToggleTitle => 'Show Stream';
-  String get streamToggleSubtitle =>
-      'Adds Stream to More and the sidebar. Direct Stream links open Today '
-      'while this is off.';
-
   // Data.
   String get dataTitle => 'Data';
   String get dataDescription => 'Backups and home-screen widgets.';

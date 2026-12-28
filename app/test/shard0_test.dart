@@ -58,18 +58,6 @@ import 'cases/fab_contracts_event_case.dart' as fab_contracts_event;
 import 'cases/fab_contracts_misc_case.dart' as fab_contracts_misc;
 import 'cases/fab_contracts_task_case.dart' as fab_contracts_task;
 import 'cases/fab_countdown_case.dart' as fab_countdown;
-import 'cases/fab_event_case.dart' as fab_event;
-import 'cases/fab_event_edit_case.dart' as fab_event_edit;
-import 'cases/fab_habit_case.dart' as fab_habit;
-import 'cases/fab_l10n_case.dart' as fab_l10n;
-import 'cases/fab_note_case.dart' as fab_note;
-import 'cases/fab_parser_case.dart' as fab_parser;
-import 'cases/fab_phase0_foundation_case.dart' as fab_phase0_foundation;
-import 'cases/fab_prim_inputs_case.dart' as fab_prim_inputs;
-import 'cases/fab_prim_pickers_case.dart' as fab_prim_pickers;
-import 'cases/fab_prim_tokens_case.dart' as fab_prim_tokens;
-import 'cases/fab_prim_wheels_case.dart' as fab_prim_wheels;
-import 'cases/fab_shell_case.dart' as fab_shell;
 
 const _allCases = <String>{
   'account_email_case.dart',
@@ -230,84 +218,6 @@ const _allCases = <String>{
   'source_move_case.dart',
   'source_picker_case.dart',
   'startup_sync_gate_case.dart',
-  'stream_agenda_case.dart',
-  'stream_agenda_host_case.dart',
-  'stream_ambient_case.dart',
-  'stream_ambient_mount_case.dart',
-  'stream_capture_actions_case.dart',
-  'stream_capture_bar_case.dart',
-  'stream_capture_parser_case.dart',
-  'stream_capture_plan_case.dart',
-  'stream_chrome_widgets_case.dart',
-  'stream_command_actions_case.dart',
-  'stream_command_overlay_case.dart',
-  'stream_command_palette_case.dart',
-  'stream_command_parser_case.dart',
-  'stream_countdown_edge_case.dart',
-  'stream_countdown_landmark_case.dart',
-  'stream_countdown_layer_case.dart',
-  'stream_countdown_math_case.dart',
-  'stream_culler_case.dart',
-  'stream_day_cache_case.dart',
-  'stream_day_canvas_case.dart',
-  'stream_day_controller_case.dart',
-  'stream_day_gestures_case.dart',
-  'stream_drag_overlay_case.dart',
-  'stream_focus_band_case.dart',
-  'stream_focus_case.dart',
-  'stream_fuzzy_case.dart',
-  'stream_gesture_school_case.dart',
-  'stream_habit_gutter_case.dart',
-  'stream_habit_layer_case.dart',
-  'stream_habit_streak_case.dart',
-  'stream_hints_case.dart',
-  'stream_interactions_case.dart',
-  'stream_interchange_case.dart',
-  'stream_launcher_case.dart',
-  'stream_layout_mode_case.dart',
-  'stream_level_data_case.dart',
-  'stream_level_host_case.dart',
-  'stream_level_streaks_case.dart',
-  'stream_level_transition_case.dart',
-  'stream_mark_hit_test_case.dart',
-  'stream_mark_layout_case.dart',
-  'stream_mark_mapper_case.dart',
-  'stream_month_view_case.dart',
-  'stream_offline_banner_host_case.dart',
-  'stream_peek_data_case.dart',
-  'stream_peek_editor_case.dart',
-  'stream_peek_editor_state_case.dart',
-  'stream_peek_panel_case.dart',
-  'stream_peek_sheet_case.dart',
-  'stream_permission_banner_case.dart',
-  'stream_platform_case.dart',
-  'stream_restore_nav_case.dart',
-  'stream_route_params_case.dart',
-  'stream_school_host_case.dart',
-  'stream_school_preferences_case.dart',
-  'stream_screen_case.dart',
-  'stream_settings_sheet_case.dart',
-  'stream_slipped_data_case.dart',
-  'stream_slipped_keyboard_case.dart',
-  'stream_slipped_school_case.dart',
-  'stream_slipped_sheet_case.dart',
-  'stream_slipped_trail_case.dart',
-  'stream_slipped_trail_host_case.dart',
-  'stream_slipped_triage_case.dart',
-  'stream_states_case.dart',
-  'stream_surface_dock_case.dart',
-  'stream_theme_case.dart',
-  'stream_theme_preferences_case.dart',
-  'stream_time_viewport_case.dart',
-  'stream_tray_chip_case.dart',
-  'stream_tray_data_case.dart',
-  'stream_tray_drop_case.dart',
-  'stream_tray_panel_grouping_case.dart',
-  'stream_tray_panel_interaction_case.dart',
-  'stream_tray_strip_case.dart',
-  'stream_viewport_case.dart',
-  'stream_week_view_case.dart',
-  'stream_year_view_case.dart',
   'support_fixtures_case.dart',
   'sync_all_case.dart',
   'sync_attention_case.dart',
@@ -425,18 +335,6 @@ void main() {
   group('fab_contracts_misc', fab_contracts_misc.main);
   group('fab_contracts_task', fab_contracts_task.main);
   group('fab_countdown', fab_countdown.main);
-  group('fab_event', fab_event.main);
-  group('fab_event_edit', fab_event_edit.main);
-  group('fab_habit', fab_habit.main);
-  group('fab_l10n', fab_l10n.main);
-  group('fab_note', fab_note.main);
-  group('fab_parser', fab_parser.main);
-  group('fab_phase0_foundation', fab_phase0_foundation.main);
-  group('fab_prim_inputs', fab_prim_inputs.main);
-  group('fab_prim_pickers', fab_prim_pickers.main);
-  group('fab_prim_tokens', fab_prim_tokens.main);
-  group('fab_prim_wheels', fab_prim_wheels.main);
-  group('fab_shell', fab_shell.main);
 }
 
 Set<String> _caseFilesOnDisk() {

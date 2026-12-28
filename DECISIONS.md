@@ -97,7 +97,7 @@ Date: 2026-11-16
 Decision: matrix rows natural height; open tasks due before today render title in colorScheme.error; timeline titles wrap to block height with source label only if space allows.
 ## D42 - UI rebirth design system
 Date: 2026-11-18
-Decision: new design system under core/design; adaptive shell; Stream opt-in via settings.streamEnabled; additive SharedPreferences keys only; no Drift schema change.
+Decision: new design system under core/design; adaptive shell; additive SharedPreferences keys only; no Drift schema change.
 ## D43 - Linux secret backend and reconnect
 Date: 2026-12-03
 Decision: native Linux persists tokens in the Secret Service keyring when the D-Bus name check and guarded round-trip succeed. Snap and Flatpak use libsecret 0.21's Secret Portal file backend (per-app master secret, encrypted file in the sandbox data dir); no password-manager-service plug and no org.freedesktop.secrets talk-name. Without a usable store, tokens stay in memory. Account identifiers (Google/Microsoft emails and the active marker) are always mirrored to SharedPreferences on Linux in both modes; tokens, refresh tokens, expiry and user ids never are. Desktop Google invalid_grant clears that account's tokens and marks reconnect in the same sync run; Microsoft credential-less desktop accounts are marked and the Microsoft section shows Reconnect required.
@@ -128,15 +128,10 @@ Reason: make focus alarms survive rebuilds and give the alarm index enough data 
 Consequences: focus rows are part of alarm rebuild state.
 Superseded: D52.
 
-## D48 - Stream surface completion and shared calendar palette
-Date: 2026-12-04
-Decision: Stream tray drag-to-schedule, peek inline editor, slipped triage, focus controls, habit gutter, countdown landmarks, and permission banners are mounted on the day surface. Max/High priority collapse maps stored priorities 4 and 3 to Stream High while preserving source priority. Week/month painters and cluster layout were split and `_mapRow` was reduced. Google Calendar palette lives in `core/design/calendar_palette.dart`, shared by calendar presentation and the Stream mapper. Progressive hints remain deferred pending a product/UX spec.
-Reason: finish the planned Stream surface wiring while removing duplication and keeping source priority semantics intact.
-Consequences: palette changes now have one owner. Progressive hints were added later in D54.
 
 ## D49 - Test isolation and combined suite
 Date: 2026-12-04
-Decision: test harness resets platform-channel and stream state between cases so the combined suite runs from a clean baseline. Linux battery coverage was added and dead `app_sections.dart` was removed.
+Decision: test harness resets platform-channel and widget state between cases so the combined suite runs from a clean baseline. Linux battery coverage was added and dead `app_sections.dart` was removed.
 Reason: remove order-dependent flakes and keep the full suite trustworthy.
 Consequences: full suite is green (2340 passed, 1 skipped) after the isolation fix.
 
@@ -164,11 +159,6 @@ Decision: Drift schema v18 adds `sync_locks` (name, owner, expires_at_utc). Goog
 Reason: the in-memory notifier guard cannot see the WorkManager isolate, so overlapping runners could race on the same database.
 Consequences: a killed owner can skip at most the next scheduled run; lease failures fail closed and log only the runtime type.
 
-## D54 - Stream progressive hints
-Date: 2026-12-04
-Decision: Stream shows one dismissible first-use hint at a time in the order tray, peek, slipped, focus, habit, countdown. Seen ids persist in SharedPreferences, hints are gated by surface availability, and at most one hint appears per session. This supersedes the deferred progressive-hints note in D48.
-Reason: complete the remaining Stream surface affordance without adding a tour overlay, telemetry, or new dependency.
-Consequences: hints are static, dismissible, and never cover the dock or Now pill; all-seen renders nothing.
 
 ## D55 - Focus mirror lifetime
 Date: 2026-12-04
@@ -280,9 +270,9 @@ Consequences: Google Drive upload and restore real-device verification remain bl
 
 ## D73 - FAB is the single edit/detail/container surface
 Date: 2026-12-09
-Decision: entity create/edit and read/action flows live in the quick-add pill. Typed QuickCreateRequest drives create/edit/detail modes; legacy entity editors, detail/action sheets, the legacy quick-add sheet and the duplicate domain parser are removed. Detail panes reuse the existing body widgets, container management reuses the existing list dialogs from a FAB manage-lists sheet, and stream peek hands its edit to a FAB task request. Legacy draft JSON restores through QuickCreateRequest.restoredDraft.
+Decision: entity create/edit and read/action flows live in the quick-add pill. Typed QuickCreateRequest drives create/edit/detail modes; legacy entity editors, detail/action sheets, the legacy quick-add sheet and the duplicate domain parser are removed. Detail panes reuse the existing body widgets, container management reuses the existing list dialogs from a FAB manage-lists sheet. Legacy draft JSON restores through QuickCreateRequest.restoredDraft.
 Reason: complete the six-phase parity migration without duplicating the existing detail UI or losing destructive-action semantics.
-Consequences: one editor surface and one parser; pill close is owned by the shell, so detail actions never pop the underlying route; detail mode disables submit; stream peek no longer persists directly and no longer shows a premature Saved toast; note create carries linkedEventId; branch container FABs are gone.
+Consequences: one editor surface and one parser; pill close is owned by the shell, so detail actions never pop the underlying route; detail mode disables submit; note create carries linkedEventId; branch container FABs are gone.
 
 
 ## D74 - Phase 1 home-screen widgets native RemoteViews
@@ -302,3 +292,9 @@ Date: 2026-12-25
 Decision: full_long starts its looping clock-style ring from the native fire path even when unlocked and RingScreen is not visible; full_short still starts audio from RingScreen after the first frame. Dart overdue reconciliation queries the native active ring request code before settling fired rows so an active long ring is not marked missed/cancelled on resume. Audibility enforcement, max alarm-volume boost/restore and exclusive transient audio focus apply only to full_long; full_short keeps normal alarm-stream audio. Supersedes D37 for full_long containment.
 Reason: full_long is a clock-style alarm and must sound while the device is unlocked; losing it when the app opens after 2 minutes defeats that contract, and boosting full_short ignored user alarm volume.
 Consequences: full_long may ring without a visible RingScreen, dismiss/snooze stop it natively, and live device verification of native ring flow remains required.
+
+## D77 - Remove Stream surface
+Date: 2026-12-28
+Decision: completely remove the Stream feature: feature code, routes, navigation destination, settings toggle, l10n strings, tests, and docs. Retired /stream links and legacy /tab7 resolve to Today; stored settings.streamEnabled and nav id 8 are ignored; navigation order is normalized to ids 0..7.
+Reason: owner requested complete removal of the opt-in Stream surface.
+Consequences: navigation has eight destinations (0..7) and no Stream opt-in; behavior and data for all other features are unchanged.

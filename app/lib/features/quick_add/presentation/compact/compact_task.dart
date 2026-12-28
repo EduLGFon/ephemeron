@@ -260,7 +260,7 @@ class _TaskQuickAddLayoutState extends ConsumerState<TaskQuickAddLayout> {
       return cached;
     }
     final entries = <WheelEntry>[
-      WheelEntry(label: l10n.streamPeekPriorityNone, value: 0),
+      WheelEntry(label: l10n.fabNone, value: 0),
       for (final flag in const <PriorityFlag>[
         PriorityFlag.p1,
         PriorityFlag.p2,

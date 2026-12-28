@@ -19,7 +19,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _taskDueTomorrowReminder = true;
   bool _biometricLock = false;
   bool _biometricSupported = false;
-  bool _streamEnabled = false;
   bool _dynamicColor = false;
   String _uiDensity = 'comfortable';
   bool _time24h = true;
@@ -85,7 +84,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _haptics = repo.haptics;
       _taskDueTomorrowReminder = repo.taskDueTomorrowReminder;
       _biometricLock = repo.biometricLock;
-      _streamEnabled = repo.streamEnabled;
       _dynamicColor = repo.dynamicColor;
       _uiDensity = repo.uiDensity;
       _time24h = repo.time24h;
@@ -208,11 +206,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _setStreamEnabled(bool value) async {
-    setState(() => _streamEnabled = value);
-    await _persist((r) => r.setStreamEnabled(value));
-  }
-
   Future<void> _setDynamicColor(bool value) async {
     if (!AppPlatform.isAndroid) return;
     setState(() => _dynamicColor = value);
@@ -277,10 +270,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _sectionMatches(
           strings.shortcutsTitle,
           'shortcuts keyboard keys desktop web search new escape arrows',
-        ) ||
-        _sectionMatches(
-          strings.streamTitle,
-          'stream timeline opt in more sidebar',
         ) ||
         _sectionMatches(
           strings.navigationTitle,

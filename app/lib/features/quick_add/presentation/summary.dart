@@ -45,8 +45,7 @@ String _eventSummary(EventDraft draft, AppLocalizations l10n, DateTime today) {
 }
 
 String _taskSummary(TaskDraft draft, AppLocalizations l10n, DateTime today) {
-  final priority =
-      matrixPriorityLabel(draft.priority) ?? l10n.streamPeekPriorityNone;
+  final priority = matrixPriorityLabel(draft.priority) ?? l10n.fabNone;
   final due = draft.dueDate == null
       ? l10n.fabNoDate
       : _dateLabel(draft.dueDate!, today, l10n);
@@ -107,7 +106,7 @@ String _habitGoalLabel(HabitDraft draft, AppLocalizations l10n) {
   return switch (draft.goalType ?? 'check') {
     'time' => l10n.fabTime,
     'count' => l10n.fabAmount,
-    _ => l10n.streamMarkActionComplete,
+    _ => l10n.fabComplete,
   };
 }
 

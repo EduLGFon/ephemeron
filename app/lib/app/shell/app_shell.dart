@@ -261,18 +261,10 @@ class _AppShellState extends ConsumerState<AppShell>
       orElse: () => true,
     );
     if (!onboarded) return const OnboardingScreen();
-    final streamEnabled = orderAsync.maybeWhen(
-      data: (r) => r.streamEnabled,
-      orElse: () => false,
-    );
-    final fullOrder = orderAsync.maybeWhen(
+    final visibleOrder = orderAsync.maybeWhen(
       data: (r) => r.navOrderV2,
       orElse: () => SettingsRepository.defaultNavOrderV2,
     );
-    final visibleOrder = <int>[
-      for (final id in fullOrder)
-        if (id != AppDestination.stream.id || streamEnabled) id,
-    ];
     final split = visibleOrder.length <= AppDestination.barSlotCount
         ? visibleOrder.length
         : AppDestination.barSlotCount;

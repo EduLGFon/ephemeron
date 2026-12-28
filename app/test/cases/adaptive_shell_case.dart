@@ -143,25 +143,6 @@ void main() {
     expect(selected, 1);
   });
 
-  testWidgets('Stream appears only when enabled in the secondary list', (
-    tester,
-  ) async {
-    _setSize(tester, const Size(1000, 900));
-    await tester.pumpWidget(_harness(primary: const <int>[0, 1, 2, 3, 4]));
-    expect(find.text('Stream'), findsNothing);
-
-    await tester.pumpWidget(
-      _harness(
-        primary: const <int>[0, 1, 2, 3, 4],
-        secondary: const <int>[5, 6, 7, 8],
-      ),
-    );
-    expect(find.text('Stream'), findsOneWidget);
-    expect(find.text('Countdowns'), findsOneWidget);
-    expect(find.text('Notes'), findsOneWidget);
-    expect(find.text('Matrix'), findsOneWidget);
-  });
-
   testWidgets('320dp at 200% text hides labels instead of clipping', (
     tester,
   ) async {

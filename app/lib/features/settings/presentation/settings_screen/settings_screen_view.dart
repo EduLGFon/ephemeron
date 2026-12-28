@@ -119,11 +119,6 @@ List<Widget> _advancedSettingsSections(
     ))
       _shortcutsSection(state, strings),
     if (state._sectionMatches(
-      strings.streamTitle,
-      'stream timeline opt in more sidebar',
-    ))
-      ..._streamSection(state, strings),
-    if (state._sectionMatches(
       strings.navigationTitle,
       'navigation reorder order primary destinations today tasks calendar '
       'habits focus',

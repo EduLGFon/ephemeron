@@ -15,9 +15,8 @@ habit/focus stats, countdowns, onboarding, backup/restore, search, biometric
 lock, power saving, navigation order and localization scaffolding.
 
 Owner decisions (2026-11-18): primary destinations Today, Tasks, Calendar,
-Habits and Focus; secondary Countdowns, Notes, Matrix, Stream and Settings;
-Countdowns also appear as a Today section with a "See all" page; Stream is
-opt-in (default off) and keeps every feature.
+Habits and Focus; secondary Countdowns, Notes, Matrix and Settings;
+Countdowns also appear as a Today section with a "See all" page.
 
 ## Design system
 
@@ -69,7 +68,7 @@ Performance rules applied throughout:
 Destinations and paths (`app/lib/app/shell/destinations.dart`):
 
 - Primary: 0 `/today`, 1 `/tasks`, 2 `/calendar`, 3 `/habits`, 4 `/focus`.
-- Secondary: 5 `/countdowns`, 6 `/notes`, 7 `/matrix`, 8 `/stream/:date/:zoom`.
+- Secondary: 5 `/countdowns`, 6 `/notes`, 7 `/matrix`.
 - Settings, search and alarm settings stay top-level pushed routes; `/ring` and
   the widget/ring cold-start logic are preserved.
 
@@ -83,12 +82,12 @@ Destinations and paths (`app/lib/app/shell/destinations.dart`):
 - Expanded `>=840dp`: labelled 240dp sidebar with a brand/date block, primary
   and secondary destinations, Settings at the footer, and content capped at
   1100dp and centered.
-- The More sheet contains search, create actions, primary-destination reorder, and only the destinations hidden from the active nav; Settings appears when the active nav does not already expose it. Stream appears only when enabled. Shortcuts
+- The More sheet contains search, create actions, primary-destination reorder, and only the destinations hidden from the active nav; Settings appears when the active nav does not already expose it. Shortcuts
   are N, `/` and Ctrl/Cmd+K, Esc, digits 1-5, T, and calendar arrows while not
   editing text.
-- Legacy `/tab0..7` routes map to the new paths, `/widget*` opens Calendar, `/`
-  opens Today, and session restore migrates `session.navVersion <2` without
-  opening a disabled Stream.
+- Legacy `/tab0..6` routes map to the new paths, retired `/tab7` and `/stream`
+  resolve to Today, `/widget*` opens Calendar, `/` opens Today, and session
+  restore migrates `session.navVersion <2`.
 
 ## Screen inventory
 
@@ -115,15 +114,14 @@ Rebuilt with the new design system:
 - Search: header, search field, result groups, snippets, tag sheet, history and
   localized title.
 - Settings and onboarding: grouped account/sync, notifications, appearance,
-  time, shortcuts, Stream opt-in, data, security, navigation and about; three
+  time, shortcuts, data, security, navigation and about; three
   skippable onboarding pages.
 - Quick Add: the shell pill opens an inline field with compact scrollable
   wheels for every entity option; drag it up to fill the screen and wrap the
   wheels into a grid. The mobile sheet / desktop dialog keeps one autofocused
   field, live parse preview, Enter submit, add another and preserved draft
   restore.
-- Shell and More: adaptive navigation, reorder, Stream entry gating, sheets and
-  desktop shortcuts.
+- Shell and More: adaptive navigation, reorder, sheets and desktop shortcuts.
 
 Existing editors and flows that were not rebuilt (event/task/habit/countdown
 editors, note editor/Markdown, auth, alarm settings and ring) keep working and
@@ -144,15 +142,6 @@ use the new shared components where already migrated.
 - Screens watch the narrowest provider slice; lists are driven by Drift streams
   and never by network responses. Local data never shows a spinner; remote-only
   work uses skeletons and errors offer retry by provider invalidation.
-
-## Stream opt-in
-
-- `settings.streamEnabled` is additive and defaults to `false`.
-- When off, Stream is absent from More and the sidebar, direct `/stream/...`
-  redirects to `/today`, legacy `/tab7` maps to Today and session restore never
-  opens the Stream branch.
-- When on, Stream stays the full existing v3 surface at branch 8 and is reachable
-  from More/sidebar. No Stream component or feature was removed.
 
 ## Optimistic updates and undo
 
@@ -234,7 +223,7 @@ Functional checks in this pass; no timings are claimed.
 
 - Release web build in Chrome 157 headless: Today, Tasks, Calendar, Habits,
   Focus and Settings render at desktop, medium and mobile layouts, the mobile
-  More sheet opens, Stream enabled shows Stream and disabled shows Today. Zero
+  More sheet opens. Zero
   uncaught exceptions and zero console errors; the only log noise is
   `manifest.json`/favicon 404s. The app intentionally uses hash URLs (`/#/...`),
   as `docs/PAGES_DEPLOY.md` documents.
@@ -259,8 +248,8 @@ desktop was also not built in this pass because it needs webkit2gtk-4.0.
 - The additive preference keys and 12/24h device formatting are the only
   behaviour changes; existing storage formats, routes for pushed screens and
   security/privacy claims are unchanged.
-- Stream stays opt-in with all old features reachable; no data migration was
-  needed.
+- The former Stream surface is removed; retired `/stream` and `/tab7` links
+  resolve to Today and stale stored Stream settings/nav ids are ignored.
 - Widget tests plus the 2026-11-18 device pass are the evidence for 320dp/200%
   behaviour; the device pass covered Today/Tasks/Settings and the compact nav,
   not every screen.
