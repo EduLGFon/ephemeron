@@ -25,7 +25,7 @@ Calendar settings has `Show habits in all-day views` (default on). Turning it of
 HabitCalendarMarker shared compact widget (all-day strip, month grid, selected-day list, agenda). Tap/long-press opens the FAB habit detail pane (no direct toggle). Month markers share per-day slots with events; combined before slot calc so +N more correct. Agenda/month selected-day: habits above events; day with only habits not empty.
 
 ## Detail pane
-Tapping or long-pressing a habit marker sets a FAB detail request (`openQuickAddDetailContext`, `QuickCreateMode.detail`). `HabitDetailPane` loads the habit and day log and shows name, day, reminder time, goal progress, Mark concluded / not concluded, Add/Subtract increment unit (subtract only with positive goal), Skip/Unskip, Edit and Open habits (closes the pill and navigates /tab3). It watches the habit-log stream for live updates.
+Tapping or long-pressing a habit marker sets a FAB detail request (`openQuickAddDetailContext`, `QuickCreateMode.detail`); the Habits row menu also exposes Details for the selected day. `HabitDetailPane` loads the habit and day log and shows name, day, reminder time, goal progress, Mark concluded / not concluded, Add/Subtract increment unit (subtract only with positive goal), Skip/Unskip, Edit and Open habits (closes the pill and navigates /tab3). It watches the habit-log stream for live updates.
 
 ## Goal increments
 HabitRepository.addAmount: create log if missing, increment amount, preserve done/skipped, mark done when goal reached, enqueue outbox update, touch habit.

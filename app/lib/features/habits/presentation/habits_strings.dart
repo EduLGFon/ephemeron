@@ -42,6 +42,7 @@ class HabitsStrings {
   String get anotherTimerRunning => 'Another habit timer is already running.';
   String loggedMinutes(String amount) => 'Logged $amount';
   String get moreOptions => 'More options';
+  String get details => 'Details';
   String get editHabit => 'Edit habit';
   String get viewActivity => 'View activity';
   String addStep(String step) => 'Add $step';

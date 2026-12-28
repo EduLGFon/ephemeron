@@ -2,10 +2,14 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:ephemeron/core/db/db_provider.dart';
 import 'package:ephemeron/data/drift/app_database.dart';
 import 'package:ephemeron/data/repositories/countdown_repository.dart';
+import 'package:ephemeron/data/repositories/habit_repository.dart';
 import 'package:ephemeron/data/repositories/note_repository.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/countdowns/presentation/countdowns_screen.dart';
+import 'package:ephemeron/features/habits/presentation/habits_screen.dart';
 import 'package:ephemeron/features/notes/presentation/notes_screen.dart';
+import 'package:ephemeron/features/today/application/today_providers.dart';
+import 'package:ephemeron/features/today/presentation/widgets/today_countdowns.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_controller.dart';
 import 'package:ephemeron/features/quick_add/application/quick_add_draft.dart';
 import 'package:ephemeron/features/quick_add/application/quick_create_request.dart';
@@ -262,6 +266,75 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect((await repo.getTask(id))!.dueDate, expected);
 
+    await _tearDown(tester);
+  });
+
+  testWidgets('today countdown card opens countdown detail pane', (
+    tester,
+  ) async {
+    final repo = CountdownRepository(db);
+    final now = DateTime.now();
+    final target = DateTime(now.year, now.month, now.day + 5);
+    final targetKey =
+        '${target.year.toString().padLeft(4, '0')}-${target.month.toString().padLeft(2, '0')}-${target.day.toString().padLeft(2, '0')}';
+    final id = await repo.createCountdown(
+      title: 'Launch',
+      targetDate: targetKey,
+    );
+    final countdown = (await repo.getCountdown(id))!;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: TodayCountdowns(
+              items: [
+                TodayCountdown(countdown: countdown, next: target, days: 5),
+              ],
+              onSeeAll: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.text('Launch'));
+    await tester.pump();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TodayCountdowns)),
+      listen: false,
+    );
+    final request = container.read(quickCreateRequestProvider);
+    expect(request?.kind, QuickAddKind.countdown);
+    expect(request?.entityId, id);
+    expect(request?.mode, QuickCreateMode.detail);
+    await _tearDown(tester);
+  });
+
+  testWidgets('habit menu Details opens habit detail pane', (tester) async {
+    final repo = HabitRepository(db);
+    final id = await repo.createHabit(name: 'Water', startDate: '2026-01-01');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: HabitsScreen()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byTooltip('More options'));
+    await settle(tester);
+    await tester.tap(find.text('Details').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(HabitsScreen)),
+      listen: false,
+    );
+    final request = container.read(quickCreateRequestProvider);
+    expect(request?.kind, QuickAddKind.habit);
+    expect(request?.entityId, id);
+    expect(request?.mode, QuickCreateMode.detail);
     await _tearDown(tester);
   });
 

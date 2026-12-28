@@ -217,6 +217,23 @@ void openQuickAddNoteEditContext(
   );
 }
 
+/// Opens the habit detail/action pane, optionally for one day.
+void openQuickAddHabitDetailContext(
+  BuildContext context, {
+  required String habitId,
+  int? occurrenceStartMs,
+}) {
+  _open(
+    context,
+    QuickCreateRequest(
+      kind: QuickAddKind.habit,
+      entityId: habitId,
+      occurrenceStartMs: occurrenceStartMs,
+      mode: QuickCreateMode.detail,
+    ),
+  );
+}
+
 /// Opens the note detail/action pane.
 void openQuickAddNoteDetailContext(
   BuildContext context, {

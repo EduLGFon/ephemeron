@@ -2,7 +2,7 @@
 // timer/progress actions, streak, week dots and selection support.
 part of '../habits_screen.dart';
 
-enum _HabitAction { edit, activity, add, subtract, skip, select }
+enum _HabitAction { details, edit, activity, add, subtract, skip, select }
 
 class _HabitTile extends ConsumerWidget {
   const _HabitTile({
@@ -282,6 +282,10 @@ class _HabitTile extends ConsumerWidget {
           onSelected: (action) => _onAction(context, ref, action, day),
           itemBuilder: (_) => [
             PopupMenuItem(
+              value: _HabitAction.details,
+              child: Text(strings.details),
+            ),
+            PopupMenuItem(
               value: _HabitAction.edit,
               child: Text(strings.editHabit),
             ),
@@ -343,6 +347,12 @@ class _HabitTile extends ConsumerWidget {
     String day,
   ) async {
     switch (action) {
+      case _HabitAction.details:
+        openQuickAddHabitDetailContext(
+          context,
+          habitId: habit.id,
+          occurrenceStartMs: parseKey(day).millisecondsSinceEpoch,
+        );
       case _HabitAction.edit:
         openQuickAddHabitEditContext(context, habitId: habit.id);
       case _HabitAction.select:

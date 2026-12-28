@@ -9,6 +9,7 @@ import '../../../../core/ui/app_motion.dart';
 import '../../../../core/time/device_date_format.dart';
 import '../../../countdowns/presentation/countdown_formatters.dart'
     show countdownRelativeLabel;
+import '../../../quick_add/presentation/open_quick_add.dart';
 import '../../application/today_providers.dart';
 import '../today_strings.dart';
 
@@ -58,7 +59,10 @@ class TodayCountdowns extends StatelessWidget {
                     '${countdownRelativeLabel(visible[i].days)}',
                 yearly: visible[i].countdown.yearlyRepeat,
                 compact: true,
-                onTap: onSeeAll,
+                onTap: () => openQuickAddCountdownDetailContext(
+                  context,
+                  countdownId: visible[i].countdown.id,
+                ),
               ),
             ),
           ),
