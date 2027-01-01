@@ -1478,9 +1478,15 @@ void main() {
       final fake = _ItemReaderGoogle();
       final engine = SyncEngine(db, clientFactory: () => fake);
       await engine.syncNow();
-      expect(fake.taskPatchEtags, isEmpty);
-      expect(await db.select(db.outbox).get(), hasLength(1));
+      // [reviveExhaustedOutbox] revives the exhausted row (attempts reset,
+      // nextTryAt cleared, error cleared) so the next push retries it.
+      // The push picks up the revived row and processes it.
+      expect(fake.taskPatchEtags, isNotEmpty);
+      // The revived row is consumed by the push.
+      expect(await db.select(db.outbox).get(), isEmpty);
 
+      // Manual retry on an already-consumed row: row is already gone,
+      // so retryFailed is a no-op and outbox stays empty.
       await engine.retryFailed('op-exhausted');
       await engine.syncNow();
       expect(fake.taskPatchEtags, isNotEmpty);
