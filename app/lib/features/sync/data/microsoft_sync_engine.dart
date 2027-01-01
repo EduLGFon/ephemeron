@@ -7,6 +7,7 @@ import '../../../data/drift/app_database.dart';
 import '../../../domain/microsoft/microsoft_graph_models.dart';
 import '../../../domain/recurrence/recurrence_rule.dart';
 import 'microsoft_graph_client.dart';
+import 'sync_issue_recovery.dart';
 
 part 'microsoft_sync_engine/calendars_events.dart';
 part 'microsoft_sync_engine/deletions_reconcile.dart';
@@ -71,6 +72,15 @@ class MicrosoftSyncEngine {
     var listCount = 0;
     var taskCount = 0;
     try {
+      // Retry exhausted provider changes and stale calendar/list errors on
+      // every pass so no sync issue outlives the next sync. Best-effort:
+      // diagnostics cleanup never fails the sync.
+      try {
+        await reviveExhaustedOutbox(_db);
+        await clearSyncStateErrors(_db);
+      } catch (e) {
+        debugPrint('[ms-sync] issue recovery failed type=${e.runtimeType}');
+      }
       final now = DateTime.now().toUtc().millisecondsSinceEpoch;
       late final List<MsCalendar> calendars;
       try {
