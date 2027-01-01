@@ -134,96 +134,117 @@ class OneNoteDeltaModule {
   }) async {
     final ctx = await _resolveSection(sectionId, notebookId);
     final key = cursorKey(account, ctx.remoteSectionId);
-    final cursor = await _readCursor(key);
+    var cursor = await _readCursor(key);
 
-    var processed = 0;
-    var changed = 0;
-    var skipped = 0;
-    var downloads = 0;
-    var writes = 0;
-    int? maxSeenMs = _parseCursorMs(cursor);
+    // Graph can reject an invalid/stale delta cursor with HTTP 409. Drop the
+    // cursor once and retry as a full pull so the next sync heals itself.
+    for (var recoveryAttempt = 0; recoveryAttempt < 2; recoveryAttempt++) {
+      var processed = 0;
+      var changed = 0;
+      var skipped = 0;
+      var downloads = 0;
+      var writes = 0;
+      int? maxSeenMs = _parseCursorMs(cursor);
 
-    String? nextPath = _initialPath(ctx.remoteSectionId, cursor);
-    var pageCount = 0;
-    final visitedNextLinks = <String>{};
-    var done = false;
-    while (!done) {
-      if (pageCount >= maxPages) {
-        throw OneNoteDeltaException(
-          'pagination limit reached ($maxPages pages)',
-        );
-      }
-      final body = await _withRetry<Map<String, dynamic>>(
-        () => client.requestJson('GET', nextPath!),
-      );
-      pageCount++;
-      final values = body['value'];
-      final pages = values is List
-          ? values.whereType<Map<String, dynamic>>().toList()
-          : const <Map<String, dynamic>>[];
-      for (final page in pages) {
-        final outcome = await _applyPage(page, ctx);
-        processed++;
-        if (outcome.downloaded) downloads++;
-        if (outcome.written) {
-          writes++;
-          changed++;
-        } else {
-          skipped++;
-        }
-        final modified = _dateUtc(page['lastModifiedDateTime']);
-        if (modified != null && (maxSeenMs == null || modified > maxSeenMs)) {
-          maxSeenMs = modified;
-        }
-      }
-      final next = body['@odata.nextLink'];
-      final hasNext = next is String && next.isNotEmpty;
-      final countRaw = body['@odata.count'];
-      final odataCount = countRaw is num ? countRaw.toInt() : null;
-      onProgress?.call(
-        OneNoteDeltaProgress(
-          sectionRemoteId: ctx.remoteSectionId,
-          processed: processed,
-          totalKnown: odataCount ?? (hasNext ? null : processed),
-          done: !hasNext,
-        ),
-      );
-      if (hasNext) {
-        if (!visitedNextLinks.add(next)) {
-          throw OneNoteDeltaException('cyclic nextLink detected');
-        }
+      String? nextPath = _initialPath(ctx.remoteSectionId, cursor);
+      var pageCount = 0;
+      final visitedNextLinks = <String>{};
+      var done = false;
+      var cursorRecovered = false;
+      while (!done) {
         if (pageCount >= maxPages) {
           throw OneNoteDeltaException(
             'pagination limit reached ($maxPages pages)',
           );
         }
-        nextPath = next;
-      } else {
-        done = true;
+        Map<String, dynamic> body;
+        try {
+          body = await _withRetry<Map<String, dynamic>>(
+            () => client.requestJson('GET', nextPath!),
+          );
+        } on OneNoteDeltaException catch (e) {
+          if (e.status != 409 || cursor == null || recoveryAttempt > 0) {
+            rethrow;
+          }
+          await (db.delete(db.oneNoteSyncCursors)
+                ..where((t) => t.key.equals(key)))
+              .go();
+          cursor = null;
+          cursorRecovered = true;
+          break;
+        }
+        pageCount++;
+        final values = body['value'];
+        final pages = values is List
+            ? values.whereType<Map<String, dynamic>>().toList()
+            : const <Map<String, dynamic>>[];
+        for (final page in pages) {
+          final outcome = await _applyPage(page, ctx);
+          processed++;
+          if (outcome.downloaded) downloads++;
+          if (outcome.written) {
+            writes++;
+            changed++;
+          } else {
+            skipped++;
+          }
+          final modified = _dateUtc(page['lastModifiedDateTime']);
+          if (modified != null && (maxSeenMs == null || modified > maxSeenMs)) {
+            maxSeenMs = modified;
+          }
+        }
+        final next = body['@odata.nextLink'];
+        final hasNext = next is String && next.isNotEmpty;
+        final countRaw = body['@odata.count'];
+        final odataCount = countRaw is num ? countRaw.toInt() : null;
+        onProgress?.call(
+          OneNoteDeltaProgress(
+            sectionRemoteId: ctx.remoteSectionId,
+            processed: processed,
+            totalKnown: odataCount ?? (hasNext ? null : processed),
+            done: !hasNext,
+          ),
+        );
+        if (hasNext) {
+          if (!visitedNextLinks.add(next)) {
+            throw OneNoteDeltaException('cyclic nextLink detected');
+          }
+          if (pageCount >= maxPages) {
+            throw OneNoteDeltaException(
+              'pagination limit reached ($maxPages pages)',
+            );
+          }
+          nextPath = next;
+        } else {
+          done = true;
+        }
       }
-    }
+      if (cursorRecovered) continue;
 
-    // Advance cursor only after a successful full pass. Compare by instant so
-    // equivalent ISO forms do not churn the stored cursor.
-    final cursorMs = _parseCursorMs(cursor);
-    String? newCursor = cursor;
-    var cursorAdvanced = false;
-    if (maxSeenMs != null && (cursorMs == null || maxSeenMs > cursorMs)) {
-      newCursor = DateTime.fromMillisecondsSinceEpoch(
-        maxSeenMs,
-        isUtc: true,
-      ).toIso8601String();
-      await _writeCursor(key, newCursor);
-      cursorAdvanced = true;
+      // Advance cursor only after a successful full pass. Compare by instant so
+      // equivalent ISO forms do not churn the stored cursor.
+      final cursorMs = _parseCursorMs(cursor);
+      String? newCursor = cursor;
+      var cursorAdvanced = false;
+      if (maxSeenMs != null && (cursorMs == null || maxSeenMs > cursorMs)) {
+        newCursor = DateTime.fromMillisecondsSinceEpoch(
+          maxSeenMs,
+          isUtc: true,
+        ).toIso8601String();
+        await _writeCursor(key, newCursor);
+        cursorAdvanced = true;
+      }
+      return OneNoteDeltaResult(
+        processed: processed,
+        changed: changed,
+        skipped: skipped,
+        downloads: downloads,
+        writes: writes,
+        cursorAdvanced: cursorAdvanced,
+      );
     }
-    return OneNoteDeltaResult(
-      processed: processed,
-      changed: changed,
-      skipped: skipped,
-      downloads: downloads,
-      writes: writes,
-      cursorAdvanced: cursorAdvanced,
-    );
+    // Unreachable: the loop returns on a completed pass or rethrows.
+    throw OneNoteDeltaException('delta pull failed');
   }
 
   /// Pulls every local leaf section for the account.
