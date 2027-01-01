@@ -15,6 +15,7 @@ import 'package:ephemeron/data/mappers/google_mappers.dart';
 import 'package:ephemeron/data/remote/google_api_client.dart';
 import 'package:ephemeron/data/repositories/task_repository.dart';
 import 'package:ephemeron/features/sync/domain/sync_issue.dart';
+import 'sync_issue_recovery.dart';
 
 part 'sync_engine/push.dart';
 part 'sync_engine/push_apply.dart';
@@ -256,6 +257,19 @@ class SyncEngine {
         _status = SyncStatus.offline;
         return;
       }
+      // Every sync pass gives outstanding issues a fresh attempt. Diagnostics
+      // recovery is best-effort and must never fail the sync itself.
+      await _runStage('sync issue recovery', () async {
+        try {
+          final revived = await reviveExhaustedOutbox(_db);
+          final cleared = await clearSyncStateErrors(_db);
+          if (revived > 0 || cleared > 0) {
+            debugPrint('[sync] recovered issues outbox=$revived state=$cleared');
+          }
+        } catch (e) {
+          debugPrint('[sync] issue recovery failed type=${e.runtimeType}');
+        }
+      });
       await _runStage('push', () async {
         final pushed = await _pushOutbox(client);
         debugPrint('[sync] push done ops=$pushed');
