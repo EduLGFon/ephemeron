@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.core.app.ActivityCompat
@@ -37,6 +39,33 @@ class MainActivity : FlutterFragmentActivity() {
 
     companion object {
         private const val NOTIF_REQUEST_CODE = 1001
+
+        @Volatile
+        private var foregroundActivity: MainActivity? = null
+
+        /** Pushes a ring request to a visible Flutter UI (FSI is heads-up only). */
+        fun notifyForegroundAlarmRing(requestCode: Int) {
+            val activity = foregroundActivity ?: return
+            Handler(Looper.getMainLooper()).post {
+                if (foregroundActivity !== activity) return@post
+                activity.systemChannel?.invokeMethod("alarmRing", requestCode)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        foregroundActivity = this
+    }
+
+    override fun onPause() {
+        if (foregroundActivity === this) foregroundActivity = null
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (foregroundActivity === this) foregroundActivity = null
+        super.onDestroy()
     }
 
     override fun onRequestPermissionsResult(

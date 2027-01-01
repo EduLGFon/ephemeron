@@ -189,6 +189,7 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
                 val showIntent = PendingIntent.getActivity(
                     context, requestCode,
                     Intent(context, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                         putExtra("ring", true)
                         putExtra(EXTRA_REQUEST_CODE, requestCode)
                         putExtra(EXTRA_TITLE, title)
@@ -239,6 +240,7 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
             val contentIntent = PendingIntent.getActivity(
                 context, requestCode,
                 Intent(context, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     putExtra("ring", true)
                     putExtra(EXTRA_REQUEST_CODE, requestCode)
                     putExtra(EXTRA_TITLE, title)
@@ -356,7 +358,10 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
                     builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Dismiss", dismissIntent)
                 }
             }
-            if (wantFullScreen && canUseFullScreenIntent(context)) {
+            if (wantFullScreen) {
+                // Keep the FSI attached even when Android 14+ reports the
+                // permission as denied: the OS then shows an expanded heads-up
+                // on the lock screen instead of dropping the alarm UI.
                 builder.setFullScreenIntent(contentIntent, true)
             }
             return builder.build()
@@ -430,6 +435,12 @@ class AlarmPlugin(private val context: Context) : MethodChannel.MethodCallHandle
                     sourceType, sourceId, phase, intendedAt,
                 )
             )
+            // If the app is already visible, Android shows a heads-up instead
+            // of launching the full-screen intent. Push the ring request to the
+            // running Flutter UI so RingScreen opens immediately.
+            if (wantsFull) {
+                MainActivity.notifyForegroundAlarmRing(requestCode)
+            }
             // The strong long alert is a clock-style alarm: start the native
             // looping ring immediately, even when the device is unlocked and
             // the full-screen intent degrades to a heads-up notification.
