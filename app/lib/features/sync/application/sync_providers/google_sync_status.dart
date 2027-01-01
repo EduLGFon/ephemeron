@@ -161,6 +161,7 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
       }
       bool anyAttempted = false;
       bool anyPulled = false;
+      bool googlePulled = false;
       bool hasAuthFailure = false;
       bool hasRealError = false;
       SyncErrorKind? googleIssue;
@@ -206,6 +207,7 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
                 anyAttempted = true;
                 if (result.status == SyncStatus.synced) {
                   anyPulled = true;
+                  googlePulled = true;
                 } else if (result.status == SyncStatus.error) {
                   hasRealError = true;
                   googleIssue = _higherSyncIssue(
@@ -436,8 +438,10 @@ class SyncStatusNotifier extends Notifier<SyncStatus> {
       state = finalStatus;
       // The timestamp feeds the Google startup-sync gate: only a run that
       // included Google may stamp it, so a Microsoft-only tick never lets
-      // the app shell skip the Google startup sync.
-      if (includeGoogle && finalStatus == SyncStatus.synced) {
+      // the app shell skip the Google startup sync. A Microsoft/OneNote
+      // failure must not freeze the Google freshness watermark when Google
+      // itself pulled successfully.
+      if (includeGoogle && googlePulled) {
         unawaited(ref.read(lastGoogleSyncAtProvider.notifier).recordNow());
       }
       if (anyPulled) {
