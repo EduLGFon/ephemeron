@@ -321,11 +321,36 @@ class OneNoteSectionsModule {
           ? '/me/onenote/sectionGroups/$parentGroupId/sectionGroups'
           : '/me/onenote/sectionGroups/$parentGroupId/sections';
     }
-    final created = await client.requestJson(
-      'POST',
-      path,
-      body: {'displayName': displayName},
-    );
+    Map<String, dynamic> created;
+    try {
+      created = await client.requestJson(
+        'POST',
+        path,
+        body: {'displayName': displayName},
+      );
+    } on MicrosoftGraphException catch (e) {
+      if (e.status != 409) rethrow;
+      // Graph answers 409 when a section/group with this name already exists
+      // under the same parent (for example from a concurrent or prior sync).
+      // Re-discover and adopt the existing remote section instead of failing.
+      final existing = (await discover(notebookId)).where(
+        (s) =>
+            s.isSectionGroup == isGroup &&
+            s.parentGroupId == parentGroupId &&
+            s.displayName == displayName,
+      );
+      if (existing.isEmpty) rethrow;
+      final remoteId = existing.first.remoteId;
+      await _upsertOne(
+        remoteNotebookId,
+        {'id': remoteId, 'displayName': displayName},
+        parentGroupId,
+        isGroup,
+        existing.first.etag,
+        localFolderId: localFolderId,
+      );
+      return remoteId;
+    }
     final remoteId = created['id'] as String;
     final etag =
         created['@odata.etag'] as String? ?? created['etag'] as String?;
