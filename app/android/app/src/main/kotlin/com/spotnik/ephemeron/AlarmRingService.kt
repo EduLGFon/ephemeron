@@ -4,8 +4,6 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.hardware.camera2.CameraCharacteristics
-import android.hardware.camera2.CameraManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -135,9 +133,6 @@ class AlarmRingService : Service() {
     private class Active(
         val player: MediaPlayer?,
         val handler: Handler,
-        val blink: Runnable,
-        val torchOff: Runnable,
-        val cameraId: String?,
         val audioManager: AudioManager?,
         val focusRequest: AudioFocusRequest?,
         val focusListener: AudioManager.OnAudioFocusChangeListener?,
@@ -288,53 +283,9 @@ class AlarmRingService : Service() {
             // notification actions still alert the user.
         }
 
-        val cameraManager = getSystemService(Context.CAMERA_SERVICE) as? CameraManager
-        var cameraId: String? = null
-        if (cameraManager != null) {
-            cameraId = cameraManager.cameraIdList.firstOrNull { id ->
-                try {
-                    cameraManager.getCameraCharacteristics(id)
-                        .get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-                } catch (_: Exception) {
-                    false
-                }
-            }
-        }
-
-        val blink = object : Runnable {
-            var on = false
-            override fun run() {
-                if (cameraId == null || cameraManager == null) return
-                on = !on
-                try {
-                    cameraManager.setTorchMode(cameraId, on)
-                } catch (_: Exception) {
-                }
-                handler.postDelayed(this, 500)
-            }
-        }
-
-        val torchOff = Runnable {
-            handler.removeCallbacks(blink)
-            if (cameraId != null && cameraManager != null) {
-                try {
-                    cameraManager.setTorchMode(cameraId, false)
-                } catch (_: Exception) {
-                }
-            }
-        }
-
-        if (cameraId != null) {
-            handler.post(blink)
-            handler.postDelayed(torchOff, 30000)
-        }
-
         actives[rc] = Active(
             player = player,
             handler = handler,
-            blink = blink,
-            torchOff = torchOff,
-            cameraId = cameraId,
             audioManager = audioManager,
             focusRequest = focusRequest,
             focusListener = focusListener,
@@ -436,15 +387,6 @@ class AlarmRingService : Service() {
                 }
             }
         } catch (_: Exception) {
-        }
-        active.handler.removeCallbacks(active.blink)
-        active.handler.removeCallbacks(active.torchOff)
-        if (active.cameraId != null) {
-            try {
-                val cm = getSystemService(Context.CAMERA_SERVICE) as? CameraManager
-                cm?.setTorchMode(active.cameraId, false)
-            } catch (_: Exception) {
-            }
         }
         if (actives.isEmpty()) {
             activeRequestCode = null
